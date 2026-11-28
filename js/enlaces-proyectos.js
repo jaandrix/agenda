@@ -727,15 +727,18 @@
             removeLinkedPlannerItem(item.id);
             if (!item.date || item.fueraDelPlanificador) return;
             if (!Array.isArray(dayPlanner.days[item.date])) dayPlanner.days[item.date] = [];
-            dayPlanner.days[item.date].push({
+            // 3.5: la entrega va en la fecha límite y la tarea se queda ese día sin hora (antes fingía hacerse a la hora de
+            // entrega: inglés a las 17:45). Solo se conserva una hora que se le puso a mano en el planificador.
+            const horaAMano = existing?.time && ![item.time, existing.horaLimite, '23:59'].includes(existing.time) ? existing.time : '';
+            dayPlanner.days[item.date].push(plazoPoner({
                 id: 'planner_assign_' + item.id,
-                time: item.time || existing?.time || '23:59',
+                time: horaAMano,
                 title: `trabajo pendiente. ${item.title || 'Sin título'}`,
                 notes: subject?.name ? `Asignatura: ${subject.name}` : '',
                 done: !!item.done,
                 arrastrado: false,
                 linkedAssignmentId: item.id
-            });
+            }, item.date, item.time));
         }
 
         function findAssignmentById(itemId) {

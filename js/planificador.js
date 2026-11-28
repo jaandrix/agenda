@@ -160,7 +160,7 @@
                                     <i class="pl-punto" aria-hidden="true"></i>
                                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="togglePlannerItemDone('${it.id}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
                                     <div class="planner-item-body">
-                                        <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}</div>
+                                        <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}${plazoChip(it)}</div>
                                         ${it.notes ? `<div class="planner-item-notes">${escapeHtml(it.notes)}</div>` : ''}
                                         ${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}
                                         ${renderPlannerSubtasks(it, offset)}
@@ -173,6 +173,7 @@
                         </div>
                     </section>
                     <aside class="pl-lado">
+                        ${offset === 0 ? renderPlannerVencen() : ''}
                         ${renderPlannerBacklog()}
                         <div class="planner-backlog pl-recurrentes">
                             <div class="planner-backlog-head"><div class="planner-backlog-title">recurrentes de hoy.</div></div>
@@ -237,12 +238,29 @@
             </div>`;
         }
 
+        function renderPlannerVencen() {
+            const lista = plannerVencenPronto(0);
+            if (!lista.length) return '';
+            return `
+            <div class="planner-backlog pl-vencen">
+                <div class="planner-backlog-head"><div class="planner-backlog-title">vence pronto.</div></div>
+                ${lista.map(({ it, offset }) => `
+                <div class="planner-backlog-row" onclick="if(!event.target.closest('input,button'))openAddPlannerItem('${jsAttr(it.id)}', ${offset})">
+                    <input type="checkbox" class="planner-item-check" onchange="togglePlannerItemDone('${jsAttr(it.id)}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
+                    <div class="planner-backlog-row-body">
+                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}${plazoChip(it)}</div>
+                        <div class="planner-backlog-row-notes">${escapeHtml(plazoPlanificada(offset))}</div>
+                    </div>
+                </div>`).join('')}
+            </div>`;
+        }
+
         function renderBacklogRow(it) {
             return `
                 <div class="planner-backlog-row ${it.done ? 'done' : ''}">
                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="toggleBacklogTaskDone('${it.id}')" aria-label="${escapeHtml(it.title)}: hecha">
                     <div class="planner-backlog-row-body">
-                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}</div>
+                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}${plazoChip(it)}</div>
                         ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(it.notes)}</div>` : ''}
                     </div>
                     ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>`}
@@ -257,6 +275,7 @@
                 <input id="backlog-task-title" class="modal-input" type="text" placeholder="¿Qué tienes pendiente?">
                 <div class="modal-label">Notas (opcional)</div>
                 <textarea id="backlog-task-notes" class="modal-input" rows="2" placeholder="Detalles adicionales..."></textarea>
+                ${plazoCampos(null)}
                 <button class="btn-modal-primary" onclick="saveBacklogTask()">añadir a pendientes.</button>
             `);
             enfocarSiTeclado(() => document.getElementById('backlog-task-title'));
@@ -267,7 +286,8 @@
             const notes = document.getElementById('backlog-task-notes')?.value.trim() || '';
             if (!title) { showToast('Indica un título', true); return; }
             resetDayPlannerIfNeeded();
-            dayPlanner.backlog.unshift({ id: 'backlog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), title, notes, done: false });
+            const plazo = plazoLeer();
+            dayPlanner.backlog.unshift(plazoPoner({ id: 'backlog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), title, notes, done: false }, plazo.fecha, plazo.hora));
             closeModal();
             if (currentView === 'planner') render();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -298,7 +318,7 @@
             if (!item) return;
             const now = new Date();
             const time = `${String(now.getHours()).padStart(2, '0')}:${String(Math.ceil(now.getMinutes() / 5) * 5 % 60).padStart(2, '0')}`;
-            plannerItemsForOffset(0).push({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, title: item.title, notes: item.notes || '', done: false });
+            plannerItemsForOffset(0).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, title: item.title, notes: item.notes || '', done: false }, item.fechaLimite, item.horaLimite));
             dayPlanner.backlog = dayPlanner.backlog.filter(it => it.id !== id);
             if (currentView === 'planner') render();
             try { await saveData(); showToast('Añadida a la timeline de hoy'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -391,8 +411,72 @@
             return nombre ? `<span class="prio-etq prio-${p}">${nombre}</span> ` : '';
         }
 
-        function openAddPlannerItem(id) {
-            const offset = plannerDayOffset;
+        // Fecha límite (3.5, como el deadlineDate de Super Productivity): el día en que se hace una tarea y su plazo van
+        // aparte. `fechaLimite` (AAAA-MM-DD) y `horaLimite` (HH:MM, opcional) dentro de cada tarea, en los días y en las
+        // sin día; sin plazo no se guarda la clave. «vence pronto.» enseña las de otros días que vencen en
+        // PLAZO_PRONTO_DIAS, sin repetir las del día que se ve (Estudios: un trabajo va el día de entrega, sin hora).
+        const PLAZO_PRONTO_DIAS = 3;
+        function plazoDias(it) {
+            if (!it || !/^\d{4}-\d{2}-\d{2}$/.test(it.fechaLimite || '')) return null;
+            return Math.round((new Date(it.fechaLimite + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 864e5);
+        }
+        function plazoTexto(it) {
+            const n = plazoDias(it);
+            if (n == null) return '';
+            const hora = /^\d{2}:\d{2}$/.test(it.horaLimite || '') ? ' ' + it.horaLimite : '';
+            if (n < -1) return `venció hace ${-n} días`;
+            if (n === -1) return 'venció ayer';
+            if (n === 0) return 'vence hoy' + hora;
+            if (n === 1) return 'vence mañana' + hora;
+            const d = new Date(it.fechaLimite + 'T12:00:00');
+            return `entrega ${d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')} ${d.getDate()}${hora}`;
+        }
+        function plazoChip(it) {
+            const n = plazoDias(it);
+            if (n == null || it.done) return '';
+            return ` <span class="plazo-chip${n <= 0 ? ' urgente' : ''}" title="fecha límite">${escapeHtml(plazoTexto(it))}</span>`;
+        }
+        function plazoPoner(it, fecha, hora) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) {
+                it.fechaLimite = fecha;
+                if (/^\d{2}:\d{2}$/.test(hora || '')) it.horaLimite = hora; else delete it.horaLimite;
+            } else { delete it.fechaLimite; delete it.horaLimite; }
+            return it;
+        }
+        // Las de días posteriores al que se ve que vencen pronto o ya vencieron, con el desplazamiento de su día.
+        function plannerVencenPronto(offsetVisto = 0) {
+            resetDayPlannerIfNeeded();
+            const visto = currentPlannerDayKey(new Date(), offsetVisto);
+            const hoyMs = new Date(currentPlannerDayKey() + 'T12:00:00');
+            const r = [];
+            Object.keys(dayPlanner.days).forEach(k => {
+                if (k <= visto) return;
+                (dayPlanner.days[k] || []).forEach(it => {
+                    const n = plazoDias(it);
+                    if (n == null || it.done || n > PLAZO_PRONTO_DIAS) return;
+                    r.push({ it, offset: Math.round((new Date(k + 'T12:00:00') - hoyMs) / 864e5) });
+                });
+            });
+            return r.sort((a, b) => (a.it.fechaLimite + (a.it.horaLimite || '99')).localeCompare(b.it.fechaLimite + (b.it.horaLimite || '99')));
+        }
+        function plazoPlanificada(offset) {
+            if (offset === 1) return 'planificada mañana.';
+            if (offset === 2) return 'planificada pasado mañana.';
+            return `planificada el ${new Date(currentPlannerDayKey(new Date(), offset) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}.`;
+        }
+        function plazoCampos(it) {
+            return `<div class="modal-label">Fecha límite (opcional)</div>
+                <div class="planner-hora-fila">
+                    <input id="planner-plazo-fecha" class="modal-input" type="date" value="${escapeHtml(it?.fechaLimite || '')}" aria-label="fecha límite">
+                    <input id="planner-plazo-hora" class="modal-input" type="time" value="${escapeHtml(it?.horaLimite || '')}" aria-label="hora límite (opcional)">
+                </div>`;
+        }
+        function plazoLeer() {
+            return { fecha: document.getElementById('planner-plazo-fecha')?.value || '', hora: document.getElementById('planner-plazo-hora')?.value || '' };
+        }
+
+        function openAddPlannerItem(id, off = plannerDayOffset) {
+            const offset = off;
             const it = id ? plannerItemsForOffset(offset).find(x => x.id === id) : null;
             const now = new Date();
             const defaultTime = offset === 0
@@ -412,6 +496,7 @@
                 </div>
                 <div class="modal-label">Prioridad</div>
                 <div class="profe-dias-elegir planner-prioridades">${[['', 'ninguna.'], ['alta', 'alta.'], ['media', 'media.'], ['baja', 'baja.']].map(([k, t]) => `<button type="button" class="profe-chip ${k ? `prioridad-chip-${k}` : ''} ${b.prioridad === k ? 'activa' : ''}" onclick="window._plannerBorrador.prioridad='${k}';this.parentNode.querySelectorAll('.profe-chip').forEach(x=>x.classList.toggle('activa',x===this))">${t}</button>`).join('')}</div>
+                ${it?.linkedAssignmentId ? '' : plazoCampos(it)}
                 <div class="modal-label">Notas (opcional)</div>
                 <textarea id="planner-item-notes" class="modal-input" rows="2" placeholder="Detalles adicionales...">${escapeHtml(it?.notes || '')}</textarea>
                 <button class="btn-modal-primary" onclick="savePlannerItem(${offset}, '${it?.id || ''}')">${it ? 'guardar.' : 'añadir.'}</button>
@@ -437,8 +522,12 @@
             if (!title) { showToast('Escribe la tarea', true); return; }
             const datos = { time, title, notes, prioridad: b.prioridad || undefined };
             const existente = id && plannerItemsForOffset(offset).find(x => x.id === id);
-            if (existente) Object.assign(existente, datos);
-            else plannerItemsForOffset(offset).push({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), ...datos, done: false });
+            const plazo = plazoLeer();
+            if (existente) {
+                Object.assign(existente, datos);
+                // El plazo de un trabajo de Estudios es su entrega: se cambia allí (el modal no lleva los campos).
+                if (!existente.linkedAssignmentId) plazoPoner(existente, plazo.fecha, plazo.hora);
+            } else plannerItemsForOffset(offset).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), ...datos, done: false }, plazo.fecha, plazo.hora));
             closeModal();
             if (currentView === 'planner') render(); else renderMobileShell();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

@@ -49,6 +49,7 @@ final class PlanModel {
         guard !enVuelo.contains(t.id), case .lista(var v) = carga else { return }
         let hecha = !t.hecha
         if enSinDia { v.sinDia.removeAll { $0.id == t.id } } else if let i = v.tareas.firstIndex(where: { $0.id == t.id }) { v.tareas[i].hecha = hecha }
+        v.vencenPronto.removeAll { $0.id == t.id }
         enVuelo.insert(t.id)
         carga = .lista(v)
         if hecha { marcadas += 1 }
@@ -245,6 +246,7 @@ struct PlanCuerpo: View {
                               boton: "añadir tarea.") { acciones.nueva(v.dia) }
                 .transition(.opacity)
         } else {
+            if !v.vencenPronto.isEmpty && desplazamiento == 0 { tarjetaVencen(v) }
             ForEach(grupos) { g in tarjetaGrupo(g, v) }
             if !rutinas.isEmpty {
                 tarjetaRecurrentes(rutinas, detalle: "\(v.recurrentes.filter(\.hecha).count) de \(v.recurrentes.count)")
@@ -299,6 +301,27 @@ struct PlanCuerpo: View {
         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
     }
 
+    // 3.5: lo planificado otro día que vence pronto; abre la tarea con su día y se marca como cualquier otra.
+    private func tarjetaVencen(_ v: VistaPlan) -> some View {
+        SeccionPlegable(titulo: "vence pronto.", detalle: "\(v.vencenPronto.count)", abierta: abierta("vencen")) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(v.vencenPronto.enumerated()), id: \.element.id) { i, t in
+                    if i > 0 { SeparadorFila(sangria: sangria) }
+                    let p = t.plazo(hoy: hoyLogico)
+                    FilaTareaV2(titulo: t.titulo, notas: t.diaPlan.map { "planificada " + FichaEventoView.fecha($0) } ?? "", hecha: t.hecha,
+                                prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
+                                marcar: { marcar(t, enSinDia: true) },
+                                abrir: { acciones.abrir(t, t.diaPlan) })
+                        .transition(.opacity)
+                }
+            }
+        }
+        .tarjeta(relleno: Medida.s)
+        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+    }
+
+    private var hoyLogico: LocalDay { CalendarioBitacora.madrid.diaLogico(Date()) }
+
     private func tarjetaRecurrentes(_ lista: [RecurrenteHoy], detalle: String) -> some View {
         SeccionPlegable(titulo: "recurrentes.", detalle: detalle, abierta: abierta("recurrentes")) {
             VStack(alignment: .leading, spacing: 0) {
@@ -317,8 +340,9 @@ struct PlanCuerpo: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(tareas.enumerated()), id: \.element.id) { i, t in
                 if i > 0 { SeparadorFila(sangria: sangria) }
+                let p = t.plazo(hoy: hoyLogico)
                 FilaTareaV2(titulo: t.titulo, hora: enSinDia ? nil : t.hora, notas: t.notas, hecha: t.hecha, arrastrada: t.arrastrada,
-                            prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas,
+                            prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
                             marcar: { marcar(t, enSinDia: enSinDia) },
                             abrir: { acciones.abrir(t, enSinDia ? nil : v.dia) })
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
@@ -383,6 +407,7 @@ struct PlanCuerpo: View {
         var f: [String] = v.tareas.map { $0.id + ($0.hecha ? "1" : "0") }
         f += v.recurrentes.map { $0.id + ($0.hecha ? "1" : "0") }
         f += v.sinDia.map(\.id)
+        f += v.vencenPronto.map { "v" + $0.id }
         f += recienHechas.sorted()
         f.append(verTodasSinDia ? "todas" : "")
         return f

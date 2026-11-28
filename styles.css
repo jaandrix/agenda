@@ -10609,6 +10609,10 @@ body.acuarela .cal-month-cell.is-today .cal-num, body.acuarela .planner-action-c
 .prio-etq.prio-media { color:#d98a0b; }
 .prio-etq.prio-baja { color:#4c8df6; }
 .planner-item-done .prio-etq, .m-fila.hecha .prio-etq { color:inherit; opacity:.6; }
+/* 3.5: la fecha límite de una tarea, aparte del día en que se hace; naranja si vence hoy o ya venció */
+.plazo-chip { display:inline-block; margin-left:4px; padding:1px 6px; border-radius:6px; font-size:.78em; font-weight:600; white-space:nowrap; vertical-align:1px; color:var(--text-secondary); background:color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.plazo-chip.urgente { color:#c8460e; background:color-mix(in srgb, #e8601c 14%, transparent); }
+body:not(.papel) .plazo-chip.urgente { color:#f08a4b; }
 
 /* 06-11: planificador de escritorio a dos columnas (propuesta de ChatGPT). Todo cuelga de .pl-ed para no tocar el móvil,
    que comparte .planner-backlog en «siguientes pasos.». */

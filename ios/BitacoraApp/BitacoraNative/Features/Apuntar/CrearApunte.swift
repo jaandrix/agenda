@@ -180,7 +180,14 @@ enum CrearApunte {
         default:
             guard !titulo.isEmpty else { return falla("falta qué es") }
             let diaPlan = madrid.diaLogico(ahora).iso
-            if tipo == "tarea", let n = diasEntre(diaPlan, r.fecha), (0...2).contains(n) {
+            if tipo == "tarea", r.limite == true, r.fechaDicha {
+                // apuntarCrear (js/apuntar.js): sin día, con la fecha dicha de fecha límite.
+                let tid = id("backlog", ahora)
+                ops.append(.crearTarea(id: tid, dia: nil, titulo: r.lugar.isEmpty ? titulo : "\(titulo) en \(r.lugar)", hora: nil))
+                ops.append(LimiteTareaOp.op(id: tid, fecha: r.fecha, hora: r.hora.isEmpty ? nil : r.hora))
+                if let p = r.prioridad, ["alta", "media", "baja"].contains(p) { ops.append(.parcharTarea(id: tid, campos: ["prioridad": p])) }
+                deshacer = ["tipo": .string("tarea"), "tareaId": .string(tid)]
+            } else if tipo == "tarea", let n = diasEntre(diaPlan, r.fecha), (0...2).contains(n) {
                 let tid = id("planner", ahora)
                 ops.append(.crearTarea(id: tid, dia: r.fecha, titulo: r.lugar.isEmpty ? titulo : "\(titulo) en \(r.lugar)", hora: r.hora.isEmpty ? nil : r.hora))
                 if let p = r.prioridad, ["alta", "media", "baja"].contains(p) { ops.append(.parcharTarea(id: tid, campos: ["prioridad": p])) }
