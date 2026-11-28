@@ -1282,6 +1282,66 @@ const HERRAMIENTAS = [
     },
 ];
 
+// ---------------------------------------------------------------- permisos
+// Cada enlace lleva sus permisos (conector_permisos.sql): leer, anadir,
+// editar (cambiar o borrar lo que ya existe) y dinero (ver o apuntar
+// Finanzas, que se suma a los otros). Las herramientas con varias acciones
+// piden según la acción. Una herramienta nueva sin clasificar pide todos,
+// para que nunca quede abierta por olvido.
+const PERMISOS_TODOS = ['leer', 'anadir', 'editar', 'dinero'];
+const PERMISO_TEXTO: Record<string, string> = { leer: 'leer tus datos', anadir: 'añadir cosas nuevas', editar: 'cambiar o borrar lo que ya existe', dinero: 'ver o apuntar dinero' };
+const soloLeer = () => ['leer'];
+const leerDinero = () => ['leer', 'dinero'];
+const soloAnadir = () => ['anadir'];
+const PERMISOS_DE: Record<string, (a: any) => string[]> = {
+    agenda: soloLeer, buscar: soloLeer, apartado: soloLeer, resumen_periodo: soloLeer,
+    finanzas: leerDinero, movimientos: leerDinero, detectar_suscripciones: leerDinero, puedo_permitirmelo: leerDinero, analisis: leerDinero,
+    crear_evento: soloAnadir, anadir_entrada: soloAnadir, crear_tarea: soloAnadir, estudios_crear: soloAnadir, cumpleanos: soloAnadir, guardar_enlace: soloAnadir,
+    documento: soloAnadir, tarjetas: soloAnadir, compra: soloAnadir, receta: soloAnadir, test: soloAnadir, anotar: soloAnadir, registrar_dia: soloAnadir, avisar: soloAnadir,
+    ticket_compra: a => a.gasto ? ['anadir', 'dinero'] : ['anadir'],
+    ocio: a => a.titulo_nuevo ? ['anadir', 'editar'] : ['anadir'],
+    viaje: a => a.id || (Array.isArray(a.quitar) && a.quitar.length) ? ['editar'] : ['anadir'],
+    horario_clase: a => [a.accion === 'quitar' ? 'editar' : 'anadir'],
+    editar_evento: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
+    borrar: a => a.tipo === 'movimiento' ? ['editar', 'dinero'] : ['editar'],
+    registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
+    editar_movimiento: () => ['editar', 'dinero'],
+    suscripcion: a => [a.accion === 'alta' ? 'anadir' : 'editar', 'dinero'],
+    deseo: a => [a.accion === 'quitar' ? 'editar' : 'anadir', 'dinero'],
+    habito: a => [a.accion === 'crear' ? 'anadir' : 'editar'],
+    tarea_recurrente: a => [a.accion === 'crear' ? 'anadir' : 'editar'],
+    objetivo: a => [['actualizar', 'hitos', 'hito_hecho', 'hito_quitar', 'progreso', 'quitar'].includes(a.accion) ? 'editar' : 'anadir'],
+    listas: a => a.accion === 'ver' ? ['leer'] : [['crear_lista', 'anadir'].includes(a.accion) ? 'anadir' : 'editar'],
+    proyecto: a => [['crear', 'tareas', 'apunte'].includes(a.accion) ? 'anadir' : 'editar'],
+    agenda_laboral: a => [a.accion === 'cita_crear' ? 'anadir' : 'editar'],
+    profesorado: a => [['sesion_crear', 'deberes'].includes(a.accion) ? 'anadir' : 'editar'],
+};
+
+function permisosQuePide(nombre: string, a: any): string[] {
+    const f = PERMISOS_DE[nombre];
+    return f ? f(a || {}) : PERMISOS_TODOS;
+}
+
+function faltaPermiso(permisos: string[], nombre: string, a: any): string | null {
+    return permisosQuePide(nombre, a).find(p => !permisos.includes(p)) || null;
+}
+
+// Se ofrece una herramienta si al menos una de sus acciones está permitida.
+function herramientasPermitidas(permisos: string[]) {
+    return HERRAMIENTAS.filter((h: any) => {
+        const acciones: unknown[] = h.inputSchema?.properties?.accion?.enum || [];
+        const pruebas = [{}, ...acciones.map(accion => ({ accion }))];
+        return pruebas.some(a => !faltaPermiso(permisos, h.name, a));
+    });
+}
+
+// Sin dinero, las lecturas generales no lo enseñan.
+function sinDinero(nombre: string, res: any) {
+    if (nombre === 'buscar' && Array.isArray(res)) return res.filter((x: any) => x?.apartado !== 'movimiento');
+    if (nombre === 'resumen_periodo' && res && typeof res === 'object') { const { gasto_dia_a_dia: _g, gasto_por_categoria: _c, ...resto } = res; return resto; }
+    return res;
+}
+
 function categoriaPorNombre(data: any, nombre: string, tipo: string) {
     const n = norm(nombre).trim();
     if (!n) return null;
@@ -2073,31 +2133,62 @@ async function sha256(texto: string) {
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function usuarioDelToken(token: string): Promise<string | null> {
+type Conexion = { userId: string; hash: string; nombre: string; permisos: string[]; limiteMinuto: number; limiteAltas: number };
+
+async function conexionDelToken(token: string): Promise<Conexion | null> {
     if (!/^[a-f0-9]{48,128}$/.test(token)) return null;
     const hash = await sha256(token);
-    const { data } = await sbAdmin.from('conector_tokens').select('user_id, nombre').eq('token_hash', hash).maybeSingle();
+    // select('*') y valores por defecto: si la migración de permisos aún no
+    // se ha aplicado, los enlaces siguen funcionando como antes.
+    const { data } = await sbAdmin.from('conector_tokens').select('*').eq('token_hash', hash).maybeSingle();
     // Los enlaces de Siri y del correo solo sirven para apuntar (función entrada),
     // y el de BiblioTec solo para leer (función biblioteca).
     if (!data || data.nombre === 'siri' || data.nombre === 'correo' || data.nombre === 'bibliotec') return null;
     sbAdmin.from('conector_tokens').update({ ultimo_uso: new Date().toISOString() }).eq('token_hash', hash).then(() => {});
-    return data.user_id;
+    return {
+        userId: data.user_id,
+        hash,
+        nombre: String(data.nombre || 'conector'),
+        permisos: Array.isArray(data.permisos) ? data.permisos.filter((p: unknown) => PERMISOS_TODOS.includes(String(p))) : PERMISOS_TODOS,
+        limiteMinuto: Number(data.limite_minuto) || 60,
+        limiteAltas: Number(data.limite_altas_dia) || 200,
+    };
 }
 
-async function responder(userId: string, msg: any) {
+// Límite por conexión en la base de datos (conector_contar): las llamadas
+// por minuto y los cambios del día. Si la función no existe todavía, no frena.
+async function contarLlamada(cx: Conexion, escribe: boolean): Promise<string | null> {
+    const { data, error } = await sbAdmin.rpc('conector_contar', { p_hash: cx.hash, p_escribe: escribe });
+    if (error) { console.error('bitacora-mcp: conector_contar', error.message); return null; }
+    if (data === 'minuto') return `Demasiadas peticiones con esta conexión de Bitácora: el límite es ${cx.limiteMinuto} por minuto. Espera un minuto y vuelve a intentarlo.`;
+    if (data === 'dia') return `Esta conexión de Bitácora ha llegado hoy a su tope de ${cx.limiteAltas} cambios. Las consultas siguen funcionando; los cambios, mañana.`;
+    return null;
+}
+
+const errorHerramienta = (id: unknown, text: string) => ({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } });
+
+async function responder(cx: Conexion, msg: any) {
     const { id, method, params } = msg || {};
+    const userId = cx.userId;
     if (id === undefined || id === null) return null;
     try {
         if (method === 'initialize') {
             return { jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || PROTOCOLO, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'bitacora', title: 'Bitácora', version: '2.0.0' }, instructions: `Ahora mismo en Madrid es ${ahoraMadrid()}, ${hoyISO()}. ` + INSTRUCCIONES } };
         }
         if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-        if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: HERRAMIENTAS } };
+        if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: herramientasPermitidas(cx.permisos) } };
         if (method === 'tools/call') {
             const { data: acceso } = await sbAdmin.rpc('tiene_acceso', { p_user: userId });
-            if (!acceso) return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'La prueba gratuita o la suscripción de Bitácora de esta cuenta ha terminado. Para seguir usando el conector, suscríbete en appbitacora.es (tus datos siguen guardados).' }], isError: true } };
+            if (!acceso) return errorHerramienta(id, 'La prueba gratuita o la suscripción de Bitácora de esta cuenta ha terminado. Para seguir usando el conector, suscríbete en appbitacora.es (tus datos siguen guardados).');
+            const nombre = String(params?.name || '');
+            const args = normalizarArgumentos(params?.arguments || {});
+            const falta = faltaPermiso(cx.permisos, nombre, args);
+            if (falta) return errorHerramienta(id, `Esta conexión de Bitácora («${cx.nombre}») no tiene permiso para ${PERMISO_TEXTO[falta]}. Se puede cambiar en Bitácora, Ajustes, conexiones. No lo intentes de otra forma: díselo al usuario.`);
+            const frenada = await contarLlamada(cx, permisosQuePide(nombre, args).some(p => p === 'anadir' || p === 'editar'));
+            if (frenada) return errorHerramienta(id, frenada);
             try {
-                const res = await llamar(userId, params?.name, normalizarArgumentos(params?.arguments || {}));
+                let res = await llamar(userId, nombre, args);
+                if (!cx.permisos.includes('dinero')) res = sinDinero(nombre, res);
                 const text = typeof res === 'string' ? res : JSON.stringify(compactar(res));
                 return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
             } catch (e) {
@@ -2105,10 +2196,10 @@ async function responder(userId: string, msg: any) {
             }
         }
         if (method === 'resources/list') return { jsonrpc: '2.0', id, result: { resources: [] } };
-        if (method === 'prompts/list') return { jsonrpc: '2.0', id, result: { prompts: ATAJOS } };
+        if (method === 'prompts/list') return { jsonrpc: '2.0', id, result: { prompts: cx.permisos.includes('leer') ? ATAJOS : [] } };
         if (method === 'prompts/get') {
             const atajo = ATAJOS.find(x => x.name === params?.name);
-            if (!atajo) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Atajo desconocido' } };
+            if (!atajo || !cx.permisos.includes('leer')) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Atajo desconocido' } };
             const text = await textoAtajo(userId, atajo.name);
             return { jsonrpc: '2.0', id, result: { description: atajo.description, messages: [{ role: 'user', content: { type: 'text', text } }] } };
         }
@@ -2133,17 +2224,17 @@ Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
     const token = new URL(req.url).pathname.split('/').filter(Boolean).pop() || '';
     if (demasiadasMcp(token.slice(0, 16) || 'sin-token', 240)) return json({ jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Demasiadas peticiones. Espera un minuto.' } }, 429);
-    const userId = await usuarioDelToken(token);
-    if (!userId) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Enlace de Bitácora no válido o revocado' } }, 401);
+    const cx = await conexionDelToken(token);
+    if (!cx) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Enlace de Bitácora no válido o revocado' } }, 401);
     // Sin flujo de eventos del servidor: todas las respuestas van en el
     // propio POST, como permite el transporte HTTP de MCP.
     if (req.method !== 'POST') return new Response('Método no permitido', { status: 405, headers: { ...cors, Allow: 'POST' } });
     let cuerpo: any;
     try { cuerpo = await req.json(); } catch { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON no válido' } }, 400); }
     if (Array.isArray(cuerpo)) {
-        const res = (await Promise.all(cuerpo.map(m => responder(userId, m)))).filter(Boolean);
+        const res = (await Promise.all(cuerpo.map(m => responder(cx, m)))).filter(Boolean);
         return res.length ? json(res) : new Response(null, { status: 202, headers: cors });
     }
-    const res = await responder(userId, cuerpo);
+    const res = await responder(cx, cuerpo);
     return res ? json(res) : new Response(null, { status: 202, headers: cors });
 });

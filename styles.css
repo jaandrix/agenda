@@ -5984,6 +5984,12 @@ body.acuarela .events-toolbar .btn-secondary[style*="#3b82f6"] { background:var(
 .conector-fila { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); }
 .conector-fila b { color:var(--text-primary); }
 .conector-fila small { display:block; margin-top:2px; font-size:11px; color:var(--text-secondary); }
+.conector-fila-permisos { display:block; }
+.conector-fila-cab { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.conector-fila-acciones { display:flex; gap:6px; flex-shrink:0; }
+.conector-permisos { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.conector-permiso { padding:5px 10px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font:inherit; font-size:12px; cursor:pointer; }
+.conector-permiso.on { background:var(--text-primary); border-color:var(--text-primary); color:var(--bg-app); }
 .conector-url { padding:12px; border-radius:12px; background:var(--bg-input); border:1px solid var(--border); word-break:break-all; }
 .conector-url code { font-size:11.5px; color:var(--text-primary); }
 .conector-pasos { margin:0; padding-left:20px; font-size:12.5px; line-height:1.6; color:var(--text-secondary); }
