@@ -62,10 +62,13 @@ protocol AuthRepository: Sendable {
     // la borra.
     func sesionValida(forzarRenovacion: Bool) async throws -> Sesion
     func salir() async
+    // 3.5: cierra las demás sesiones de la cuenta (otros iPhone, la web) y deja abierta la de este.
+    func cerrarOtrasSesiones() async throws
 }
 
 extension AuthRepository {
     func sesionValida() async throws -> Sesion { try await sesionValida(forzarRenovacion: false) }
+    func cerrarOtrasSesiones() async throws { throw ErrorAuth.sinSesion }
 }
 
 // Cada entrada o salida sube la generación. Una renovación que vuelve de la red con una generación vieja, o con un
@@ -148,6 +151,24 @@ actor AuthSupabase: AuthRepository {
         guard let token else { return }
         let r = cliente.peticion("auth/v1/logout", metodo: "POST", token: token, tiempo: 6)
         _ = try? await cliente.enviar(r)
+    }
+
+    // GoTrue: POST /logout?scope=others revoca los refresh tokens de las otras sesiones (responde 204). El access token de
+    // las demás sigue valiendo hasta que caduca (como mucho una hora): después ya no pueden renovarlo. Con un 401 se
+    // renueva el de este iPhone y se reintenta una vez.
+    func cerrarOtrasSesiones() async throws {
+        var s = try await sesionValida()
+        for intento in 0..<2 {
+            let r = cliente.peticion("auth/v1/logout", consulta: [URLQueryItem(name: "scope", value: "others")], metodo: "POST", token: s.accessToken, tiempo: 10)
+            let (_, codigo) = try await cliente.enviar(r)
+            if (200..<300).contains(codigo) { return }
+            if codigo == 401, intento == 0 {
+                s = try await sesionValida(forzarRenovacion: true)
+                continue
+            }
+            throw codigo == 401 || codigo == 403 ? ErrorAuth.sesionRevocada : ErrorRed.servidor(codigo)
+        }
+        throw ErrorRed.noAutorizado
     }
 
     // Cancela la renovación en vuelo y espera a que termine antes de seguir.

@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct BitacoraNativeApp: App {
+    @UIApplicationDelegateAdaptor(DelegadoApp.self) private var delegado
     @State private var coordinador = AppCoordinator()
     @Environment(\.scenePhase) private var fase
 
