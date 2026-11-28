@@ -159,11 +159,20 @@ struct AjustesAvisosView: View {
 
 // MARK: conexiones
 
+struct PermisoConexion {
+    let clave: String
+    let icono: String
+    let titulo: String
+    let texto: String
+}
+
 struct AjustesConectorView: View {
     @Environment(AppCoordinator.self) private var c
     @State private var tokens: [TokenConector]?
     @State private var nuevo: (nombre: String, url: String)?
     @State private var revocar: TokenConector?
+    @State private var renombrar: TokenConector?
+    @State private var nombreNuevo = ""
     @State private var error: String?
 
     var body: some View {
@@ -171,24 +180,21 @@ struct AjustesConectorView: View {
             PieGrupo(texto: "conecta bitácora a claude o a chatgpt para preguntarle por tu agenda o tus gastos y pedirle que apunte cosas. usa tu propia suscripción.")
             if let nuevo {
                 GrupoMenu(titulo: "enlace para \(nuevo.nombre == "claude" ? "claude" : "chatgpt").") {
-                    PieGrupo(texto: "es tu llave personal: quien lo tenga puede leer y escribir en tu bitácora. solo se enseña ahora.").padding(.horizontal, 10)
+                    PieGrupo(texto: "es tu llave personal: quien lo tenga puede leer y escribir en tu bitácora. solo se enseña ahora. abajo puedes quitarle permisos.").padding(.horizontal, 10)
                     CajaCopiar(texto: nuevo.url, aviso: "enlace copiado.")
                     PasosLista(pasos: nuevo.nombre == "claude" ? Self.pasosClaude : Self.pasosChatGPT)
                 }
             }
-            GrupoMenu(titulo: "tus enlaces.") {
-                if let tokens {
-                    let propios = tokens.filter { $0.nombre != "siri" && $0.nombre != "correo" }
-                    if propios.isEmpty {
+            if let tokens {
+                let propios = tokens.filter { !TokenConector.especiales.contains($0.nombre) }
+                if propios.isEmpty {
+                    GrupoMenu(titulo: "tus enlaces.") {
                         Text("aún no has creado ninguno.").font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria).padding(Medida.rellenoTarjeta)
                     }
-                    ForEach(Array(propios.enumerated()), id: \.element.id) { n, t in
-                        if n > 0 { SeparadorMenu() }
-                        FilaAjuste(icono: "conexiones", titulo: t.nombre + ".", detalle: Self.detalle(t)) {
-                            Button("revocar.") { revocar = t }.font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.negativo).frame(minHeight: 44)
-                        }
-                    }
-                } else {
+                }
+                ForEach(propios) { t in tarjeta(t) }
+            } else {
+                GrupoMenu(titulo: "tus enlaces.") {
                     ProgressView().tint(Lienzo.tintaSecundaria).frame(maxWidth: .infinity).padding(Medida.rellenoTarjeta)
                 }
             }
@@ -204,6 +210,71 @@ struct AjustesConectorView: View {
             Button("revocar.", role: .destructive) { if let t = revocar { Task { await quitar(t) } } }
             Button("cancelar.", role: .cancel) {}
         } message: { Text("claude o chatgpt dejarán de poder entrar con él.") }
+        .alert("nombre de la conexión.", isPresented: Binding(get: { renombrar != nil }, set: { if !$0 { renombrar = nil } })) {
+            TextField("nombre", text: $nombreNuevo)
+            Button("guardar.") { if let t = renombrar { Task { await cambiarNombre(t) } } }
+            Button("cancelar.", role: .cancel) {}
+        }
+    }
+
+    // Una tarjeta por conexión: lo que puede hacer (el servidor no le ofrece lo demás), renombrar y revocar.
+    private func tarjeta(_ t: TokenConector) -> some View {
+        GrupoMenu(titulo: t.nombre + ".") {
+            FilaAjuste(icono: "conexiones", titulo: "última vez.", detalle: Self.detalle(t)) {
+                if t.permisos != nil {
+                    Button("renombrar.") { nombreNuevo = t.nombre; renombrar = t }.font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).frame(minHeight: 44)
+                }
+            }
+            if t.permisos != nil {
+                ForEach(Self.permisos, id: \.clave) { p in
+                    SeparadorMenu()
+                    FilaInterruptor(icono: p.icono, titulo: p.titulo, detalle: p.texto, activo: permiso(t, p.clave))
+                }
+            }
+            SeparadorMenu()
+            Button { revocar = t } label: {
+                FilaAjuste(icono: "borrar", titulo: "revocar.", detalle: "deja de funcionar al momento; las demás siguen igual.", peligro: true) { EmptyView() }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // Los mismos cuatro que la web (js/conector.js, CONECTOR_PERMISOS) y el servidor (bitacora-mcp, PERMISOS_DE).
+    static let permisos: [PermisoConexion] = [
+        PermisoConexion(clave: "leer", icono: "buscar", titulo: "leer.", texto: "consultar tu agenda y tus apartados."),
+        PermisoConexion(clave: "anadir", icono: "apuntar", titulo: "añadir.", texto: "crear cosas nuevas."),
+        PermisoConexion(clave: "editar", icono: "propuestas", titulo: "editar y borrar.", texto: "cambiar lo que ya existe; los borrados esperan en propuestas."),
+        PermisoConexion(clave: "dinero", icono: "finanzas", titulo: "dinero.", texto: "ver y apuntar finanzas; los movimientos esperan en propuestas."),
+    ]
+
+    private func permiso(_ t: TokenConector, _ clave: String) -> Binding<Bool> {
+        Binding(get: { t.permisos?.contains(clave) ?? true }, set: { v in Task { await cambiarPermiso(t, clave, v) } })
+    }
+
+    private func cambiarPermiso(_ t: TokenConector, _ clave: String, _ activo: Bool) async {
+        var p = t.permisos ?? Self.permisos.map { $0.clave }
+        if activo { if !p.contains(clave) { p.append(clave) } } else { p.removeAll { $0 == clave } }
+        guard !p.isEmpty else { error = "deja al menos un permiso, o revoca la conexión."; return }
+        do {
+            try await servidor.cambiarToken(hash: t.hash, permisos: p)
+            error = nil
+            await cargar()
+        } catch {
+            self.error = "no se pudo cambiar el permiso."
+        }
+    }
+
+    private func cambiarNombre(_ t: TokenConector) async {
+        let nombre = String(nombreNuevo.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        guard !nombre.isEmpty, nombre != t.nombre else { return }
+        guard !TokenConector.especiales.contains(nombre.lowercased()) else { error = "ese nombre está reservado."; return }
+        do {
+            try await servidor.cambiarToken(hash: t.hash, nombre: nombre)
+            error = nil
+            await cargar()
+        } catch {
+            self.error = "no se pudo renombrar."
+        }
     }
 
     static let pasosClaude = ["en claude.ai: ajustes, conectores, añadir conector personalizado.", "nombre «bitácora» y el enlace como url del servidor, sin oauth.", "en un chat, activa bitácora en las herramientas y pregunta: «¿qué tengo esta semana?»."]

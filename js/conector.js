@@ -1138,23 +1138,68 @@
             if (el) el.innerHTML = renderBandejaHistorial();
         }
 
+        // Permisos de cada conexión (supabase/sql/conector_permisos.sql); el
+        // servidor los comprueba en cada herramienta.
+        const CONECTOR_PERMISOS = [
+            ['leer', 'leer.', 'consultar tu agenda y tus apartados'],
+            ['anadir', 'añadir.', 'crear cosas nuevas'],
+            ['editar', 'editar y borrar.', 'cambiar lo que ya existe; los borrados esperan en la bandeja'],
+            ['dinero', 'dinero.', 'ver y apuntar finanzas; los movimientos esperan en la bandeja'],
+        ];
+        const CONECTOR_ESPECIALES = ['siri', 'correo', 'bibliotec'];
+        let conectoresAjustes = [];
+
         async function cargarConectoresAjustes() {
             const body = cuerpoAjustes('settings-conector-body');
             if (!body) return;
-            const { data, error } = await sb.from('conector_tokens').select('token_hash, nombre, creado, ultimo_uso').order('creado');
+            let { data, error } = await sb.from('conector_tokens').select('token_hash, nombre, creado, ultimo_uso, permisos').order('creado');
+            if (error) ({ data, error } = await sb.from('conector_tokens').select('token_hash, nombre, creado, ultimo_uso').order('creado'));
             if (error) { body.innerHTML = 'No se ha podido cargar.'; return; }
+            conectoresAjustes = (data || []).filter(t => !CONECTOR_ESPECIALES.includes(t.nombre));
             const fecha = iso => iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
             body.innerHTML = `
-                <div style="line-height:1.5;margin-bottom:12px">Conecta Bitácora a Claude o a ChatGPT para preguntarle por tu agenda, tus gastos o cualquier apartado, y pedirle que apunte cosas (un evento a partir de una entrada, un gasto a partir de un ticket...). Usa tu propia suscripción de Claude o ChatGPT.</div>
-                ${(data || []).filter(t => t.nombre !== 'siri' && t.nombre !== 'correo' && t.nombre !== 'bibliotec').map(t => `
-                    <div class="conector-fila">
-                        <div><b>${escapeHtml(t.nombre)}.</b><small>creado el ${fecha(t.creado)}${t.ultimo_uso ? `, usado por última vez el ${fecha(t.ultimo_uso)}` : ', sin usar todavía'}</small></div>
-                        <button class="finance-oneoff-btn" onclick="revocarConector('${t.token_hash}')">revocar.</button>
-                    </div>`).join('')}
+                <div style="line-height:1.5;margin-bottom:12px">Conecta Bitácora a Claude o a ChatGPT para preguntarle por tu agenda, tus gastos o cualquier apartado, y pedirle que apunte cosas (un evento a partir de una entrada, un gasto a partir de un ticket...). Usa tu propia suscripción de Claude o ChatGPT. Cada conexión tiene sus permisos: lo que no le dejes hacer, ni se le ofrece.</div>
+                ${conectoresAjustes.map(t => {
+                    const permisos = Array.isArray(t.permisos) ? t.permisos : CONECTOR_PERMISOS.map(p => p[0]);
+                    return `
+                    <div class="conector-fila conector-fila-permisos">
+                        <div class="conector-fila-cab">
+                            <div><b>${escapeHtml(t.nombre)}.</b><small>creado el ${fecha(t.creado)}${t.ultimo_uso ? `, usado por última vez el ${fecha(t.ultimo_uso)}` : ', sin usar todavía'}</small></div>
+                            <div class="conector-fila-acciones">
+                                ${Array.isArray(t.permisos) ? `<button class="finance-oneoff-btn" onclick="renombrarConector('${jsAttr(t.token_hash)}')">renombrar.</button>` : ''}
+                                <button class="finance-oneoff-btn" onclick="revocarConector('${jsAttr(t.token_hash)}')">revocar.</button>
+                            </div>
+                        </div>
+                        ${Array.isArray(t.permisos) ? `<div class="conector-permisos">${CONECTOR_PERMISOS.map(([k, txt, ayuda]) => `
+                            <button class="conector-permiso ${permisos.includes(k) ? 'on' : ''}" aria-pressed="${permisos.includes(k)}" title="${escapeHtml(ayuda)}" onclick="cambiarPermisoConector('${jsAttr(t.token_hash)}', '${k}')">${txt}</button>`).join('')}
+                        </div>` : ''}
+                    </div>`;
+                }).join('')}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
                     <button class="btn-secondary" style="width:auto" onclick="crearConector('claude')">+ enlace para Claude</button>
                     <button class="btn-secondary" style="width:auto" onclick="crearConector('chatgpt')">+ enlace para ChatGPT</button>
                 </div>`;
+        }
+
+        async function cambiarPermisoConector(hash, permiso) {
+            const t = conectoresAjustes.find(x => x.token_hash === hash);
+            if (!t || !Array.isArray(t.permisos)) return;
+            const permisos = t.permisos.includes(permiso) ? t.permisos.filter(p => p !== permiso) : [...t.permisos, permiso];
+            if (!permisos.length) { showToast('Deja al menos un permiso, o revoca la conexión'); return; }
+            const { error } = await sb.from('conector_tokens').update({ permisos }).eq('token_hash', hash);
+            if (error) { console.error(error); showToast('No se pudo cambiar el permiso', true); return; }
+            cargarConectoresAjustes();
+        }
+
+        async function renombrarConector(hash) {
+            const t = conectoresAjustes.find(x => x.token_hash === hash);
+            if (!t) return;
+            const nombre = (prompt('Nombre de la conexión', t.nombre) || '').trim().slice(0, 60);
+            if (!nombre || nombre === t.nombre) return;
+            if (CONECTOR_ESPECIALES.includes(nombre.toLowerCase())) { showToast('Ese nombre está reservado', true); return; }
+            const { error } = await sb.from('conector_tokens').update({ nombre }).eq('token_hash', hash);
+            if (error) { console.error(error); showToast('No se pudo renombrar', true); return; }
+            cargarConectoresAjustes();
         }
 
         async function crearConector(nombre) {
@@ -1172,7 +1217,7 @@
                 : `<li>En chatgpt.com: <b>Ajustes → Aplicaciones y conectores → Avanzado</b> y activa el <b>modo desarrollador</b>.</li><li>Vuelve a <b>Aplicaciones y conectores → Crear</b>, ponle de nombre <b>Bitácora</b>, pega el enlace como URL y elige «Sin autenticación».</li><li>En un chat, elige Bitácora en el menú «+» y pregunta: «¿cómo van mis gastos?».</li>`;
             showModal(`
                 <div class="modal-title">enlace para ${nombre === 'claude' ? 'Claude' : 'ChatGPT'}.</div>
-                <div class="finance-modal-note" style="margin-bottom:10px">Es tu llave personal: quien lo tenga puede leer y escribir en tu Bitácora. Solo se enseña ahora; si lo pierdes, crea otro y revoca este.</div>
+                <div class="finance-modal-note" style="margin-bottom:10px">Es tu llave personal: quien lo tenga puede leer y escribir en tu Bitácora. Solo se enseña ahora; si lo pierdes, crea otro y revoca este. En Ajustes, conexiones, puedes quitarle permisos (por ejemplo, el dinero).</div>
                 <div class="conector-url"><code>${escapeHtml(url)}</code></div>
                 <button class="btn-modal-primary" style="margin:10px 0 16px" onclick="navigator.clipboard.writeText('${url}').then(() => showToast('Enlace copiado'))">copiar enlace.</button>
                 <ol class="conector-pasos">${pasos}</ol>

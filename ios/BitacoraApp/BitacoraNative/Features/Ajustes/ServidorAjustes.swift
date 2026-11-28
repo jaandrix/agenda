@@ -16,7 +16,11 @@ struct TokenConector: Sendable, Equatable, Identifiable {
     let nombre: String
     let creado: String
     let ultimoUso: String?
+    // nil: la base de datos aún no tiene permisos por conexión (conector_permisos.sql); se puede todo.
+    var permisos: [String]? = nil
     var id: String { hash }
+
+    static let especiales = ["siri", "correo", "bibliotec"]
 }
 
 struct CodigoInvitacion: Sendable, Equatable {
@@ -88,12 +92,27 @@ actor ServidorAjustes {
     }
 
     func tokens() async -> [TokenConector]? {
-        guard let (j, codigo) = try? await pedir("rest/v1/conector_tokens", consulta: [URLQueryItem(name: "select", value: "token_hash,nombre,creado,ultimo_uso"), URLQueryItem(name: "order", value: "creado")]),
-              codigo == 200, let filas = j as? [[String: Any]] else { return nil }
+        var respuesta = try? await pedir("rest/v1/conector_tokens", consulta: [URLQueryItem(name: "select", value: "token_hash,nombre,creado,ultimo_uso,permisos"), URLQueryItem(name: "order", value: "creado")])
+        if respuesta?.1 != 200 {
+            respuesta = try? await pedir("rest/v1/conector_tokens", consulta: [URLQueryItem(name: "select", value: "token_hash,nombre,creado,ultimo_uso"), URLQueryItem(name: "order", value: "creado")])
+        }
+        guard let (j, codigo) = respuesta, codigo == 200, let filas = j as? [[String: Any]] else { return nil }
         return filas.compactMap { f in
             guard let h = f["token_hash"] as? String else { return nil }
-            return TokenConector(hash: h, nombre: f["nombre"] as? String ?? "", creado: f["creado"] as? String ?? "", ultimoUso: f["ultimo_uso"] as? String)
+            return TokenConector(hash: h, nombre: f["nombre"] as? String ?? "", creado: f["creado"] as? String ?? "", ultimoUso: f["ultimo_uso"] as? String,
+                                 permisos: f["permisos"] as? [String])
         }
+    }
+
+    // Nombre o permisos de una conexión (la política solo deja tocar esas dos columnas de las propias).
+    func cambiarToken(hash: String, nombre: String? = nil, permisos: [String]? = nil) async throws {
+        var cuerpo: [String: Any] = [:]
+        if let nombre { cuerpo["nombre"] = nombre }
+        if let permisos { cuerpo["permisos"] = permisos }
+        guard !cuerpo.isEmpty else { return }
+        let (j, codigo) = try await pedir("rest/v1/conector_tokens", consulta: [URLQueryItem(name: "token_hash", value: "eq.\(hash)")], metodo: "PATCH",
+                                          cuerpo: cuerpo, cabeceras: ["Prefer": "return=minimal"])
+        guard (200..<300).contains(codigo) else { throw ErrorAjustes.servidor(mensaje(j, "no se pudo cambiar.")) }
     }
 
     static func hash(_ token: String) -> String {
