@@ -10,6 +10,8 @@ struct AjustesView: View {
     @State private var foto: UIImage?
     @State private var avisosIphone = AvisosLocales.activos
     @State private var confirmarSalida = false
+    @State private var confirmarOtros = false
+    @State private var cerrandoOtros = false
     @State private var exportado: URL?
     @State private var exportando = false
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
@@ -72,6 +74,12 @@ struct AjustesView: View {
             Button("cancelar.", role: .cancel) {}
         } message: {
             Text("se borra la copia de tus datos de este iphone. en la nube no cambia nada.")
+        }
+        .confirmationDialog("¿cerrar sesión en los demás dispositivos?", isPresented: $confirmarOtros, titleVisibility: .visible) {
+            Button("cerrar en los demás.", role: .destructive) { Task { await cerrarOtrasSesiones() } }
+            Button("cancelar.", role: .cancel) {}
+        } message: {
+            Text("tendrás que volver a entrar en los otros móviles, tablets y navegadores. este iphone sigue con la sesión abierta.")
         }
         .hoja(item: Binding(get: { exportado.map(ArchivoExportado.init) }, set: { if $0 == nil { ArchivosTemporales.borrar(exportado) }; exportado = $0?.url })) { a in
             HojaCompartir(elementos: [a.url]).presentationDetents([.medium, .large])
@@ -153,6 +161,12 @@ struct AjustesView: View {
                 FilaAjuste(icono: "salir", titulo: "cerrar sesión.", detalle: c.sesion?.email) { EmptyView() }
             }.buttonStyle(EstiloFila())
             SeparadorMenu()
+            Button { confirmarOtros = true } label: {
+                FilaAjuste(icono: "salir", titulo: "cerrar sesión en los demás dispositivos.", detalle: "este iphone sigue dentro.") {
+                    if cerrandoOtros { ProgressView().tint(Lienzo.tintaSecundaria) }
+                }
+            }.buttonStyle(EstiloFila()).disabled(cerrandoOtros)
+            SeparadorMenu()
             NavigationLink { AjustesEliminarView(exportar: exportar).huecoDeBarra() } label: {
                 FilaAjuste(icono: "borrar", titulo: "eliminar mi cuenta.", peligro: true)
             }.buttonStyle(EstiloFila())
@@ -208,6 +222,22 @@ struct AjustesView: View {
         let n = OperacionesAjustes.avisos.count
         let on = n - OperacionesAjustes.avisos.filter { lectura.avisosApagados.contains($0.tipo) }.count
         return on == n ? "todos los tipos encendidos." : "\(on) de \(n) tipos encendidos."
+    }
+
+    private func cerrarOtrasSesiones() async {
+        cerrandoOtros = true
+        defer { cerrandoOtros = false }
+        do {
+            try await c.entorno.auth.cerrarOtrasSesiones()
+            Haptica.ligera()
+            c.avisar("listo: los demás dispositivos tendrán que volver a entrar.")
+        } catch ErrorRed.sinConexion {
+            c.avisar("sin conexión. inténtalo cuando tengas red.")
+        } catch let e as ErrorAuth {
+            c.avisar(e.mensaje)
+        } catch {
+            c.avisar("no se pudo cerrar la sesión en los demás. inténtalo otra vez.")
+        }
     }
 
     private func cargarDocumento() async {

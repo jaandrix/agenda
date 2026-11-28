@@ -112,6 +112,10 @@ final class AppCoordinator {
         modal = .apuntar(ApuntarInicial(fechaBase: dia))
     }
 
+    // 3.5: el acceso «hoy.» del icono; Inicio lo escucha y vuelve del día elegido a hoy.
+    private(set) var volverAHoy = 0
+    @ObservationIgnored private var accesoPendiente: AccesoIcono?
+
     // Sube a la raíz de una pestaña al tocarla otra vez (las vistas la escuchan con su ScrollViewReader).
     private(set) var subir: [Pestana: Int] = [:]
     @ObservationIgnored private(set) var uso = UsoApartados()
@@ -167,6 +171,8 @@ final class AppCoordinator {
 
     func arrancar() async {
         ArchivosTemporales.limpiarTodo()
+        BuzonAccesos.entregar = { [weak self] in self?.recibirAcceso($0) }
+        if let a = BuzonAccesos.pendiente { BuzonAccesos.pendiente = nil; accesoPendiente = a }
         escucharSync()
         vigilarRed()
         if let s = await entorno.auth.sesionGuardada() {
@@ -420,8 +426,29 @@ final class AppCoordinator {
         atenderIntenciones()
     }
 
+    // Sin sesión, bloqueada o cargando, el acceso espera aquí como las intenciones; «apuntar.» espera además a que no
+    // haya otra hoja abierta (no se pisa un editor a medias).
+    func recibirAcceso(_ a: AccesoIcono) {
+        accesoPendiente = a
+        atenderIntenciones()
+    }
+
+    private func usarAcceso(_ a: AccesoIcono) {
+        switch a {
+        case .apuntar: abrirApuntar()
+        case .hoy: pestana = .inicio; volverAHoy += 1
+        case .plan: pestana = .plan
+        case .buscar: pestana = .mas; rutaMas = ["buscar"]
+        }
+    }
+
     private func atenderIntenciones() {
-        guard fase == .lista, !bloqueada, modal == nil, let primera = intenciones.first else { return }
+        guard fase == .lista, !bloqueada else { return }
+        if let a = accesoPendiente, a != .apuntar || modal == nil {
+            accesoPendiente = nil
+            usarAcceso(a)
+        }
+        guard modal == nil, let primera = intenciones.first else { return }
         // Gasto o ingreso rápido: va directo al editor de movimientos.
         if case .rapido(let tipo) = primera {
             intenciones = (try? cola.quitar(primera)) ?? intenciones.filter { $0 != primera }

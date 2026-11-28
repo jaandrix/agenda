@@ -74,6 +74,41 @@
     <array>
         <string>UIInterfaceOrientationPortrait</string>
     </array>
+    <key>UIApplicationShortcutItems</key>
+    <array>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>bitacora.acceso.apuntar</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>apuntar.</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>square.and.pencil</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>bitacora.acceso.hoy</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>hoy.</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>sun.max</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>bitacora.acceso.plan</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>plan.</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>checklist</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>bitacora.acceso.buscar</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>buscar.</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>magnifyingglass</string>
+        </dict>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>

@@ -586,6 +586,7 @@ const GUIA = [
             [guiaBoton('prompts guardados.'), 'Textos que usas a menudo con una IA.'],
             [guiaBoton('solucionador de errores.'), 'Para arreglar un error de tus datos: exporta lo que te pidan (por ahora, Ocio), y aplica el archivo de corrección que te devuelvan. Enseña cada cambio antes de hacerlo y la última corrección se puede deshacer. «películas en español.» pone el título de España a las películas que Letterboxd trajo en inglés.'],
             [guiaBoton('modo desarrollador.'), 'Enseña funciones ocultas, como Vault.'],
+            [guiaBoton('cerrar sesión en los demás dispositivos.'), 'En cuenta, tus sesiones: saca a los otros móviles y navegadores y aquí sigues dentro.'],
             [guiaBoton('cerrar sesión en todas partes.'), 'Cierra tu sesión en todos los dispositivos.'],
         ],
     },

@@ -171,6 +171,7 @@ struct InicioView: View {
         // de día lógico (4:00). El bus, cada 30 s y solo mientras se ve Inicio. Los servicios (foto, tiempo) no dependen
         // del día elegido.
         .task(id: vista?.hoy) { await esperarCambioDeDia() }
+        .onChange(of: c.volverAHoy) { elegido = nil }
         .task(id: vista?.postes.count ?? 0) {
             guard (vista?.postes.count ?? 0) > 1 else { return }
             let todas = await c.entorno.servicios.transporte.paradas()

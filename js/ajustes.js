@@ -447,6 +447,7 @@
             prompts: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M10 22l34 28-34 28V62l15-12-15-12zM50 70h40v12H50z"/></svg>',
             solucionador: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M62 8a26 26 0 0 0-24 36L8 74l18 18 30-30a26 26 0 0 0 36-24l-16 16-16-4-4-16z"/></svg>',
             avanzado: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M34 14L6 50l28 36 10-8-22-28 22-28zm32 0l-10 8 22 28-22 28 10 8 28-36z"/></svg>',
+            sesiones: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M14 16h56a8 8 0 0 1 8 8v4H56a12 12 0 0 0-12 12v26H14a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8zM24 74h20v10H24z"/><path d="M58 36h28a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H58a8 8 0 0 1-8-8V44a8 8 0 0 1 8-8zm14 44a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>',
             riesgo: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6l46 84H4zM44 36v28h12V36zm6 34a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"/></svg>',
             apartados: '<svg viewBox="0 0 100 100" fill="currentColor"><rect x="8" y="8" width="38" height="38" rx="10"/><rect x="54" y="8" width="38" height="38" rx="19"/><rect x="8" y="54" width="38" height="38" rx="19"/><rect x="54" y="54" width="38" height="38" rx="10"/></svg>',
             guia: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M8 18c14-6 28-6 38 2v66c-10-8-24-8-38-2zm84 0c-14-6-28-6-38 2v66c10-8 24-8 38-2z"/></svg>',
@@ -537,8 +538,25 @@
             'prompts guardados.': 'ia textos copiar',
             'solucionador de errores.': 'corregir arreglar fallo títulos inglés ocio exportar archivo corrección',
             'modo desarrollador.': 'vault oculto desarrollador',
+            'tus sesiones.': 'cerrar sesión dispositivos otros móvil iphone navegador sesiones',
             'zona de riesgo.': 'borrar eliminar cuenta cerrar sesión dispositivos',
         };
+
+        // scope 'others' revoca los refresh tokens de las demás sesiones y deja la de aquí; las otras salen cuando les
+        // caduca el token de acceso (como mucho una hora).
+        async function cerrarSesionEnLosDemas(boton) {
+            if (!confirm('¿Cerrar sesión en los demás dispositivos? Tendrás que volver a entrar en ellos. Aquí sigues dentro.')) return;
+            if (boton) boton.disabled = true;
+            try {
+                const { error } = await sb.auth.signOut({ scope: 'others' });
+                if (error) throw error;
+                showToast('Listo: los demás dispositivos tendrán que volver a entrar.');
+            } catch (e) {
+                showToast(navigator.onLine === false ? 'Sin conexión. Inténtalo cuando tengas red.' : 'No se pudo cerrar la sesión en los demás. Inténtalo otra vez.', true);
+            } finally {
+                if (boton) boton.disabled = false;
+            }
+        }
 
         function bloqueAjuste(id, icono, titulo, texto, cuerpo, clase = '') {
             return `
@@ -594,6 +612,10 @@
                                 <button class="btn-secondary" style="width:auto" onclick="document.getElementById('import-input').click()">importar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openHomeBackupModal()">copias.</button>
+                            </div>`)}
+                        ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
+                            <div class="ajuste-botones">
+                                <button class="btn-secondary" style="width:auto" onclick="cerrarSesionEnLosDemas(this)">cerrar sesión en los demás dispositivos.</button>
                             </div>`)}
                     </div>
 
