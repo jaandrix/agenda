@@ -147,7 +147,7 @@ function aplicarOp(data: any, op: any, id: string) {
         else l.push({ id: ref, title: op.titulo, price: op.precio, sinValidar: true });
     } else if (op.tipo === 'habito') {
         const l = data.habits = data.habits || [];
-        if (op.accion === 'crear') l.push({ id: ref, texto: op.texto, activo: true, completadas: {}, sinValidar: true });
+        if (op.accion === 'crear') l.push({ ...(op.datos || {}), id: ref, texto: op.texto, activo: true, completadas: {}, sinValidar: true });
         else { const h = l.find((x: any) => x.id === op.id); if (h) h.activo = op.activo; }
     } else if (op.tipo === 'tarea_recurrente') {
         const l = data.recurringTasks = data.recurringTasks || [];
@@ -409,6 +409,15 @@ function recurrenteToca(t: any, iso: string): boolean {
     if (t.frecuencia === 'diaria') return true;
     if (t.frecuencia === 'semanal') return (Array.isArray(t.diasSemana) && t.diasSemana.length ? t.diasSemana : [t.diaSemana]).includes(d.getUTCDay());
     if (t.frecuencia === 'mensual') return d.getUTCDate() === t.diaMes;
+    // «repetir desde que la completo» (js/planificador.js, isRecurringTaskDueToday): el día que toca es N días tras la
+    // última vez que se marcó; si ya pasó, sale hoy.
+    if (t.frecuencia === 'intervalo' && t.desdeCompletada && t.intervaloDias > 0) {
+        if (t.completadas?.[iso]) return true;
+        const ultima = Object.keys(t.completadas || {}).filter(k => k < iso && t.completadas[k]).sort().pop();
+        const sig = ultima ? sumarDias(ultima, t.intervaloDias) : (t.intervaloInicio || t.creada || iso);
+        const hoy = hoyISO();
+        return iso === sig || (iso === hoy && sig < hoy);
+    }
     if (t.frecuencia === 'intervalo' && t.intervaloInicio && t.intervaloDias > 0) {
         const dif = Math.round((d.getTime() - new Date(t.intervaloInicio + 'T12:00:00Z').getTime()) / 86400000);
         return dif >= 0 && dif % t.intervaloDias === 0;
@@ -441,7 +450,7 @@ function agenda(data: any, desde: string, hasta: string) {
             .map((e: any) => `${e.title} (${euros(Number(e.amount) || 0)})`);
         if (cargos.length) dia.cargos = cargos;
         if (data.dailyEffort?.[f]) dia.esfuerzo = data.dailyEffort[f];
-        const habitos = (data.habits || []).filter((h: any) => h.activo !== false).map((h: any) => ({ habito: h.texto, hecho: !!h.completadas?.[f] }));
+        const habitos = (data.habits || []).filter((h: any) => h.activo !== false).map((h: any) => ({ habito: h.texto, hecho: !!h.completadas?.[f], cuenta: Number(h.objetivoDia) >= 2 ? `${Number(h.cuentas?.[f]) || (h.completadas?.[f] ? Number(h.objetivoDia) : 0)} de ${h.objetivoDia}${h.unidad ? ' ' + h.unidad : ''}` : undefined }));
         if (habitos.length && f <= hoyISO()) dia.habitos = habitos;
         dias.push(dia);
     }
@@ -1016,12 +1025,12 @@ const HERRAMIENTAS = [
     },
     {
         name: 'habito',
-        description: 'Crea un hábito nuevo, o pausa o reactiva uno existente por su nombre. Para marcar un hábito como hecho un día, usa registrar_dia. Se aplica solo y se puede deshacer desde la bandeja.',
-        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'pausar', 'reactivar'] }, nombre: { type: 'string' } }, required: ['accion', 'nombre'] },
+        description: 'Crea un hábito (rutina) nuevo, o pausa o reactiva uno existente por su nombre. Un hábito puede tener un objetivo numérico por día («8 vasos de agua», «20 minutos de lectura»): pasa objetivo_dia (2 o más) y, si quieres, unidad; cuenta como hecho al llegar. Para marcar un hábito como hecho un día, usa registrar_dia. Se aplica solo y se puede deshacer desde la bandeja.',
+        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'pausar', 'reactivar'] }, nombre: { type: 'string' }, objetivo_dia: { type: 'number', description: 'Solo al crear: cuántas veces o cuánto al día (2 o más)' }, unidad: { type: 'string', description: 'Solo al crear, con objetivo_dia: vasos, minutos, páginas...' } }, required: ['accion', 'nombre'] },
     },
     {
         name: 'tarea_recurrente',
-        description: 'Crea una tarea que se repite (cada día, ciertos días de la semana, un día de cada mes o cada N días), o pausa/reactiva una existente. Se aplica solo y se puede deshacer desde la bandeja.',
+        description: 'Crea una tarea que se repite (cada día, ciertos días de la semana, un día de cada mes o cada N días), o pausa/reactiva una existente. Con "intervalo", desde_que_la_completo hace que la siguiente salga N días después del día en que se marca (regar las plantas cada 3 días). sin_amontonar: si un día no se hace, sigue pendiente (una sola) hasta marcarla. Se aplica solo y se puede deshacer desde la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -1029,6 +1038,7 @@ const HERRAMIENTAS = [
                 frecuencia: { type: 'string', enum: ['diaria', 'semanal', 'mensual', 'intervalo'] },
                 dias_semana: { type: 'array', items: { type: 'string', enum: Object.keys(DIAS_SEMANA_NUM) } },
                 dia_mes: { type: 'number' }, cada_dias: { type: 'number' }, desde: { type: 'string', description: 'AAAA-MM-DD, para "intervalo"' },
+                desde_que_la_completo: { type: 'boolean', description: 'Solo con "intervalo"' }, sin_amontonar: { type: 'boolean' },
             },
             required: ['accion', 'texto'],
         },
@@ -1633,8 +1643,10 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (a.accion === 'crear') {
                 const ya = (data.habits || []).find((h: any) => norm(h.texto).trim() === norm(a.nombre).trim());
                 if (ya) return `Ya existe el hábito «${ya.texto}»${ya.activo === false ? ' (pausado; usa reactivar)' : ''}.`;
-                await encolar(userId, { tipo: 'habito', accion: 'crear', texto: String(a.nombre) });
-                return `Hábito nuevo: «${a.nombre}».${SOLO}`;
+                const objetivo = Math.round(Number(a.objetivo_dia));
+                const datos = objetivo >= 2 ? { objetivoDia: Math.min(9999, objetivo), unidad: a.unidad ? String(a.unidad).slice(0, 30) : undefined } : undefined;
+                await encolar(userId, { tipo: 'habito', accion: 'crear', texto: String(a.nombre), datos });
+                return `Hábito nuevo: «${a.nombre}»${datos ? ` (${datos.objetivoDia}${datos.unidad ? ' ' + datos.unidad : ''} al día)` : ''}.${SOLO}`;
             }
             const h = (data.habits || []).find((x: any) => norm(x.texto).includes(norm(a.nombre).trim()));
             if (!h) throw new Error(`No encuentro el hábito «${a.nombre}». Los del usuario: ${(data.habits || []).map((x: any) => x.texto).join(', ')}`);
@@ -1644,10 +1656,12 @@ async function llamar(userId: string, nombre: string, a: any) {
         case 'tarea_recurrente': {
             if (a.accion === 'crear') {
                 const f = ['diaria', 'semanal', 'mensual', 'intervalo'].includes(a.frecuencia) ? a.frecuencia : 'diaria';
-                const datos: any = { texto: String(a.texto), frecuencia: f };
+                const datos: any = { texto: String(a.texto), frecuencia: f, creada: hoy };
                 if (f === 'semanal') { const d = (a.dias_semana || []).map((x: string) => DIAS_SEMANA_NUM[norm(x)]).filter((x: any) => x !== undefined); datos.diasSemana = d.length ? d : [1]; }
                 if (f === 'mensual') datos.diaMes = Math.min(31, Math.max(1, Math.round(Number(a.dia_mes)) || 1));
                 if (f === 'intervalo') { datos.intervaloDias = Math.max(2, Math.round(Number(a.cada_dias)) || 2); datos.intervaloInicio = esFecha(a.desde) ? a.desde : hoy; }
+                if (f === 'intervalo' && a.desde_que_la_completo === true) datos.desdeCompletada = true;
+                if (a.sin_amontonar === true) datos.sinAmontonar = true;
                 await encolar(userId, { tipo: 'tarea_recurrente', accion: 'crear', datos });
                 return `Tarea recurrente nueva: «${a.texto}» (${f}).${SOLO}`;
             }

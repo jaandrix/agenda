@@ -30,6 +30,9 @@ struct RecurrenteHoy: Sendable, Identifiable, Equatable {
     let id: String
     let texto: String
     var hecha: Bool
+    // 3.5: el día que tocaba y se quedó sin hacer («sin amontonar», «desde que la completo»), y lo que pide el editor.
+    var atrasadaDesde: String? = nil
+    var ajustes = AjustesRecurrente()
 }
 
 struct VistaPlan: Sendable, Equatable {
@@ -85,7 +88,9 @@ enum LecturaPlanificador {
         if desplazamiento == 0, let lista = ((try? doc.valor(de: "recurringTasks")) ?? nil)?.lista {
             for x in lista {
                 guard let o = x.objeto, let id = o["id"]?.comoId, tocaHoy(o, hoyCivil) else { continue }
-                recurrentes.append(RecurrenteHoy(id: id, texto: o["texto"]?.texto ?? "", hecha: o["completadas"]?[hoyCivil.iso]?.booleano == true))
+                let hecha = o["completadas"]?[hoyCivil.iso]?.booleano == true
+                recurrentes.append(RecurrenteHoy(id: id, texto: o["texto"]?.texto ?? "", hecha: hecha,
+                                                 atrasadaDesde: hecha ? nil : atrasadaDesde(o, hoyCivil), ajustes: .de(o)))
             }
         }
         let recuerdos = desplazamiento == 0 ? Recuerdo.deHoy(doc, hoy: hoyCivil) : []
@@ -97,9 +102,8 @@ enum LecturaPlanificador {
         return v
     }
 
-    // isRecurringTaskDueToday (js/planificador.js).
-    static func tocaHoy(_ t: [String: JSONValue], _ dia: LocalDay) -> Bool {
-        guard t["activo"]?.booleano == true else { return false }
+    // El calendario fijo de isRecurringTaskDueToday (recurrenteTocaFecha en js/planificador.js); tocaHoy, en RutinasRecurrentesOp.swift.
+    static func tocaFecha(_ t: [String: JSONValue], _ dia: LocalDay) -> Bool {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let fecha = cal.date(from: DateComponents(year: dia.year, month: dia.month, day: dia.day, hour: 12))!

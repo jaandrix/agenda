@@ -192,7 +192,7 @@ const GUIA = [
             [guiaBoton('sin hora.'), 'En el formulario de la tarea: la tarea va al principio del día, sin hora fija.'],
             [guiaBoton('alta. media. baja.'), 'La prioridad de la tarea: le da color (rojo, ámbar o azul) y ordena las que no tienen hora.'],
             [guiaBoton('fecha límite'), 'En el formulario de la tarea (también en las sin día): el plazo de entrega, con hora si quieres, aparte del día en que la haces. Junto al título sale «entrega vie 5» o «vence hoy», en naranja si vence hoy o ya venció. Hoy, «vence pronto.» enseña lo planificado otro día que vence en los próximos tres días. Al apuntar, «entregar el informe antes del viernes» la deja sin día y con el viernes de fecha límite.'],
-            [guiaBoton('recurrentes.'), 'Tareas recurrentes: las que se repiten (cada día, ciertos días de la semana, cada mes o cada N días).'],
+            [guiaBoton('recurrentes.'), 'Tareas recurrentes: las que se repiten (cada día, ciertos días de la semana, cada mes o cada N días). Con cada N días, <b>repetir desde que la completo.</b> cuenta desde el día en que la marcas (regar las plantas cada 3 días). <b>no amontonar las atrasadas.</b> deja pendiente, una sola, la que no hiciste hasta que la marques. <b>editar.</b> la carga en el formulario.'],
             [guiaBoton('2 de 5 hechas.'), 'Bajo la fecha, una raya por tarea del día; se rellenan al completarlas.'],
             [guiaBoton('pendientes sin día. → + añadir.'), 'A la derecha, cosas sin día ni hora. <b>→ hoy</b> las pasa a la línea de tiempo de hoy. Las que marcas hechas se esconden; <b>mostrar completadas.</b> las enseña otra vez.'],
             [guiaBoton('recurrentes de hoy.'), 'A la derecha, lo que se repite hoy, para marcarlo.'],
@@ -229,6 +229,7 @@ const GUIA = [
         botones: [
             [guiaBoton('+ rutina.'), 'Qué, cuándo más o menos (mañana, tarde, noche o cuando sea), cada cuánto (todos los días, algunos días o x veces por semana) y, si quieres, sus pasos.'],
             [guiaBoton('círculo'), 'Hecha hoy. En las rutinas con pasos se va rellenando según marcas los pasos.'],
+            [guiaBoton('con un número.'), 'En «cómo se marca», para rutinas con un objetivo al día («8 vasos de agua», «20 minutos de lectura»): cada toque en el círculo suma uno y se va llenando; mantenlo pulsado (o toca «3 de 8.») para corregir o poner el valor. Cuenta como hecha al llegar, y la racha y las bolitas lo respetan.'],
             [guiaBoton('bolitas de la semana'), 'Los últimos 7 días. Toca cualquiera para marcar o desmarcar ese día, por si se te olvidó apuntarlo. Las de borde punteado son días en los que no toca.'],
             [guiaBoton('ideas para empezar.'), 'Rutinas sencillas que se añaden con un toque. Salen mientras tengas pocas.'],
             [guiaBoton('hoy no toca. en pausa.'), 'Las rutinas de otros días de la semana y las que has pausado (conservan su historial).'],

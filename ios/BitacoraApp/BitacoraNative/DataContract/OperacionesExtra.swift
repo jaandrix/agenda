@@ -32,6 +32,7 @@ enum OperacionesExtra {
         case ProfeOp.hecha, ProfeOp.nota, ProfeOp.entregado: return ProfeOp.claves
         case PerfilPersonalOp.tipo: return PerfilPersonalOp.claves
         case HorarioOp.guardar, HorarioOp.quitar: return HorarioOp.claves
+        case RutinasRecurrentesOp.contar, RutinasRecurrentesOp.guardarRutina, RutinasRecurrentesOp.guardarRecurrente: return RutinasRecurrentesOp.claves(tipo)
         default: return ["dayPlanner"]
         }
     }
@@ -132,6 +133,8 @@ enum OperacionesExtra {
             r = HorarioOp.aplicar(tipo, d, r)
         case LimiteTareaOp.tipo:
             r = LimiteTareaOp.aplicar(d, r)
+        case RutinasRecurrentesOp.contar, RutinasRecurrentesOp.guardarRutina, RutinasRecurrentesOp.guardarRecurrente:
+            r = RutinasRecurrentesOp.aplicar(tipo, d, r)
         default:
             break
         }

@@ -83,6 +83,7 @@ struct PlanView: View {
     @Environment(AppCoordinator.self) private var c
     @State private var modelo = PlanModel()
     @State private var tareaABorrar: TareaPlan?
+    @State private var recurrente: EditorRecurrente?
 
     var body: some View {
         ScrollView {
@@ -92,6 +93,7 @@ struct PlanView: View {
                 acciones: PlanCuerpo.Acciones(
                     marcar: { t, sinDia in Task { await modelo.marcar(t, enSinDia: sinDia, c) } },
                     marcarRecurrente: { r in Task { await modelo.marcar(r, c) } },
+                    editarRecurrente: { r in recurrente = r.map { EditorRecurrente($0) } ?? .crear() },
                     abrir: { t, dia in
                         c.modal = .tarea(EditorTarea(id: t.id, nueva: false, dia: dia, titulo: t.titulo, hora: t.hora, notas: t.notas, deTrabajo: t.deTrabajo, prioridad: t.prioridad))
                     },
@@ -118,6 +120,7 @@ struct PlanView: View {
             await modelo.cargar(c)
             if !Task.isCancelled { await Medidas.anotar("pestaña plan (cargar)", desde: t0) }
         }
+        .hoja(item: $recurrente) { e in EditorRecurrenteView(inicial: e) }
         .confirmarBorrado($tareaABorrar, titulo: { "¿borrar «\($0.titulo)»?" }) { t in Task { await modelo.guardar(.borrarTarea(id: t.id), c) } }
     }
 }
@@ -144,6 +147,8 @@ struct PlanCuerpo: View {
     struct Acciones {
         var marcar: (TareaPlan, Bool) -> Void = { _, _ in }
         var marcarRecurrente: (RecurrenteHoy) -> Void = { _ in }
+        // 3.5: nil = nueva.
+        var editarRecurrente: (RecurrenteHoy?) -> Void = { _ in }
         var abrir: (TareaPlan, LocalDay?) -> Void = { _, _ in }
         var mover: (TareaPlan, LocalDay?) -> Void = { _, _ in }
         var borrar: (TareaPlan) -> Void = { _ in }
@@ -252,6 +257,13 @@ struct PlanCuerpo: View {
                 tarjetaRecurrentes(rutinas, detalle: "\(v.recurrentes.filter(\.hecha).count) de \(v.recurrentes.count)")
             }
         }
+        if desplazamiento == 0 {
+            Button("+ tarea que se repite.") { acciones.editarRecurrente(nil) }
+                .font(Letra.pieFuerte).estiloEnlace()
+                .frame(minHeight: Medida.toque)
+                .buttonStyle(.pulsable(0.94))
+                .padding(.leading, Medida.xxs)
+        }
     }
 
     @ViewBuilder private func hechas(_ v: VistaPlan) -> some View {
@@ -327,7 +339,8 @@ struct PlanCuerpo: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lista.enumerated()), id: \.element.id) { i, r in
                     if i > 0 { SeparadorFila(sangria: sangria) }
-                    FilaTareaV2(titulo: r.texto, hecha: r.hecha, marcar: { marcarRecurrente(r) })
+                    FilaTareaV2(titulo: r.texto, notas: r.atrasadaDesde.map(EditorRecurrente.textoAtrasada) ?? "", hecha: r.hecha,
+                                arrastrada: r.atrasadaDesde != nil, marcar: { marcarRecurrente(r) }, abrir: { acciones.editarRecurrente(r) })
                         .transition(.opacity)
                 }
             }

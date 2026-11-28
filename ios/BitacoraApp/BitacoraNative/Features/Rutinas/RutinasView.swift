@@ -9,6 +9,8 @@ struct RutinasView: View {
     @State private var aviso: String?
     @State private var plegados: Set<MomentoRutina> = []
     @State private var celebrar = 0
+    @State private var editando: EditorRutina?
+    @State private var poniendoCuenta: RutinaHoy?
 
     // CasillaMarcar (Tarjetas.swift) dibuja un cuadrado de 22 dentro de un área de 44: se corre para alinearlo.
     private let ladoCasilla: CGFloat = 22
@@ -17,8 +19,10 @@ struct RutinasView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
-                CabeceraPagina(titulo: "rutinas.", subtitulo: subtitulo)
-                    .padding(.bottom, Medida.xs)
+                CabeceraPagina(titulo: "rutinas.", subtitulo: subtitulo) {
+                    BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nueva rutina") { editando = EditorRutina.crear() }
+                }
+                .padding(.bottom, Medida.xs)
                 if let aviso {
                     Text(aviso).font(Letra.pie).foregroundStyle(Lienzo.negativo)
                         .transition(.opacity)
@@ -39,6 +43,10 @@ struct RutinasView: View {
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
+        .hoja(item: $editando) { e in EditorRutinaView(inicial: e) }
+        .hoja(item: $poniendoCuenta) { r in
+            CuentaRutinaHoja(rutina: r) { n in poner(r, n) }
+        }
         .tareaVisible(id: c.revision) {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { LecturaRutinas.vista($0) } }) else { return }
@@ -109,14 +117,31 @@ struct RutinasView: View {
 
     private func fila(_ r: RutinaHoy) -> some View {
         HStack(alignment: .center, spacing: Medida.s - sangriaCasilla) {
-            CasillaMarcar(hecha: r.hecha) { marcar(r) }
-                .padding(.leading, -sangriaCasilla)
-                .padding(.vertical, -Medida.xxs)
+            if r.objetivo > 0 {
+                ContadorRutina(cuenta: r.cuenta, objetivo: r.objetivo, hecha: r.hecha, etiqueta: r.texto) { poner(r, r.cuenta + 1) }
+                    .padding(.leading, -sangriaCasilla)
+                    .padding(.vertical, -Medida.xxs)
+                    .contextMenu {
+                        Button("uno menos.") { poner(r, r.cuenta - 1) }
+                        Button("poner el valor.") { poniendoCuenta = r }
+                        Button("a cero.") { poner(r, 0) }
+                    }
+            } else {
+                CasillaMarcar(hecha: r.hecha) { marcar(r) }
+                    .padding(.leading, -sangriaCasilla)
+                    .padding(.vertical, -Medida.xxs)
+            }
             VStack(alignment: .leading, spacing: 6) {
-                Text(r.texto).font(Letra.cuerpoFuerte)
-                    .foregroundStyle(r.hecha ? Lienzo.tintaSecundaria : Lienzo.tinta)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                Button { editando = EditorRutina(r) } label: {
+                    Text(r.texto).font(Letra.cuerpoFuerte)
+                        .foregroundStyle(r.hecha ? Lienzo.tintaSecundaria : Lienzo.tinta)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pulsable(0.97))
+                .accessibilityHint("editar la rutina")
                 HStack(spacing: Medida.xs) {
                     PuntosSemana(dias: r.semana)
                     Spacer(minLength: Medida.xs)
@@ -135,13 +160,37 @@ struct RutinasView: View {
 
     @ViewBuilder private func vacio(_ v: VistaRutinas) -> some View {
         if v.activas == 0 {
-            TarjetaInvitacion(frase: "aún no tienes rutinas.", destacado: "créalas en la web y aparecerán aquí.")
+            TarjetaInvitacion(frase: "aún no tienes rutinas.", destacado: "empieza por una pequeña.", boton: "nueva rutina.") { editando = EditorRutina.crear() }
         } else {
             TarjetaInvitacion(frase: "hoy no toca ninguna rutina.", destacado: "día libre.")
         }
     }
 
     // MARK: - Marcar
+
+    // Con contador: cada toque suma uno (rutinaToque); al llegar al objetivo cuenta como hecha.
+    private func poner(_ r: RutinaHoy, _ valor: Int) {
+        guard var v = vista, let i = v.rutinas.firstIndex(where: { $0.id == r.id }) else { return }
+        let antes = v.rutinas[i].cuenta
+        let estaba = v.completa
+        let nuevo = max(0, valor)
+        guard nuevo != antes else { return }
+        let llega = !v.rutinas[i].hecha && nuevo >= v.rutinas[i].objetivo
+        v.rutinas[i].poner(cuenta: nuevo)
+        withAnimation(Muelle.o(Muelle.expandir, reducido: sinMovimiento)) { vista = v; aviso = nil }
+        if llega { Haptica.exito() } else { Haptica.ligera() }
+        if v.completa && !estaba { celebrar += 1 }
+        Task {
+            do { try await c.encolar(RutinasRecurrentesOp.opContar(id: r.id, dia: CalendarioBitacora.madrid.dia(de: Date()).iso, valor: nuevo)) } catch {
+                if var w = vista, let j = w.rutinas.firstIndex(where: { $0.id == r.id }) {
+                    w.rutinas[j].poner(cuenta: antes)
+                    withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { vista = w }
+                }
+                withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { aviso = "no se pudo guardar en este iPhone." }
+                Haptica.error()
+            }
+        }
+    }
 
     private func marcar(_ r: RutinaHoy) {
         guard var v = vista, let i = v.rutinas.firstIndex(where: { $0.id == r.id }) else { return }

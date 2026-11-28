@@ -7449,6 +7449,18 @@ button.lab-celda:hover { background:var(--bg-card-hover); }
 .rutina.hecha .rutina-nombre { color:var(--text-secondary); }
 .rutina-meta { margin-top:2px; font-size:12.5px; color:var(--text-secondary); }
 .rutina-meta b { font-weight:700; color:var(--text-primary); }
+.rutina-cuenta { padding:0; border:0; background:none; font:inherit; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; cursor:pointer; }
+.rutina-valor { display:grid; grid-template-columns:52px minmax(0, 1fr) 52px; gap:8px; align-items:center; margin-bottom:14px; }
+.rutina-valor .btn-secondary { height:48px; margin:0; font-size:20px; }
+.rutina-valor .modal-input { margin:0; text-align:center; font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+.rutina-contador-campos { display:grid; grid-template-columns:110px minmax(0, 1fr); gap:8px; }
+.rutina-contador-campos .modal-input { margin:0; }
+.rutina-contador-campos[hidden] { display:none; }
+.rutina-contador-nota { grid-column:1 / -1; margin:2px 0 6px; font-size:12px; color:var(--text-secondary); }
+.recurrente-opcion { display:flex; gap:10px; align-items:flex-start; margin:10px 0 2px; font-size:12.5px; line-height:1.4; color:var(--text-secondary); cursor:pointer; }
+.recurrente-opcion[hidden] { display:none; }
+.recurrente-opcion input { margin-top:2px; accent-color:var(--m-acento); }
+.recurrente-opcion b { color:var(--text-primary); font-weight:700; }
 .rutina-pasos { display:flex; flex-direction:column; gap:2px; margin:8px 0 2px; }
 .rutina-paso { display:flex; align-items:center; gap:9px; padding:4px 0; border:0; background:none; font-family:var(--font-family); font-size:13.5px; color:var(--text-primary); text-align:left; cursor:pointer; }
 .rutina-paso span { width:16px; height:16px; box-sizing:border-box; flex-shrink:0; border-radius:50%; border:2px solid var(--border-strong); transition:background-color .15s var(--ease-out); }

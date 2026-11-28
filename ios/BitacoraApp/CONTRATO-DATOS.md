@@ -61,11 +61,11 @@ Tipo y valor por defecto según `loadData`. «id» = sus listas se fusionan elem
 | `plannedTrips` | lista, `[]` | | | | se migra a `entries` y se vacía | heredado |
 | `weeklyTasks` | lista, `[]` | | | | | |
 | `cultureLists` | lista, `[]` | `id` | | ocio.js, conector | | |
-| `habits` | lista, `[]` | `id` (`habit_`) | `completadas` = `{ "AAAA-MM-DD": true }` | planificador.js | `completadas` siempre objeto | rutinas en la interfaz |
+| `habits` | lista, `[]` | `id` (`habit_`) | `completadas` = `{ "AAAA-MM-DD": true }` | planificador.js | `completadas` siempre objeto | rutinas en la interfaz; 3.5: `objetivoDia` (2+), `unidad`, `cuentas` { día: n } y al llegar `completadas[día]` |
 | `collectibleCategories` | lista, cartas y videojuegos | `id` | | coleccionables | | |
 | `collectibles` | lista, `[]` | `id` | | coleccionables | | |
 | `dayPlanner` | objeto, `{days:{}, backlog:[]}` | `days["AAAA-MM-DD"][]` y `backlog[]` con `id` (`planner_`) | claves civiles del día lógico | planificador.js, estudios (trabajos), proyectos, apuntar, conector | `migratePlannerData` (formato viejo `{dayKey, items}`); `arrastrarPlanner` | tarea: `id, title, time?, notes?, done, arrastrado?, hechaEn?, prioridad?, subtasks?, fechaLimite?` (AAAA-MM-DD, 3.5) `, horaLimite?` (HH:MM, solo con fechaLimite) |
-| `recurringTasks` | lista, `[]` | `id` | `completadas` por día | planificador.js | `completadas` siempre objeto | |
+| `recurringTasks` | lista, `[]` | `id` | `completadas` por día | planificador.js | `completadas` siempre objeto | 3.5: `desdeCompletada` (con intervalo), `sinAmontonar`, `creada` |
 | `dailyEffort` | objeto, `{}` | | claves civiles | | | |
 | `studies` | objeto (`subjects`, `schedule` por día `lun..dom`, `quickNotes`, `carrera`, `classroom`) | `subjects[].id` | exámenes/trabajos con `date` civil | estudios, universidad.js, conector | rellena días del horario; `notes` (texto viejo) pasa a `quickNotes` y se borra; `syncAssignmentPlannerItem` crea tareas | el «hecho» del trabajo vive en el trabajo, no en la tarea |
 | `links` | lista, `[]` | `id` | | enlaces-proyectos.js | | |
