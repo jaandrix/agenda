@@ -130,6 +130,8 @@ enum OperacionesExtra {
             r = PerfilPersonalOp.aplicar(d, r)
         case HorarioOp.guardar, HorarioOp.quitar:
             r = HorarioOp.aplicar(tipo, d, r)
+        case LimiteTareaOp.tipo:
+            r = LimiteTareaOp.aplicar(d, r)
         default:
             break
         }

@@ -32,6 +32,7 @@ const extra = [
     'gasté 1.500,50 € en el sofá', 'viaje a Roma del 10 de mayo al 3 de abril', 'cancela la cita del dentista', '¿qué tengo mañana?', 'me han pagado 300',
     'llamar al banco prioridad alta', 'urgente: renovar el dni', 'gasté 12 en gasolina y 30 en comida', 'examen de química el 20',
     'no tengo que ir al dentista mañana', 'no olvidar comprar pan', 'reunión el día veinte a las diez',
+    'entregar el informe antes del viernes', 'mandar la factura antes del 15 a las 12',
 ];
 const frases = [...new Set([...JSON.parse(leer('pruebas/casos-barra.json')).apuntar.map(c => c.frase), ...extra])];
 

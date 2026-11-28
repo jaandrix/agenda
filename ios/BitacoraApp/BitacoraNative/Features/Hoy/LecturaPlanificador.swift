@@ -14,6 +14,16 @@ struct TareaPlan: Sendable, Identifiable, Equatable {
     // 0.27: «hechas/total» de sus subtareas, como plannerSubCuenta (0 de 0 = sin subtareas).
     var subtareas = 0
     var subHechas = 0
+    // 3.5: fecha límite (`fechaLimite` / `horaLimite`, LimiteTareaOp), aparte del día en que se hace.
+    var limite: LocalDay? = nil
+    var horaLimite: String? = nil
+    // Solo en «vence pronto.»: el día en que está planificada (otro que el que se ve).
+    var diaPlan: LocalDay? = nil
+
+    func plazo(hoy: LocalDay) -> (texto: String, urgente: Bool)? {
+        guard let limite, !hecha else { return nil }
+        return LimiteTareaOp.texto(fecha: limite, hora: horaLimite, hoy: hoy)
+    }
 }
 
 struct RecurrenteHoy: Sendable, Identifiable, Equatable {
@@ -30,6 +40,9 @@ struct VistaPlan: Sendable, Equatable {
     var recurrentes: [RecurrenteHoy]
     // 0.27: «en este día.» (renderEnEsteDiaBoton), solo hoy.
     var recuerdos: [Recuerdo] = []
+    // 3.5: plannerVencenPronto (js/planificador.js): lo planificado después de hoy que vence en LimiteTareaOp.prontoDias
+    // o ya venció. Solo hoy; lo de hoy y lo sin día ya se ven en su sitio.
+    var vencenPronto: [TareaPlan] = []
 }
 
 // Lectura de `dayPlanner` ({ days: { "AAAA-MM-DD": [tarea] }, backlog: [tarea] }) y `recurringTasks`. Lo de días
@@ -41,6 +54,7 @@ enum LecturaPlanificador {
         let planner = (try? doc.valor(de: "dayPlanner")) ?? nil
         let dias = planner?["days"]?.objeto ?? [:]
         var tareas: [TareaPlan] = []
+        var vencen: [TareaPlan] = []
         for clave in dias.keys.sorted() {
             guard let d = LocalDay(iso: clave) else { continue }
             for x in dias[clave]?.lista ?? [] {
@@ -49,7 +63,11 @@ enum LecturaPlanificador {
                     tareas.append(t)
                 } else if desplazamiento == 0, d < hoy, !t.hecha {
                     tareas.append(TareaPlan(id: t.id, titulo: t.titulo, hora: t.hora, notas: t.notas, hecha: false, arrastrada: true, deTrabajo: t.deTrabajo,
-                                            prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas))
+                                            prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas, limite: t.limite, horaLimite: t.horaLimite))
+                } else if desplazamiento == 0, d > hoy, !t.hecha, let l = t.limite, hoy.dias(hasta: l) <= LimiteTareaOp.prontoDias {
+                    var v = t
+                    v.diaPlan = d
+                    vencen.append(v)
                 }
             }
         }
@@ -71,7 +89,12 @@ enum LecturaPlanificador {
             }
         }
         let recuerdos = desplazamiento == 0 ? Recuerdo.deHoy(doc, hoy: hoyCivil) : []
-        return VistaPlan(dia: dia, hoyCivil: hoyCivil, tareas: tareas, sinDia: sinDia, recurrentes: recurrentes, recuerdos: recuerdos)
+        var v = VistaPlan(dia: dia, hoyCivil: hoyCivil, tareas: tareas, sinDia: sinDia, recurrentes: recurrentes, recuerdos: recuerdos)
+        v.vencenPronto = vencen.enumerated().sorted { a, b in
+            let ka = (a.element.limite?.iso ?? "") + (a.element.horaLimite ?? "99"), kb = (b.element.limite?.iso ?? "") + (b.element.horaLimite ?? "99")
+            return ka != kb ? ka < kb : a.offset < b.offset
+        }.map(\.element)
+        return v
     }
 
     // isRecurringTaskDueToday (js/planificador.js).
@@ -102,11 +125,13 @@ enum LecturaPlanificador {
         let titulo = o["title"]?.texto ?? o["text"]?.texto ?? ""
         let hora = o["time"]?.texto.flatMap { $0.isEmpty ? nil : $0 }
         let subs = o["subtasks"]?.lista ?? []
+        let plazo = LimiteTareaOp.leer(o)
         return TareaPlan(id: o["id"]?.comoId ?? UUID().uuidString, titulo: titulo, hora: hora, notas: o["notes"]?.texto ?? "",
                          hecha: o["done"]?.booleano == true, arrastrada: o["arrastrado"]?.booleano == true,
                          deTrabajo: o["linkedAssignmentId"] != nil || o["proyectoTareaId"] != nil,
                          prioridad: o["prioridad"]?.texto.flatMap { ["alta", "media", "baja"].contains($0) ? $0 : nil },
-                         subtareas: subs.count, subHechas: subs.filter { $0["done"]?.booleano == true }.count)
+                         subtareas: subs.count, subHechas: subs.filter { $0["done"]?.booleano == true }.count,
+                         limite: plazo?.fecha, horaLimite: plazo?.hora)
     }
 
     // PLANNER_PRIORIDAD_ORDEN (js/planificador.js).

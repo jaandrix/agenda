@@ -27,9 +27,11 @@ final class Operaciones011Tests: XCTestCase {
         XCTAssertEqual(t["notes"], .string("Asignatura: Mates"))
         XCTAssertEqual(try r.valor(de: "raro"), try d.valor(de: "raro"))
         XCTAssertEqual(try r.valor(de: "studies")?["subjects"]?.lista?.first?["assignments"]?.lista?.first?["extra"], .bool(true))
-        // Hora nueva y luego sin fecha: la tarea cambia de hora y después desaparece.
+        // Hora de entrega nueva y luego sin fecha: la hora va a la fecha límite (3.5), la puesta a mano se queda, y después
+        // la tarea desaparece.
         let r2 = comprobarIdempotente(r, [.editarItemEstudio(asignaturaId: "s", lista: "assignments", id: "w1", titulo: "b", fecha: "2026-11-25", hora: "08:30", nota: "", peso: "")])
-        XCTAssertEqual(try r2.valor(de: "dayPlanner")?["days"]?["2026-11-25"]?.lista?.first?["time"], .string("08:30"))
+        XCTAssertEqual(try r2.valor(de: "dayPlanner")?["days"]?["2026-11-25"]?.lista?.first?["time"], .string("10:00"))
+        XCTAssertEqual(try r2.valor(de: "dayPlanner")?["days"]?["2026-11-25"]?.lista?.first?["horaLimite"], .string("08:30"))
         let r3 = comprobarIdempotente(r2, [.editarItemEstudio(asignaturaId: "s", lista: "assignments", id: "w1", titulo: "b", fecha: nil, hora: nil, nota: "", peso: "")])
         XCTAssertNil(AplicarOperaciones.buscar("planner_assign_w1", en: AplicarOperaciones.planificador(try r3.valor(de: "dayPlanner"))))
         XCTAssertFalse((try r3.valor(de: "entries")?.lista ?? []).contains { $0["id"]?.texto == "evt_w1" })

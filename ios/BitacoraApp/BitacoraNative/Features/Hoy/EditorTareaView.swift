@@ -22,6 +22,12 @@ struct EditorTareaView: View {
     @State private var recordarCuando = Date().addingTimeInterval(3600)
     @State private var recordarAntes: JSONValue?
     @State private var subtareas: [Subtarea] = []
+    // 3.5: fecha límite (LimiteTareaOp), aparte del día en que se hace. `limiteAntes` es lo guardado, leído en leerExtras.
+    @State private var conLimite = false
+    @State private var limiteFecha = Date()
+    @State private var conHoraLimite = false
+    @State private var horaLimite = Date()
+    @State private var limiteAntes: String?
     @State private var nuevaSubtarea = ""
     @FocusState private var focoSubtarea: Bool
     @FocusState private var enfocado: Bool
@@ -47,6 +53,7 @@ struct EditorTareaView: View {
                     Group {
                         textos
                         cuando
+                        tarjetaLimite
                         ajustes
                     }
                     .disabled(inicial.deTrabajo)
@@ -139,6 +146,43 @@ struct EditorTareaView: View {
         }
         .tarjeta(relleno: Medida.s)
         .animation(Muelle.o(Muelle.expandir, reducido: sinMovimiento), value: dia == nil)
+    }
+
+    private var tarjetaLimite: some View {
+        VStack(alignment: .leading, spacing: Medida.xxs) {
+            EtiquetaSeccion(texto: "fecha límite")
+            Toggle(isOn: $conLimite.animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento))) { rotulo("hay que entregarla.") }
+                .frame(minHeight: Medida.toque)
+            if conLimite {
+                SeparadorFila(sangria: 0)
+                DatePicker(selection: $limiteFecha, displayedComponents: .date) { rotulo("antes del.") }
+                    .environment(\.locale, Locale(identifier: "es_ES"))
+                    .frame(minHeight: Medida.toque)
+                    .transition(.opacity.combined(with: .offset(y: -4)))
+                SeparadorFila(sangria: 0)
+                Toggle(isOn: $conHoraLimite.animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento))) { rotulo("a una hora.") }
+                    .frame(minHeight: Medida.toque)
+                if conHoraLimite {
+                    DatePicker(selection: $horaLimite, displayedComponents: .hourAndMinute) { rotulo("hora.") }
+                        .environment(\.locale, Locale(identifier: "es_ES"))
+                        .frame(minHeight: Medida.toque)
+                        .transition(.opacity.combined(with: .offset(y: -4)))
+                }
+            }
+        }
+        .tarjeta(relleno: Medida.s)
+        .animation(Muelle.o(Muelle.expandir, reducido: sinMovimiento), value: conLimite)
+    }
+
+    // «AAAA-MM-DD» o «AAAA-MM-DD HH:MM» (para comparar con lo guardado); nil sin plazo.
+    private var limiteTexto: String? {
+        guard conLimite else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = CalendarioBitacora.madrid.zona
+        let d = CalendarioBitacora.madrid.dia(de: limiteFecha).iso
+        guard conHoraLimite else { return d }
+        let c = cal.dateComponents([.hour, .minute], from: horaLimite)
+        return d + String(format: " %02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
     private var ajustes: some View {
@@ -258,7 +302,7 @@ struct EditorTareaView: View {
         let textos = limpio != inicial.titulo.trimmingCharacters(in: .whitespacesAndNewlines) || notasLimpias != inicial.notas.trimmingCharacters(in: .whitespacesAndNewlines)
         let cuando = dia != inicial.dia || horaTexto != inicial.hora || prioridad != (inicial.prioridad ?? "")
         let aviso = recordar != (recordarAntes?["tipo"]?.texto ?? "")
-        return textos || cuando || aviso
+        return textos || cuando || aviso || limiteTexto != limiteAntes
     }
 
     private var limpio: String { String(titulo.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)) }
@@ -300,6 +344,10 @@ struct EditorTareaView: View {
             if prioridad != (inicial.prioridad ?? "") { campos["prioridad"] = prioridad }
             if !campos.isEmpty { ops.append(.parcharTarea(id: inicial.id, campos: campos)) }
         }
+        if limiteTexto != limiteAntes {
+            let partes = limiteTexto?.split(separator: " ").map(String.init) ?? []
+            ops.append(LimiteTareaOp.op(id: inicial.id, fecha: partes.first, hora: partes.count > 1 ? partes[1] : nil))
+        }
         if let r = recordatorioNuevo, r != (recordarAntes ?? .null) {
             ops.append(OperacionesExtra.op(OperacionesExtra.recordatorio, ["id": .string(inicial.id), "valor": r]))
             if r != .null { _ = await Recordatorios.pedirPermiso() }
@@ -327,6 +375,14 @@ struct EditorTareaView: View {
         subtareas = (t["subtasks"]?.lista ?? []).compactMap { x in
             guard let id = x["id"]?.comoId else { return nil }
             return Subtarea(id: id, texto: x["text"]?.texto ?? "", hecha: x["done"]?.booleano == true)
+        }
+        if let l = LimiteTareaOp.leer(t) {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = CalendarioBitacora.madrid.zona
+            if let f = cal.date(from: DateComponents(year: l.fecha.year, month: l.fecha.month, day: l.fecha.day, hour: 12)) { limiteFecha = f }
+            if let h = l.hora, let f = Self.fecha(de: h) { horaLimite = f; conHoraLimite = true }
+            conLimite = true
+            limiteAntes = l.fecha.iso + (l.hora.map { " " + $0 } ?? "")
         }
         guard let r = t["recordatorio"], r != .null else { return }
         recordarAntes = r

@@ -1870,6 +1870,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${conHora.length ? `<div class="m-tl">${linea}</div>` : ''}
                 ${sinHora.length ? `<div class="m-pendiente-dia"><div class="m-bloque-tit">pendiente para ${sel === hoy ? 'hoy' : 'este día'}.</div><div class="m-lista m-tl-sinhora">${sinHora.map(f => f.html).join('')}</div></div>` : ''}
                 ${!filas.length ? `<div class="m-vacio">${ocultas ? 'todo hecho.' : 'nada este día.'}</div>` : ''}
+                ${esHoy ? renderMobileVencen() : ''}
                 ${esHoy ? renderMobilePendientesInicio(sigue) : ''}
                 ${ocultas || (esHoy && mobileVerHechas) ? `<button class="m-enlace m-ver-hechas" onclick="mobileVerHechas=!mobileVerHechas;renderMobileShell()">${mobileVerHechas ? 'ocultar las hechas.' : `ver ${ocultas === 1 ? 'la hecha' : `las ${ocultas} hechas`}.`}</button>` : ''}
                 ${renderEntradaTuDia(sel)}
@@ -1906,11 +1907,21 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${todas ? `<button class="m-mini m-pend-anadir" onclick="openAddBacklogTask()">+ añadir.</button>` : ''}
                 <div class="m-lista">${(todas ? lista : lista.slice(0, 1)).map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)">→ hoy</button>`}
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarPendiente('${it.id}', this)" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>
             </div>`;
+        }
+        // 3.5: lo planificado otro día que vence pronto (plannerVencenPronto), sin repetir lo que ya se ve hoy.
+        function renderMobileVencen() {
+            const lista = typeof plannerVencenPronto === 'function' ? plannerVencenPronto(0) : [];
+            if (!lista.length) return '';
+            return `<div class="m-pendiente-dia m-vencen"><div class="m-bloque-tit">vence pronto.</div><div class="m-lista">${lista.map(({ it, offset }) => `
+                <div class="m-fila ${it.prioridad ? `prioridad-${it.prioridad}` : ''}">
+                    <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${jsAttr(it.id)}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${plazoChip(it)}</div><div class="m-fila-meta">${escapeHtml(plazoPlanificada(offset))}</div></div>
+                    <button class="m-check" onclick="mobileMarcarTarea('${jsAttr(it.id)}', ${offset}, this)" aria-label="Marcar hecha"></button>
+                </div>`).join('')}</div></div>`;
         }
         function mobileMarcarPendiente(id, boton) {
             mobileMarcarAlMomento(boton);
@@ -1924,7 +1935,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const meta = [it.arrastrado && !it.done ? 'de ayer' : '', subs.length ? `${subs.filter(s => s.done).length}/${subs.length} subtareas` : '', it.notes || ''].filter(Boolean).map(escapeHtml).join(', ');
             return `<div class="m-fila ${it.done ? 'hecha' : ''} ${it.arrastrado && !it.done ? 'arrastrada' : ''} ${it.prioridad ? `prioridad-${it.prioridad}` : ''}">
                 <span class="m-fila-hora">${escapeHtml(it.time || '—')}</span>
-                <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${it.id}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}</div>
+                <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${it.id}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}</div>
                 <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarTarea('${it.id}', ${offset}, this)" aria-label="Marcar hecha"></button>
             </div>`;
         }
@@ -1991,7 +2002,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${it.notes ? `<div class="finance-modal-note" style="margin-bottom:12px">${escapeHtml(it.notes)}</div>` : ''}
                 ${subs.length ? `<div class="m-modal-subtareas">${subs.map(st => `
                     <label class="planner-subtask-row"><input type="checkbox" ${st.done ? 'checked' : ''} onchange="togglePlannerSubtaskDone('${it.id}','${st.id}',${offset});renderMobileShell()"><span class="${st.done ? 'done' : ''}">${escapeHtml(st.text)}</span></label>`).join('')}</div>` : ''}
-                <button class="btn-modal-primary" onclick="plannerDayOffset=${offset};openAddPlannerItem('${it.id}')">editar.</button>
+                <button class="btn-modal-primary" onclick="openAddPlannerItem('${it.id}', ${offset})">editar.</button>
                 <button class="btn-secondary" style="margin-top:8px" onclick="closeModal();addPlannerSubtask('${it.id}',${offset}).then(renderMobileShell)">+ subtarea.</button>
                 <button class="btn-secondary btn-danger-pill" style="width:100%;margin-top:10px" onclick="closeModal();deletePlannerItem('${it.id}',${offset}).then(renderMobileShell)">borrar tarea.</button>
             `);
@@ -2108,6 +2119,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                         : renderMobileFilaTarea(it, off)).join('')}
                 </div>
                 ${!total ? '<div class="m-vacio">nada todavía.</div>' : ''}
+                ${off === 0 ? renderMobileVencen() : ''}
                 <div class="m-acciones m-acciones-tras-lista">
                     <button class="m-boton m-boton-acento" onclick="openAddPlannerItem()">+ tarea.</button>
                     <button class="m-boton" onclick="openManageRecurringTasks()">recurrentes.</button>
@@ -2115,7 +2127,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-bloque-cab"><div class="m-etiqueta">pendientes sin día.</div><button class="m-mini" onclick="openAddBacklogTask()">+ añadir.</button></div>
                 ${backlog.length ? `<div class="m-lista">${backlog.map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}

@@ -63,6 +63,10 @@
             const it = loc.lista[loc.i];
             if (c.titulo !== undefined) it.title = c.titulo;
             if (c.notas !== undefined) it.notes = c.notas;
+            // 3.5: la fecha límite va aparte del día en que se hace (plazoPoner, js/planificador.js).
+            if (c.sinFechaLimite) plazoPoner(it, '', '');
+            else if (c.fechaLimite !== undefined) plazoPoner(it, c.fechaLimite, c.horaLimite);
+            else if (c.horaLimite !== undefined && it.fechaLimite) plazoPoner(it, it.fechaLimite, c.horaLimite);
             if (c.fecha !== undefined || c.hora !== undefined || c.sinFecha) {
                 const dia = c.sinFecha ? null : (c.fecha || loc.dia);
                 const hora = c.sinFecha ? '' : (c.hora || it.time || '');
@@ -127,9 +131,9 @@
             }
             if (op.tipo === 'tarea') {
                 if (localizarTareaConector(ref)) return null;
-                if (op.fecha && op.hora) insertarConector('tarea', { id: ref, time: op.hora, title: op.titulo, notes: op.notas || '', done: false }, op.fecha);
-                else dayPlanner.backlog.unshift({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false });
-                return linea('tarea', `tarea «${corto(op.titulo)}»${op.fecha && op.hora ? ` el ${op.fecha} a las ${op.hora}` : ' en tareas pendientes'}.`, { accion: 'quitar', coleccion: 'tarea', id: ref });
+                if (op.fecha && op.hora) insertarConector('tarea', plazoPoner({ id: ref, time: op.hora, title: op.titulo, notes: op.notas || '', done: false }, op.fechaLimite, op.horaLimite), op.fecha);
+                else dayPlanner.backlog.unshift(plazoPoner({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false }, op.fechaLimite, op.horaLimite));
+                return linea('tarea', `tarea «${corto(op.titulo)}»${op.fecha && op.hora ? ` el ${op.fecha} a las ${op.hora}` : ' en tareas pendientes'}${op.fechaLimite ? `, para entregar el ${op.fechaLimite}${op.horaLimite ? ' a las ' + op.horaLimite : ''}` : ''}.`, { accion: 'quitar', coleccion: 'tarea', id: ref });
             }
             if (op.tipo === 'movimiento') {
                 if (financePro.transactions.some(t => t.id === ref)) return null;
@@ -542,7 +546,7 @@
                 const antes = { item: JSON.parse(JSON.stringify(loc.lista[loc.i])), dia: loc.dia, i: loc.i };
                 moverTareaConector(op.id, op.cambios || {});
                 const c = op.cambios || {};
-                const que = [c.hecha === true ? 'hecha' : c.hecha === false ? 'pendiente otra vez' : '', c.sinFecha ? 'a tareas pendientes' : (c.fecha || c.hora) ? `al ${c.fecha || antes.dia || 'mismo día'}${c.hora ? ' a las ' + c.hora : ''}` : '', c.titulo ? 'nuevo título' : ''].filter(Boolean).join(', ');
+                const que = [c.hecha === true ? 'hecha' : c.hecha === false ? 'pendiente otra vez' : '', c.sinFecha ? 'a tareas pendientes' : (c.fecha || c.hora) ? `al ${c.fecha || antes.dia || 'mismo día'}${c.hora ? ' a las ' + c.hora : ''}` : '', c.titulo ? 'nuevo título' : '', c.sinFechaLimite ? 'sin fecha límite' : c.fechaLimite ? `fecha límite el ${c.fechaLimite}${c.horaLimite ? ' a las ' + c.horaLimite : ''}` : ''].filter(Boolean).join(', ');
                 return linea('cambio', `tarea «${corto(op.resumen)}»: ${que || 'cambiada'}.`, { accion: 'tarea', id: op.id, antes });
             }
             // La foto mensual de una cuenta de inversión que llega del correo del banco. Lo guardado a mano manda: el

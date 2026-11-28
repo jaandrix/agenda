@@ -128,9 +128,9 @@ function aplicarOp(data: any, op: any, id: string) {
         data.dayPlanner = data.dayPlanner || { days: {}, backlog: [] };
         if (op.fecha && op.hora) {
             data.dayPlanner.days = data.dayPlanner.days || {};
-            (data.dayPlanner.days[op.fecha] = data.dayPlanner.days[op.fecha] || []).push({ id: ref, time: op.hora, title: op.titulo, notes: op.notas || '', done: false, sinValidar: true });
+            (data.dayPlanner.days[op.fecha] = data.dayPlanner.days[op.fecha] || []).push(ponerPlazo({ id: ref, time: op.hora, title: op.titulo, notes: op.notas || '', done: false, sinValidar: true }, op.fechaLimite, op.horaLimite));
         } else {
-            (data.dayPlanner.backlog = data.dayPlanner.backlog || []).unshift({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false, sinValidar: true });
+            (data.dayPlanner.backlog = data.dayPlanner.backlog || []).unshift(ponerPlazo({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false, sinValidar: true }, op.fechaLimite, op.horaLimite));
         }
     } else if (op.tipo === 'movimiento') {
         data.financePro = data.financePro || { transactions: [] };
@@ -344,6 +344,15 @@ function buscarTarea(dp: any, id: string) {
     return null;
 }
 
+// plazoPoner (js/planificador.js): `fechaLimite` y `horaLimite` dentro de la tarea; sin plazo no hay clave.
+function ponerPlazo(it: any, fecha?: string, hora?: string) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) {
+        it.fechaLimite = fecha;
+        if (/^\d{2}:\d{2}$/.test(hora || '')) it.horaLimite = hora; else delete it.horaLimite;
+    } else { delete it.fechaLimite; delete it.horaLimite; }
+    return it;
+}
+
 function moverTarea(dp: any, id: string, c: any) {
     const loc = buscarTarea(dp, id);
     if (!loc) return;
@@ -351,6 +360,9 @@ function moverTarea(dp: any, id: string, c: any) {
     if (c.titulo !== undefined) it.title = c.titulo;
     if (c.notas !== undefined) it.notes = c.notas;
     if (c.hecha !== undefined) it.done = !!c.hecha;
+    if (c.sinFechaLimite) ponerPlazo(it, '', '');
+    else if (c.fechaLimite !== undefined) ponerPlazo(it, c.fechaLimite, c.horaLimite);
+    else if (c.horaLimite !== undefined && it.fechaLimite) ponerPlazo(it, it.fechaLimite, c.horaLimite);
     if (c.fecha === undefined && c.hora === undefined && !c.sinFecha) return;
     const dia = c.sinFecha ? null : (c.fecha || loc.dia);
     const hora = c.sinFecha ? '' : (c.hora || it.time || '');
@@ -413,7 +425,7 @@ function agenda(data: any, desde: string, hasta: string) {
             .sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')))
             .map((e: any) => ({ id: e.id, titulo: e.title, hora: e.time || undefined, lugar: e.place || undefined, tipo: e.eventType, notas: e.notes || undefined, entradas: e.entradas?.length || undefined }));
         if (eventos.length) dia.eventos = eventos;
-        const plan = (data.dayPlanner?.days?.[f] || []).map((it: any) => ({ id: it.id, hora: it.time, titulo: it.title, hecha: !!it.done, sin_validar: it.sinValidar || undefined }));
+        const plan = (data.dayPlanner?.days?.[f] || []).map((it: any) => ({ id: it.id, hora: it.time, titulo: it.title, hecha: !!it.done, fecha_limite: it.fechaLimite || undefined, hora_limite: it.horaLimite || undefined, sin_validar: it.sinValidar || undefined }));
         if (plan.length) dia.planificador = plan;
         const rec = (data.recurringTasks || []).filter((t: any) => recurrenteToca(t, f)).map((t: any) => t.texto);
         if (rec.length) dia.recurrentes = rec;
@@ -433,7 +445,7 @@ function agenda(data: any, desde: string, hasta: string) {
         if (habitos.length && f <= hoyISO()) dia.habitos = habitos;
         dias.push(dia);
     }
-    const pendientes = (data.dayPlanner?.backlog || []).filter((t: any) => !t.done).map((t: any) => ({ id: t.id, titulo: t.title, notas: t.notes || undefined, sin_validar: t.sinValidar || undefined }));
+    const pendientes = (data.dayPlanner?.backlog || []).filter((t: any) => !t.done).map((t: any) => ({ id: t.id, titulo: t.title, notas: t.notes || undefined, fecha_limite: t.fechaLimite || undefined, hora_limite: t.horaLimite || undefined, sin_validar: t.sinValidar || undefined }));
     return { hoy: hoyISO(), ahora: ahoraMadrid(), dias, tareas_pendientes_sin_fecha: pendientes };
 }
 
@@ -844,8 +856,8 @@ const HERRAMIENTAS = [
     },
     {
         name: 'crear_tarea',
-        description: 'Apunta una tarea. Con fecha y hora va a la línea del planificador de ese día; sin hora, a "tareas pendientes".',
-        inputSchema: { type: 'object', properties: { titulo: { type: 'string' }, fecha: { type: 'string' }, hora: { type: 'string', description: 'HH:MM' }, notas: { type: 'string' } }, required: ['titulo'] },
+        description: 'Apunta una tarea. Con fecha y hora va a la línea del planificador de ese día; sin hora, a "tareas pendientes". fecha_limite (y hora_limite) es el plazo de entrega, aparte del día en que se hace: "entregar el informe antes del viernes" lleva fecha_limite y no fecha.',
+        inputSchema: { type: 'object', properties: { titulo: { type: 'string' }, fecha: { type: 'string' }, hora: { type: 'string', description: 'HH:MM' }, notas: { type: 'string' }, fecha_limite: { type: 'string', description: 'AAAA-MM-DD, plazo de entrega' }, hora_limite: { type: 'string', description: 'HH:MM, opcional' } }, required: ['titulo'] },
     },
     {
         name: 'registrar_movimiento',
@@ -866,8 +878,8 @@ const HERRAMIENTAS = [
     },
     {
         name: 'editar_tarea',
-        description: 'Cambia, completa o mueve una tarea (del planificador o de "tareas pendientes"). hecha=true la marca hecha. Con fecha y/o hora se mueve a la línea de ese día; sin_fecha=true la devuelve a "tareas pendientes". Busca antes su id con agenda o buscar.',
-        inputSchema: { type: 'object', properties: { id: { type: 'string' }, titulo: { type: 'string' }, notas: { type: 'string' }, fecha: { type: 'string' }, hora: { type: 'string', description: 'HH:MM' }, hecha: { type: 'boolean' }, sin_fecha: { type: 'boolean' } }, required: ['id'] },
+        description: 'Cambia, completa o mueve una tarea (del planificador o de "tareas pendientes"). hecha=true la marca hecha. Con fecha y/o hora se mueve a la línea de ese día; sin_fecha=true la devuelve a "tareas pendientes". fecha_limite (y hora_limite) pone el plazo de entrega sin moverla de día; sin_fecha_limite=true lo quita. Busca antes su id con agenda o buscar.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' }, titulo: { type: 'string' }, notas: { type: 'string' }, fecha: { type: 'string' }, hora: { type: 'string', description: 'HH:MM' }, hecha: { type: 'boolean' }, sin_fecha: { type: 'boolean' }, fecha_limite: { type: 'string', description: 'AAAA-MM-DD' }, hora_limite: { type: 'string', description: 'HH:MM' }, sin_fecha_limite: { type: 'boolean' } }, required: ['id'] },
     },
     {
         name: 'editar_movimiento',
@@ -1346,8 +1358,10 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (!a.titulo) throw new Error('Hace falta un título');
             const fecha = esFecha(a.fecha) ? a.fecha : '';
             const hora = /^\d{2}:\d{2}$/.test(a.hora || '') ? a.hora : '';
-            await encolar(userId, { tipo: 'tarea', titulo: String(a.titulo), fecha, hora, notas: a.notas || '' });
-            return (fecha && hora ? `Tarea apuntada en el planificador el ${fecha} a las ${hora}.` : 'Tarea apuntada en "tareas pendientes".') + SOLO;
+            const fechaLimite = esFecha(a.fecha_limite) ? a.fecha_limite : '';
+            const horaLimite = fechaLimite && /^\d{2}:\d{2}$/.test(a.hora_limite || '') ? a.hora_limite : '';
+            await encolar(userId, { tipo: 'tarea', titulo: String(a.titulo), fecha, hora, notas: a.notas || '', ...(fechaLimite ? { fechaLimite, horaLimite } : {}) });
+            return (fecha && hora ? `Tarea apuntada en el planificador el ${fecha} a las ${hora}` : 'Tarea apuntada en "tareas pendientes"') + (fechaLimite ? `, con fecha límite el ${fechaLimite}${horaLimite ? ' a las ' + horaLimite : ''}.` : '.') + SOLO;
         }
         case 'registrar_movimiento': {
             const importe = Math.abs(Number(a.importe));
@@ -1384,6 +1398,9 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (esFecha(a.fecha)) cambios.fecha = a.fecha;
             if (/^\d{2}:\d{2}$/.test(a.hora || '')) cambios.hora = a.hora;
             if (a.sin_fecha) cambios.sinFecha = true;
+            if (a.sin_fecha_limite) cambios.sinFechaLimite = true;
+            else if (esFecha(a.fecha_limite)) { cambios.fechaLimite = a.fecha_limite; if (/^\d{2}:\d{2}$/.test(a.hora_limite || '')) cambios.horaLimite = a.hora_limite; }
+            else if (/^\d{2}:\d{2}$/.test(a.hora_limite || '') && it.fechaLimite) cambios.horaLimite = a.hora_limite;
             if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
             await encolar(userId, { tipo: 'editar_tarea', id: it.id, cambios, resumen: it.title });
             return `Cambiado: «${it.title}»${cambios.hecha === true ? ' marcada como hecha' : cambios.hecha === false ? ' marcada como pendiente' : ''}${cambios.sinFecha ? ', pasa a tareas pendientes' : cambios.fecha || cambios.hora ? `, movida a ${cambios.fecha || loc.dia || 'su día'}${cambios.hora || it.time ? ' a las ' + (cambios.hora || it.time) : ''}` : ''}.${SOLO}`;

@@ -46,6 +46,9 @@ struct FilaTareaV2: View {
     var prioridad: String?
     var subtareas = 0
     var subHechas = 0
+    // 3.5: «entrega vie 5», «vence hoy» (LimiteTareaOp.texto); naranja si vence hoy o ya venció.
+    var plazo: String?
+    var plazoUrgente = false
     let marcar: () -> Void
     var abrir: (() -> Void)?
 
@@ -85,6 +88,11 @@ struct FilaTareaV2: View {
                         if arrastrada && !hecha {
                             Text("de otro día").font(Letra.pie).foregroundStyle(Lienzo.tinta)
                         }
+                        if let plazo, !hecha {
+                            Text(plazo).font(Letra.pieFuerte)
+                                .foregroundStyle(plazoUrgente ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
+                                .lineLimit(1)
+                        }
                         if !notas.isEmpty {
                             Text(notas).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1)
                         }
@@ -105,12 +113,13 @@ struct FilaTareaV2: View {
         .contentShape(Rectangle())
     }
 
-    private var tieneDetalle: Bool { hora != nil || (arrastrada && !hecha) || !notas.isEmpty }
+    private var tieneDetalle: Bool { hora != nil || (arrastrada && !hecha) || !notas.isEmpty || (plazo != nil && !hecha) }
 
     private var etiquetaAccesible: String {
         var p = [titulo]
         if let hora { p.append("a las \(hora)") }
         if arrastrada && !hecha { p.append("de otro día") }
+        if let plazo, !hecha { p.append(plazo) }
         if let prioridad { p.append("prioridad \(prioridad)") }
         if subtareas > 0 { p.append("\(subHechas) de \(subtareas) subtareas") }
         if !notas.isEmpty { p.append(notas) }

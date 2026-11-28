@@ -261,8 +261,9 @@ function interpretarApunte(texto) {
     else if ((m = quitar(/\besta\s+(manana|tarde|noche)\b/))) { momento = m[1]; dia(0); }
     else if (quitar(/\b(?:a|al)\s+medio\s?dia\b/)) momento = 'mediodia';
 
-    // «antes del viernes», «antes del 15»: ese día.
-    resto = resto.replace(/\bantes\s+del?\s+(?=(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b)|\bantes\s+del\s+(?=\d)/i, ' el ');
+    // «antes del viernes», «antes del 15»: ese día. Desde la 3.5 es la fecha límite de una tarea sin día (r.limite).
+    const antesDe = /\bantes\s+del?\s+(?=(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b)|\bantes\s+del\s+(?=\d)/i;
+    if (antesDe.test(resto)) { r.limite = true; resto = resto.replace(antesDe, ' el '); }
     // Del 3 al 7 de noviembre / del 3/11 al 7/11: fecha y fecha de fin. Sin mes, «temas del 3 al 5» no son días.
     const rangoSinFechas = /\b(?:temas?|capitulos?|paginas?|pags?|ejercicios?|lecciones?|unidades?|preguntas?)\s+del?\s+\d{1,2}\s+(?:al|hasta el)\s+\d{1,2}\b(?!\s*(?:\/|de\s))/.test(n);
     if (!rangoSinFechas && (m = quitar(new RegExp(`\\bdel?\\s+(\\d{1,2})(?:\\s*(?:\\/|de\\s+)(\\d{1,2}|${APUNTAR_MESES_RE.slice(1, -1)}))?\\s+(?:al|hasta el)\\s+(\\d{1,2})(?:\\s*(?:\\/|de\\s+)(\\d{1,2}|${APUNTAR_MESES_RE.slice(1, -1)}))?\\b`)))) {
@@ -483,6 +484,7 @@ function apuntarTipo(r, elegido) {
     if (r.estudio && r.asignatura && r.fechaDicha && apartadoVisible('studies')) return r.estudio.lista === 'exams' ? 'examen' : 'trabajo';
     if (r.importe != null) return 'gasto';
     if (r.comprar && apartadoVisible('compra')) return 'compra';
+    if (r.limite && r.fechaDicha) return 'tarea';
     if ((r.eventoTipo || r.estudio || r.cumple || r.conGente) && (r.fechaDicha || r.hora)) return 'evento';
     // Con hora y sin un verbo delante («peluquería mañana a las 10») es una cita;
     // «llamar a Ana a las 5» o «estudiar a las 6» siguen siendo tareas.
@@ -536,7 +538,9 @@ function apuntarDescribirTipo(r, tipo) {
         case 'viaje': return { texto: `viaje a ${tit}, ${apuntarFechaTexto(r.fecha)}${r.fechaFin ? ' → ' + apuntarFechaTexto(r.fechaFin) : ''}`, falta: r.titulo ? '' : 'falta el destino' };
         case 'libro': case 'serie': case 'peli': case 'juego': return { texto: `${{ libro: 'libro', serie: 'serie', peli: 'película', juego: 'videojuego' }[tipo]} para ocio: ${tit}`, falta: r.titulo ? '' : 'falta el título' };
         case 'evento': return { texto: `evento, ${cuando}${r.lugar ? ', ' + escapeHtml(r.lugar) : ''}, ${tit}`, falta: r.titulo ? '' : 'falta qué es' };
-        default: return { texto: `tarea, ${cuando}${r.hora ? '' : ', sin hora'}, ${tit}${r.lugar ? ' en ' + escapeHtml(r.lugar) : ''}`, falta: r.titulo ? '' : 'falta qué es' };
+        default:
+            if (r.limite && r.fechaDicha) return { texto: `tarea sin día, fecha límite ${cuando}, ${tit}`, falta: r.titulo ? '' : 'falta qué es' };
+            return { texto: `tarea, ${cuando}${r.hora ? '' : ', sin hora'}, ${tit}${r.lugar ? ' en ' + escapeHtml(r.lugar) : ''}`, falta: r.titulo ? '' : 'falta qué es' };
     }
 }
 
@@ -750,6 +754,12 @@ function apuntarCrear(texto, r, tipo) {
     }
     if (!r.titulo) return { error: 'falta qué es' };
     const dias = Math.round((new Date(r.fecha + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 864e5);
+    // «entregar el informe antes del viernes»: sin día, con el viernes de fecha límite.
+    if (tipo === 'tarea' && r.limite && r.fechaDicha) {
+        const tareaId = id('backlog');
+        dayPlanner.backlog.unshift(plazoPoner({ id: tareaId, title: r.lugar ? `${r.titulo} en ${r.lugar}` : r.titulo, notes: '', done: false }, r.fecha, r.hora));
+        return { aviso: `Tarea sin día, fecha límite ${apuntarFechaTexto(r.fecha)}${r.hora ? ' a las ' + r.hora : ''}`, hecho: { tipo: 'tarea', tareaId } };
+    }
     if (tipo === 'tarea' && dias >= 0 && dias <= 2) {
         const tareaId = id('planner');
         // La tarea no tiene campo de lugar: va en el título («Echar gasolina en PV»). Antes se perdía (05-11).
@@ -831,7 +841,9 @@ function apuntarQuitar(dh) {
         resetDayPlannerIfNeeded();
         let ok = false;
         Object.keys(dayPlanner.days || {}).forEach(k => { const antes = (dayPlanner.days[k] || []).length; dayPlanner.days[k] = (dayPlanner.days[k] || []).filter(i => i.id !== dh.tareaId); ok = ok || dayPlanner.days[k].length !== antes; });
-        return ok;
+        const enBacklog = (dayPlanner.backlog || []).length;
+        dayPlanner.backlog = (dayPlanner.backlog || []).filter(i => i.id !== dh.tareaId);
+        return ok || dayPlanner.backlog.length !== enBacklog;
     }
     if (dh.tipo === 'evento') {
         const antes = entries.length;

@@ -556,7 +556,9 @@ final class OperacionesTests: XCTestCase {
         XCTAssertEqual(dias["2026-11-20"]?.lista?.first?["done"], .bool(true))
         XCTAssertEqual(dias["2026-11-20"]?.lista?.first?["time"], .string("10:00"))
         XCTAssertEqual(dias["2026-11-21"]?.lista?.first?["id"], .string("planner_assign_w2"))
-        XCTAssertEqual(dias["2026-11-22"]?.lista?.first?["time"], .string("23:59"))
+        // 3.5: el día de entrega sin hora y la entrega como fecha límite (antes «23:59»).
+        XCTAssertEqual(dias["2026-11-22"]?.lista?.first?["time"], .string(""))
+        XCTAssertEqual(dias["2026-11-22"]?.lista?.first?["fechaLimite"], .string("2026-11-22"))
         XCTAssertNil(dias["2026-11-23"])
         XCTAssertEqual(try r.valor(de: "entries")?.lista?.compactMap { $0["id"]?.texto }, ["e", "evt_w3", "evt_x1"])
         // Reaplicar (respuesta perdida o conflicto) no cambia nada.

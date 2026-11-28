@@ -191,6 +191,7 @@ const GUIA = [
             [guiaBoton('+ tarea.'), 'Añade una tarea al día que estás viendo.'],
             [guiaBoton('sin hora.'), 'En el formulario de la tarea: la tarea va al principio del día, sin hora fija.'],
             [guiaBoton('alta. media. baja.'), 'La prioridad de la tarea: le da color (rojo, ámbar o azul) y ordena las que no tienen hora.'],
+            [guiaBoton('fecha límite'), 'En el formulario de la tarea (también en las sin día): el plazo de entrega, con hora si quieres, aparte del día en que la haces. Junto al título sale «entrega vie 5» o «vence hoy», en naranja si vence hoy o ya venció. Hoy, «vence pronto.» enseña lo planificado otro día que vence en los próximos tres días. Al apuntar, «entregar el informe antes del viernes» la deja sin día y con el viernes de fecha límite.'],
             [guiaBoton('recurrentes.'), 'Tareas recurrentes: las que se repiten (cada día, ciertos días de la semana, cada mes o cada N días).'],
             [guiaBoton('2 de 5 hechas.'), 'Bajo la fecha, una raya por tarea del día; se rellenan al completarlas.'],
             [guiaBoton('pendientes sin día. → + añadir.'), 'A la derecha, cosas sin día ni hora. <b>→ hoy</b> las pasa a la línea de tiempo de hoy. Las que marcas hechas se esconden; <b>mostrar completadas.</b> las enseña otra vez.'],
@@ -328,7 +329,7 @@ const GUIA = [
             [guiaBoton('+ nota rápida, notas rápidas'), 'Apuntes sueltos, a mano.'],
             [guiaBoton('horario semanal.'), 'Tus clases en una línea de tiempo: un renglón por día y la hora de verdad de izquierda a derecha, con una raya en la hora de ahora. Con hora de fin, cada clase es una barra de lo que dura; sin ella, un punto en su hora. «añadir clase.» pide el día, cuándo empieza, cuándo termina (si quieres) y la asignatura. Toca una clase para cambiarla o eliminarla. Con «editar horario.», tocar el hueco de un día pone una clase a esa hora. En el móvil, el horario va día a día y cada clase se toca para editarla.'],
         ],
-        trucos: ['Los exámenes salen en el calendario y los trabajos en el planificador el día de entrega.', 'Pide a Claude «añade el examen de X el día Y» y lo pondrá en su asignatura.'],
+        trucos: ['Los exámenes salen en el calendario y los trabajos en el planificador el día de entrega, sin hora y con la hora de entrega como fecha límite.', 'Pide a Claude «añade el examen de X el día Y» y lo pondrá en su asignatura.'],
     },
     {
         id: 'profesorado', grupo: 'desarrollo', titulo: 'profesorado.',

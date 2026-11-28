@@ -20,6 +20,8 @@ struct VistaInicio: Equatable {
     let conCosas: Set<LocalDay>
     var agenda: [Cosa]
     let sinDia: [TareaPlan]
+    // 3.5: lo planificado otro día que vence pronto (VistaPlan.vencenPronto), solo hoy.
+    var vencenPronto: [TareaPlan] = []
     let pendientes: Int
     let hechas: Int
     var ciudad: Ciudad = .defecto
@@ -72,6 +74,7 @@ struct VistaInicio: Equatable {
         var v = VistaInicio(hoy: hoy, semana: semana, conCosas: Set(tipos.keys),
                             agenda: agenda, sinDia: plan.dia == hoy ? plan.sinDia : [], pendientes: plan.tareas.count - hechas, hechas: hechas)
         v.elegido = plan.dia == hoy ? nil : plan.dia
+        v.vencenPronto = plan.dia == hoy ? plan.vencenPronto : []
         v.tipos = tipos
         let perfil = PerfilPersonalOp.leer(doc)
         let nombre = perfil.nombre.trimmingCharacters(in: .whitespaces)
@@ -147,7 +150,7 @@ struct InicioView: View {
         ScrollView {
             InicioCuerpo(vista: vista, ahora: Date(), estado: c.estadoSync,
                          marcar: { t in marcar(t) },
-                         abrir: { t in c.modal = .tarea(EditorTarea(id: t.id, nueva: false, dia: vista?.dia, titulo: t.titulo, hora: t.hora, notas: t.notas, deTrabajo: t.deTrabajo, prioridad: t.prioridad)) },
+                         abrir: { t in c.modal = .tarea(EditorTarea(id: t.id, nueva: false, dia: t.diaPlan ?? vista?.dia, titulo: t.titulo, hora: t.hora, notas: t.notas, deTrabajo: t.deTrabajo, prioridad: t.prioridad)) },
                          irA: { c.pestana = $0 },
                          foto: foto, tiempo: tiempo, bus: bus,
                          abrirEvento: { e in if let d = vista?.dia { c.modal = .ficha(e, dia: d) } },
@@ -299,6 +302,7 @@ struct InicioCuerpo: View {
     var elegir: (LocalDay) -> Void = { _ in }
     var aviso: String?
     @State private var sinDiaAbierta = false
+    @State private var vencenAbierta = true
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     private var cambioDeDia: AnyTransition {
@@ -407,11 +411,27 @@ struct InicioCuerpo: View {
                 }
             }
         }
+        if !v.vencenPronto.isEmpty {
+            SeccionPlegable(titulo: "vence pronto.", detalle: "\(v.vencenPronto.count)", abierta: $vencenAbierta) {
+                VStack(alignment: .leading, spacing: Medida.xs) {
+                    ForEach(Array(v.vencenPronto.enumerated()), id: \.element.id) { i, t in
+                        let p = t.plazo(hoy: v.hoy)
+                        FilaTareaInicio(hora: nil, titulo: t.titulo, notas: t.diaPlan.map { "planificada " + FichaEventoView.fecha($0) } ?? "",
+                                        hecha: t.hecha, subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
+                                        marcar: { marcar(t) }, abrir: { abrir(t) })
+                            .entradaEscalonada(i)
+                    }
+                }
+                .padding(.top, Medida.xxs)
+            }
+        }
         if !v.sinDia.isEmpty {
             SeccionPlegable(titulo: "pendientes sin día.", detalle: "\(v.sinDia.count)", abierta: $sinDiaAbierta) {
                 VStack(alignment: .leading, spacing: Medida.xs) {
                     ForEach(Array(v.sinDia.prefix(MedidaInicio.sinDiaVisibles).enumerated()), id: \.element.id) { i, t in
+                        let p = t.plazo(hoy: v.hoy)
                         FilaTareaInicio(hora: nil, titulo: t.titulo, notas: t.notas, hecha: t.hecha, subtareas: t.subtareas, subHechas: t.subHechas,
+                                        plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
                                         marcar: { marcar(t) }, abrir: { abrir(t) })
                             .entradaEscalonada(i)
                     }
@@ -426,8 +446,10 @@ struct InicioCuerpo: View {
 
     @ViewBuilder private func fila(_ cosa: VistaInicio.Cosa) -> some View {
         if let t = cosa.tarea {
+            let p = vista.flatMap { t.plazo(hoy: $0.hoy) }
             FilaTareaInicio(hora: cosa.hora, titulo: cosa.titulo, notas: cosa.notas, hecha: cosa.hecha, arrastrada: cosa.acento,
-                            subtareas: t.subtareas, subHechas: t.subHechas, marcar: { marcar(t) }, abrir: { abrir(t) })
+                            subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
+                            marcar: { marcar(t) }, abrir: { abrir(t) })
         } else if let e = cosa.evento {
             FilaEventoInicio(hora: cosa.hora, titulo: cosa.titulo, detalle: cosa.notas, tipo: TipoPunto.de(e.tipo), suave: cosa.suave,
                              entradas: cosa.entradas, evento: e, dia: vista?.dia, abrir: { abrirEvento(e) })

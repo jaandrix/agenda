@@ -413,12 +413,13 @@ enum AplicarOperaciones {
                 if fechaN.isEmpty || x["fueraDelPlanificador"]?.booleano == true {
                     while let s = buscar(pid, en: p), quitar(s, de: &p) != nil {}
                 } else {
-                    let horaN = [x["time"]?.texto, existente?["time"]?.texto].compactMap { $0 }.first { !$0.isEmpty } ?? "23:59"
+                    let horaN = horaTareaDeTrabajo(existente, horaTrabajo: x["time"]?.texto)
                     let nombre = s["name"]?.texto ?? ""
-                    let deseada: [String: JSONValue] = ["id": .string(pid), "time": .string(horaN),
+                    var deseada: [String: JSONValue] = ["id": .string(pid), "time": .string(horaN),
                                                         "title": .string("trabajo pendiente. " + (titulo.isEmpty ? "Sin título" : titulo)),
                                                         "notes": .string(nombre.isEmpty ? "" : "Asignatura: " + nombre),
                                                         "done": .bool(x["done"]?.booleano == true), "arrastrado": .bool(false), "linkedAssignmentId": .string(id)]
+                    LimiteTareaOp.poner(&deseada, fecha: fechaN, hora: x["time"]?.texto)
                     var igual = false
                     if case let .dia(d, _)? = sitio, d == fechaN, existente == deseada, copias == 1 { igual = true }
                     if !igual {
@@ -1214,14 +1215,23 @@ enum AplicarOperaciones {
         return r
     }
 
-    // syncAssignmentPlannerItem (js/enlaces-proyectos.js), solo cuando la tarea no existe.
+    // syncAssignmentPlannerItem (js/enlaces-proyectos.js), solo cuando la tarea no existe. 3.5: el día de entrega sin hora
+    // y la entrega en la fecha límite.
     static func ponerTareaDeTrabajo(_ w: [String: JSONValue], asignatura: String, en p: inout [String: JSONValue]) {
         guard let id = w["id"]?.comoId, let fecha = w["date"]?.texto, !fecha.isEmpty, w["fueraDelPlanificador"]?.booleano != true else { return }
-        let hora = w["time"]?.texto.flatMap { $0.isEmpty ? nil : $0 } ?? "23:59"
         let titulo = w["title"]?.texto.flatMap { $0.isEmpty ? nil : $0 } ?? "Sin título"
-        _ = poner(["id": .string("planner_assign_" + id), "time": .string(hora), "title": .string("trabajo pendiente. " + titulo),
-                   "notes": .string(asignatura.isEmpty ? "" : "Asignatura: " + asignatura), "done": .bool(w["done"]?.booleano == true),
-                   "arrastrado": .bool(false), "linkedAssignmentId": .string(id)], en: fecha, de: &p)
+        var t: [String: JSONValue] = ["id": .string("planner_assign_" + id), "time": .string(""), "title": .string("trabajo pendiente. " + titulo),
+                                      "notes": .string(asignatura.isEmpty ? "" : "Asignatura: " + asignatura), "done": .bool(w["done"]?.booleano == true),
+                                      "arrastrado": .bool(false), "linkedAssignmentId": .string(id)]
+        LimiteTareaOp.poner(&t, fecha: fecha, hora: w["time"]?.texto)
+        _ = poner(t, en: fecha, de: &p)
+    }
+
+    // La tarea de un trabajo ya no finge hacerse a la hora de entrega (inglés a las 17:45): solo conserva una hora puesta a
+    // mano en el plan, la que no es la de entrega, la de su plazo ni el «23:59» de antes.
+    static func horaTareaDeTrabajo(_ existente: [String: JSONValue]?, horaTrabajo: String?) -> String {
+        guard let h = existente?["time"]?.texto, !h.isEmpty, h != "23:59", h != horaTrabajo, h != existente?["horaLimite"]?.texto else { return "" }
+        return h
     }
 
     // Primero en su asignatura y, si ya no está ahí, en cualquiera (como findAssignmentById).

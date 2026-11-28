@@ -63,6 +63,8 @@ struct CamposApunte: Sendable, Equatable, Decodable {
     let error: String?
     // «prioridad alta», «urgente» (apuntar-puente.js): alta, media o baja.
     var prioridad: String? = nil
+    // 3.5: «antes del viernes»: la fecha es la fecha límite de una tarea sin día (solo viene cuando es true).
+    var limite: Bool? = nil
 }
 
 struct ApunteInterpretado: Sendable, Equatable, Decodable {

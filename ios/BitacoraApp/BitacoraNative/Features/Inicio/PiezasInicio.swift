@@ -44,12 +44,16 @@ struct FilaTareaInicio: View {
     var arrastrada = false
     var subtareas = 0
     var subHechas = 0
+    // 3.5: la fecha límite (LimiteTareaOp.texto); en naranja si vence hoy o ya venció.
+    var plazo: String?
+    var plazoUrgente = false
     let marcar: () -> Void
     let abrir: () -> Void
 
     private var detalle: String? {
         var partes: [String] = []
         if arrastrada && !hecha { partes.append("de antes.") }
+        if let plazo, !hecha { partes.append(plazo) }
         if subtareas > 0 { partes.append("\(subHechas)/\(subtareas)") }
         if !notas.isEmpty { partes.append(notas) }
         return partes.isEmpty ? nil : partes.joined(separator: ", ")
@@ -67,7 +71,7 @@ struct FilaTareaInicio: View {
                             .lineLimit(2).multilineTextAlignment(.leading)
                         if let detalle {
                             Text(detalle).font(Letra.pie)
-                                .foregroundStyle(arrastrada && !hecha ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
+                                .foregroundStyle((arrastrada || (plazoUrgente && plazo != nil)) && !hecha ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
                                 .lineLimit(1)
                         }
                     }

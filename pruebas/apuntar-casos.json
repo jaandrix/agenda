@@ -16690,6 +16690,207 @@
      }
     }
    ]
+  },
+  {
+   "frase": "entregar el informe antes del viernes",
+   "cosas": [
+    {
+     "texto": "entregar el informe antes del viernes",
+     "tipo": "tarea",
+     "describir": {
+      "tarea": {
+       "texto": "tarea sin día, fecha límite mañana, Entregar el informe",
+       "falta": ""
+      },
+      "evento": {
+       "texto": "evento, mañana, Entregar el informe",
+       "falta": ""
+      },
+      "gasto": {
+       "texto": "gasto de —, Entregar el informe, mañana",
+       "falta": "falta el importe"
+      },
+      "compra": {
+       "texto": "a la compra: Entregar el informe",
+       "falta": ""
+      },
+      "nota": {
+       "texto": "a la nota de hoy",
+       "falta": ""
+      },
+      "cumple": {
+       "texto": "cumpleaños de Entregar el informe, 6 de noviembre",
+       "falta": ""
+      },
+      "examen": {
+       "texto": "examen trabajo de ?, mañana",
+       "falta": "no encuentro la asignatura"
+      },
+      "trabajo": {
+       "texto": "entrega de ?, mañana",
+       "falta": "no encuentro la asignatura"
+      },
+      "recurrente": {
+       "texto": "Entregar el informe, todos los días",
+       "falta": ""
+      },
+      "clase": {
+       "texto": "clase de Entregar el informe,  a las ?",
+       "falta": "faltan los días"
+      },
+      "viaje": {
+       "texto": "viaje a Entregar el informe, mañana",
+       "falta": ""
+      },
+      "libro": {
+       "texto": "libro para ocio: Entregar el informe",
+       "falta": ""
+      },
+      "serie": {
+       "texto": "serie para ocio: Entregar el informe",
+       "falta": ""
+      },
+      "peli": {
+       "texto": "película para ocio: Entregar el informe",
+       "falta": ""
+      },
+      "juego": {
+       "texto": "videojuego para ocio: Entregar el informe",
+       "falta": ""
+      }
+     },
+     "nada": false,
+     "r": {
+      "fecha": "2026-11-06",
+      "fechaDicha": true,
+      "fechaFin": "",
+      "anioDicho": false,
+      "hora": "",
+      "horaFin": "",
+      "importe": null,
+      "ingreso": false,
+      "comprar": false,
+      "nota": false,
+      "titulo": "Entregar el informe",
+      "recurrencia": null,
+      "cumple": false,
+      "estudio": {
+       "lista": "assignments",
+       "clase": "trabajo"
+      },
+      "clase": false,
+      "viaje": false,
+      "eventoTipo": "",
+      "lugar": "",
+      "cuenta": "",
+      "categoria": "",
+      "forzado": "",
+      "conGente": false,
+      "limite": true,
+      "asignaturaId": null,
+      "asignaturaNombre": null
+     }
+    }
+   ]
+  },
+  {
+   "frase": "mandar la factura antes del 15 a las 12",
+   "cosas": [
+    {
+     "texto": "mandar la factura antes del 15 a las 12",
+     "tipo": "tarea",
+     "describir": {
+      "tarea": {
+       "texto": "tarea sin día, fecha límite domingo, 15 nov a las 12:00, Mandar la factura",
+       "falta": ""
+      },
+      "evento": {
+       "texto": "evento, domingo, 15 nov a las 12:00, Mandar la factura",
+       "falta": ""
+      },
+      "gasto": {
+       "texto": "gasto de —, Mandar la factura, domingo, 15 nov",
+       "falta": "falta el importe"
+      },
+      "compra": {
+       "texto": "a la compra: Mandar la factura",
+       "falta": ""
+      },
+      "nota": {
+       "texto": "a la nota de hoy",
+       "falta": ""
+      },
+      "cumple": {
+       "texto": "cumpleaños de Mandar la factura, 15 de noviembre",
+       "falta": ""
+      },
+      "examen": {
+       "texto": "examen de ?, domingo, 15 nov a las 12:00",
+       "falta": "no encuentro la asignatura"
+      },
+      "trabajo": {
+       "texto": "entrega de ?, domingo, 15 nov a las 12:00",
+       "falta": "no encuentro la asignatura"
+      },
+      "recurrente": {
+       "texto": "Mandar la factura, todos los días a las 12:00",
+       "falta": ""
+      },
+      "clase": {
+       "texto": "clase de Mandar la factura,  a las 12:00",
+       "falta": "faltan los días"
+      },
+      "viaje": {
+       "texto": "viaje a Mandar la factura, domingo, 15 nov",
+       "falta": ""
+      },
+      "libro": {
+       "texto": "libro para ocio: Mandar la factura",
+       "falta": ""
+      },
+      "serie": {
+       "texto": "serie para ocio: Mandar la factura",
+       "falta": ""
+      },
+      "peli": {
+       "texto": "película para ocio: Mandar la factura",
+       "falta": ""
+      },
+      "juego": {
+       "texto": "videojuego para ocio: Mandar la factura",
+       "falta": ""
+      }
+     },
+     "nada": false,
+     "r": {
+      "fecha": "2026-11-15",
+      "fechaDicha": true,
+      "fechaFin": "",
+      "anioDicho": false,
+      "hora": "12:00",
+      "horaFin": "",
+      "importe": null,
+      "ingreso": false,
+      "comprar": false,
+      "nota": false,
+      "titulo": "Mandar la factura",
+      "recurrencia": null,
+      "cumple": false,
+      "estudio": null,
+      "clase": false,
+      "viaje": false,
+      "eventoTipo": "",
+      "lugar": "",
+      "cuenta": "",
+      "categoria": "",
+      "forzado": "",
+      "conGente": false,
+      "limite": true,
+      "asignaturaId": null,
+      "asignaturaNombre": null
+     }
+    }
+   ]
   }
  ]
 }
