@@ -41,8 +41,14 @@ struct RutinaHoy: Sendable, Equatable, Identifiable {
     // Racha sin contar hoy (días seguidos hasta ayer, o semanas cumplidas antes de esta): al marcar se recalcula sin
     // volver a leer el documento.
     let rachaPrevia: Int
+    // 3.5, rutinas con contador: objetivo 0 = hecha o no. cuenta es la de hoy (rutinaCuenta).
+    var objetivo = 0
+    var unidad = ""
+    var cuenta = 0
 
     var hechasSemana: Int { semana.filter(\.hecho).count }
+
+    var textoCuenta: String { "\(cuenta) de \(objetivo)\(unidad.isEmpty ? "" : " " + unidad)." }
 
     var racha: Int {
         switch frecuencia {
@@ -52,6 +58,7 @@ struct RutinaHoy: Sendable, Equatable, Identifiable {
     }
 
     var detalle: String? {
+        if objetivo > 0 { return textoCuenta }
         let r = racha
         if case .semana(let veces) = frecuencia {
             if r >= 2 { return "\(r) semanas seguidas." }
@@ -63,6 +70,12 @@ struct RutinaHoy: Sendable, Equatable, Identifiable {
     mutating func marcar(_ valor: Bool) {
         hecha = valor
         if let i = semana.firstIndex(where: \.esHoy) { semana[i].hecho = valor }
+    }
+
+    // rutinaPonerCuenta: hecha al llegar al objetivo.
+    mutating func poner(cuenta n: Int) {
+        cuenta = max(0, n)
+        marcar(objetivo > 0 && cuenta >= objetivo)
     }
 }
 
@@ -133,7 +146,9 @@ enum LecturaRutinas {
             }
 
             rutinas.append(RutinaHoy(id: id, texto: o["texto"]?.texto ?? "", momento: .de(o["momento"]?.texto ?? ""),
-                                     hecha: hecho(hoy), semana: semana, frecuencia: frecuencia, rachaPrevia: previa))
+                                     hecha: hecho(hoy), semana: semana, frecuencia: frecuencia, rachaPrevia: previa,
+                                     objetivo: RutinasRecurrentesOp.objetivo(o), unidad: o["unidad"]?.texto ?? "",
+                                     cuenta: RutinasRecurrentesOp.cuenta(o, hoy.iso)))
         }
         return VistaRutinas(rutinas: rutinas, activas: activas)
     }

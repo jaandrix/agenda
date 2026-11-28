@@ -179,7 +179,7 @@
                             ${dueToday.length ? dueToday.map(t => `
                                 <div class="planner-backlog-row ${t.completadas?.[today] ? 'done' : ''}">
                                     <input type="checkbox" class="planner-item-check" ${t.completadas?.[today] ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${t.id}')" aria-label="${escapeHtml(t.texto)}: hecha">
-                                    <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div></div>
+                                    <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div>${!t.completadas?.[today] && recurrenteAtrasadaDesde(t, today) ? `<div class="planner-item-notes">pendiente desde el ${new Date(recurrenteAtrasadaDesde(t, today) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}.</div>` : ''}</div>
                                 </div>`).join('') : `<div class="pl-vacio-linea">nada que se repita hoy.</div>`}
                         </div>
                         ${typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : ''}
@@ -528,8 +528,50 @@
         const RECURRING_FREQ_LABELS = { diaria: 'Todos los días', semanal: 'Cada semana', mensual: 'Cada mes' };
         const RECURRING_WEEKDAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
+        // Dos opciones (3.5), las dos sin copias: «desdeCompletada» (solo con intervalo) cuenta los N días desde la
+        // última vez que se marcó, no desde una fecha fija, y hasta hacerla sigue pendiente; «sinAmontonar» deja
+        // pendiente el último día que tocaba y no se hizo (uno solo, aunque pasen más) hasta marcarla. Sin ellas, lo
+        // no hecho desaparece al día siguiente, como siempre. `creada` evita que una nueva traiga uno de antes.
         function isRecurringTaskDueToday(task, dateStr = todayISO()) {
             if (!task.activo) return false;
+            const desdeHecha = task.desdeCompletada && task.frecuencia === 'intervalo' && task.intervaloDias > 0;
+            if (task.completadas?.[dateStr] && (desdeHecha || task.sinAmontonar)) return true;
+            if (desdeHecha) return dateStr >= recurrenteSiguiente(task, dateStr);
+            if (recurrenteTocaFecha(task, dateStr)) return true;
+            return !!task.sinAmontonar && !!recurrenteAtrasadaDesde(task, dateStr);
+        }
+
+        function recurrenteUltimaHecha(task, antesDe) {
+            return Object.keys(task.completadas || {}).filter(k => k < antesDe && task.completadas[k]).sort().pop() || '';
+        }
+
+        function recurrenteSiguiente(task, dateStr) {
+            const ultima = recurrenteUltimaHecha(task, dateStr);
+            if (!ultima) return task.intervaloInicio || task.creada || dateStr;
+            const d = new Date(ultima + 'T12:00:00');
+            d.setDate(d.getDate() + task.intervaloDias);
+            return isoLocal(d);
+        }
+
+        // El último día que tocaba antes de dateStr si se quedó sin hacer (nada marcado desde entonces), o ''.
+        function recurrenteAtrasadaDesde(task, dateStr) {
+            if (task.desdeCompletada && task.frecuencia === 'intervalo' && task.intervaloDias > 0) {
+                const s = recurrenteSiguiente(task, dateStr);
+                return s < dateStr && !task.completadas?.[dateStr] ? s : '';
+            }
+            if (!task.sinAmontonar || recurrenteTocaFecha(task, dateStr)) return '';
+            const ultima = recurrenteUltimaHecha(task, dateStr);
+            const d = new Date(dateStr + 'T12:00:00');
+            for (let i = 0; i < 366; i++) {
+                d.setDate(d.getDate() - 1);
+                const iso = isoLocal(d);
+                if (iso <= ultima || (task.creada && iso < task.creada)) return '';
+                if (recurrenteTocaFecha(task, iso)) return iso;
+            }
+            return '';
+        }
+
+        function recurrenteTocaFecha(task, dateStr) {
             const d = new Date(dateStr + 'T12:00:00');
             if (task.frecuencia === 'diaria') return true;
             if (task.frecuencia === 'semanal') {
@@ -584,6 +626,7 @@
         }
 
         function openManageRecurringTasks() {
+            recurrenteEditando = null;
             showModal(`
                 <div class="modal-title">Tareas recurrentes</div>
                 <div style="font-size:11px;color:var(--text-secondary);margin-bottom:14px">Se repiten solas cada día/semana/mes; marcarlas hecha un día no las completa para siempre.</div>
@@ -597,7 +640,9 @@
                     <option value="intervalo">Cada N días</option>
                 </select>
                 <div id="recurring-freq-extra"></div>
-                <button class="btn-modal-primary" onclick="saveRecurringTask()">añadir.</button>
+                <label class="recurrente-opcion" id="recurring-desde-hecha-fila" hidden><input type="checkbox" id="recurring-desde-hecha"> <span><b>repetir desde que la completo.</b> La siguiente sale N días después del día en que la marques, no en fecha fija.</span></label>
+                <label class="recurrente-opcion"><input type="checkbox" id="recurring-sin-amontonar"> <span><b>no amontonar las atrasadas.</b> Si un día no la haces, sigue pendiente, una sola, hasta que la marques.</span></label>
+                <button class="btn-modal-primary" id="recurring-guardar" onclick="saveRecurringTask()">añadir.</button>
                 <div class="modal-label" style="margin-top:18px">Ya creadas</div>
                 <div id="recurring-tasks-list">${renderRecurringTasksManageList()}</div>
             `);
@@ -608,6 +653,8 @@
             const freq = document.getElementById('recurring-frecuencia')?.value;
             const extra = document.getElementById('recurring-freq-extra');
             if (!extra) return;
+            const fila = document.getElementById('recurring-desde-hecha-fila');
+            if (fila) fila.hidden = freq !== 'intervalo';
             if (freq === 'semanal') {
                 extra.innerHTML = `
                     <div class="modal-label">Días de la semana</div>
@@ -642,11 +689,13 @@
                     detalle = dias.map(d => RECURRING_WEEKDAY_LABELS[d]).join(', ');
                 }
                 if (t.frecuencia === 'mensual') detalle = `Día ${t.diaMes} de cada mes`;
-                if (t.frecuencia === 'intervalo') detalle = `Cada ${t.intervaloDias} días desde ${t.intervaloInicio}`;
+                if (t.frecuencia === 'intervalo') detalle = t.desdeCompletada ? `Cada ${t.intervaloDias} días desde que la completas` : `Cada ${t.intervaloDias} días desde ${t.intervaloInicio}`;
+                if (t.sinAmontonar && !(t.desdeCompletada && t.frecuencia === 'intervalo')) detalle += ', sin amontonar';
                 return `
                     <div class="friend-list-item">
                         <span class="friend-list-name" style="${t.activo ? '' : 'opacity:.5;text-decoration:line-through'}">${escapeHtml(t.texto)} <span style="color:var(--text-secondary);font-weight:400">— ${detalle}</span></span>
                         <span style="display:flex;gap:6px">
+                            <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="editarRecurrente('${t.id}')">editar.</button>
                             <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="toggleRecurringTaskActiveState('${t.id}')">${t.activo ? 'Pausar' : 'Reactivar'}</button>
                             <button class="friend-remove-btn" title="Eliminar" onclick="deleteRecurringTask('${t.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                         </span>
@@ -658,10 +707,16 @@
             const texto = document.getElementById('recurring-texto')?.value.trim();
             const frecuencia = document.getElementById('recurring-frecuencia')?.value;
             if (!texto) { showToast('Escribe el texto de la tarea', true); return; }
-            const task = {
+            const editando = recurrenteEditando && recurringTasks.find(t => t.id === recurrenteEditando);
+            const task = editando || {
                 id: 'rt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                texto, frecuencia, activo: true, completadas: {}
+                activo: true, completadas: {}, creada: todayISO()
             };
+            Object.assign(task, { texto, frecuencia });
+            const desdeHecha = frecuencia === 'intervalo' && !!document.getElementById('recurring-desde-hecha')?.checked;
+            const sinAmontonar = !!document.getElementById('recurring-sin-amontonar')?.checked;
+            if (desdeHecha) task.desdeCompletada = true; else delete task.desdeCompletada;
+            if (sinAmontonar) task.sinAmontonar = true; else delete task.sinAmontonar;
             if (frecuencia === 'semanal') {
                 const dias = [...document.querySelectorAll('.recurring-dia-semana-check:checked')].map(el => parseInt(el.value));
                 task.diasSemana = dias.length ? dias : [1];
@@ -671,12 +726,41 @@
                 task.intervaloDias = parseInt(document.getElementById('recurring-intervalo-dias')?.value) || 2;
                 task.intervaloInicio = document.getElementById('recurring-intervalo-inicio')?.value || todayISO();
             }
-            recurringTasks.push(task);
+            if (!editando) recurringTasks.push(task);
+            recurrenteEditando = null;
             document.getElementById('recurring-texto').value = '';
+            const boton = document.getElementById('recurring-guardar');
+            if (boton) boton.textContent = 'añadir.';
             const list = document.getElementById('recurring-tasks-list');
             if (list) list.innerHTML = renderRecurringTasksManageList();
             if (currentView === 'planner') render();
-            try { await saveData(); showToast('Tarea recurrente añadida'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); showToast(editando ? 'Tarea recurrente guardada' : 'Tarea recurrente añadida'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+        }
+
+        // Carga una recurrente en el formulario de arriba; «guardar.» la cambia en vez de crear otra.
+        let recurrenteEditando = null;
+        function editarRecurrente(id) {
+            const t = recurringTasks.find(x => x.id === id);
+            const sel = document.getElementById('recurring-frecuencia');
+            if (!t || !sel) return;
+            recurrenteEditando = id;
+            document.getElementById('recurring-texto').value = t.texto || '';
+            sel.value = t.frecuencia || 'diaria';
+            updateRecurringFreqFields();
+            if (t.frecuencia === 'semanal') {
+                const dias = Array.isArray(t.diasSemana) && t.diasSemana.length ? t.diasSemana : [t.diaSemana];
+                document.querySelectorAll('.recurring-dia-semana-check').forEach(el => { el.checked = dias.includes(parseInt(el.value)); });
+            }
+            if (t.frecuencia === 'mensual') document.getElementById('recurring-dia-mes').value = t.diaMes || 1;
+            if (t.frecuencia === 'intervalo') {
+                document.getElementById('recurring-intervalo-dias').value = t.intervaloDias || 2;
+                document.getElementById('recurring-intervalo-inicio').value = t.intervaloInicio || todayISO();
+            }
+            document.getElementById('recurring-desde-hecha').checked = !!t.desdeCompletada;
+            document.getElementById('recurring-sin-amontonar').checked = !!t.sinAmontonar;
+            const boton = document.getElementById('recurring-guardar');
+            if (boton) boton.textContent = 'guardar.';
+            enfocarSiTeclado(() => document.getElementById('recurring-texto'));
         }
 
         async function toggleRecurringTaskActiveState(id) {
@@ -710,6 +794,9 @@
         //  y opcionales momento ('manana' | 'tarde' | 'noche'), frecuencia
         //  { tipo: 'diaria' | 'dias' | 'semana', dias: [0..6], veces },
         //  pasos [texto] y pasosHechos { fecha: [índices] }.
+        //  Con contador (3.5): objetivoDia (2 o más), unidad opcional y
+        //  cuentas { fecha: n }; al llegar al objetivo se pone también
+        //  completadas[fecha], que es lo que leen la racha, la semana y el resto.
         // ============================================================
         const RUTINA_MOMENTOS = [['manana', 'por la mañana.'], ['tarde', 'por la tarde.'], ['noche', 'por la noche.'], ['', 'cuando sea.']];
         const RUTINA_LETRAS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
@@ -721,6 +808,26 @@
             { texto: 'Dejar el móvil a las 23:30', momento: 'noche' },
             { texto: 'Hacer deporte', momento: 'tarde', frecuencia: { tipo: 'semana', veces: 3 } },
         ];
+
+        function rutinaObjetivo(h) { const n = Math.round(Number(h?.objetivoDia)); return n >= 2 ? n : 0; }
+
+        // Un día marcado sin cuenta (registrar_dia del conector, un día pasado) vale como objetivo cumplido.
+        function rutinaCuenta(h, iso) {
+            const n = Number(h.cuentas?.[iso]);
+            return n > 0 ? n : (h.completadas?.[iso] ? rutinaObjetivo(h) : 0);
+        }
+
+        function rutinaPonerCuenta(h, iso, n) {
+            n = Math.max(0, Math.round(Number(n) || 0));
+            h.cuentas = h.cuentas && typeof h.cuentas === 'object' ? h.cuentas : {};
+            h.completadas = h.completadas || {};
+            if (n) h.cuentas[iso] = n; else delete h.cuentas[iso];
+            if (n >= rutinaObjetivo(h)) h.completadas[iso] = true; else delete h.completadas[iso];
+        }
+
+        function rutinaTextoCuenta(h, iso = todayISO()) {
+            return `${rutinaCuenta(h, iso)} de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}.`;
+        }
 
         function rutinaFrecuencia(h) { return h.frecuencia && h.frecuencia.tipo ? h.frecuencia : { tipo: 'diaria' }; }
 
@@ -789,7 +896,8 @@
             const hechos = rutinaPasosHoy(h);
             const racha = habitStreak(h);
             const f = rutinaFrecuencia(h);
-            const parcial = !on && pasos.length && hechos.size ? hechos.size / pasos.length : 0;
+            const objetivo = rutinaObjetivo(h);
+            const parcial = on ? 0 : objetivo ? Math.min(1, rutinaCuenta(h, hoy) / objetivo) : pasos.length && hechos.size ? hechos.size / pasos.length : 0;
             const semana = Array.from({ length: 7 }, (_, i) => {
                 const d = new Date(); d.setDate(d.getDate() - 6 + i);
                 const iso = isoLocal(d);
@@ -797,10 +905,10 @@
                 return `<button class="rutina-dia ${h.completadas?.[iso] ? 'on' : ''} ${toca ? '' : 'libre'} ${iso === hoy ? 'hoy' : ''}" onclick="rutinaMarcarDia('${h.id}','${iso}')" aria-label="${iso}"><i>${RUTINA_LETRAS[d.getDay()]}</i><span></span></button>`;
             }).join('');
             return `<div class="rutina ${on ? 'hecha' : ''} ${movil ? 'rutina-movil' : ''}" data-rutina="${h.id}">
-                <button class="rutina-check ${on ? 'on' : ''}" style="--p:${Math.round(parcial * 100)}" onclick="toggleHabitToday('${h.id}')" aria-label="${on ? 'Desmarcar' : 'Hecha hoy'}"></button>
+                ${objetivo ? `<button class="rutina-check ${on ? 'on' : ''}" style="--p:${Math.round(parcial * 100)}" onclick="rutinaToque('${h.id}')" onpointerdown="rutinaApretar('${h.id}')" onpointerup="rutinaSoltar()" onpointerleave="rutinaSoltar()" oncontextmenu="event.preventDefault();openRutinaCuenta('${h.id}')" aria-label="Sumar uno; mantén para poner el valor"></button>` : `<button class="rutina-check ${on ? 'on' : ''}" style="--p:${Math.round(parcial * 100)}" onclick="toggleHabitToday('${h.id}')" aria-label="${on ? 'Desmarcar' : 'Hecha hoy'}"></button>`}
                 <div class="rutina-cuerpo">
                     <button class="rutina-nombre" onclick="openHabitMenu('${h.id}')">${escapeHtml(h.texto)}</button>
-                    <div class="rutina-meta">${rutinaTextoFrecuencia(h)} ${racha ? `<b>racha de ${racha} ${f.tipo === 'semana' ? (racha === 1 ? 'semana' : 'semanas') : (racha === 1 ? 'día' : 'días')}.</b>` : ''}</div>
+                    <div class="rutina-meta">${objetivo ? `<button class="rutina-cuenta" onclick="openRutinaCuenta('${h.id}')">${rutinaTextoCuenta(h)}</button> ` : ''}${rutinaTextoFrecuencia(h)} ${racha ? `<b>racha de ${racha} ${f.tipo === 'semana' ? (racha === 1 ? 'semana' : 'semanas') : (racha === 1 ? 'día' : 'días')}.</b>` : ''}</div>
                     ${pasos.length ? `<div class="rutina-pasos">${pasos.map((p, i) => `<button class="rutina-paso ${on || hechos.has(i) ? 'on' : ''}" onclick="rutinaMarcarPaso('${h.id}',${i})"><span></span>${escapeHtml(p)}</button>`).join('')}</div>` : ''}
                     <div class="rutina-semana">${semana}</div>
                     ${h.objetivoId && entries.find(g => g.id === h.objetivoId) ? `<div class="rutina-objetivo">${h.kaizen ? 'paso kaizen' : 'rutina'} para «${escapeHtml(entries.find(g => g.id === h.objetivoId).title)}».</div>` : ''}
@@ -869,6 +977,13 @@
             const h = habits.find(x => x.id === id);
             if (!h) return;
             const today = todayISO();
+            if (rutinaObjetivo(h)) {
+                rutinaPonerCuenta(h, today, rutinaCuenta(h, today) + 1);
+                haptico(h.completadas[today] ? 'exito' : 'suave');
+                if (currentView === 'habits') repintarRutina(id); else render();
+                guardarRutinas();
+                return;
+            }
             h.completadas = h.completadas || {};
             h.completadas[today] = !h.completadas[today];
             if (!h.completadas[today]) delete h.completadas[today];
@@ -901,10 +1016,52 @@
         function rutinaMarcarDia(id, iso) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            if (iso === todayISO()) { toggleHabitToday(id); return; }
+            if (iso === todayISO() && !rutinaObjetivo(h)) { toggleHabitToday(id); return; }
             h.completadas = h.completadas || {};
-            if (h.completadas[iso]) delete h.completadas[iso]; else h.completadas[iso] = true;
+            if (rutinaObjetivo(h)) rutinaPonerCuenta(h, iso, h.completadas[iso] ? 0 : rutinaObjetivo(h));
+            else if (h.completadas[iso]) delete h.completadas[iso]; else h.completadas[iso] = true;
             repintarRutina(id);
+            guardarRutinas();
+        }
+
+        // Con contador, el círculo suma uno; mantenerlo (o el clic derecho) abre el valor para corregirlo.
+        let rutinaLargo = null, rutinaLargoHecho = false;
+        function rutinaApretar(id) {
+            rutinaSoltar();
+            rutinaLargoHecho = false;
+            rutinaLargo = setTimeout(() => { rutinaLargo = null; rutinaLargoHecho = true; haptico('suave'); openRutinaCuenta(id); }, 500);
+        }
+        function rutinaSoltar() { if (rutinaLargo) { clearTimeout(rutinaLargo); rutinaLargo = null; } }
+        function rutinaToque(id) {
+            if (rutinaLargoHecho) { rutinaLargoHecho = false; return; }
+            toggleHabitToday(id);
+        }
+
+        function openRutinaCuenta(id, iso = todayISO()) {
+            const h = habits.find(x => x.id === id);
+            if (!h || !rutinaObjetivo(h)) return;
+            openSheet({ mode: 'compacta', content: `
+                <div class="modal-title">${escapeHtml(h.texto.toLowerCase())}.</div>
+                <div class="modal-label">${iso === todayISO() ? 'hoy' : escapeHtml(iso)}, de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}</div>
+                <div class="rutina-valor">
+                    <button type="button" class="btn-secondary" onclick="rutinaValorPaso(-1)" aria-label="Uno menos">−</button>
+                    <input id="rutina-valor-n" class="modal-input" type="number" min="0" inputmode="numeric" value="${rutinaCuenta(h, iso)}">
+                    <button type="button" class="btn-secondary" onclick="rutinaValorPaso(1)" aria-label="Uno más">+</button>
+                </div>
+                <button class="btn-modal-primary" onclick="guardarRutinaCuenta('${h.id}','${iso}')">guardar.</button>` });
+        }
+
+        function rutinaValorPaso(d) {
+            const el = document.getElementById('rutina-valor-n');
+            if (el) el.value = Math.max(0, (Number(el.value) || 0) + d);
+        }
+
+        function guardarRutinaCuenta(id, iso) {
+            const h = habits.find(x => x.id === id);
+            if (!h) return;
+            rutinaPonerCuenta(h, iso, document.getElementById('rutina-valor-n')?.value);
+            closeModal();
+            if (currentView === 'habits') repintarRutina(id); else render();
             guardarRutinas();
         }
 
@@ -923,7 +1080,7 @@
         function openRutina(id) {
             const h = id ? habits.find(x => x.id === id) : null;
             const f = h ? rutinaFrecuencia(h) : { tipo: 'diaria' };
-            window._rutinaBorrador = { momento: h?.momento || '', tipo: f.tipo, dias: [...(f.dias || [])], veces: f.veces || 3 };
+            window._rutinaBorrador = { momento: h?.momento || '', tipo: f.tipo, dias: [...(f.dias || [])], veces: f.veces || 3, contador: !!rutinaObjetivo(h) };
             const b = window._rutinaBorrador;
             const chip = (grupo, valor, texto, activo) => `<button type="button" class="profe-chip ${activo ? 'activa' : ''}" onclick="rutinaElegir('${grupo}','${valor}',this)">${texto}</button>`;
             showModal(`
@@ -936,6 +1093,13 @@
                 <div class="profe-dias-elegir" data-grupo="tipo">${[['diaria', 'todos los días.'], ['dias', 'algunos días.'], ['semana', 'x veces por semana.']].map(([k, t]) => chip('tipo', k, t, b.tipo === k)).join('')}</div>
                 <div id="rutina-dias" class="profe-dias-elegir" ${b.tipo === 'dias' ? '' : 'hidden'}>${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="profe-chip ${b.dias.includes(d) ? 'activa' : ''}" onclick="rutinaDia(${d},this)">${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d]}</button>`).join('')}</div>
                 <div id="rutina-veces" ${b.tipo === 'semana' ? '' : 'hidden'}><input id="rutina-veces-n" class="modal-input" type="number" min="1" max="7" value="${b.veces}" style="max-width:120px"></div>
+                <div class="modal-label">cómo se marca</div>
+                <div class="profe-dias-elegir" data-grupo="contador">${chip('contador', '', 'hecha o no.', !b.contador)}${chip('contador', '1', 'con un número.', b.contador)}</div>
+                <div id="rutina-contador" class="rutina-contador-campos" ${b.contador ? '' : 'hidden'}>
+                    <input id="rutina-objetivo" class="modal-input" type="number" min="2" max="9999" inputmode="numeric" value="${rutinaObjetivo(h) || 8}" aria-label="Objetivo de cada día">
+                    <input id="rutina-unidad" class="modal-input" value="${escapeHtml(h?.unidad || '')}" placeholder="vasos, minutos, páginas..." aria-label="Unidad">
+                    <div class="rutina-contador-nota">cada toque suma uno; mantén pulsado para poner el valor. Cuenta como hecha al llegar.</div>
+                </div>
                 <div class="modal-label">pasos (opcional, uno por línea)</div>
                 <textarea id="rutina-pasos" class="modal-input" rows="3" placeholder="Beber agua&#10;Estirar 5 minutos&#10;Hacer la cama">${escapeHtml((h?.pasos || []).join('\n'))}</textarea>
                 <button class="btn-modal-primary" onclick="guardarRutina('${h?.id || ''}')">guardar.</button>
@@ -949,6 +1113,7 @@
         function rutinaElegir(grupo, valor, btn) {
             window._rutinaBorrador[grupo] = valor;
             btn.parentNode.querySelectorAll('.profe-chip').forEach(x => x.classList.toggle('activa', x === btn));
+            if (grupo === 'contador') { window._rutinaBorrador.contador = !!valor; document.getElementById('rutina-contador').hidden = !valor; return; }
             if (grupo === 'tipo') {
                 document.getElementById('rutina-dias').hidden = valor !== 'dias';
                 document.getElementById('rutina-veces').hidden = valor !== 'semana';
@@ -967,7 +1132,10 @@
             const b = window._rutinaBorrador;
             const pasos = (document.getElementById('rutina-pasos')?.value || '').split('\n').map(x => x.trim()).filter(Boolean);
             const frecuencia = b.tipo === 'dias' && b.dias.length ? { tipo: 'dias', dias: [...b.dias].sort() } : b.tipo === 'semana' ? { tipo: 'semana', veces: Math.min(7, Math.max(1, Number(document.getElementById('rutina-veces-n')?.value) || 3)) } : { tipo: 'diaria' };
-            const datos = { texto, momento: b.momento || '', frecuencia, pasos: pasos.length ? pasos : undefined };
+            const objetivoDia = b.contador ? Math.round(Number(document.getElementById('rutina-objetivo')?.value)) : 0;
+            if (b.contador && !(objetivoDia >= 2)) { showToast('El objetivo del día tiene que ser 2 o más', true); return; }
+            const unidad = b.contador ? (document.getElementById('rutina-unidad')?.value || '').trim().slice(0, 30) : '';
+            const datos = { texto, momento: b.momento || '', frecuencia, pasos: pasos.length ? pasos : undefined, objetivoDia: objetivoDia || undefined, unidad: unidad || undefined };
             const h = id && habits.find(x => x.id === id);
             if (h) Object.assign(h, datos);
             else habits.push({ id: 'habit_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), activo: true, completadas: {}, ...datos });

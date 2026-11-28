@@ -434,7 +434,7 @@
             if (op.tipo === 'habito') {
                 if (op.accion === 'crear') {
                     if (habits.some(h => h.id === ref)) return null;
-                    habits.push({ id: ref, texto: op.texto, activo: true, completadas: {} });
+                    habits.push({ ...(op.datos || {}), id: ref, texto: op.texto, activo: true, completadas: {} });
                     return linea('rutina', `rutina nueva «${corto(op.texto)}».`, { accion: 'habito_quitar', id: ref });
                 }
                 const h = habits.find(x => x.id === op.id);

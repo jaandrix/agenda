@@ -200,7 +200,11 @@ extension OperacionesExtra {
             if t("accion") == "crear" {
                 if l.contains(where: { $0["id"]?.comoId == ref }) { return valores }
                 var o: [String: JSONValue] = ["id": .string(ref), "activo": .bool(true), "completadas": .object([:])]
-                if tipo == "habito" { o["texto"] = .string(t("texto")) } else { (op["datos"]?.objeto ?? [:]).forEach { o[$0.key] = $0.value } }
+                // Con hábitos, `datos` trae el contador (objetivoDia, unidad), sin pisar id ni estado.
+                if tipo == "habito" {
+                    (op["datos"]?.objeto ?? [:]).forEach { if o[$0.key] == nil { o[$0.key] = $0.value } }
+                    o["texto"] = .string(t("texto"))
+                } else { (op["datos"]?.objeto ?? [:]).forEach { o[$0.key] = $0.value } }
                 l.append(.object(o))
                 let nombre = tipo == "habito" ? t("texto") : (op["datos"]?["texto"]?.texto ?? "")
                 resumen = tipo == "habito" ? "rutina nueva «\(corto(nombre))»." : "tarea recurrente «\(corto(nombre))» (\(op["datos"]?["frecuencia"]?.texto ?? ""))."
