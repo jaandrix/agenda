@@ -1381,6 +1381,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     listas: a => a.accion === 'ver' ? ['leer'] : [['crear_lista', 'anadir'].includes(a.accion) ? 'anadir' : 'editar'],
     proyecto: a => [['crear', 'tareas', 'apunte'].includes(a.accion) ? 'anadir' : 'editar'],
     agenda_laboral: a => [a.accion === 'cita_crear' ? 'anadir' : 'editar'],
+    carrera: a => a.accion === 'menu' ? ['leer'] : [['perfil', 'preferencias', 'oferta', 'informe'].includes(a.accion) ? 'anadir' : 'editar'],
     profesorado: a => [['sesion_crear', 'deberes'].includes(a.accion) ? 'anadir' : 'editar'],
 };
 
