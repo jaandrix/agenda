@@ -231,9 +231,13 @@ async function guardarYGenerarCv() {
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
 }
 
-function generarPdfCv() {
+function generarPdfCv(opc = {}) {
     if (typeof window.jspdf === 'undefined') throw new Error('jsPDF no cargado');
-    const p = perfilLaboral;
+    const aj = opc.ajuste || {};
+    const p = { ...perfilLaboral, ...Object.fromEntries(['titular', 'resumen'].filter(k => String(aj[k] || '').trim()).map(k => [k, aj[k]])), ...(aj.habilidades?.length ? { habilidades: aj.habilidades } : {}) };
+    const ajEmpleo = id => (aj.empleos || []).find(x => x.id === id) || {};
+    const editorial = opc.plantilla === 'editorial';
+    const FUENTE = editorial ? 'times' : 'helvetica';
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
@@ -242,7 +246,7 @@ function generarPdfCv() {
     let y = 70;
     const espacio = n => { if (y + n > H - 54) { doc.addPage(); y = 60; } };
     const texto = (t, x, tam, estilo = 'normal', color = NEGRO, ancho = ANCHO) => {
-        doc.setFont('helvetica', estilo); doc.setFontSize(tam); doc.setTextColor(...color);
+        doc.setFont(FUENTE, estilo); doc.setFontSize(tam); doc.setTextColor(...color);
         const lineas = doc.splitTextToSize(String(t), ancho);
         espacio(lineas.length * tam * 1.35);
         doc.text(lineas, x, y);
@@ -253,13 +257,13 @@ function generarPdfCv() {
         y += 8;
         doc.setDrawColor(...LINEA); doc.setLineWidth(.6); doc.line(M, y, W - M, y);
         y += 20;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-        doc.text(nombre.toUpperCase(), M, y + 1, { charSpace: 1 });
+        doc.setFont(FUENTE, editorial ? 'italic' : 'bold'); doc.setFontSize(editorial ? 11 : 8); doc.setTextColor(...GRIS);
+        doc.text(editorial ? nombre.toLowerCase() + '.' : nombre.toUpperCase(), M, y + 1, editorial ? {} : { charSpace: 1 });
         pintar();
         y += 4;
     };
 
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(26); doc.setTextColor(...NEGRO);
+    doc.setFont(FUENTE, 'bold'); doc.setFontSize(editorial ? 30 : 26); doc.setTextColor(...NEGRO);
     doc.text(p.nombre || '', M, y);
     y += 20;
     if (p.titular) texto(p.titular, M, 12, 'normal', GRIS, W - M * 2);
@@ -275,16 +279,18 @@ function generarPdfCv() {
             if (i) y += 12;
             espacio(48);
             const fechas = cvFechas(w.startDate, w.endDate);
-            doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+            const ae = ajEmpleo(w.id);
+            const funciones = ae.funciones || w.cvFunciones, aprendido = ae.logros || w.cvAprendido;
+            doc.setFont(FUENTE, 'normal'); doc.setFontSize(8.5);
             const anchoFechas = doc.getTextWidth(fechas);
             doc.setTextColor(...GRIS); doc.text(fechas, W - M - anchoFechas, y);
             texto(cvPuesto(w), COL, 11, 'bold', NEGRO, ANCHO - anchoFechas - 12);
             if (cvEmpresa(w)) texto(cvEmpresa(w) + (WORK_MODALIDAD_LABELS[w.modalidad] ? `, ${WORK_MODALIDAD_LABELS[w.modalidad].toLowerCase()}` : ''), COL, 9.5, 'normal', GRIS);
             y += 3;
-            if (w.cvFunciones) texto(w.cvFunciones, COL, 9.5);
-            String(w.cvAprendido || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => {
+            if (funciones) texto(funciones, COL, 9.5);
+            String(aprendido || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => {
                 y += 1;
-                doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...NEGRO);
+                doc.setFont(FUENTE, 'normal'); doc.setFontSize(9.5); doc.setTextColor(...NEGRO);
                 espacio(14);
                 doc.text('–', COL, y);
                 texto(l, COL + 11, 9.5, 'normal', NEGRO, ANCHO - 11);
@@ -297,7 +303,7 @@ function generarPdfCv() {
         p.formacion.forEach((f, i) => {
             if (i) y += 8;
             const fechas = f.inicio || f.fin ? `${f.inicio || ''} – ${f.fin || 'en curso'}` : '';
-            doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+            doc.setFont(FUENTE, 'normal'); doc.setFontSize(8.5);
             const anchoFechas = fechas ? doc.getTextWidth(fechas) : 0;
             if (fechas) { doc.setTextColor(...GRIS); doc.text(fechas, W - M - anchoFechas, y); }
             texto(f.titulo, COL, 11, 'bold', NEGRO, ANCHO - anchoFechas - 12);
@@ -309,6 +315,6 @@ function generarPdfCv() {
     if (p.idiomas?.length) seccion('Idiomas', () => texto(p.idiomas.map(i => `${i.idioma} – ${i.nivel.toLowerCase()}`).join('  ,   '), COL, 10));
     if (p.otros) seccion('Otros', () => texto(p.otros, COL, 10));
 
-    const nombreArchivo = (p.nombre || 'cv').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const nombreArchivo = ([p.nombre, opc.archivo].filter(Boolean).join(' ') || 'cv').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     doc.save(`cv-${nombreArchivo}.pdf`);
 }

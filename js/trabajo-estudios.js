@@ -36,7 +36,7 @@
         function renderWork() {
             const work = entries.filter(e => e.type === 'work');
             if (!work.length) {
-                return `<div class="empty-state">
+                return `<div style="max-width:980px">${renderCarrera()}</div><div class="empty-state">
                     <div class="empty-title">ningún empleo todavía.</div>
                     <div class="empty-sub"><span class="solo-escritorio">Pulsa el botón + y selecciona "Empleo", o importa tu Informe de Vida Laboral</span><span class="solo-movil">Añade el primero con el botón de arriba.</span></div>
                     <button class="btn-secondary btn-acento" style="width:auto;margin-top:12px" onclick="openWorkImportModal()">importar vida laboral.</button>
@@ -80,6 +80,7 @@
                         <button class="btn-modal-primary" style="width:auto;margin:0" onclick="openCv()">crear mi cv.</button>
                     </div>
                 </div>
+                ${renderCarrera()}
                 ${actuales.length ? renderAgendaLaboral() : ''}
                 <div class="card work-bubble-flow-card" style="max-width:980px;margin-bottom:22px">
                     <div class="work-bubble-flow-title">evolución de tus empleos. ${totalDays} días trabajados en total.</div>

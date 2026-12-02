@@ -56,7 +56,7 @@ const PROTOCOLO = '2025-06-18';
 const EVENTO_TIPOS = ['social', 'teatro', 'cine', 'concierto', 'deportes', 'futbol', 'baloncesto', 'f1', 'motogp', 'estudios', 'trabajo', 'salud', 'hogar', 'viajes', 'otro'];
 const CUENTAS = ['efectivo', 'bancos', 'online'];
 
-const INSTRUCCIONES = `Bitácora es la agenda personal del usuario: calendario, planificador del día, finanzas, estudios, hábitos, esfuerzo diario, notas, viajes, coleccionables, ocio, objetivos, proyectos, agenda laboral y, si da clase, profesorado. Las fechas van en formato AAAA-MM-DD y la zona horaria es Europe/Madrid; usa "hoy" y "ahora" de la herramienta agenda si dudas del día o de la hora. En los campos de fecha también puedes escribir "hoy", "mañana" o "pasado mañana", y la hora como 7:30. Responde en el idioma del usuario. Antes de apuntar algo con datos ambiguos (fecha, importe, cuenta), pregunta. Para editar, completar, mover o borrar algo, busca primero su id con agenda, movimientos o buscar; antes de borrar, confirma siempre con el usuario. Casi todo se aplica solo en Bitácora, con deshacer en la bandeja: eventos, tareas, exámenes y trabajos, Estudios, horario, notas, hábitos, el registro del día, tareas recurrentes, viajes, suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, proyectos, agenda laboral y profesorado; antes de mover o quitar algo, lee el apartado correspondiente para usar el nombre exacto. Con la foto de un ticket de la compra, usa ticket_compra (lee antes apartado("compra") para emparejar cada producto con la lista); así Bitácora guarda los precios, la tienda y lo que fue un extra. Los exámenes y trabajos van SIEMPRE con estudios_crear dentro de su asignatura (Bitácora crea solo su evento en el calendario y, para trabajos, su tarea en el planificador); no los crees como eventos sueltos. Solo el dinero (registrar o corregir movimientos, importar extractos) y cualquier borrado quedan en la bandeja de Bitácora hasta que el usuario lo valide: en esos casos díselo así, sin dar el cambio por hecho. Todo queda en un historial donde el usuario puede deshacerlo. En los textos que guardes (títulos, notas, personas) separa con comas o «y», nunca con el punto medio (·).`;
+const INSTRUCCIONES = `Bitácora es la agenda personal del usuario: calendario, planificador del día, finanzas, estudios, hábitos, esfuerzo diario, notas, viajes, coleccionables, ocio, objetivos, proyectos, agenda laboral, agente de carrera y, si da clase, profesorado. Las fechas van en formato AAAA-MM-DD y la zona horaria es Europe/Madrid; usa "hoy" y "ahora" de la herramienta agenda si dudas del día o de la hora. En los campos de fecha también puedes escribir "hoy", "mañana" o "pasado mañana", y la hora como 7:30. Responde en el idioma del usuario. Antes de apuntar algo con datos ambiguos (fecha, importe, cuenta), pregunta. Para editar, completar, mover o borrar algo, busca primero su id con agenda, movimientos o buscar; antes de borrar, confirma siempre con el usuario. Casi todo se aplica solo en Bitácora, con deshacer en la bandeja: eventos, tareas, exámenes y trabajos, Estudios, horario, notas, hábitos, el registro del día, tareas recurrentes, viajes, suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, proyectos, agenda laboral y profesorado; antes de mover o quitar algo, lee el apartado correspondiente para usar el nombre exacto. Con la foto de un ticket de la compra, usa ticket_compra (lee antes apartado("compra") para emparejar cada producto con la lista); así Bitácora guarda los precios, la tienda y lo que fue un extra. Los exámenes y trabajos van SIEMPRE con estudios_crear dentro de su asignatura (Bitácora crea solo su evento en el calendario y, para trabajos, su tarea en el planificador); no los crees como eventos sueltos. Solo el dinero (registrar o corregir movimientos, importar extractos) y cualquier borrado quedan en la bandeja de Bitácora hasta que el usuario lo valide: en esos casos díselo así, sin dar el cambio por hecho. Todo queda en un historial donde el usuario puede deshacerlo. En los textos que guardes (títulos, notas, personas) separa con comas o «y», nunca con el punto medio (·).`;
 const PENDIENTE = ' Queda en la bandeja de Bitácora hasta que el usuario lo valide.';
 const SOLO = ' Ya está aplicado en Bitácora (el usuario puede deshacerlo desde la bandeja).';
 const OCIO_TIPOS: Record<string, string> = { libro: 'book', pelicula: 'movie', serie: 'series', videojuego: 'game' };
@@ -764,6 +764,20 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
         };
     },
     trabajo: d => (d.entries || []).filter((e: any) => e?.type === 'work'),
+    // Todo lo que el agente de carrera necesita en una sola lectura: el CV base, los empleos (con su id, para
+    // adaptar lo que se cuenta de cada uno en un CV), los estudios, las preferencias y lo que ya ha guardado.
+    carrera: d => {
+        const c = d.centroCarrera || {};
+        return {
+            cv_base: d.perfilLaboral || null,
+            empleos: (d.entries || []).filter((e: any) => e?.type === 'work').map((e: any) => ({ id: e.id, puesto: e.position || e.title, empresa: e.company, desde: e.startDate, hasta: e.endDate || 'actualidad', modalidad: e.modalidad, funciones: e.cvFunciones, logros: e.cvAprendido || e.logros, habilidades: e.cvHabilidades, notas: e.notes })),
+            estudios: (d.studies?.subjects || []).map((s: any) => s.name).slice(0, 60),
+            preferencias: c.preferencias || {},
+            perfiles: c.perfiles || [],
+            ofertas: (c.ofertas || []).map((o: any) => ({ id: o.id, titulo: o.titulo, empresa: o.empresa, enlace: o.enlace, ubicacion: o.ubicacion, perfil: o.perfil, estado: o.estado, fecha: o.fecha, con_cv: !!o.cv, con_carta: !!o.carta })),
+            informes: (c.informes || []).map((i: any) => ({ tipo: i.tipo, titulo: i.titulo, fecha: i.fecha })),
+        };
+    },
     proyectos: d => (d.entries || []).filter((e: any) => e?.type === 'project'),
     enlaces: d => ({ enlaces: d.links, categorias: d.linkCategories }),
     recurrentes: d => d.recurringTasks,
@@ -1271,6 +1285,37 @@ const HERRAMIENTAS = [
                 fecha: { type: 'string', description: 'AAAA-MM-DD (para crear; para mover, la nueva fecha)' },
                 ini: { type: 'string', description: 'HH:MM' }, fin: { type: 'string', description: 'HH:MM' },
                 titulo: { type: 'string' }, tipo: { type: 'string', enum: ['reunion', 'turno', 'plazo', 'otro'] }, lugar: { type: 'string' }, notas: { type: 'string' },
+            },
+            required: ['accion'],
+        },
+    },
+    {
+        name: 'carrera',
+        description: 'Agente de carrera de Bitácora (arriba de Empleo). Si el usuario dice «modo agente de carrera» o algo parecido, llama a accion=menu y sigue sus indicaciones. Guarda perfiles profesionales, preferencias laborales, ofertas de trabajo (con un CV y una carta enfocados a cada una) e informes (mercado, contactos, formación). Para saber qué hay, usa antes apartado carrera. Se aplica solo y se puede deshacer desde la bandeja.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                accion: { type: 'string', enum: ['menu', 'perfil', 'quitar_perfil', 'preferencias', 'oferta', 'oferta_editar', 'quitar_oferta', 'informe'] },
+                nombre: { type: 'string', description: 'perfil: nombre corto del perfil profesional (si ya existe, se actualiza); quitar_perfil: su nombre' },
+                titular: { type: 'string', description: 'perfil: titular para el CV (una línea)' },
+                resumen: { type: 'string', description: 'perfil: resumen profesional de 3 a 5 líneas, en primera persona y sin inventar' },
+                habilidades: { type: 'array', items: { type: 'string' }, description: 'perfil: habilidades clave' },
+                preferencias: { type: 'object', description: 'preferencias: solo los campos que cambian', properties: { busco: { type: 'string' }, sectores: { type: 'string' }, ubicacion: { type: 'string' }, modalidad: { type: 'string' }, jornada: { type: 'string' }, salario: { type: 'string' }, evitar: { type: 'string' } } },
+                oferta: {
+                    type: 'object', description: 'oferta: la oferta encontrada (si ya está guardada con el mismo enlace, se actualiza)',
+                    properties: {
+                        titulo: { type: 'string' }, empresa: { type: 'string' }, enlace: { type: 'string', description: 'URL de la oferta' }, ubicacion: { type: 'string' },
+                        perfil: { type: 'string', description: 'Nombre del perfil con el que encaja' },
+                        encaje: { type: 'string', description: 'Por qué encaja y qué pide que no tenga el usuario, breve' },
+                        cv: { type: 'object', description: 'CV enfocado a esta oferta: reordena y destaca lo real, nunca inventa', properties: { titular: { type: 'string' }, resumen: { type: 'string' }, habilidades: { type: 'array', items: { type: 'string' } }, empleos: { type: 'array', items: { type: 'object', properties: { id: { type: 'string', description: 'id del empleo (apartado carrera)' }, funciones: { type: 'string' }, logros: { type: 'string', description: 'Un logro por línea' } }, required: ['id'] } } } },
+                        carta: { type: 'string', description: 'Carta de presentación completa (saludo, 3 o 4 párrafos separados por una línea en blanco, despedida y firma)' },
+                    },
+                    required: ['titulo'],
+                },
+                id: { type: 'string', description: 'oferta_editar / quitar_oferta: id o título de la oferta' },
+                estado: { type: 'string', enum: ['nueva', 'enviada', 'entrevista', 'descartada'], description: 'oferta_editar' },
+                notas: { type: 'string', description: 'oferta_editar' },
+                informe: { type: 'object', description: 'informe: estudio para guardar', properties: { tipo: { type: 'string', enum: ['mercado', 'contactos', 'formacion', 'otro'] }, titulo: { type: 'string' }, texto: { type: 'string', description: 'El informe entero, con enlaces a las fuentes' } }, required: ['tipo', 'titulo', 'texto'] },
             },
             required: ['accion'],
         },
@@ -1905,6 +1950,86 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (!String(a.titulo || '').trim() || !preguntas.length) throw new Error('Hacen falta el título y al menos una pregunta con 2 a 6 opciones y su correcta (posición desde 0)');
             await encolar(userId, { tipo: 'test', titulo: String(a.titulo).trim().slice(0, 120), preguntas });
             return `Test «${a.titulo}» guardado en Bitácora con ${preguntas.length} preguntas (Estudios → repaso → test). Desde ahí se practica o se juega con amigos.`;
+        }
+        case 'carrera': {
+            const c = data.centroCarrera || {};
+            const txt = (v: any, max = 4000) => String(v ?? '').trim().slice(0, max);
+            const lista = (v: any) => (Array.isArray(v) ? v : []).map((x: any) => txt(x, 80)).filter(Boolean).slice(0, 30);
+            if (a.accion === 'menu') {
+                const perfiles = (c.perfiles || []).length, ofertas = (c.ofertas || []).filter((o: any) => o.estado !== 'descartada').length;
+                const prefs = Object.entries(c.preferencias || {}).filter(([k, v]) => k !== 'actualizado' && String(v || '').trim()).length;
+                return [
+                    'Modo agente de carrera. Enseña al usuario esta lista tal cual (numerada) y espera a que elija:',
+                    '0. Actualiza mi perfil: leo tu CV, tus empleos y tus estudios y armo o pongo al día tus perfiles profesionales.',
+                    '1. Busca y analiza ofertas de trabajo en mi sector.',
+                    '2. Busca y analiza contactos interesantes en mi sector.',
+                    '3. Genera un CV adaptado y una carta de presentación para una oferta.',
+                    '4. Detecta cambios en el mercado (qué se pide, salarios, tendencias).',
+                    '5. Detecta qué formación me falta.',
+                    '6. Programa una búsqueda automática de ofertas (tarea programada de Claude, si la tienes).',
+                    '',
+                    `Estado: ${perfiles} perfiles, ${ofertas} ofertas activas, ${prefs} de 7 preferencias rellenas${data.perfilLaboral?.nombre ? '' : ', sin CV base (que lo rellene en Empleo → «crear mi cv.»)'}.`,
+                    '',
+                    'Cómo hacer cada encargo (para ti, no lo enseñes): lee siempre antes apartado carrera. Nunca inventes experiencia, títulos ni datos: un CV adaptado solo elige, ordena y enfoca lo que ya hay; si falta algo, pregúntalo. '
+                    + '0: guarda un perfil por camino profesional con accion=perfil (y quita los que sobren). Si faltan preferencias, pregúntalas y guárdalas con accion=preferencias. '
+                    + '1: busca en la web ofertas actuales que encajen con las preferencias y los perfiles; guarda cada una con accion=oferta (enlace real, encaje breve, perfil) y, si el usuario lo quiere, con su cv y su carta. '
+                    + '2, 4 y 5: busca en la web y guarda el resultado con accion=informe (tipo contactos, mercado o formacion), con enlaces a las fuentes; de contactos, solo perfiles públicos y profesionales. '
+                    + '3: con accion=oferta, rellena cv (usa los id de empleos de apartado carrera) y carta; el usuario descarga los PDF desde Bitácora. '
+                    + '6: si puedes crear tareas programadas, crea una que repita el encargo 1 con la frecuencia que pida; si no, explícale cómo hacerlo.',
+                ].join('\n');
+            }
+            if (a.accion === 'perfil') {
+                if (!txt(a.nombre, 60)) throw new Error('Falta el nombre del perfil');
+                await encolar(userId, { tipo: 'carrera', accion: 'perfil', perfil: { nombre: txt(a.nombre, 60), titular: txt(a.titular, 160), resumen: txt(a.resumen, 1200), habilidades: lista(a.habilidades) } });
+                return `Perfil «${txt(a.nombre, 60)}» guardado en el agente de carrera.`;
+            }
+            if (a.accion === 'quitar_perfil') {
+                const p = (c.perfiles || []).find((x: any) => x.id === a.nombre || norm(x.nombre).trim() === norm(a.nombre).trim());
+                if (!p) throw new Error(`No encuentro el perfil «${a.nombre}». Usa apartado carrera.`);
+                await encolar(userId, { tipo: 'carrera', accion: 'quitar_perfil', id: p.id });
+                return `Perfil «${p.nombre}» quitado.`;
+            }
+            if (a.accion === 'preferencias') {
+                const claves = ['busco', 'sectores', 'ubicacion', 'modalidad', 'jornada', 'salario', 'evitar'];
+                const prefs = Object.fromEntries(claves.filter(k => a.preferencias?.[k] !== undefined).map(k => [k, txt(a.preferencias[k], 600)]));
+                if (!Object.keys(prefs).length) throw new Error('Faltan las preferencias');
+                await encolar(userId, { tipo: 'carrera', accion: 'preferencias', preferencias: prefs });
+                return 'Preferencias laborales guardadas.';
+            }
+            if (a.accion === 'oferta') {
+                const o = a.oferta || {};
+                if (!txt(o.titulo, 160)) throw new Error('Falta el título de la oferta');
+                const enlace = /^https?:\/\//i.test(txt(o.enlace, 600)) ? txt(o.enlace, 600) : '';
+                const cv = o.cv && typeof o.cv === 'object' ? {
+                    titular: txt(o.cv.titular, 160), resumen: txt(o.cv.resumen, 1200), habilidades: lista(o.cv.habilidades),
+                    empleos: (Array.isArray(o.cv.empleos) ? o.cv.empleos : []).filter((e: any) => e?.id).slice(0, 20).map((e: any) => ({ id: txt(e.id, 80), funciones: txt(e.funciones, 800), logros: txt(e.logros, 1200) })),
+                } : undefined;
+                const oferta: any = { titulo: txt(o.titulo, 160), empresa: txt(o.empresa, 120), enlace, ubicacion: txt(o.ubicacion, 120), perfil: txt(o.perfil, 60), encaje: txt(o.encaje, 1500) };
+                if (cv) oferta.cv = cv;
+                if (txt(o.carta)) oferta.carta = txt(o.carta, 6000);
+                await encolar(userId, { tipo: 'carrera', accion: 'oferta', oferta });
+                return `Oferta «${oferta.titulo}»${oferta.empresa ? ' (' + oferta.empresa + ')' : ''} guardada${cv ? ' con su CV' : ''}${oferta.carta ? ' y su carta' : ''}. El usuario la ve en Empleo → agente de carrera.`;
+            }
+            if (a.accion === 'oferta_editar' || a.accion === 'quitar_oferta') {
+                const q = norm(a.id).trim();
+                const o = (c.ofertas || []).find((x: any) => x.id === a.id) || (c.ofertas || []).find((x: any) => q && norm(x.titulo).includes(q));
+                if (!o) throw new Error(`No encuentro la oferta «${a.id}». Usa apartado carrera.`);
+                if (a.accion === 'quitar_oferta') { await encolar(userId, { tipo: 'carrera', accion: 'quitar_oferta', id: o.id }); return `Oferta «${o.titulo}» quitada.`; }
+                const cambios: any = {};
+                if (['nueva', 'enviada', 'entrevista', 'descartada'].includes(a.estado)) cambios.estado = a.estado;
+                if (a.notas !== undefined) cambios.notas = txt(a.notas, 1500);
+                if (!Object.keys(cambios).length) throw new Error('Nada que cambiar: estado o notas');
+                await encolar(userId, { tipo: 'carrera', accion: 'oferta_editar', id: o.id, cambios });
+                return `Oferta «${o.titulo}» actualizada.`;
+            }
+            if (a.accion === 'informe') {
+                const i = a.informe || {};
+                if (!txt(i.titulo, 160) || !txt(i.texto)) throw new Error('Hacen falta título y texto del informe');
+                const tipo = ['mercado', 'contactos', 'formacion', 'otro'].includes(i.tipo) ? i.tipo : 'otro';
+                await encolar(userId, { tipo: 'carrera', accion: 'informe', informe: { tipo, titulo: txt(i.titulo, 160), texto: txt(i.texto, 20000) } });
+                return `Informe «${txt(i.titulo, 160)}» guardado en el agente de carrera.`;
+            }
+            throw new Error('Acción desconocida');
         }
         case 'agenda_laboral': {
             const lab = data.agendaLaboral || {};

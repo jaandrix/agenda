@@ -342,6 +342,11 @@
                 }
                 return linea('agenda laboral', resumen, { accion: 'laboral', antes });
             }
+            if (op.tipo === 'carrera') {
+                const antes = JSON.parse(JSON.stringify(datosCarrera()));
+                const resumen = aplicarOpCarrera(op, ref);
+                return resumen ? linea('agente de carrera', resumen, { accion: 'carrera', antes }) : null;
+            }
             if (op.tipo === 'profe') {
                 // El deshacer guarda solo las sesiones que cambian (correr un día no
                 // lectivo puede mover muchas), los días no lectivos y los deberes tocados.
@@ -717,6 +722,8 @@
                 const a = datosLaboral();
                 a.horario = d.antes.horario || {};
                 a.citas = d.antes.citas || [];
+            } else if (d.accion === 'carrera') {
+                centroCarrera = d.antes;
             } else if (d.accion === 'profe') {
                 const p = datosProfe();
                 p.sesiones = p.sesiones.filter(x => !(d.creadas || []).includes(x.id));
@@ -766,7 +773,7 @@
         // en la bandeja sin tocar sus datos hasta que pulse "validar".
         // Desde el 23-10 casi todo se aplica solo (con deshacer en el historial). En la bandeja quedan el dinero
         // (movimientos, correcciones, extractos) y los borrados, donde un error de la IA cuesta más.
-        const OPS_AUTOMATICAS = ['evento', 'inversion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'profe', 'test', 'listas',
+        const OPS_AUTOMATICAS = ['evento', 'inversion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
             'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar'];
         // Filas ya validadas o descartadas aquí que el servidor quizá aún no
         // ha borrado (se borran después de guardar): sin esto, una lectura
@@ -857,7 +864,7 @@
             if (op.tipo === 'objetivo') return 'objetivos';
             if (op.tipo === 'listas') return 'panorama';
             if (op.tipo === 'inversion') return 'finanzas';
-            if (op.tipo === 'laboral') return 'empleo';
+            if (op.tipo === 'laboral' || op.tipo === 'carrera') return 'empleo';
             if (op.tipo === 'profe') return 'profesorado';
             if (op.tipo === 'test') return 'estudios';
             if (op.tipo === 'borrar') return { evento: 'eventos', tarea: 'planificador', movimiento: 'finanzas' }[op.coleccion] || 'otros';
@@ -917,6 +924,7 @@
                 case 'listas': return { tipo: 'listas de panorama', texto: op.resumen || op.accion, meta: '' };
                 case 'objetivo': return { tipo: 'objetivo', texto: op.hito || (op.hitos || []).join(', ') || (op.actual ?? ''), meta: op.accion };
                 case 'laboral': return { tipo: 'agenda laboral', texto: op.cita?.titulo || op.accion, meta: op.cita?.fecha ? fecha(op.cita.fecha) : '' };
+                case 'carrera': return { tipo: 'agente de carrera', texto: op.oferta?.titulo || op.perfil?.nombre || op.informe?.titulo || op.accion, meta: op.oferta?.empresa || '' };
                 case 'profe': return { tipo: 'profesorado', texto: op.titulo || op.accion, meta: op.fecha ? fecha(op.fecha) : '' };
                 case 'test': return { tipo: 'test', texto: `«${op.titulo || ''}»`, meta: `${(op.preguntas || []).length} preguntas` };
                 case 'enlace': return { tipo: 'nuevo enlace', texto: `«${op.titulo}»`, meta: [op.url.replace(/^https?:\/\//, '').slice(0, 60), op.categoryId ? (linkCategories.find(c => c.id === op.categoryId)?.name || '') : ''].filter(Boolean).join(', ') };
