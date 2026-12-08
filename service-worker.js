@@ -1,4 +1,6 @@
-const CACHE_NAME = 'bitacora-shell-v5';
+// v6 (08-12): la v5 podía tener guardada como página de la app otra página del sitio (la presentación de /p/smed-18gy/);
+// al cambiar el nombre, activate borra esa copia.
+const CACHE_NAME = 'bitacora-shell-v6';
 // El logo va aparte: lo pide la pantalla de carga desde styles.css y sin él, sin red, salía vacía.
 const SHELL_URLS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
 
@@ -77,6 +79,7 @@ async function guardarCopia(request, response, url, propio) {
 const VERSION_DE = html => (html.match(/js\/nucleo\.js\?v=([^"]+)/) || [])[1] || null;
 async function actualizarPagina(response) {
     const html = await response.clone().text();
+    if (!VERSION_DE(html)) return;
     const cache = await caches.open(CACHE_NAME);
     const vieja = await cache.match('./index.html');
     const vNueva = VERSION_DE(html), vVieja = vieja ? VERSION_DE(await vieja.text()) : null;
@@ -113,7 +116,10 @@ self.addEventListener('fetch', (event) => {
     // las fases 1-3), con copia guardada se sirve esa al momento y la red la pone al día de fondo (actualizarPagina);
     // antes se esperaban hasta 4 s a la red con la copia ya en el dispositivo.
     const navegacion = event.request.mode === 'navigate';
-    const red = fetch(propio ? url.href : event.request, propio ? { cache: 'no-store', credentials: 'same-origin' } : undefined).then((response) => {
+    // Solo la raíz es la app. Cualquier otra página del sitio (presentaciones en /p/, /c/, /clase/, legal.html...) va
+    // directa a la red: antes se guardaba como la página de la app y al volver a Bitácora salía esa página.
+    if (navegacion && propio && url.pathname !== '/' && url.pathname !== '/index.html') return;
+    const red =fetch(propio ? url.href : event.request, propio ? { cache: 'no-store', credentials: 'same-origin' } : undefined).then((response) => {
         if (response.ok && !navegacion) guardarCopia(event.request, response.clone(), url, propio).catch(() => {});
         return response;
     });
