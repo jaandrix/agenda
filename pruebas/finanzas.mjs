@@ -983,3 +983,15 @@ test('proyección: el ritmo es la media de los últimos 6 meses, no la última a
         return JSON.stringify(out); })()`));
     assert.deepEqual(r, { indie: 132, nueva: 300, tr: 0 });
 });
+
+test('conector: el correo de una cuenta nueva no deja a la anterior sin sus traspasos', () => {
+    const { run } = cargarApp();
+    run(`financePro.categories = [{ id: 'cat_inv', name: 'Inversiones', type: 'expense' }];
+        financePro.transactions = [
+            { id: 'm1', date: '2026-11-03', account: 'bancos', type: 'expense', amount: 130, category: 'cat_inv', note: 'To Alejandro Pascual' },
+            { id: 't1', date: '2026-12-05', account: 'online', type: 'expense', amount: 303, category: 'cat_inv', note: 'Trade Republic, bitcoin' } ];
+        financeProfile.investmentAccounts = [{ id: 'i_my', name: 'Fondo Indexado INDIE', contributions: [] }];
+        registrarLineaConector(aplicarOpConector({ tipo: 'inversion', cuenta: 'Trade Republic', mes: '2026-12', correo: { valor: 300 } }, 'c1'), 'auto')`);
+    assert.equal(run(`invTraspasos(invCuenta('i_my')).map(t => t.id).join(',')`), 'm1');
+    assert.equal(run(`invTraspasos(financeProfile.investmentAccounts.find(c => c.name === 'Trade Republic')).map(t => t.id).join(',')`), 't1');
+});

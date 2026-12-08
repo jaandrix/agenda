@@ -562,7 +562,8 @@
                 let acc = financeProfile.investmentAccounts.find(c => c.id === op.cuentaId)
                     || financeProfile.investmentAccounts.find(c => stripAccents(String(c.name || '').toLowerCase()).includes(stripAccents(String(op.cuenta || '').toLowerCase())));
                 let creada = false;
-                if (!acc) { acc = { id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: op.cuenta || 'MyInvestor', notes: '', contributions: [] }; financeProfile.investmentAccounts.push(acc); creada = true; }
+                // Por invCrearCuenta: creada a mano, la cuenta anterior se quedaba sin sus traspasos al dejar de ser la única.
+                if (!acc) { acc = invCrearCuenta(op.cuenta || 'MyInvestor', ''); creada = true; }
                 acc.contributions = acc.contributions || [];
                 const i = acc.contributions.findIndex(c => c.month === op.mes);
                 const antes = i >= 0 ? JSON.parse(JSON.stringify(acc.contributions[i])) : null;
