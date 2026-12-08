@@ -1487,7 +1487,7 @@ const leerDinero = () => ['leer', 'dinero'];
 const soloAnadir = () => ['anadir'];
 const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     agenda: soloLeer, buscar: soloLeer, apartado: soloLeer, resumen_periodo: soloLeer,
-    finanzas: leerDinero, movimientos: leerDinero, detectar_suscripciones: leerDinero, puedo_permitirmelo: leerDinero, analisis: leerDinero,
+    finanzas: leerDinero, movimientos: leerDinero, detectar_suscripciones: leerDinero, puedo_permitirmelo: leerDinero, analisis: leerDinero, patrimonio: leerDinero,
     crear_evento: soloAnadir, anadir_entrada: soloAnadir, crear_tarea: soloAnadir, estudios_crear: soloAnadir, cumpleanos: soloAnadir, guardar_enlace: soloAnadir,
     documento: soloAnadir, tarjetas: soloAnadir, compra: soloAnadir, receta: soloAnadir, test: soloAnadir, anotar: soloAnadir, registrar_dia: soloAnadir, avisar: soloAnadir,
     ticket_compra: a => a.gasto ? ['anadir', 'dinero'] : ['anadir'],
