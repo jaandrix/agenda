@@ -66,6 +66,7 @@
                 { key: 'vacation', label: 'Reserva de vacaciones', balance: finRedondo(financeProfile.vacation) },
                 ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [{ key: 'estabilizacion', label: 'Reserva de estabilización', balance: finRedondo(financeProfile.estabilizacion.saldo) }] : []),
                 { key: 'invested', label: 'Inversiones', balance: finRedondo(financeProfile.invested) },
+                ...(Number(financeProfile.investedFuera) > 0 ? [{ key: 'investedFuera', label: 'Inversión fuera del patrimonio', balance: finRedondo(financeProfile.investedFuera) }] : []),
                 ...(financeProfile.customAccounts || []).map(a => ({ key: a.id, label: a.name, balance: finRedondo(a.balance) }))
             ];
         }
@@ -590,6 +591,9 @@
             return (acc.contributions || []).reduce((s, c) => s + Number(c.amount || 0), 0);
         }
         function investmentAccountValue(acc) {
+            // Con posiciones y precio de todas, el valor es el de mercado (inversion.js, invValorConPosiciones).
+            const vivo = typeof invValorConPosiciones === 'function' ? invValorConPosiciones(acc) : null;
+            if (vivo && !vivo.sinPrecio) return vivo.valor;
             const withValue = (acc.contributions || []).filter(c => c.value !== undefined && c.value !== null && c.value !== '');
             // Sin ninguna valoración todavía, lo enviado ya está en la cuenta (auditoría F-03: valía 0 € y el patrimonio
             // caía lo aportado hasta escribir el primer valor).
@@ -603,8 +607,13 @@
         // cálculos de patrimonio (patrimonioOperativo, historial...) — se
         // recalcula aquí después de cualquier cambio en las cuentas, en vez
         // de tocar los ~15 sitios que ya la leen.
+        // Una cuenta con enPatrimonio === false (lo volátil, como la cripto) suma en tus activos pero no en el patrimonio del
+        // objetivo: va aparte, en investedFuera.
         function syncInvestedTotal() {
-            financeProfile.invested = (financeProfile.investmentAccounts || []).reduce((s, a) => s + investmentAccountValue(a), 0);
+            const cuentas = financeProfile.investmentAccounts || [];
+            financeProfile.invested = cuentas.filter(a => a.enPatrimonio !== false).reduce((s, a) => s + investmentAccountValue(a), 0);
+            const fuera = cuentas.filter(a => a.enPatrimonio === false).reduce((s, a) => s + investmentAccountValue(a), 0);
+            if (fuera) financeProfile.investedFuera = finRedondo(fuera); else delete financeProfile.investedFuera;
         }
         function migrateToInvestmentAccounts() {
             if (Array.isArray(financeProfile.investmentAccounts)) return;
@@ -1217,8 +1226,7 @@
             const name = (document.getElementById('inv-acc-name')?.value || '').trim();
             if (!name) { showToast('Ponle un nombre a la cuenta', true); return; }
             const notes = (document.getElementById('inv-acc-notes')?.value || '').trim();
-            financeProfile.investmentAccounts = financeProfile.investmentAccounts || [];
-            financeProfile.investmentAccounts.push({ id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name, notes, contributions: [] });
+            invCrearCuenta(name, notes);
             syncInvestedTotal();
             openLongTermModal();
             try { await saveData(); showToast('Cuenta creada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

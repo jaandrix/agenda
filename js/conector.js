@@ -571,6 +571,40 @@
                 if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
                 return linea('inversion', `${acc.name}, ${op.mes}: cartera ${financeMoney(Number(op.correo.valor))}${i >= 0 && antes?.guardado ? ' (lo tuyo se queda)' : ''}.`, { accion: 'inversion', cuentaId: acc.id, mes: op.mes, antes, creada });
             }
+            // Compras, ventas, plan de una posición y horizonte o riesgo de una cuenta de inversión (herramienta posicion).
+            if (op.tipo === 'posicion') {
+                const n = x => stripAccents(String(x || '').toLowerCase()).trim();
+                let acc = (financeProfile.investmentAccounts || []).find(c => c.id === op.cuentaId) || (financeProfile.investmentAccounts || []).find(c => n(c.name) === n(op.cuenta));
+                const antes = acc ? JSON.parse(JSON.stringify(acc)) : null;
+                if (!acc) acc = invCrearCuenta(String(op.cuenta || 'Inversión').slice(0, 60), '');
+                let texto;
+                if (op.accion === 'cuenta') {
+                    if (['corto', 'medio', 'largo'].includes(op.horizonte)) acc.horizonte = op.horizonte;
+                    if (['bajo', 'medio', 'alto'].includes(op.riesgo)) acc.riesgo = op.riesgo;
+                    if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio;
+                    texto = `${acc.name}: ${invEtiquetas(acc) || 'sin cambios'}.`;
+                } else {
+                    const a = op.activo || {};
+                    if (!a.fuente || !a.id) return null;
+                    if (op.accion === 'plan') {
+                        const p = (acc.posiciones || []).find(x => x.fuente === a.fuente && String(x.idPrecio).toLowerCase() === String(a.id).toLowerCase());
+                        if (!p) return null;
+                        const plan = op.plan || {};
+                        p.plan = { motivo: String(plan.motivo || '').slice(0, 400), salida: String(plan.salida || '').slice(0, 160), ...(Number(plan.objetivo) > 0 ? { objetivo: Number(plan.objetivo) } : {}), ...(Number(plan.aportacion) > 0 && ['semana', 'mes', 'trimestre'].includes(plan.cada) ? { aportacion: Number(plan.aportacion), cada: plan.cada } : {}) };
+                        texto = `plan de ${p.nombre} en ${acc.name}.`;
+                    } else {
+                        const o = op.operacion || {};
+                        if (!(Number(o.cantidad) > 0) || !(Number(o.precio) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha || ''))) return null;
+                        const activo = { fuente: a.fuente, id: String(a.id).slice(0, 60), simbolo: String(a.simbolo || '').slice(0, 20), nombre: String(a.nombre || a.simbolo || a.id).slice(0, 80), tipo: ['cripto', 'accion', 'etf', 'fondo'].includes(a.tipo) ? a.tipo : 'accion' };
+                        invApuntarOperacion(acc, activo, { fecha: o.fecha, tipo: o.tipo, cantidad: Number(o.cantidad), precio: Number(o.precio), comision: Number(o.comision) || 0 });
+                        texto = `${o.tipo === 'venta' ? 'venta' : 'compra'} de ${Number(o.cantidad)} ${activo.simbolo || activo.nombre} a ${financeMoney(Number(o.precio))} en ${acc.name}.`;
+                    }
+                }
+                if (typeof invAplicarPrecios === 'function') invAplicarPrecios();
+                syncInvestedTotal();
+                setTimeout(() => typeof invActualizarPrecios === 'function' && invActualizarPrecios(true), 0);
+                return linea('inversion', texto, { accion: 'posicion', cuentaId: acc.id, antes });
+            }
             if (op.tipo === 'borrar') {
                 const loc = localizarConector(op.coleccion, op.id);
                 if (!loc) return null;
@@ -632,6 +666,11 @@
             } else if (d.accion === 'entrada') {
                 const ev = entries.find(e => e.id === d.eventoId);
                 if (ev?.entradas) ev.entradas = ev.entradas.filter(x => x.id !== d.id);
+            } else if (d.accion === 'posicion') {
+                const cuentas = financeProfile.investmentAccounts || [];
+                const i = cuentas.findIndex(c => c.id === d.cuentaId);
+                if (i >= 0) { if (d.antes) cuentas[i] = d.antes; else cuentas.splice(i, 1); }
+                if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
             } else if (d.accion === 'inversion') {
                 const acc = (financeProfile.investmentAccounts || []).find(c => c.id === d.cuentaId);
                 if (acc) {
@@ -773,7 +812,7 @@
         // en la bandeja sin tocar sus datos hasta que pulse "validar".
         // Desde el 23-10 casi todo se aplica solo (con deshacer en el historial). En la bandeja quedan el dinero
         // (movimientos, correcciones, extractos) y los borrados, donde un error de la IA cuesta más.
-        const OPS_AUTOMATICAS = ['evento', 'inversion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
+        const OPS_AUTOMATICAS = ['evento', 'inversion', 'posicion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
             'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar'];
         // Filas ya validadas o descartadas aquí que el servidor quizá aún no
         // ha borrado (se borran después de guardar): sin esto, una lectura
@@ -863,7 +902,7 @@
             if (op.tipo === 'clase') return 'estudios';
             if (op.tipo === 'objetivo') return 'objetivos';
             if (op.tipo === 'listas') return 'panorama';
-            if (op.tipo === 'inversion') return 'finanzas';
+            if (op.tipo === 'inversion' || op.tipo === 'posicion') return 'finanzas';
             if (op.tipo === 'laboral' || op.tipo === 'carrera') return 'empleo';
             if (op.tipo === 'profe') return 'profesorado';
             if (op.tipo === 'test') return 'estudios';
@@ -921,6 +960,7 @@
                 case 'ticket': return { tipo: 'ticket de la compra', texto: op.tienda || '', meta: [op.total ? financeMoney(Number(op.total)) : '', `${(op.lineas || []).length} productos`].filter(Boolean).join(', ') };
                 case 'proyecto': return { tipo: 'proyecto', texto: op.accion === 'crear' ? op.titulo : op.accion === 'tareas' ? (op.tareas || []).join(', ') : op.tarea || op.fase || op.texto || '', meta: op.accion };
                 case 'inversion': return { tipo: 'foto de inversión', texto: `${op.cuenta || 'cuenta'}, ${op.mes}`, meta: op.correo ? `cartera ${financeMoney(Number(op.correo.valor))}` : '' };
+                case 'posicion': return { tipo: 'inversión', texto: `${op.cuenta || 'cuenta'}${op.activo?.nombre ? `, ${op.activo.nombre}` : ''}`, meta: op.operacion ? `${op.accion} de ${op.operacion.cantidad} a ${financeMoney(Number(op.operacion.precio))}` : op.accion };
                 case 'listas': return { tipo: 'listas de panorama', texto: op.resumen || op.accion, meta: '' };
                 case 'objetivo': return { tipo: 'objetivo', texto: op.hito || (op.hitos || []).join(', ') || (op.actual ?? ''), meta: op.accion };
                 case 'laboral': return { tipo: 'agenda laboral', texto: op.cita?.titulo || op.accion, meta: op.cita?.fecha ? fecha(op.cita.fecha) : '' };

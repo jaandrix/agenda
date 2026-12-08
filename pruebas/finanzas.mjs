@@ -900,3 +900,73 @@ test('cuadre: marca solo lo que explica la diferencia (anulado y ajustes) y no a
     assert.ok(r.marcados.includes('a2e') && r.marcados.includes('aj2'), 'lo anulado y el ajuste del último día se marcan');
     assert.ok(!r.marcados.includes('tr'), 'el traspaso con la fecha de Ibercaja no se marca');
 });
+
+// Las dos pruebas de posiciones comparten la app: la segunda abre lo que la primera dejó apuntado.
+const { run: runPos } = cargarApp();
+
+test('posiciones: la compra de bitcoin con su comisión, una venta a coste medio y lo que queda fuera del patrimonio', () => {
+    const r = JSON.parse(runPos(`(() => {
+        __vaciar();
+        financeProfile.emergency = 0; financeProfile.vacation = 0;
+        const btc = { fuente: 'coingecko', id: 'bitcoin', simbolo: 'BTC', nombre: 'Bitcoin', tipo: 'cripto' };
+        const tr = { id: 'i_tr', name: 'Trade Republic', enPatrimonio: false, contributions: [{ month: '2026-12', amount: 300 }] };
+        const my = { id: 'i_my', name: 'MyInvestor', contributions: [{ month: '2026-12', amount: 100, value: 120 }] };
+        financeProfile.investmentAccounts = [tr, my];
+        invApuntarOperacion(tr, btc, { fecha: '2026-12-06', tipo: 'compra', cantidad: 0.006827, precio: 43787.72, comision: 1 });
+        invPrecios = { 'coingecko:bitcoin': { eur: 50000, cambio24h: 1, moneda: 'EUR', en: new Date().toISOString() } };
+        const compra = invPosicionDatos(tr.posiciones[0]);
+        const conPrecio = invValorConPosiciones(tr);
+        invAplicarPrecios();
+        const totales = { invested: financeProfile.invested, fuera: financeProfile.investedFuera, activos: activosTotales(), operativo: patrimonioOperativo() };
+        invApuntarOperacion(tr, btc, { fecha: '2026-12-07', tipo: 'venta', cantidad: 0.003, precio: 50000, comision: 1 });
+        const venta = invPosicionDatos(tr.posiciones[0]);
+        return JSON.stringify({ compra, conPrecio, totales, venta, mes: tr.contributions.find(c => c.month === financeMonthKey()) });
+    })()`));
+    assert.equal(r.compra.coste, 299.94, 'coste = cantidad por precio más la comisión de 1 €');
+    assert.equal(Math.round(r.compra.medio * 100) / 100, 43934.2);
+    assert.equal(r.compra.valor, 341.35);
+    assert.equal(r.conPrecio.efectivo, 0.06, 'lo aportado (300 €) menos lo invertido (299,94 €) queda como efectivo');
+    assert.equal(r.conPrecio.valor, 341.41);
+    assert.equal(r.totales.fuera, 341.41, 'Trade Republic va fuera del patrimonio');
+    assert.equal(r.totales.invested, 120, 'en el patrimonio solo MyInvestor');
+    assert.equal(r.totales.activos - r.totales.operativo, 341.41, 'en el total de activos sí cuenta');
+    assert.equal(Math.round(r.venta.cantidad * 1e6) / 1e6, 0.003827);
+    assert.equal(r.venta.realizado, Math.round((0.003 * 50000 - 1 - 0.003 * 299.94 / 0.006827) * 100) / 100, 'la venta deja como ganancia lo vendido menos su coste medio');
+    assert.equal(r.mes.deCotizacion, true);
+});
+
+test('posiciones: la ficha de la cuenta y el panel de todo tu dinero se abren', () => {
+    const fallos = JSON.parse(runPos(`(() => {
+        showModal = h => { globalThis.__modal = String(h); }; ponerModal = showModal; modoCapa = () => {}; openSheet = ({ content }) => showModal(content);
+        const f = [];
+        ['openFichaInversion("i_tr")', 'openInvOperacion("i_tr")', 'openInvPosicion("i_tr", financeProfile.investmentAccounts[0].posiciones[0].id)', 'renderFinanzasPatrimonio()', 'renderPatrimonioMovil()']
+            .forEach(p => { try { const h = eval(p); if (p.startsWith('render') && !String(h).includes('trade republic')) f.push(p + ': no sale la cuenta'); } catch (e) { f.push(p + ': ' + e.message); } });
+        return JSON.stringify(f);
+    })()`));
+    assert.deepEqual(fallos, []);
+});
+
+test('posiciones: la compra que manda el conector crea Trade Republic sin quitarle a MyInvestor sus traspasos, y se deshace', () => {
+    const { run } = cargarApp();
+    run(`__vaciar(); registroConector = []; showModal = () => {}; modoCapa = () => {};
+        financePro.categories = [{ id: 'cat_inv', name: 'Inversiones', type: 'expense' }];
+        financePro.transactions = [
+            { id: 'm1', date: '2026-10-03', account: 'bancos', type: 'expense', amount: 100, category: 'cat_inv', note: 'Transferencia a cuenta propia' },
+            { id: 'm2', date: '2026-11-03', account: 'bancos', type: 'expense', amount: 100, category: 'cat_inv', note: 'Transferencia a cuenta propia' },
+            { id: 't1', date: '2026-12-05', account: 'online', type: 'expense', amount: 300, category: 'cat_inv', note: 'To TRADE REPUBLIC BANK GMBH' } ];
+        financeProfile.investmentAccounts = [{ id: 'i_my', name: 'MyInvestor', contributions: [] }];`);
+    const antes = run(`invTraspasos(invCuenta('i_my')).map(t => t.id).join(',')`);
+    run(`registrarLineaConector(aplicarOpConector({ tipo: 'posicion', accion: 'compra', cuenta: 'Trade Republic',
+        activo: { fuente: 'coingecko', id: 'bitcoin', simbolo: 'BTC', nombre: 'Bitcoin', tipo: 'cripto' },
+        operacion: { fecha: '2026-12-06', tipo: 'compra', cantidad: 0.006827, precio: 43787.72, comision: 1 } }, 'p1'), 'auto');
+        registrarLineaConector(aplicarOpConector({ tipo: 'posicion', accion: 'cuenta', cuenta: 'trade republic', horizonte: 'largo', riesgo: 'alto', enPatrimonio: false }, 'p2'), 'auto')`);
+    const r = JSON.parse(run(`(() => { const tr = financeProfile.investmentAccounts.find(c => c.name === 'Trade Republic');
+        return JSON.stringify({ cuentas: financeProfile.investmentAccounts.length, my: invTraspasos(invCuenta('i_my')).map(t => t.id).join(','), tr: invTraspasos(tr).map(t => t.id).join(','),
+            pos: tr.posiciones.length, coste: invPosicionDatos(tr.posiciones[0]).coste, horizonte: tr.horizonte, fuera: tr.enPatrimonio === false }); })()`));
+    assert.equal(antes, 'm1,m2,t1', 'con una sola cuenta, todo era de MyInvestor');
+    assert.deepEqual(r, { cuentas: 2, my: 'm1,m2', tr: 't1', pos: 1, coste: 299.94, horizonte: 'largo', fuera: true });
+    run(`deshacerConector('p2', true)`);
+    run(`deshacerConector('p1', true)`);
+    assert.equal(run(`financeProfile.investmentAccounts.map(c => c.name).join(',')`), 'MyInvestor');
+    assert.equal(run(`invTraspasos(invCuenta('i_my')).map(t => t.id).join(',')`), 'm1,m2,t1', 'deshecho, todo queda como antes de crear Trade Republic');
+});

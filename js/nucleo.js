@@ -2271,10 +2271,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 </div>
                 ${income || expense ? `<div class="m-gastado"><i class="m-gastado-barra"><i style="width:${Math.min(100, Math.round(ratio * 100))}%"></i></i><span>${income > 0 ? `${Math.round(ratio * 100)} % de lo que ha entrado, ya gastado.` : 'Este mes todavía no ha entrado nada.'}</span></div>` : ''}
                 ${mobileFinRitmo()}
-                <div class="m-bloque-cab"><div class="m-etiqueta">cuentas.</div></div>
-                <div class="m-lista">${financeProCuentas().map(k => `
-                    <div class="m-fila"><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml((financePro.accounts[k]?.name || k).toLowerCase())}.</div></div><span class="m-fila-cifra">${financeMoney(financeProAccountBalance(k))}</span></div>`).join('')}
-                </div>
+                ${renderPatrimonioMovil()}
                 ${mobileFinCargos(3, false)}
                 <div class="m-bloque-cab"><div class="m-etiqueta">últimos movimientos.</div></div>
                 ${ultimos.length ? `<div class="m-lista">${ultimos.map(mobileFinFilaMov).join('')}</div>

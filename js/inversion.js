@@ -118,7 +118,10 @@
             // por lo que es hasta que pongas el valor, para que la ganancia no baje de golpe a principio de mes.
             const valor = ultimo ? ultimo.value + (aportado - ultimo.aportado) : aportado;
             const acumulada = aportado > 0 && ultimo ? (valor - aportado) / aportado * 100 : null;
-            const ultimaAportacion = meses.length ? meses[meses.length - 1].amount : 0;
+            // Si sus posiciones tienen aportación periódica en el plan, la proyección usa esa (pasada a mes), no la última.
+            const POR_MES = { semana: 52 / 12, mes: 1, trimestre: 1 / 3 };
+            const planMes = (acc.posiciones || []).reduce((s, p) => s + (Number(p.plan?.aportacion) || 0) * (POR_MES[p.plan?.cada] || 0), 0);
+            const ultimaAportacion = planMes > 0 ? Math.round(planMes * 100) / 100 : meses.length ? meses[meses.length - 1].amount : 0;
             return { meses, aportado, valor, ganancia: valor - aportado, acumulada, media, anual, ultimaAportacion };
         }
 
@@ -197,7 +200,9 @@
                     <div><span>media al mes.</span><b>${invPct(d.media, 2)}</b><small>${d.anual === null ? '' : `${invPct(d.anual)} al año`}</small></div>
                 </div>
 
-                <section class="inv-bloque inv-mes">
+                ${invAjustesHtml(acc)}
+                ${invPosicionesHtml(acc)}
+                ${invValorConPosiciones(acc) ? '' : `<section class="inv-bloque inv-mes">
                     <div class="inv-bloque-cab"><h3>el mes.</h3>
                         <select class="inv-mes-sel" onchange="invFichaMes=this.value;invRepintar()" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
                     </div>
@@ -210,7 +215,7 @@
                     ${distinto ? `<div class="inv-aviso">Guardaste ${financeMoney(Number(existe.amount) || 0)} de aportación, pero tus movimientos de este mes suman ${financeMoney(movMes.suma)}. <button class="vista-btn" onclick="invUsarMovimientos('${mes}')">usar ${financeMoney(movMes.suma)}.</button></div>` : ''}
                     ${ref ? `<div class="inv-referencia">${ref.texto}${ref.valor !== null && Math.abs(ref.valor - Number(valor || 0)) > 0.5 ? ` <button class="vista-btn" onclick="document.getElementById('inv-valor').value='${ref.valor.toFixed(2)}'">usar ${financeMoney(ref.valor)}.</button>` : ''}</div>` : ''}
                     <div class="inv-estado ${existe?.guardado && !distinto ? 'ok' : ''}">${escapeHtml(estado)}${existe?.correo ? ` Según el correo, la cartera valía ${financeMoney(existe.correo.valor)}${existe.value !== undefined && Number(existe.value) - Number(existe.correo.valor) > 0.5 ? `: ${financeMoney(Number(existe.value) - Number(existe.correo.valor))} esperan a invertirse` : ''}.` : ''}</div>
-                </section>
+                </section>`}
 
                 <section class="inv-bloque">
                     <div class="inv-bloque-cab"><h3>si mantienes el ritmo.</h3></div>
@@ -229,7 +234,7 @@
                             <td class="${m.ganancia < 0 ? 'finance-negative' : ''}">${m.ganancia === null ? '' : (m.ganancia >= 0 ? '+' : '−') + financeMoney(Math.abs(m.ganancia))}</td>
                             <td>${m.rent === null || m === d.meses[0] ? '' : invPct(m.rent, 2)}</td>
                             <td>${m.c.correo ? financeMoney(m.c.correo.valor) : ''}</td>
-                            <td class="inv-origen">${m.c.guardado ? 'guardado.' : m.c.desdeCorreo ? 'del correo.' : m.c.deMovimientos ? 'de movimientos.' : 'a mano.'}</td>
+                            <td class="inv-origen">${m.c.guardado ? 'guardado.' : m.c.deCotizacion ? 'del mercado.' : m.c.desdeCorreo ? 'del correo.' : m.c.deMovimientos ? 'de movimientos.' : 'a mano.'}</td>
                         </tr>`).join('')}</tbody>
                     </table></div>` : '<div class="finance-empty-line">Todavía no hay meses. Apunta el primero arriba.</div>'}
                 </section>
@@ -329,4 +334,407 @@
             const texto = TAREAS_CLAUDE[clave];
             if (!texto) return;
             window.open('https://claude.ai/new?q=' + encodeURIComponent(texto), '_blank', 'noopener');
+        }
+
+        // ============================================================
+        //  POSICIONES Y PRECIOS EN DIRECTO (08-12). Dentro de cada cuenta de inversión:
+        //    horizonte 'corto' | 'medio' | 'largo', riesgo 'bajo' | 'medio' | 'alto' y enPatrimonio (false: cuenta en
+        //    tus activos pero no en el patrimonio del objetivo; lo volátil, como la cripto, se puede sacar de ahí).
+        //    posiciones: [{ id, tipo: 'cripto'|'accion'|'etf'|'fondo', fuente: 'coingecko'|'yahoo', idPrecio, simbolo,
+        //      nombre, operaciones: [{ id, fecha, tipo: 'compra'|'venta', cantidad, precio, comision }],
+        //      plan: { motivo, objetivo, salida, aportacion, cada } }]
+        //    diario: { 'AAAA-MM-DD': valor } (una foto al día, para la gráfica).
+        //  El precio llega de la función cotizaciones (CoinGecko y Yahoo) al abrir Finanzas y cada minuto mientras está
+        //  abierta; se guarda en este dispositivo (localStorage) y el valor del mes de la cuenta se pone con él.
+        // ============================================================
+        const INV_HORIZONTE = { corto: 'corto plazo', medio: 'medio plazo', largo: 'largo plazo' };
+        const INV_RIESGO = { bajo: 'riesgo bajo', medio: 'riesgo medio', alto: 'riesgo alto' };
+        const INV_TIPO = { cripto: 'cripto', accion: 'acción', etf: 'etf', fondo: 'fondo' };
+        let invPrecios = (() => { try { return JSON.parse(localStorage.getItem('bitacora-precios') || '{}') || {}; } catch (e) { return {}; } })();
+        let invPreciosPedidos = 0;
+        const invRedondo = v => Math.round((Number(v) || 0) * 100) / 100;
+        const invNuevoId = p => p + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+        // Con una sola cuenta de inversión, todo traspaso «a tu inversión» es suyo (invCuentaDeMovimiento). Al crear la
+        // segunda esa regla deja de valer y la primera perdería sus aportaciones: antes se le fijan las suyas, salvo las
+        // que nombran a la nueva. La nueva reconoce sus traspasos por su nombre (traspasoTexto).
+        function invCrearCuenta(nombre, notas) {
+            const cuentas = financeProfile.investmentAccounts = financeProfile.investmentAccounts || [];
+            const clave = financeProNormalizar(nombre).trim();
+            if (cuentas.length === 1) {
+                const unica = cuentas[0];
+                (financePro.transactions || []).forEach(t => {
+                    if (!financeProEsInversion(t) || t.investmentAccountId || invCuentaDeMovimiento(t) !== unica.id) return;
+                    if (clave && financeProNormalizar(`${t.note || ''} ${t.bankNote || ''}`).includes(clave)) return;
+                    t.investmentAccountId = unica.id;
+                });
+            }
+            const acc = { id: invNuevoId('inv_'), name: nombre, notes: notas || '', contributions: [], ...(clave ? { traspasoTexto: clave } : {}) };
+            cuentas.push(acc);
+            return acc;
+        }
+
+        function invPrecio(p) { return invPrecios[`${p.fuente}:${p.idPrecio}`] || null; }
+
+        // Coste medio: una venta saca coste al precio medio y deja la diferencia como ganancia realizada; la comisión es coste.
+        function invPosicionDatos(p) {
+            let cantidad = 0, coste = 0, realizado = 0, comprado = 0, vendido = 0;
+            [...(p.operaciones || [])].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(o => {
+                const q = Number(o.cantidad) || 0, pr = Number(o.precio) || 0, com = Number(o.comision) || 0;
+                if (o.tipo === 'venta') {
+                    const medio = cantidad > 0 ? coste / cantidad : 0;
+                    const ingreso = q * pr - com;
+                    realizado += ingreso - medio * q;
+                    coste -= medio * Math.min(q, cantidad);
+                    cantidad -= q;
+                    vendido += ingreso;
+                } else {
+                    cantidad += q;
+                    coste += q * pr + com;
+                    comprado += q * pr + com;
+                }
+            });
+            cantidad = Math.max(0, Math.round(cantidad * 1e10) / 1e10);
+            const precio = invPrecio(p);
+            const valor = precio ? cantidad * precio.eur : null;
+            return { cantidad, coste: invRedondo(coste), medio: cantidad > 0 ? coste / cantidad : 0, precio, valor: valor === null ? null : invRedondo(valor),
+                ganancia: valor === null ? null : invRedondo(valor - coste), pct: valor === null || coste <= 0 ? null : (valor - coste) / coste * 100,
+                realizado: invRedondo(realizado), comprado: invRedondo(comprado), vendido: invRedondo(vendido) };
+        }
+
+        // Valor de una cuenta con posiciones: lo que valen hoy (sin precio, a coste) más el efectivo que queda en ella, que
+        // es lo aportado desde tus movimientos menos lo invertido. Si aún no está el traspaso importado, no hay efectivo.
+        function invValorConPosiciones(acc) {
+            const pos = (acc.posiciones || []).filter(p => (p.operaciones || []).length);
+            if (!pos.length) return null;
+            let valor = 0, neto = 0;
+            pos.forEach(p => { const d = invPosicionDatos(p); valor += d.valor === null ? d.coste : d.valor; neto += d.comprado - d.vendido; });
+            const efectivo = Math.max(0, invRedondo(investmentAccountInvested(acc) - neto));
+            return { valor: invRedondo(valor + efectivo), efectivo, sinPrecio: pos.some(p => !invPrecio(p)) };
+        }
+
+        // Con precios nuevos, el valor de este mes de cada cuenta con posiciones (como si lo apuntaras tú) y la foto del día.
+        // Devuelve si hay una foto nueva del día, que es lo único que merece guardarse en la nube.
+        function invAplicarPrecios() {
+            const mes = financeMonthKey(), hoy = todayISO();
+            let fotoNueva = false;
+            (financeProfile.investmentAccounts || []).forEach(acc => {
+                const v = invValorConPosiciones(acc);
+                if (!v) return;
+                acc.contributions = acc.contributions || [];
+                let c = acc.contributions.find(x => x.month === mes);
+                if (!c) { c = { month: mes, amount: 0 }; acc.contributions.push(c); }
+                c.value = v.valor;
+                c.deCotizacion = true;
+                acc.diario = acc.diario && typeof acc.diario === 'object' ? acc.diario : {};
+                if (acc.diario[hoy] === undefined) fotoNueva = true;
+                acc.diario[hoy] = v.valor;
+                const dias = Object.keys(acc.diario).sort();
+                dias.slice(0, Math.max(0, dias.length - 1100)).forEach(d => delete acc.diario[d]);
+            });
+            syncInvestedTotal();
+            invalidarCachesDerivadas();
+            return fotoNueva;
+        }
+
+        async function invActualizarPrecios(forzar) {
+            const pos = (financeProfile.investmentAccounts || []).flatMap(a => a.posiciones || []).filter(p => p.fuente && p.idPrecio);
+            if (!pos.length || (!forzar && Date.now() - invPreciosPedidos < 55000) || modoSinConexion) return;
+            invPreciosPedidos = Date.now();
+            try {
+                const { data: { session } } = await sb.auth.getSession();
+                if (!session) return;
+                const r = await fetch(`${SUPABASE_URL}/functions/v1/cotizaciones`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                    body: JSON.stringify({ cripto: pos.filter(p => p.fuente === 'coingecko').map(p => p.idPrecio), valores: pos.filter(p => p.fuente === 'yahoo').map(p => p.idPrecio) }) });
+                if (!r.ok) return;
+                const d = await r.json();
+                Object.entries(d.cripto || {}).forEach(([k, v]) => { if (v) invPrecios['coingecko:' + k] = v; });
+                Object.entries(d.valores || {}).forEach(([k, v]) => { if (v) invPrecios['yahoo:' + k] = v; });
+                try { localStorage.setItem('bitacora-precios', JSON.stringify(invPrecios)); } catch (e) { /* sin almacenamiento */ }
+                if (invAplicarPrecios()) saveData().catch(e => console.error(e));
+                invPintarPrecios();
+            } catch (e) { console.error(e); }
+        }
+        // Solo con Finanzas a la vista y la app en primer plano: los precios no se piden en segundo plano.
+        if (!window._invPreciosTimer) window._invPreciosTimer = setInterval(() => {
+            if (document.visibilityState === 'visible' && (currentView === 'finances' || document.querySelector('#modal-container .inv-ficha'))) invActualizarPrecios();
+        }, 60000);
+
+        // Repinta solo lo que enseña precios: el panel de patrimonio y la ficha abierta.
+        function invPintarPrecios() {
+            const panel = document.getElementById('fin-patrimonio');
+            if (panel) panel.outerHTML = renderFinanzasPatrimonio();
+            const panelMovil = document.getElementById('m-patrimonio');
+            if (panelMovil) panelMovil.outerHTML = renderPatrimonioMovil();
+            if (document.querySelector('#modal-container .inv-ficha')) invRepintar();
+        }
+
+        function invEtiquetas(acc) {
+            return [INV_HORIZONTE[acc.horizonte], INV_RIESGO[acc.riesgo], acc.enPatrimonio === false ? 'fuera del patrimonio' : ''].filter(Boolean).join(', ');
+        }
+
+        // ---- en la ficha de la cuenta ----
+        function invAjustesHtml(acc) {
+            const sel = (campo, opciones, vacio) => `<select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','${campo}',this.value)" aria-label="${campo}">
+                <option value="">${vacio}</option>${Object.entries(opciones).map(([k, t]) => `<option value="${k}" ${acc[campo] === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+            return `<div class="inv-ajustes">
+                ${sel('horizonte', INV_HORIZONTE, 'sin horizonte')}
+                ${sel('riesgo', INV_RIESGO, 'sin riesgo')}
+                <label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${jsAttr(acc.id)}','enPatrimonio',this.checked)"> cuenta en tu patrimonio.</label>
+            </div>`;
+        }
+
+        function invCambiarAjuste(id, campo, valor) {
+            commitFinanceChange(() => {
+                const acc = invCuenta(id);
+                if (!acc) return false;
+                if (campo === 'enPatrimonio') { if (valor) delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
+                else if (valor) acc[campo] = valor; else delete acc[campo];
+            }, { ok: () => invPintarPrecios() });
+        }
+
+        function invPosicionesHtml(acc) {
+            const pos = acc.posiciones || [];
+            const v = invValorConPosiciones(acc);
+            const fecha = p => { const pr = invPrecio(p); return pr ? new Date(pr.en).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>posiciones.</h3>
+                    <button class="vista-btn" onclick="openInvOperacion('${jsAttr(acc.id)}')"><i class='ico ico-mas' aria-hidden=true></i>compra o venta.</button></div>
+                ${pos.length ? `<div class="inv-tabla-caja"><table class="inv-tabla inv-posiciones">
+                    <thead><tr><th>activo.</th><th>cantidad.</th><th>coste medio.</th><th>precio.</th><th>valor.</th><th>ganancia.</th><th>hoy.</th></tr></thead>
+                    <tbody>${pos.map(p => {
+                        const d = invPosicionDatos(p);
+                        return `<tr onclick="openInvPosicion('${jsAttr(acc.id)}','${jsAttr(p.id)}')" title="Ver sus operaciones y su plan">
+                            <td><b>${escapeHtml(p.nombre || p.simbolo)}</b><small>${escapeHtml([p.simbolo, INV_TIPO[p.tipo]].filter(Boolean).join(', '))}</small></td>
+                            <td>${d.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 8 })}</td>
+                            <td>${financeMoney(d.medio)}</td>
+                            <td>${d.precio ? financeMoney(d.precio.eur) : '<span class="inv-sin">sin precio.</span>'}<small>${escapeHtml(fecha(p))}</small></td>
+                            <td><b>${d.valor === null ? financeMoney(d.coste) : financeMoney(d.valor)}</b></td>
+                            <td class="${d.ganancia < 0 ? 'finance-negative' : ''}">${d.ganancia === null ? '' : `${d.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(d.ganancia))}<small>${invPct(d.pct, 2)}</small>`}</td>
+                            <td class="${d.precio?.cambio24h < 0 ? 'finance-negative' : ''}">${d.precio?.cambio24h === null || d.precio?.cambio24h === undefined ? '' : invPct(d.precio.cambio24h, 2)}</td>
+                        </tr>`;
+                    }).join('')}</tbody>
+                </table></div>
+                ${v ? `<p class="inv-texto">${v.efectivo ? `Más ${financeMoney(v.efectivo)} de efectivo sin invertir en la cuenta. ` : ''}${v.sinPrecio ? 'Lo que no tiene precio cuenta a lo que costó.' : 'Precios de CoinGecko y Yahoo Finance, se ponen al día cada minuto con Finanzas abierta.'}</p>` : ''}`
+                : '<div class="finance-empty-line">Sin posiciones. Si en esta cuenta compras activos concretos (bitcoin, una acción, un ETF), apúntalos y su valor irá al día solo.</div>'}
+            </section>`;
+        }
+
+        // ---- apuntar una compra o una venta ----
+        let invOpBorrador = null;
+        let invBuscarTemporizador = null;
+        function openInvOperacion(accId, posId) {
+            const acc = invCuenta(accId);
+            if (!acc) return;
+            const p = posId ? (acc.posiciones || []).find(x => x.id === posId) : null;
+            invOpBorrador = { accId, activo: p ? { fuente: p.fuente, id: p.idPrecio, simbolo: p.simbolo, nombre: p.nombre, tipo: p.tipo, posId: p.id } : null };
+            openSheet({ mode: 'editor', content: `<div class="inv-op">
+                <div class="modal-title">compra o venta.</div>
+                <p class="finance-modal-note" style="margin-top:0">${escapeHtml(acc.name)}.</p>
+                <div class="modal-label">activo</div>
+                <div id="inv-op-activo">${invOpActivoHtml()}</div>
+                <div class="finance-pro-type-tabs" id="inv-op-tipo"><button class="active" data-tipo="compra" onclick="invOpTipo(this)">compra.</button><button data-tipo="venta" onclick="invOpTipo(this)">venta.</button></div>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">cantidad</span><input id="inv-op-cantidad" class="modal-input" type="text" inputmode="decimal" placeholder="0,006827"></label>
+                    <label><span class="modal-label">precio por unidad en euros</span><input id="inv-op-precio" class="modal-input" type="text" inputmode="decimal" placeholder="${p && invPrecio(p) ? String(invPrecio(p).eur).replace('.', ',') : '43.787,72'}"></label>
+                </div>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">comisión en euros</span><input id="inv-op-comision" class="modal-input" type="text" inputmode="decimal" placeholder="0,00"></label>
+                    <label><span class="modal-label">fecha</span><input id="inv-op-fecha" class="modal-input" type="date" value="${todayISO()}"></label>
+                </div>
+                <button class="btn-modal-primary" style="margin-top:14px" onclick="guardarInvOperacion(this)">guardar.</button>
+            </div>` });
+        }
+
+        function invOpActivoHtml() {
+            const a = invOpBorrador?.activo;
+            if (a) return `<div class="inv-op-elegido"><b>${escapeHtml(a.nombre)}</b><span>${escapeHtml([a.simbolo, INV_TIPO[a.tipo]].filter(Boolean).join(', '))}</span>${a.posId ? '' : `<button class="vista-icono-btn" aria-label="cambiar de activo" onclick="invOpBorrador.activo=null;document.getElementById('inv-op-activo').innerHTML=invOpActivoHtml()"><i class='ico ico-x' aria-hidden=true></i></button>`}</div>`;
+            return `<input id="inv-op-buscar" class="modal-input" placeholder="bitcoin, VWCE, un ISIN..." oninput="invOpBuscar(this.value)" autocomplete="off"><div id="inv-op-resultados" class="inv-op-resultados"></div>`;
+        }
+
+        function invOpBuscar(texto) {
+            clearTimeout(invBuscarTemporizador);
+            const caja = document.getElementById('inv-op-resultados');
+            if (!caja) return;
+            if (String(texto).trim().length < 2) { caja.innerHTML = ''; return; }
+            invBuscarTemporizador = setTimeout(async () => {
+                caja.innerHTML = '<div class="finance-empty-line">buscando.</div>';
+                try {
+                    const { data: { session } } = await sb.auth.getSession();
+                    const r = await fetch(`${SUPABASE_URL}/functions/v1/cotizaciones`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ buscar: texto }) });
+                    const d = await r.json();
+                    window._invResultados = d.resultados || [];
+                    caja.innerHTML = window._invResultados.length ? window._invResultados.map((x, i) => `<button class="inv-op-resultado" onclick="invOpElegir(${i})"><b>${escapeHtml(x.nombre)}</b><span>${escapeHtml([x.simbolo, INV_TIPO[x.tipo], x.mercado].filter(Boolean).join(', '))}</span></button>`).join('') : '<div class="finance-empty-line">no aparece nada.</div>';
+                } catch (e) { caja.innerHTML = '<div class="finance-empty-line">no se ha podido buscar.</div>'; }
+            }, 350);
+        }
+
+        function invOpElegir(i) {
+            const x = (window._invResultados || [])[i];
+            if (!x || !invOpBorrador) return;
+            invOpBorrador.activo = { fuente: x.fuente, id: x.id, simbolo: x.simbolo, nombre: x.nombre, tipo: x.tipo };
+            document.getElementById('inv-op-activo').innerHTML = invOpActivoHtml();
+        }
+
+        function invOpTipo(boton) {
+            document.querySelectorAll('#inv-op-tipo button').forEach(b => b.classList.toggle('active', b === boton));
+        }
+
+        function invNumero(texto) {
+            const t = String(texto || '').trim().replace(/\s/g, '');
+            if (!t) return NaN;
+            return Number(/,\d+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+        }
+
+        // La única entrada para apuntar una operación: la usan la ficha y el conector (op 'posicion').
+        function invApuntarOperacion(acc, activo, op) {
+            acc.posiciones = Array.isArray(acc.posiciones) ? acc.posiciones : [];
+            let p = acc.posiciones.find(x => (activo.posId && x.id === activo.posId) || (x.fuente === activo.fuente && String(x.idPrecio).toLowerCase() === String(activo.id).toLowerCase()));
+            if (!p) {
+                p = { id: invNuevoId('pos_'), tipo: activo.tipo || 'accion', fuente: activo.fuente, idPrecio: activo.id, simbolo: activo.simbolo || '', nombre: activo.nombre || activo.simbolo || activo.id, operaciones: [] };
+                acc.posiciones.push(p);
+            }
+            const o = { id: invNuevoId('op_'), fecha: op.fecha, tipo: op.tipo === 'venta' ? 'venta' : 'compra', cantidad: Number(op.cantidad), precio: Number(op.precio), comision: Number(op.comision) || 0 };
+            p.operaciones.push(o);
+            return { p, o };
+        }
+
+        function guardarInvOperacion(boton) {
+            const b = invOpBorrador;
+            const acc = b && invCuenta(b.accId);
+            if (!acc) return;
+            if (!b.activo) { showToast('Elige el activo', true); return; }
+            const cantidad = invNumero(document.getElementById('inv-op-cantidad')?.value);
+            const precio = invNumero(document.getElementById('inv-op-precio')?.value);
+            const comision = invNumero(document.getElementById('inv-op-comision')?.value) || 0;
+            const fecha = document.getElementById('inv-op-fecha')?.value;
+            const tipo = document.querySelector('#inv-op-tipo button.active')?.dataset.tipo || 'compra';
+            if (!(cantidad > 0) || !(precio > 0)) { showToast('Pon la cantidad y el precio por unidad', true); return; }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) { showToast('Pon la fecha', true); return; }
+            if (tipo === 'venta') {
+                const p = (acc.posiciones || []).find(x => x.fuente === b.activo.fuente && x.idPrecio === b.activo.id);
+                if (!p || invPosicionDatos(p).cantidad + 1e-9 < cantidad) { showToast('No tienes tanta cantidad para vender', true); return; }
+            }
+            commitFinanceChange(() => { invApuntarOperacion(acc, b.activo, { fecha, tipo, cantidad, precio, comision }); invAplicarPrecios(); }, {
+                boton, ok: () => { closeModal(); invActualizarPrecios(true); showToast(tipo === 'venta' ? 'Venta apuntada' : 'Compra apuntada'); }
+            });
+        }
+
+        // ---- una posición: sus operaciones y su plan ----
+        function openInvPosicion(accId, posId) {
+            const acc = invCuenta(accId), p = (acc?.posiciones || []).find(x => x.id === posId);
+            if (!p) return;
+            const d = invPosicionDatos(p), plan = p.plan || {};
+            openSheet({ mode: 'editor', content: `<div class="inv-pos">
+                <div class="modal-title">${escapeHtml(p.nombre)}.</div>
+                <p class="finance-modal-note" style="margin-top:0">${escapeHtml([p.simbolo, INV_TIPO[p.tipo], acc.name].filter(Boolean).join(', '))}. Tienes ${d.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 8 })} a ${financeMoney(d.medio)} de media${d.realizado ? `, y ${d.realizado >= 0 ? 'ganaste' : 'perdiste'} ${financeMoney(Math.abs(d.realizado))} en lo que vendiste` : ''}.</p>
+                <div class="modal-label">operaciones</div>
+                <div class="inv-ops">${[...(p.operaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(o => `<div class="inv-op-fila"><span>${invFechaCorta(o.fecha)}</span><b>${o.tipo}.</b><span>${Number(o.cantidad).toLocaleString('es-ES', { maximumFractionDigits: 8 })} a ${financeMoney(o.precio)}${o.comision ? `, ${financeMoney(o.comision)} de comisión` : ''}</span><button class="vista-icono-btn" aria-label="borrar esta operación" onclick="borrarInvOperacion('${jsAttr(accId)}','${jsAttr(posId)}','${jsAttr(o.id)}')"><i class='ico ico-x' aria-hidden=true></i></button></div>`).join('')}</div>
+                <button class="vista-btn" style="margin-top:8px" onclick="openInvOperacion('${jsAttr(accId)}','${jsAttr(posId)}')"><i class='ico ico-mas' aria-hidden=true></i>compra o venta.</button>
+                <div class="modal-label" style="margin-top:18px">por qué la tienes</div>
+                <textarea id="inv-plan-motivo" class="modal-input" rows="2" maxlength="400" placeholder="Diversificar, apuesta a largo plazo...">${escapeHtml(plan.motivo || '')}</textarea>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">precio objetivo en euros</span><input id="inv-plan-objetivo" class="modal-input" type="text" inputmode="decimal" value="${plan.objetivo ? String(plan.objetivo).replace('.', ',') : ''}" placeholder="opcional"></label>
+                    <label><span class="modal-label">aportación periódica en euros</span><input id="inv-plan-aportacion" class="modal-input" type="text" inputmode="decimal" value="${plan.aportacion ? String(plan.aportacion).replace('.', ',') : ''}" placeholder="opcional"></label>
+                </div>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">cada</span><select id="inv-plan-cada" class="modal-input">${[['', 'sin aportación'], ['semana', 'semana'], ['mes', 'mes'], ['trimestre', 'trimestre']].map(([k, t]) => `<option value="${k}" ${(plan.cada || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+                    <label><span class="modal-label">cuándo venderías</span><input id="inv-plan-salida" class="modal-input" maxlength="160" value="${escapeHtml(plan.salida || '')}" placeholder="si baja un 30 %, en 2030..."></label>
+                </div>
+                <button class="btn-modal-primary" style="margin-top:14px" onclick="guardarInvPlan('${jsAttr(accId)}','${jsAttr(posId)}',this)">guardar el plan.</button>
+                <button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="borrarInvPosicion('${jsAttr(accId)}','${jsAttr(posId)}')">eliminar posición.</button>
+            </div>` });
+        }
+
+        function guardarInvPlan(accId, posId, boton) {
+            const motivo = document.getElementById('inv-plan-motivo')?.value.trim() || '';
+            const objetivo = invNumero(document.getElementById('inv-plan-objetivo')?.value);
+            const aportacion = invNumero(document.getElementById('inv-plan-aportacion')?.value);
+            const cada = document.getElementById('inv-plan-cada')?.value || '';
+            const salida = document.getElementById('inv-plan-salida')?.value.trim() || '';
+            commitFinanceChange(() => {
+                const p = (invCuenta(accId)?.posiciones || []).find(x => x.id === posId);
+                if (!p) return false;
+                const plan = { motivo, salida, ...(objetivo > 0 ? { objetivo } : {}), ...(aportacion > 0 && cada ? { aportacion, cada } : {}) };
+                if (Object.values(plan).some(Boolean)) p.plan = plan; else delete p.plan;
+            }, { boton, ok: () => { closeModal(); invPintarPrecios(); showToast('Plan guardado'); } });
+        }
+
+        function borrarInvOperacion(accId, posId, opId) {
+            if (!confirm('¿Borrar esta operación?')) return;
+            commitFinanceChange(() => {
+                const p = (invCuenta(accId)?.posiciones || []).find(x => x.id === posId);
+                if (!p) return false;
+                p.operaciones = (p.operaciones || []).filter(o => o.id !== opId);
+                invAplicarPrecios();
+            }, { ok: () => openInvPosicion(accId, posId) });
+        }
+
+        function borrarInvPosicion(accId, posId) {
+            if (!confirm('¿Eliminar esta posición con todas sus operaciones? No borra nada de tus movimientos.')) return;
+            commitFinanceChange(() => {
+                const acc = invCuenta(accId);
+                if (!acc) return false;
+                acc.posiciones = (acc.posiciones || []).filter(p => p.id !== posId);
+                invAplicarPrecios();
+            }, { ok: () => { closeModal(); invPintarPrecios(); } });
+        }
+
+        // ---- todo tu dinero (pestaña «cuentas.» de Finanzas) ----
+        // Una sola vista con lo que tienes, sin repetir cifras: lo líquido (tus cuentas), lo apartado (emergencia,
+        // vacaciones, reserva y cuentas a mano) y lo invertido, cada cuenta con su horizonte y su riesgo. Lo que está
+        // «fuera del patrimonio» suma en el total de activos pero no en el patrimonio del objetivo.
+        function finPatrimonioGrupos() {
+            const ahorro = [
+                ['fondo de emergencia', financeProfile.emergency, "openFinanceTargetEditor()"],
+                ['reserva de vacaciones', financeProfile.vacation, null],
+                ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [['reserva de estabilización', financeProfile.estabilizacion.saldo, null]] : []),
+                ...(financeProfile.customAccounts || []).map(a => [String(a.name || 'cuenta').toLowerCase(), a.balance, null]),
+            ].filter(([, v]) => Number(v) > 0).map(([nombre, v]) => ({ nombre, valor: invRedondo(v) }));
+            const inversiones = (financeProfile.investmentAccounts || []).map(acc => {
+                const valor = invRedondo(investmentAccountValue(acc)), aportado = invRedondo(investmentAccountInvested(acc));
+                return { acc, valor, aportado, ganancia: invRedondo(valor - aportado), vivo: !!invValorConPosiciones(acc) };
+            });
+            const suma = l => invRedondo(l.reduce((s, x) => s + x.valor, 0));
+            const liquido = saldoLiquido();
+            return { liquido, ahorro, sumaAhorro: suma(ahorro), inversiones, dentro: suma(inversiones.filter(x => x.acc.enPatrimonio !== false)), fuera: suma(inversiones.filter(x => x.acc.enPatrimonio === false)) };
+        }
+
+        function renderFinanzasPatrimonio() {
+            const g = finPatrimonioGrupos();
+            const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
+            const partes = [['líquido', g.liquido, 'liq'], ['apartado', g.sumaAhorro, 'aho'], ['invertido', g.dentro, 'inv'], ['fuera del patrimonio', g.fuera, 'fue']].filter(([, v]) => v > 0);
+            if (g.inversiones.some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            return `<section class="fin-patrimonio" id="fin-patrimonio">
+                <div class="fin-pat-cab">
+                    <div><span>todo tu dinero.</span><b>${financeMoney(total)}</b></div>
+                    ${g.fuera ? `<div><span>tu patrimonio.</span><b>${financeMoney(patrimonioOperativo())}</b><small>sin lo que has sacado de él.</small></div>` : ''}
+                </div>
+                ${total > 0 ? `<div class="fin-pat-reparto" role="img" aria-label="${escapeHtml(partes.map(([n, v]) => `${n} ${Math.round(v / total * 100)} %`).join(', '))}">${partes.map(([, v, c]) => `<i class="${c}" style="width:${(v / total * 100).toFixed(2)}%"></i>`).join('')}</div>
+                <div class="fin-pat-leyenda">${partes.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${Math.round(v / total * 100)} %</span>`).join('')}</div>` : ''}
+                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span></div>${renderFinanceProCuentasFilas()}</div>
+                ${g.ahorro.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span></div>
+                    <div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}</div></div>` : ''}
+                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>invertido.</h4><span>${financeMoney(invRedondo(g.dentro + g.fuera))}</span><button class="vista-icono-btn" aria-label="nueva cuenta de inversión" title="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
+                    ${g.inversiones.length ? `<div class="finance-panel fin-cuentas">${g.inversiones.map(x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
+                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.<small>${escapeHtml(invEtiquetas(x.acc) || 'sin horizonte ni riesgo')}${x.vivo ? ', en directo' : ''}</small></span>
+                        <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
+                    </button>`).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas de inversión.</div>'}
+                </div>
+            </section>`;
+        }
+
+        function renderPatrimonioMovil() {
+            const g = finPatrimonioGrupos();
+            const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
+            const fila = (nombre, valor, extra, clic) => `<div class="m-fila ${clic ? 'm-fila-toque' : ''}" ${clic ? `role="button" tabindex="0" onclick="${clic}"` : ''}><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(nombre)}.</div>${extra ? `<div class="m-fila-meta">${escapeHtml(extra)}</div>` : ''}</div><span class="m-fila-cifra">${financeMoney(valor)}</span></div>`;
+            if (g.inversiones.some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            return `<div id="m-patrimonio">
+                <div class="m-bloque-cab"><div class="m-etiqueta">todo tu dinero.</div><span class="m-fila-meta">${financeMoney(total)}</span></div>
+                <div class="m-lista">
+                    ${financeProCuentas().map(k => fila((financePro.accounts[k]?.name || k).toLowerCase(), financeProAccountBalance(k), '', '')).join('')}
+                    ${g.ahorro.map(x => fila(x.nombre, x.valor, 'apartado', '')).join('')}
+                    ${g.inversiones.map(x => fila(x.acc.name.toLowerCase(), x.valor, `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${invEtiquetas(x.acc) ? ', ' + invEtiquetas(x.acc) : ''}${x.vivo ? ', en directo' : ''}`, `openFichaInversion('${jsAttr(x.acc.id)}')`)).join('')}
+                </div>
+            </div>`;
         }

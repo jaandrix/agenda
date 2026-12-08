@@ -1954,8 +1954,7 @@
                 </div>`;
             return `
                 ${renderFinanceProChartPanel()}
-                <div class="finance-section-head" style="margin-top:20px"><div class="finance-kicker">cuentas.</div></div>
-                ${renderFinanceProCuentasFilas()}
+                ${renderFinanzasPatrimonio()}
                 ${renderFinanceProReviewBanner()}
                 ${renderAvisoPresupuestos()}
                 ${renderSuscripcionesDetectadas()}

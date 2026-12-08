@@ -10259,6 +10259,48 @@ body.acuarela .cal-month-cell.is-today .cal-num, body.acuarela .planner-action-c
    ============================================================ */
 .modal-sheet:has(.inv-ficha) { max-width:900px; width:min(900px, calc(100vw - 32px)); }
 .inv-ficha { display:flex; flex-direction:column; gap:14px; }
+/* Posiciones, horizonte y riesgo (08-12) */
+.inv-ajustes { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+.inv-ajuste { min-height:36px; padding:0 10px; border:1px solid var(--border-strong); border-radius:10px; background:var(--bg-input); color:var(--text-primary); font:500 13px var(--font-family); }
+.inv-ajuste-check { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); cursor:pointer; }
+.inv-posiciones td small, .inv-posiciones td b + small { display:block; font-size:11.5px; color:var(--text-secondary); font-weight:400; }
+.inv-posiciones tbody tr { cursor:pointer; }
+.inv-sin { color:var(--text-secondary); }
+.inv-op-elegido { display:flex; align-items:center; gap:10px; min-height:46px; padding:0 4px 0 14px; border-radius:10px; background:var(--bg-input); }
+.inv-op-elegido b { font-size:14px; }
+.inv-op-elegido span { flex:1; font-size:12.5px; color:var(--text-secondary); }
+.inv-op-resultados { display:flex; flex-direction:column; margin-top:6px; }
+.inv-op-resultado { display:flex; flex-direction:column; align-items:flex-start; gap:1px; padding:9px 4px; border:0; border-bottom:1px solid var(--border); background:none; color:var(--text-primary); font-family:var(--font-family); text-align:left; cursor:pointer; }
+.inv-op-resultado span { font-size:12.5px; color:var(--text-secondary); }
+.inv-ops { display:flex; flex-direction:column; }
+.inv-op-fila { display:grid; grid-template-columns:64px 62px minmax(0, 1fr) 36px; align-items:center; gap:8px; min-height:42px; border-bottom:1px solid var(--border); font-size:13px; }
+.inv-op-fila > span:first-child { color:var(--text-secondary); }
+/* Todo tu dinero, en la pestaña «cuentas.» */
+.fin-patrimonio { display:flex; flex-direction:column; gap:14px; margin-top:20px; }
+.fin-pat-cab { display:flex; flex-wrap:wrap; gap:8px 40px; }
+.fin-pat-cab > div { display:flex; flex-direction:column; }
+.fin-pat-cab span { font-size:13px; color:var(--text-secondary); }
+.fin-pat-cab b { font-size:26px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.fin-pat-cab small { font-size:12px; color:var(--text-secondary); }
+.fin-pat-reparto { display:flex; height:8px; gap:2px; border-radius:4px; overflow:hidden; }
+.fin-pat-reparto i, .fin-pat-leyenda i { display:block; background:var(--text-primary); }
+.fin-pat-reparto i.aho, .fin-pat-leyenda i.aho { background:color-mix(in srgb, var(--text-primary) 55%, transparent); }
+.fin-pat-reparto i.inv, .fin-pat-leyenda i.inv { background:var(--m-acento); }
+.fin-pat-reparto i.fue, .fin-pat-leyenda i.fue { background:color-mix(in srgb, var(--m-acento) 45%, transparent); }
+.fin-pat-leyenda { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; color:var(--text-secondary); }
+.fin-pat-leyenda span { display:inline-flex; align-items:center; gap:6px; }
+.fin-pat-leyenda i { width:9px; height:9px; border-radius:50%; }
+.fin-pat-grupo { display:flex; flex-direction:column; gap:6px; }
+.fin-pat-grupo-cab { display:flex; align-items:center; gap:10px; }
+.fin-pat-grupo-cab h4 { margin:0; font-size:14px; font-weight:700; }
+.fin-pat-grupo-cab > span { margin-left:auto; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+.fin-pat-grupo .fin-cuentas { margin-bottom:0; }
+.fin-cuenta-simple { grid-template-columns:minmax(0, 1fr) auto; }
+button.fin-cuenta-inv { grid-template-columns:minmax(0, 1fr) auto; width:100%; border:0; border-bottom:1px solid var(--border); background:none; color:var(--text-primary); font-family:var(--font-family); text-align:left; cursor:pointer; }
+button.fin-cuenta-inv:last-child { border-bottom:0; }
+.fin-cuenta-inv .fin-cuenta-nombre small, .fin-cuenta-inv .fin-cuenta-saldo small { display:block; font-size:12px; font-weight:500; color:var(--text-secondary); white-space:normal; }
+.fin-cuenta-inv .fin-cuenta-saldo { text-align:right; }
+.finance-dashboard.blurred .fin-pat-cab b, .finance-dashboard.blurred .fin-pat-grupo-cab > span, .finance-dashboard.blurred .fin-cuenta-inv .fin-cuenta-saldo { color:transparent !important; background:var(--border); border-radius:6px; user-select:none; }
 .inv-cab { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .inv-cab .modal-title { margin:0; }
 .inv-cifras { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; }

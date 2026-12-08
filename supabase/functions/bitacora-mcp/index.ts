@@ -19,6 +19,7 @@
 // el martes?" ya lo incluya.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+import { buscarActivo, preciosDePosiciones } from '../_shared/cotizaciones.ts';
 
 // Lee un QR de una imagen que manda la IA cuando no ha podido decodificarlo ella (anadir_entrada.imagen_base64).
 // Devuelve los bytes tal cual (como binaryData de jsQR en la web), así el QR regenerado es idéntico al original.
@@ -458,6 +459,98 @@ function agenda(data: any, desde: string, hasta: string) {
     return { hoy: hoyISO(), ahora: ahoraMadrid(), dias, tareas_pendientes_sin_fecha: pendientes };
 }
 
+// La foto de lo que tiene el usuario (como la pestaña «cuentas.» de Finanzas), con los precios de mercado de ahora mismo.
+function posicionDatos(p: any, precio: any) {
+    let cantidad = 0, coste = 0, realizado = 0, neto = 0;
+    [...(p.operaciones || [])].sort((a: any, b: any) => String(a.fecha).localeCompare(String(b.fecha))).forEach((o: any) => {
+        const q = Number(o.cantidad) || 0, pr = Number(o.precio) || 0, com = Number(o.comision) || 0;
+        if (o.tipo === 'venta') { const medio = cantidad > 0 ? coste / cantidad : 0; realizado += q * pr - com - medio * q; coste -= medio * Math.min(q, cantidad); cantidad -= q; neto -= q * pr - com; }
+        else { cantidad += q; coste += q * pr + com; neto += q * pr + com; }
+    });
+    cantidad = Math.max(0, Math.round(cantidad * 1e10) / 1e10);
+    const valor = precio ? cantidad * precio.eur : null;
+    return { cantidad, coste, medio: cantidad > 0 ? coste / cantidad : 0, valor, realizado, neto };
+}
+
+async function patrimonio(data: any) {
+    const fp = data.financePro || {}, pf = data.financeProfile || {};
+    const cuentasInv = Array.isArray(pf.investmentAccounts) ? pf.investmentAccounts : [];
+    const precios = await preciosDePosiciones(cuentasInv).catch(() => ({} as Record<string, any>));
+    const claves = [...new Set([...CUENTAS, ...Object.keys(fp.accounts || {})])];
+    const res: Record<string, number> = Object.fromEntries(claves.map(k => [k, Number(fp.accounts?.[k]?.balance0 || 0)]));
+    (fp.transactions || []).forEach((t: any) => {
+        if (t.pendiente && t.type === 'income') return;
+        const v = Number(t.amount) || 0;
+        if (t.type === 'transfer') { if (t.account in res) res[t.account] -= v; if (t.transferTo in res) res[t.transferTo] += v; }
+        else if (t.account in res) res[t.account] += t.type === 'income' ? v : -v;
+    });
+    const liquido = claves.map(k => ({ cuenta: fp.accounts?.[k]?.name || k, saldo: euros(res[k]) }));
+    const apartado = [
+        ['fondo de emergencia', pf.emergency], ['reserva de vacaciones', pf.vacation], ['reserva de estabilización', pf.estabilizacion?.saldo],
+        ...(pf.customAccounts || []).map((a: any) => [a.name, a.balance]),
+    ].filter(([, v]) => Number(v) > 0).map(([n, v]) => ({ nombre: n, saldo: euros(Number(v)), _v: Number(v) }));
+    const inversiones = cuentasInv.map((acc: any) => {
+        const contrib = [...(acc.contributions || [])].sort((a: any, b: any) => String(a.month).localeCompare(String(b.month)));
+        const aportado = contrib.reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
+        const posiciones = (acc.posiciones || []).filter((p: any) => (p.operaciones || []).length).map((p: any) => {
+            const precio = precios[`${p.fuente}:${p.idPrecio}`] || null;
+            const d = posicionDatos(p, precio);
+            return {
+                activo: p.nombre, simbolo: p.simbolo || undefined, tipo: p.tipo, cantidad: d.cantidad, coste_medio: euros(d.medio), coste: euros(d.coste),
+                precio_ahora: precio ? euros(precio.eur) : 'sin precio', cambio_24h_pct: precio?.cambio24h != null ? Math.round(precio.cambio24h * 100) / 100 : undefined,
+                valor: d.valor === null ? undefined : euros(d.valor), ganancia: d.valor === null ? undefined : euros(d.valor - d.coste),
+                ganancia_pct: d.valor === null || d.coste <= 0 ? undefined : Math.round((d.valor - d.coste) / d.coste * 10000) / 100,
+                ganancia_realizada: d.realizado ? euros(d.realizado) : undefined, _neto: d.neto, _valor: d.valor === null ? d.coste : d.valor,
+                plan: p.plan && Object.keys(p.plan).length ? { por_que: p.plan.motivo || undefined, precio_objetivo: p.plan.objetivo || undefined, venderia: p.plan.salida || undefined, aportacion: p.plan.aportacion ? `${euros(p.plan.aportacion)} cada ${p.plan.cada}` : undefined } : undefined,
+                operaciones: (p.operaciones || []).map((o: any) => `${o.fecha} ${o.tipo} ${o.cantidad} a ${o.precio} €${o.comision ? ` (+${o.comision} € comisión)` : ''}`),
+            };
+        });
+        let valor: number;
+        if (posiciones.length && posiciones.every((p: any) => p.precio_ahora !== 'sin precio')) {
+            const neto = posiciones.reduce((s: number, p: any) => s + p._neto, 0);
+            valor = posiciones.reduce((s: number, p: any) => s + p._valor, 0) + Math.max(0, aportado - neto);
+        } else {
+            const conValor = contrib.filter((c: any) => c.value !== undefined && c.value !== null && c.value !== '');
+            const ultimo = conValor[conValor.length - 1];
+            valor = ultimo ? Number(ultimo.value) + contrib.filter((c: any) => c.month > ultimo.month).reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0) : aportado;
+        }
+        posiciones.forEach((p: any) => { delete p._neto; delete p._valor; });
+        return {
+            cuenta: acc.name, horizonte: acc.horizonte ? `${acc.horizonte} plazo` : 'sin definir', riesgo: acc.riesgo || 'sin definir',
+            cuenta_en_patrimonio: acc.enPatrimonio !== false, _valor: valor, valor: euros(valor), aportado: euros(aportado), ganancia: euros(valor - aportado),
+            ganancia_pct: aportado > 0 ? Math.round((valor - aportado) / aportado * 10000) / 100 : undefined,
+            aportaciones_ultimos_meses: contrib.slice(-6).map((c: any) => ({ mes: c.month, aportado: euros(Number(c.amount) || 0), valor: c.value !== undefined && c.value !== null && c.value !== '' ? euros(Number(c.value)) : undefined })),
+            posiciones: posiciones.length ? posiciones : undefined, notas: acc.notes || undefined,
+        };
+    });
+    const sumLiq = claves.reduce((s, k) => s + res[k], 0);
+    const sumApa = apartado.reduce((s: number, a: any) => s + a._v, 0);
+    const dentro = inversiones.filter((x: any) => x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
+    const fuera = inversiones.filter((x: any) => !x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
+    apartado.forEach((a: any) => delete a._v);
+    inversiones.forEach((x: any) => delete x._valor);
+    const patrimonioObjetivo = sumLiq + dentro + Number(pf.emergency || 0);
+    const objetivo = Number(pf.cashTarget || 0) + Number(pf.investedTarget || 0) + Number(pf.emergencyTarget || 0);
+    const hoy = hoyISO();
+    const meses = [1, 2, 3].map(i => { const d = new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1 - i, 1)); return d.toISOString().slice(0, 7); });
+    const flujo = meses.map(m => {
+        const l = (fp.transactions || []).filter((t: any) => String(t.date || '').startsWith(m) && !neutro(t, data) && !t.viaje);
+        const s = (tipo: string) => l.filter((t: any) => t.type === tipo).reduce((x: number, t: any) => x + (Number(t.amount) || 0), 0);
+        return { entra: s('income'), sale: s('expense') };
+    });
+    const media = (k: 'entra' | 'sale') => flujo.reduce((s, f) => s + f[k], 0) / 3;
+    return {
+        fecha: hoy,
+        total_activos: euros(sumLiq + sumApa + dentro + fuera),
+        patrimonio: euros(patrimonioObjetivo), objetivo_patrimonio: objetivo > 0 ? euros(objetivo) : undefined, falta_para_el_objetivo: objetivo > 0 ? euros(Math.max(0, objetivo - patrimonioObjetivo)) : undefined,
+        reparto: { liquido: euros(sumLiq), apartado: euros(sumApa), invertido_en_patrimonio: euros(dentro), invertido_fuera_del_patrimonio: euros(fuera) },
+        liquido, apartado, inversiones,
+        media_mensual_ultimos_3_meses: { meses, entra: euros(media('entra')), sale: euros(media('sale')), ahorro: euros(media('entra') - media('sale')) },
+        meses_de_colchon: media('sale') > 0 ? Math.round((sumLiq + Number(pf.emergency || 0)) / media('sale') * 10) / 10 : undefined,
+        notas: 'Lo invertido fuera del patrimonio (cuenta_en_patrimonio false) suma en total_activos pero no en patrimonio ni en el objetivo. Los precios son de mercado de este momento (CoinGecko y Yahoo Finance). Las cuentas sin posiciones valen lo último que se apuntó más lo aportado después.',
+    };
+}
+
 function nombreCategoria(data: any, id: string) {
     return (data.financePro?.categories || []).find((c: any) => c.id === id)?.name || 'sin categoría';
 }
@@ -827,7 +920,7 @@ const HERRAMIENTAS = [
     },
     {
         name: 'finanzas',
-        description: 'Resumen financiero de un mes: saldos de las cuentas, ingresos, gastos, gasto por categoría, comparación con los tres meses anteriores a la misma altura del mes, presupuestos, suscripciones y gastos fijos, y últimos movimientos. Por defecto, el mes actual.',
+        description: 'Lo que pasa en un mes (flujo): para lo que el usuario tiene (cuentas, ahorros, inversiones con precios en directo, objetivo), usa patrimonio. Resumen financiero de un mes: saldos de las cuentas, ingresos, gastos, gasto por categoría, comparación con los tres meses anteriores a la misma altura del mes, presupuestos, suscripciones y gastos fijos, y últimos movimientos. Por defecto, el mes actual.',
         inputSchema: { type: 'object', properties: { mes: { type: 'string', description: 'AAAA-MM' } } },
         annotations: { readOnlyHint: true },
     },
@@ -1090,6 +1183,38 @@ const HERRAMIENTAS = [
                 rentabilidad_mes: { type: 'number', description: 'En %, por ejemplo 1.2' }, rentabilidad_anio: { type: 'number' }, rentabilidad_inicio: { type: 'number' },
             },
             required: ['mes', 'valor_cartera'],
+        },
+    },
+    {
+        name: 'patrimonio',
+        description: 'La foto completa de lo que tiene el usuario, para aconsejarle: lo líquido por cuenta, lo apartado (fondo de emergencia, vacaciones, reservas), cada cuenta de inversión con su horizonte (corto, medio o largo plazo), su riesgo y si cuenta en su patrimonio, sus posiciones (cantidad, coste medio, precio de mercado ahora mismo, valor, ganancia, operaciones y el plan de cada una: por qué la tiene, precio objetivo, cuándo vendería, aportación periódica), el total de activos, el patrimonio del objetivo y cuánto falta, y lo que entra, sale y se ahorra de media al mes (últimos 3 meses completos) con los meses de colchón. Lo que está fuera del patrimonio (por ejemplo la cripto, muy volátil) suma en los activos pero no en el patrimonio. Para el detalle de un mes concreto, usa finanzas.',
+        inputSchema: { type: 'object', properties: {} },
+        annotations: { readOnlyHint: true },
+    },
+    {
+        name: 'posicion',
+        description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, o el horizonte y el riesgo de la cuenta. Sirve para pasar una captura del bróker (por ejemplo «You invested €299.94, 0.006827 × €43,787.72, fee €1.00»): cantidad 0.006827, precio 43787.72, comision 1. El activo se busca por nombre, símbolo o ISIN (CoinGecko para cripto, Yahoo Finance para el resto) para seguir su precio en directo. Si la cuenta no existe, se crea. Se aplica sola.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                accion: { type: 'string', enum: ['compra', 'venta', 'plan', 'cuenta'], description: 'compra o venta de un activo, plan de una posición, o cuenta (horizonte, riesgo, en_patrimonio)' },
+                cuenta: { type: 'string', description: 'Nombre de la cuenta de inversión o del bróker (Trade Republic, MyInvestor...)' },
+                activo: { type: 'string', description: 'Nombre, símbolo o ISIN del activo (bitcoin, BTC, VWCE, IE00B03HCZ61)' },
+                tipo_activo: { type: 'string', enum: ['cripto', 'accion', 'etf', 'fondo'], description: 'Ayuda a elegir el activo correcto' },
+                cantidad: { type: 'number', description: 'Unidades compradas o vendidas' },
+                precio: { type: 'number', description: 'Precio por unidad en euros' },
+                comision: { type: 'number', description: 'Comisión en euros (0 si no hay)' },
+                fecha: { type: 'string', description: 'AAAA-MM-DD de la operación' },
+                motivo: { type: 'string', description: 'plan: por qué la tiene' },
+                precio_objetivo: { type: 'number', description: 'plan: precio objetivo en euros' },
+                salida: { type: 'string', description: 'plan: cuándo vendería' },
+                aportacion: { type: 'number', description: 'plan: aportación periódica en euros' },
+                cada: { type: 'string', enum: ['semana', 'mes', 'trimestre'], description: 'plan: cada cuánto la aportación' },
+                horizonte: { type: 'string', enum: ['corto', 'medio', 'largo'], description: 'cuenta: horizonte de la cuenta' },
+                riesgo: { type: 'string', enum: ['bajo', 'medio', 'alto'], description: 'cuenta: riesgo de la cuenta' },
+                en_patrimonio: { type: 'boolean', description: 'cuenta: false para que no cuente en el patrimonio del objetivo (sí en los activos)' },
+            },
+            required: ['accion', 'cuenta'],
         },
     },
     {
@@ -1372,6 +1497,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     editar_evento: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
     borrar: a => a.tipo === 'movimiento' ? ['editar', 'dinero'] : ['editar'],
     registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
+    posicion: a => [a.accion === 'compra' || a.accion === 'venta' ? 'anadir' : 'editar', 'dinero'],
     editar_movimiento: () => ['editar', 'dinero'],
     suscripcion: a => [a.accion === 'alta' ? 'anadir' : 'editar', 'dinero'],
     deseo: a => [a.accion === 'quitar' ? 'editar' : 'anadir', 'dinero'],
@@ -1734,6 +1860,47 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (r.sent) return `Aviso enviado a ${r.sent} dispositivo${r.sent === 1 ? '' : 's'}.${r.errores?.length ? ` Falló en ${r.errores.length}: ${r.errores.map((e: any) => `${e.servicio} (${e.estado || 'error'}: ${e.mensaje})`).join('; ')}` : ''}`;
             if (r.errores?.length) throw new Error('No se pudo entregar el aviso: ' + r.errores.map((e: any) => `${e.servicio} (${e.estado || 'error'}: ${e.mensaje})`).join('; '));
             return 'El usuario no tiene las notificaciones activadas en ningún dispositivo (Ajustes de Bitácora → Notificaciones).';
+        }
+        case 'patrimonio':
+            return await patrimonio(data);
+        case 'posicion': {
+            const accion = String(a.accion || '');
+            const cuentas = (data.financeProfile?.investmentAccounts || []);
+            const buscada = String(a.cuenta || '').trim();
+            if (!buscada) throw new Error('Falta la cuenta (Trade Republic, MyInvestor...)');
+            const acc = cuentas.find((c: any) => norm(c.name) === norm(buscada)) || cuentas.find((c: any) => norm(c.name).includes(norm(buscada)) || norm(buscada).includes(norm(c.name)));
+            const op: any = { tipo: 'posicion', accion, cuentaId: acc?.id || null, cuenta: acc?.name || buscada };
+            if (accion === 'cuenta') {
+                if (a.horizonte) op.horizonte = a.horizonte;
+                if (a.riesgo) op.riesgo = a.riesgo;
+                if (typeof a.en_patrimonio === 'boolean') op.enPatrimonio = a.en_patrimonio;
+                await encolar(userId, op);
+                return `«${op.cuenta}»: ${[op.horizonte && op.horizonte + ' plazo', op.riesgo && 'riesgo ' + op.riesgo, op.enPatrimonio === false ? 'fuera del patrimonio' : op.enPatrimonio === true ? 'en el patrimonio' : ''].filter(Boolean).join(', ') || 'sin cambios'}.${SOLO}`;
+            }
+            if (!a.activo) throw new Error('Falta el activo');
+            const ya = (acc?.posiciones || []).find((p: any) => [p.nombre, p.simbolo, p.idPrecio].some(x => x && norm(x) === norm(a.activo)));
+            let activo: any = ya ? { fuente: ya.fuente, id: ya.idPrecio, simbolo: ya.simbolo, nombre: ya.nombre, tipo: ya.tipo } : null;
+            if (!activo) {
+                const r = await buscarActivo(String(a.activo));
+                const q = norm(a.activo);
+                activo = r.find((x: any) => (!a.tipo_activo || x.tipo === a.tipo_activo) && (norm(x.simbolo) === q || norm(x.nombre) === q || norm(x.id) === q))
+                    || r.find((x: any) => !a.tipo_activo || x.tipo === a.tipo_activo);
+                if (!activo) throw new Error(`No encuentro «${a.activo}» en CoinGecko ni en Yahoo Finance. Prueba con su símbolo o su ISIN.`);
+            }
+            op.activo = { fuente: activo.fuente, id: activo.id, simbolo: activo.simbolo, nombre: activo.nombre, tipo: activo.tipo };
+            if (accion === 'plan') {
+                op.plan = { motivo: String(a.motivo || ''), salida: String(a.salida || ''), ...(Number(a.precio_objetivo) > 0 ? { objetivo: Number(a.precio_objetivo) } : {}), ...(Number(a.aportacion) > 0 && a.cada ? { aportacion: Number(a.aportacion), cada: a.cada } : {}) };
+                await encolar(userId, op);
+                return `Plan de ${activo.nombre} en «${op.cuenta}» guardado.${SOLO}`;
+            }
+            if (accion !== 'compra' && accion !== 'venta') throw new Error('accion: compra, venta, plan o cuenta');
+            const cantidad = Number(a.cantidad), precio = Number(a.precio);
+            if (!(cantidad > 0) || !(precio > 0)) throw new Error('Hacen falta cantidad y precio por unidad (en euros)');
+            const fecha = esFecha(a.fecha) ? a.fecha : hoyISO();
+            op.operacion = { fecha, tipo: accion, cantidad, precio, comision: Number(a.comision) > 0 ? Number(a.comision) : 0 };
+            await encolar(userId, op);
+            const total = Math.round((cantidad * precio + (accion === 'compra' ? 1 : -1) * op.operacion.comision) * 100) / 100;
+            return `${accion === 'compra' ? 'Compra' : 'Venta'} de ${cantidad} ${activo.simbolo || activo.nombre} a ${precio} € en «${op.cuenta}»${acc ? '' : ' (cuenta nueva)'}, ${fecha}: ${total} €. Su precio se sigue en directo (${activo.fuente === 'coingecko' ? 'CoinGecko' : 'Yahoo Finance'}, ${activo.id}).${SOLO}`;
         }
         case 'inversion': {
             const mes = String(a.mes || '').trim();
