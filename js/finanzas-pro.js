@@ -777,7 +777,7 @@
                 Object.entries(asistLimitesDelMes(mes)).forEach(([id, l]) => {
                     const cat = financeProCategoryById(id);
                     if (!cat) return;
-                    const { gastado, limite } = financeProPresupuestoConDevoluciones(id, mes, l.limite);
+                    const { gastado, limite } = financeProPresupuestoConDevoluciones(id, mes, l.limite, l.cuenta);
                     cats[id] = { nombre: (l.nombre || cat.name || '').trim(), limite: Math.round(limite * 100) / 100, gastado: Math.round(gastado * 100) / 100 };
                 });
                 if (!Object.keys(cats).length) return;
@@ -1056,9 +1056,11 @@
         // el límite del mes: con 60 € para coleccionables y un reembolso de
         // 149,85 €, ese mes se pueden gastar 209,85 €. Restándolo del gasto
         // (y sin bajar de cero) el sobrante del reembolso se perdía.
-        function financeProPresupuestoConDevoluciones(catId, monthKey, limite) {
+        // cuentaId: la casilla nombra una cuenta de inversión y cuenta solo sus traspasos (presCuentaDeCasillas).
+        function financeProPresupuestoConDevoluciones(catId, monthKey, limite, cuentaId) {
             const devuelto = Math.round(financeProCategoryRefunds(catId, monthKey) * 100) / 100;
-            const gastado = Math.round(financeProCategoryExpense(catId, monthKey) * 100) / 100;
+            const cuenta = cuentaId && typeof invCuenta === 'function' ? invCuenta(cuentaId) : null;
+            const gastado = Math.round((cuenta ? presGastoDeCuenta(cuenta, monthKey) : financeProCategoryExpense(catId, monthKey)) * 100) / 100;
             return { gastado, devuelto, limite: (Number(limite) || 0) + devuelto };
         }
 
@@ -1088,7 +1090,7 @@
                 </div>
                 ${ids.map(id => {
                     const cat = financeProCategoryById(id);
-                    const { gastado: spent, devuelto, limite: budget } = financeProPresupuestoConDevoluciones(id, monthKey, budgets[id]);
+                    const { gastado: spent, devuelto, limite: budget } = financeProPresupuestoConDevoluciones(id, monthKey, budgets[id], limitesMes[id].cuenta);
                     const pct = Math.min(100, (spent / budget) * 100);
                     const over = spent > budget;
                     const near = !over && pct >= 80;

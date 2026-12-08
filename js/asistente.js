@@ -85,7 +85,8 @@
             const porCat = {};
             casillas.forEach(a => { (porCat[a.categoryId] = porCat[a.categoryId] || []).push(a); });
             Object.entries(porCat).forEach(([id, l]) => {
-                limites[id] = { limite: l.reduce((s, a) => s + Number(a.amount), 0), nombre: l.length === 1 ? (l[0].label || '').trim() : '' };
+                const cuenta = typeof presCuentaDeCasillas === 'function' ? presCuentaDeCasillas(id, l) : null;
+                limites[id] = { limite: l.reduce((s, a) => s + Number(a.amount), 0), nombre: l.length === 1 ? (l[0].label || '').trim() : '', ...(cuenta ? { cuenta: cuenta.id } : {}) };
             });
             return limites;
         }
@@ -95,7 +96,7 @@
             const hoy = new Date();
             const quedanDias = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - hoy.getDate() + 1;
             return Object.entries(asistLimitesDelMes(mes)).filter(([id]) => financeProCategoryById(id)).map(([id, l]) => {
-                const { gastado, limite } = financeProPresupuestoConDevoluciones(id, mes, l.limite);
+                const { gastado, limite } = financeProPresupuestoConDevoluciones(id, mes, l.limite, l.cuenta);
                 return { cat: financeProCategoryById(id), nombre: l.nombre, gastado, limite, pct: limite ? gastado / limite : 0, quedanDias };
             }).filter(x => x.pct >= 0.8).sort((a, b) => b.pct - a.pct);
         }

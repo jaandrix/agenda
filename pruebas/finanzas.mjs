@@ -995,3 +995,19 @@ test('conector: el correo de una cuenta nueva no deja a la anterior sin sus tras
     assert.equal(run(`invTraspasos(invCuenta('i_my')).map(t => t.id).join(',')`), 'm1');
     assert.equal(run(`invTraspasos(financeProfile.investmentAccounts.find(c => c.name === 'Trade Republic')).map(t => t.id).join(',')`), 't1');
 });
+
+test('presupuestos: la casilla «Fondo INDIE» cuenta solo los traspasos de INDIE, no la compra de bitcoin en Trade Republic', () => {
+    const { run } = cargarApp();
+    run(`financePro.categories = [{ id: 'cat_inv', name: 'Inversiones', type: 'expense' }];
+        financePro.transactions = [
+            { id: 'm1', date: '2026-12-03', account: 'bancos', type: 'expense', amount: 130, category: 'cat_inv', note: 'To Alejandro Pascual' },
+            { id: 't1', date: '2026-12-05', account: 'online', type: 'expense', amount: 303, category: 'cat_inv', note: 'Trade Republic, bitcoin' } ];
+        financeProfile.investmentAccounts = [{ id: 'i_my', name: 'Fondo Indexado INDIE', contributions: [] }];
+        invCrearCuenta('Trade Republic', '');
+        financeProfile.budgetPlans = { '2026-12': { salary: 1000, allocations: [{ id: 'a1', categoryId: 'cat_inv', label: 'Fondo INDIE', amount: 150 }] } };`);
+    const r = JSON.parse(run(`JSON.stringify({ modelo: financeBudgetUnifiedModel('2026-12', financeProfile.budgetPlans['2026-12']).categories[0].spent,
+        aviso: financeProPresupuestoConDevoluciones('cat_inv', '2026-12', 150, asistLimitesDelMes('2026-12').cat_inv.cuenta).gastado })`));
+    assert.deepEqual(r, { modelo: 130, aviso: 130 });
+    run(`financeProfile.budgetPlans['2026-12'].allocations[0].label = 'inversión'`);
+    assert.equal(run(`financeBudgetUnifiedModel('2026-12', financeProfile.budgetPlans['2026-12']).categories[0].spent`), 433, 'una casilla que no nombra ninguna cuenta sigue contando toda la categoría');
+});

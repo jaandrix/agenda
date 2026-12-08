@@ -12,6 +12,21 @@ let presupuestoGuardando = false;
 
 const presRedondo = v => Math.round((Number(v) || 0) * 100) / 100;
 
+// Con varias cuentas de inversión, una casilla de la categoría de inversión que nombra a una de ellas («Fondo INDIE»)
+// cuenta solo los traspasos de esa cuenta: si no, la compra de bitcoin en Trade Republic llenaba la casilla del fondo.
+// Devuelve null si no aplica (y entonces cuenta toda la categoría, como siempre).
+function presCuentaDeCasillas(categoryId, casillas) {
+    const cuentas = financeProfile.investmentAccounts || [];
+    if (cuentas.length < 2 || !financeProEsInversion({ type: 'expense', category: categoryId })) return null;
+    const palabras = x => financeProNormalizar(x || '').split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+    const encajan = cuentas.filter(acc => casillas.every(a => { const w = palabras(a.label); return w.length && w.every(p => palabras(acc.name).includes(p)); }));
+    return encajan.length === 1 ? encajan[0] : null;
+}
+function presGastoDeCuenta(acc, month) {
+    return invTraspasos(acc).filter(t => t.type === 'expense' && t.date.slice(0, 7) === month && !t.viaje && !financeProFueraDeCategoria(t))
+        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+}
+
 // Sin efectos: recibe el plan (o el registro del historial) y devuelve las cifras.
 function financeBudgetUnifiedModel(month, plan, recorded) {
     const allocations = (plan?.allocations || []);
@@ -35,12 +50,14 @@ function financeBudgetUnifiedModel(month, plan, recorded) {
         const planned = presRedondo(l.reduce((s, a) => s + (Number(a.amount) || 0), 0));
         // El gasto de la categoría una sola vez, aunque tenga varias casillas.
         const refunded = presRedondo(financeProCategoryRefunds(categoryId, month));
-        const spent = presRedondo(financeProCategoryExpense(categoryId, month));
+        const deCuenta = presCuentaDeCasillas(categoryId, l);
+        const gasto = m => deCuenta ? presGastoDeCuenta(deCuenta, m) : financeProCategoryExpense(categoryId, m);
+        const spent = presRedondo(gasto(month));
         const available = presRedondo(planned + refunded);
         const remaining = presRedondo(available - spent);
         const percentage = available > 0 ? spent / available * 100 : spent > 0 ? 100 : 0;
         const status = remaining < 0 ? 'superado' : percentage >= 80 ? 'aviso' : 'normal';
-        const lastMonth = presRedondo(financeProCategoryExpense(categoryId, longtermMonthOffset(month, -1)));
+        const lastMonth = presRedondo(gasto(longtermMonthOffset(month, -1)));
         return { categoryId, name: cat?.name || l[0].label || 'categoría', allocations: l, planned, refunded, available, spent, remaining, percentage, status, lastMonth };
     }).sort((a, b) => b.planned - a.planned);
     const unlinkedAllocations = normales.filter(a => !a.categoryId);

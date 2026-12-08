@@ -1002,7 +1002,7 @@
             // Gasto real hasta ahora este mes en la categoría vinculada —
             // para poder ajustar el importe previsto sobre la marcha en
             // vez de descubrir la desviación al grabar el mes.
-            const pres = a.categoryId ? financeProPresupuestoConDevoluciones(a.categoryId, month, a.amount) : null;
+            const pres = a.categoryId ? financeProPresupuestoConDevoluciones(a.categoryId, month, a.amount, typeof presCuentaDeCasillas === 'function' ? presCuentaDeCasillas(a.categoryId, [a])?.id : null) : null;
             const spent = pres ? pres.gastado : null;
             const over = pres && Number(a.amount) > 0 && pres.gastado > pres.limite;
             return `
