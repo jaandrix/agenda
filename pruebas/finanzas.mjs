@@ -970,3 +970,16 @@ test('posiciones: la compra que manda el conector crea Trade Republic sin quitar
     assert.equal(run(`financeProfile.investmentAccounts.map(c => c.name).join(',')`), 'MyInvestor');
     assert.equal(run(`invTraspasos(invCuenta('i_my')).map(t => t.id).join(',')`), 'm1,m2,t1', 'deshecho, todo queda como antes de crear Trade Republic');
 });
+
+test('proyección: el ritmo es la media de los últimos 6 meses, no la última aportación, y una cuenta con posiciones sin plan no supone aportaciones', () => {
+    const r = JSON.parse(runPos(`(() => {
+        const antes = financeMonthKey;
+        financeMonthKey = () => '2026-12';
+        const indie = { id: 'i_x', name: 'INDIE', contributions: [['2026-05', 576], ['2026-07', 199], ['2026-09', 196], ['2026-10', 198], ['2026-11', 199], ['2026-12', 300]].map(([month, amount]) => ({ month, amount })) };
+        const nueva = { id: 'i_n', name: 'Nueva', contributions: [{ month: '2026-12', amount: 300 }] };
+        const tr = { id: 'i_t', name: 'TR', contributions: [{ month: '2026-12', amount: 303 }], posiciones: [{ id: 'p', fuente: 'coingecko', idPrecio: 'bitcoin', operaciones: [] }] };
+        const out = { indie: invDatos(indie).ultimaAportacion, nueva: invDatos(nueva).ultimaAportacion, tr: invDatos(tr).ultimaAportacion };
+        financeMonthKey = antes;
+        return JSON.stringify(out); })()`));
+    assert.deepEqual(r, { indie: 132, nueva: 300, tr: 0 });
+});

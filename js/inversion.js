@@ -121,7 +121,24 @@
             // Si sus posiciones tienen aportación periódica en el plan, la proyección usa esa (pasada a mes), no la última.
             const POR_MES = { semana: 52 / 12, mes: 1, trimestre: 1 / 3 };
             const planMes = (acc.posiciones || []).reduce((s, p) => s + (Number(p.plan?.aportacion) || 0) * (POR_MES[p.plan?.cada] || 0), 0);
-            const ultimaAportacion = planMes > 0 ? Math.round(planMes * 100) / 100 : meses.length ? meses[meses.length - 1].amount : 0;
+            // Sin plan, el ritmo es la media de los últimos 6 meses cerrados (los meses sin aportar cuentan como 0): la última
+            // aportación sola podía ser una compra suelta y la proyección la repetía cada mes. Con posiciones y sin plan, 0.
+            const ritmo = () => {
+                if ((acc.posiciones || []).length) return 0;
+                const hoy = financeMonthKey(), porMes = {};
+                filas.forEach(c => { porMes[c.month] = (porMes[c.month] || 0) + (Number(c.amount) || 0); });
+                const previos = [];
+                const d = new Date(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1, 1);
+                for (let i = 0; i < 6; i++) {
+                    d.setMonth(d.getMonth() - 1);
+                    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                    if (filas.length && k < filas[0].month) break;
+                    previos.push(porMes[k] || 0);
+                }
+                if (!previos.length) return porMes[hoy] || 0;
+                return Math.round(previos.reduce((s, v) => s + v, 0) / previos.length * 100) / 100;
+            };
+            const ultimaAportacion = planMes > 0 ? Math.round(planMes * 100) / 100 : ritmo();
             return { meses, aportado, valor, ganancia: valor - aportado, acumulada, media, anual, ultimaAportacion };
         }
 
@@ -144,7 +161,7 @@
             const filas = INV_HORIZONTES.map(a => ({ a, ...puntos(a * 12) }));
             return `
                 <div class="inv-proy-cab">
-                    <p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes desde los <b>${financeMoney(P)}</b> de hoy, con un <label class="inv-tasa"><input type="number" step="0.5" min="-20" max="30" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> anual.</p>
+                    <p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes (tu media de los últimos meses, o el plan de tus posiciones) desde los <b>${financeMoney(P)}</b> de hoy, con un <label class="inv-tasa"><input type="number" step="0.5" min="-20" max="30" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> anual.</p>
                     <div class="inv-leyenda"><span><i class="base"></i>si mantienes el ritmo.</span><span><i class="mas"></i>con ${INV_EXTRA} € más al mes.</span><span><i class="puesto"></i>lo que pones tú.</span></div>
                 </div>
                 <div class="inv-graf">
