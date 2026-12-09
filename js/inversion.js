@@ -603,6 +603,12 @@
             return Number(/,\d+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
         }
 
+        // Campos en euros: «60.000» son sesenta mil, no 60 (en cantidades y precios un punto sigue siendo decimal).
+        function invEuros(texto) {
+            const t = String(texto || '').trim().replace(/\s/g, '');
+            return /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : invNumero(t);
+        }
+
         // La única entrada para apuntar una operación: la usan la ficha y el conector (op 'posicion').
         function invApuntarOperacion(acc, activo, op) {
             acc.posiciones = Array.isArray(acc.posiciones) ? acc.posiciones : [];
@@ -665,8 +671,8 @@
 
         function guardarInvPlan(accId, posId, boton) {
             const motivo = document.getElementById('inv-plan-motivo')?.value.trim() || '';
-            const objetivo = invNumero(document.getElementById('inv-plan-objetivo')?.value);
-            const aportacion = invNumero(document.getElementById('inv-plan-aportacion')?.value);
+            const objetivo = invEuros(document.getElementById('inv-plan-objetivo')?.value);
+            const aportacion = invEuros(document.getElementById('inv-plan-aportacion')?.value);
             const cada = document.getElementById('inv-plan-cada')?.value || '';
             const salida = document.getElementById('inv-plan-salida')?.value.trim() || '';
             commitFinanceChange(() => {

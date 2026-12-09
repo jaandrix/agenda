@@ -596,7 +596,7 @@ function finanzas(data: any, mes: string) {
             const gastado = actual.filter((t: any) => t.type === 'expense' && t.category === id).reduce((s: number, t: any) => s + (Number(t.amount) || 0), 0);
             return { categoria: nombreCategoria(data, id), limite: euros(Number(v)), gastado: euros(gastado) };
         });
-    const historial = Object.entries(fp.historialPresupuestos || {}).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6)
+    const historial = Object.entries(fp.historialPresupuestos || {}).filter(([m]) => m < mes).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6)
         .map(([m, h]: any) => ({ mes: m, pasado: euros(Object.values(h.categorias || {}).reduce((s: number, c: any) => s + Math.max(0, (Number(c.gastado) || 0) - (Number(c.limite) || 0)), 0)) }));
     const recurrentes = (data.entries || []).filter((e: any) => (e?.type === 'subscription' || e?.type === 'fixed_expense') && e.active !== false)
         .map((e: any) => ({ nombre: e.title, tipo: e.type === 'subscription' ? 'suscripción' : 'gasto fijo', importe: euros(Number(e.amount) || 0), dia: e.renewalDay }));
