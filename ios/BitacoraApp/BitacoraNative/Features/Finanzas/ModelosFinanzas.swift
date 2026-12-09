@@ -70,6 +70,8 @@ struct ModeloCuentas: Decodable, Equatable {
     let cargos: Cargos
     let ultimos: [FilaMov]
     let salud: ResumenSalud?
+    // 3.6: «todo tu dinero.» (renderPatrimonioMovil); nil con un motor sin inversion.js nuevo.
+    let patrimonio: PatrimonioFin?
 }
 
 struct ModeloMovimientos: Decodable, Equatable {

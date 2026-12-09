@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 // día en tarjetas blancas. Los datos y las escrituras no cambian.
 
 enum HojaFinanzas: Identifiable {
-    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud
+    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud, nuevaInversion
     var id: String {
         switch self {
         case .importar: return "importar"
@@ -22,6 +22,7 @@ enum HojaFinanzas: Identifiable {
         case .inversion(let id): return "inversion:" + id
         case .opcion(let o): return "opcion:" + o.rawValue
         case .salud: return "salud"
+        case .nuevaInversion: return "nuevaInversion"
         }
     }
 }
@@ -30,8 +31,11 @@ struct FinanzasView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.openURL) private var abrirURL
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
-    // La pestaña se recuerda mientras la app está abierta, como financeTab en la web.
-    @AppStorage("finanzas.pestana") private var pestanaGuardada = PestanaFinanzas.cuentas.rawValue
+    @Environment(\.pestanaVisible) private var visible
+    // Como financeTab en la web: entrar en Finanzas desde otro apartado abre siempre «cuentas.», no la última pestaña
+    // (09-12, a petición de Alejandro). No se guarda en el iPhone; la vista vive en el TabView, así que se vuelve a
+    // «cuentas.» cada vez que la pestaña pasa a verse.
+    @State private var pestanaGuardada = PestanaFinanzas.cuentas.rawValue
     @AppStorage("bitacora-fin-extras") private var extras = false
     // 3.2 (lag al cambiar de pestaña): la cápsula sigue a `segmento` al momento y el contenido cambia cuando ya ha
     // llegado. Montar la pestaña nueva en el mismo fotograma del toque frenaba el muelle de la cápsula.
@@ -47,6 +51,8 @@ struct FinanzasView: View {
     @State private var hoja: HojaFinanzas?
     @State private var aviso: String?
     @State private var logos = LogosFinanzas.compartido
+    // Sube con cada tanda de precios (cotizaciones), para volver a pintar lo que va en directo.
+    @State private var precios = 0
 
     private var pestana: PestanaFinanzas { PestanaFinanzas(rawValue: pestanaGuardada) ?? .cuentas }
     private var mesNombre: String {
@@ -89,6 +95,7 @@ struct FinanzasView: View {
                 .padding(.horizontal, Medida.margen)
                 .padding(.bottom, Medida.l)
             }
+            .onChange(of: visible) { _, v in if v { scroll.scrollTo("arriba", anchor: .top) } }
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
@@ -96,7 +103,20 @@ struct FinanzasView: View {
         .refreshable { await c.sincronizar() }
         // 3.2: `c.revision` se lee en VigiaFinanzas y no aquí: cualquier escritura de otro apartado (o cada sincronización)
         // volvía a evaluar la página entera con todas sus filas, aunque no cambiara ni una cifra.
-        .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(extras)|\(nMov)") { await cargar() } }
+        // invActualizarPrecios: cada minuto con Finanzas a la vista (y nunca en segundo plano).
+        .task(id: visible) {
+            guard visible else { return }
+            while !Task.isCancelled {
+                if await PreciosInversion.actualizar(c) { precios += 1 }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
+        .onChange(of: visible) { _, v in
+            guard v else { return }
+            segmento = nil
+            if pestanaGuardada != PestanaFinanzas.cuentas.rawValue { pestanaGuardada = PestanaFinanzas.cuentas.rawValue; nMov = 30 }
+        }
+        .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(extras)|\(nMov)|\(precios)") { await cargar() } }
         .hoja(item: $hoja) { h in hojaVista(h) }
         .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
             Button("aceptar.", role: .cancel) { aviso = nil }
@@ -164,6 +184,7 @@ struct FinanzasView: View {
         case .presupuesto: EditorPresupuestoView()
         case .objetivo: ObjetivoPatrimonioView()
         case .inversion(let id): FichaInversionView(id: id, oculto: escondido)
+        case .nuevaInversion: NuevaInversionView { nueva in Task { try? await Task.sleep(nanoseconds: 450_000_000); hoja = .inversion(nueva) } }
         case .salud: SaludFinanzasView(oculto: escondido)
         }
     }
@@ -525,6 +546,10 @@ private struct PestanaCuentas: View {
                     ForEach(Array(m.cuentas.enumerated()), id: \.element.id) { i, cta in TarjetaCuentaFin(cta: cta, oculto: oculto, indice: i) }
                 }
             }
+        }
+        // 3.6: todo tu dinero (renderPatrimonioMovil): lo apartado y cada cuenta de inversión con horizonte, riesgo y en directo.
+        if let p = m.patrimonio {
+            TodoTuDinero(p: p, oculto: oculto, abrir: { hoja = .inversion($0) }, nueva: { hoja = .nuevaInversion })
         }
         if !m.cargos.lista.isEmpty {
             TarjetaSeccion(titulo: "próximos cargos.", detalle: din(m.cargos.total), enTarjeta: false) {

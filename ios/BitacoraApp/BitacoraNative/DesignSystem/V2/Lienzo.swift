@@ -2,113 +2,142 @@ import SwiftUI
 import UIKit
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// Bitácora 2.0 (rediseño del 23-11-2026). Un solo tema, «bitácora.»: blanco roto, tarjetas blancas, negro carbón y
-// naranja coral. Fuente única de verdad de colores, medidas, letra y sombras para TODAS las pantallas nuevas.
+// Bitácora 2.0 (rediseño del 23-11-2026). Un solo tema, «bitácora.». Fuente única de verdad de colores, medidas, letra y
+// sombras para TODAS las pantallas nuevas.
 // Reglas (ver ios/BitacoraApp/DISENO-V2.md): ninguna vista usa hex, radios, tamaños de letra o sombras sueltos; si falta
 // algo, se añade aquí primero. `Paleta` (Tema.swift) sigue existiendo y, con el tema «bitácora.», da estos mismos colores,
 // así que lo que aún no se ha rediseñado ya se ve con la paleta nueva.
+// 3.6 (09-12-2026, propuesta 36 «cobalto», elegida por Alejandro: el naranja «se veía muy Claude»): grafito, blanco y un
+// solo azul cobalto; con modo oscuro. Cada color tiene su par claro/oscuro y se resuelve al pintar según el iPhone (o lo
+// elegido en Ajustes → apariencia). Los nombres «naranja…» se conservan para no tocar cien vistas: hoy son el acento.
+// En oscuro, las piezas «oscuras» (botón de apuntar, placa del día, modal) se invierten: claras con tinta oscura.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 enum Lienzo {
-    fileprivate static func c(_ v: UInt32, _ a: CGFloat = 1) -> Color { Color(uiColor: UIColor(rgb: v, alfa: a)) }
+    /// Color con par claro/oscuro. Sin `oscuro`, el mismo en los dos modos.
+    fileprivate static func c(_ v: UInt32, _ a: CGFloat = 1, oscuro o: UInt32? = nil, alfaOscuro ao: CGFloat? = nil) -> Color {
+        Color(claro: v, oscuro: o ?? v, alfaClaro: a, alfaOscuro: ao ?? a)
+    }
+    /// Un color del modo claro (`Hex`) con su pareja del oscuro (`HexOscuro`).
+    fileprivate static func par(_ v: UInt32, _ o: UInt32, _ a: CGFloat = 1, _ ao: CGFloat? = nil) -> Color {
+        c(v, a, oscuro: o, alfaOscuro: ao)
+    }
 
-    // Valores crudos: los comparten Lienzo y TemaTokens.bitacora (Tema.swift). Nadie más debe leerlos.
+    // Valores crudos del modo claro: los comparten Lienzo y TemaTokens.bitacora (Tema.swift). Nadie más debe leerlos.
     enum Hex {
-        static let fondo: UInt32 = 0xF3F4F7
+        static let fondo: UInt32 = 0xF4F4F3
         static let tarjeta: UInt32 = 0xFFFFFF
-        static let oscuro: UInt32 = 0x111315
-        static let oscuroElevado: UInt32 = 0x1D2024
-        static let sutil: UInt32 = 0xE9EBEF
-        static let naranja: UInt32 = 0xFF5A1F
-        static let naranjaClaro: UInt32 = 0xFF915C
-        static let naranjaProfundo: UInt32 = 0xC8460E
-        static let tinta: UInt32 = 0x111315
-        static let tintaSecundaria: UInt32 = 0x5D6470
-        static let tintaTerciaria: UInt32 = 0x9AA0AA
-        static let sobreOscuro: UInt32 = 0xF4F4F2
-        static let verde: UInt32 = 0x23986A
-        static let rojo: UInt32 = 0xCC3A26
-        static let azul: UInt32 = 0x4A72E8
-        static let ambar: UInt32 = 0xE3A21F
-        static let violeta: UInt32 = 0x8A63D2
-        // 3.2, «pastel.»: relleno de la tarjeta de cada tipo y el tono oscuro de su texto (≥ 4,5:1 sobre su relleno).
-        static let rellenoEvento: UInt32 = 0xFFE9E2, tintaEvento: UInt32 = 0xA8401F
-        static let rellenoEstudio: UInt32 = 0xE3EAFF, tintaEstudio: UInt32 = 0x2F4FA8
-        static let rellenoCumple: UInt32 = 0xFFF2D1, tintaCumple: UInt32 = 0x80590A
-        static let rellenoViaje: UInt32 = 0xEEE7FF, tintaViaje: UInt32 = 0x5B3FA0
-        static let rellenoDinero: UInt32 = 0xDDF3E7, tintaDinero: UInt32 = 0x1C6E4D
-        static let pildoraActiva: UInt32 = 0xFFE6D5
-        static let hoySobreOscuro: UInt32 = 0xFF8A4D
+        static let oscuro: UInt32 = 0x141414
+        static let oscuroElevado: UInt32 = 0x26262A
+        static let sutil: UInt32 = 0xE8E8E6
+        static let naranja: UInt32 = 0x2B5CE6          // acento cobalto (relleno, puntos, indicadores)
+        static let naranjaClaro: UInt32 = 0x6E93FF
+        static let naranjaProfundo: UInt32 = 0x1F4BC4  // acento para texto e iconos sobre blanco (6,9:1)
+        static let sobreNaranja: UInt32 = 0xFFFFFF     // texto sobre el acento (5,2:1)
+        static let tinta: UInt32 = 0x141414
+        static let tintaSecundaria: UInt32 = 0x5B5B57
+        static let tintaTerciaria: UInt32 = 0x8E8E89
+        static let sobreOscuro: UInt32 = 0xF2F2F0
+        static let verde: UInt32 = 0x2F8A57
+        static let rojo: UInt32 = 0xC8372D
+        static let azul: UInt32 = 0x2B5CE6
+        static let ambar: UInt32 = 0xD3920A
+        static let violeta: UInt32 = 0xB8467C
+        static let estudio: UInt32 = 0x0E8574
+        // «pastel.»: relleno de la tarjeta de cada tipo y el tono oscuro de su texto (≥ 4,5:1 sobre su relleno).
+        static let rellenoEvento: UInt32 = 0xE4EBFD, tintaEvento: UInt32 = 0x1E46B8
+        static let rellenoEstudio: UInt32 = 0xDDF2EE, tintaEstudio: UInt32 = 0x0B6458
+        static let rellenoCumple: UInt32 = 0xFBF0D6, tintaCumple: UInt32 = 0x7A5508
+        static let rellenoViaje: UInt32 = 0xF7E3EC, tintaViaje: UInt32 = 0x8C2F5B
+        static let rellenoDinero: UInt32 = 0xE0F1E6, tintaDinero: UInt32 = 0x1F6B41
+        static let pildoraActiva: UInt32 = 0xE3EAFD, tintaPildora: UInt32 = 0x1F4BC4
+        static let hoySobreOscuro: UInt32 = 0x9DB6FF
+        static let blanco: UInt32 = 0xFFFFFF, negro: UInt32 = 0x000000
+    }
+
+    // Pareja de cada valor en el modo oscuro.
+    enum HexOscuro {
+        static let fondo: UInt32 = 0x0E0E0F
+        static let tarjeta: UInt32 = 0x19191B
+        static let oscuro: UInt32 = 0xF2F2F0            // invertido: botón de apuntar, placa del día, modal
+        static let oscuroElevado: UInt32 = 0xDEDEDB
+        static let sutil: UInt32 = 0x242427
+        static let naranja: UInt32 = 0x6E93FF
+        static let naranjaClaro: UInt32 = 0x9DB6FF
+        static let naranjaProfundo: UInt32 = 0x9DB6FF
+        static let sobreNaranja: UInt32 = 0x0E0E0F
+        static let tinta: UInt32 = 0xF2F2F0
+        static let tintaSecundaria: UInt32 = 0xA9A9A4
+        static let tintaTerciaria: UInt32 = 0x7A7A76
+        static let sobreOscuro: UInt32 = 0x0E0E0F
+        static let verde: UInt32 = 0x57C285
+        static let rojo: UInt32 = 0xF07A6A
+        static let azul: UInt32 = 0x6E93FF
+        static let ambar: UInt32 = 0xE9B23A
+        static let violeta: UInt32 = 0xE07AAA
+        static let estudio: UInt32 = 0x3CC2AE
+        static let rellenoEvento: UInt32 = 0x18223A, tintaEvento: UInt32 = 0xA9C0FF
+        static let rellenoEstudio: UInt32 = 0x11292A, tintaEstudio: UInt32 = 0x7FD9CB
+        static let rellenoCumple: UInt32 = 0x2A2414, tintaCumple: UInt32 = 0xF0CB78
+        static let rellenoViaje: UInt32 = 0x2D1A24, tintaViaje: UInt32 = 0xEFA6C8
+        static let rellenoDinero: UInt32 = 0x142619, tintaDinero: UInt32 = 0x8FDBAE
+        static let pildoraActiva: UInt32 = 0x1E2A4A, tintaPildora: UInt32 = 0xA9C0FF
+        static let hoySobreOscuro: UInt32 = 0x1F4BC4    // número de hoy sobre la placa clara
+        static let blanco: UInt32 = 0x000000, negro: UInt32 = 0x000000
     }
 
     // Superficies
-    static let fondo = c(Hex.fondo)                         // lienzo general (bgCanvas)
-    static let tarjeta = c(Hex.tarjeta)                     // tarjetas, semana, píldora activa (surfaceCard)
-    static let oscuro = c(Hex.oscuro)                       // modal flotante, botón apuntar, botones primarios (surfaceDark)
-    static let oscuroElevado = c(Hex.oscuroElevado)         // campos y filas dentro de lo oscuro
-    static let sutil = c(Hex.sutil)                         // chips inactivos, buscador sobre blanco, día elegido
-    static let sutilSuave = c(Hex.sutil, 0.55)              // pulsado sobre blanco, fondos de iconos claros
-    static let velo = Color.black.opacity(0.28)             // detrás de un modal flotante
+    static let fondo = par(Hex.fondo, HexOscuro.fondo)                         // lienzo general (bgCanvas)
+    static let tarjeta = par(Hex.tarjeta, HexOscuro.tarjeta)                   // tarjetas, semana, píldora activa (surfaceCard)
+    static let oscuro = par(Hex.oscuro, HexOscuro.oscuro)                      // modal flotante, botón apuntar, botones primarios
+    static let oscuroElevado = par(Hex.oscuroElevado, HexOscuro.oscuroElevado) // campos y filas dentro de lo oscuro
+    static let sutil = par(Hex.sutil, HexOscuro.sutil)                         // chips inactivos, buscador sobre blanco, día elegido
+    static let sutilSuave = par(Hex.sutil, HexOscuro.sutil, 0.55, 0.7)         // pulsado sobre blanco, fondos de iconos claros
+    static let velo = c(0x000000, 0.28, alfaOscuro: 0.55)            // detrás de un modal flotante
 
-    // Acento
-    static let naranja = c(Hex.naranja)                     // relleno: banda del modal, indicadores, puntos
-    static let naranjaProfundo = c(Hex.naranjaProfundo)     // texto o icono naranja sobre blanco (más contraste)
-    static let naranjaSuave = c(Hex.naranja, 0.12)          // tinte de fondo (seleccionado, chip naranja)
-    static let naranjaBrillo = c(Hex.naranja, 0.45)         // sombra luminosa de la banda naranja
+    // Acento (cobalto desde la 3.6; los nombres vienen del naranja de la 2.0)
+    static let naranja = par(Hex.naranja, HexOscuro.naranja)                   // relleno: banda del modal, indicadores, puntos
+    static let naranjaProfundo = par(Hex.naranjaProfundo, HexOscuro.naranjaProfundo) // texto o icono de acento sobre la tarjeta
+    static let naranjaSuave = par(Hex.naranja, HexOscuro.naranja, 0.12, 0.18)  // tinte de fondo (seleccionado, chip de acento)
+    static let naranjaBrillo = par(Hex.naranja, HexOscuro.naranja, 0.35, 0.3)  // sombra luminosa de la banda de acento
 
-    // 3.3 (acento B, petición de Alejandro: el coral «se veía muy Claude»): el naranja es más puro y solo rellena
-    // (banda del modal, chips, puntos, hoy); los textos que actúan van en tinta subrayada (`estiloEnlace`) y los
-    // rótulos, en tinta.
-
-    // 3.2: el día elegido va en una placa carbón; la pestaña activa de la barra, teñida de coral.
-    static let placaElegido = c(Hex.oscuro)
-    static let hoySobreOscuro = c(Hex.hoySobreOscuro)       // número de hoy sobre la placa carbón (8:1)
-    static let pildoraActiva = c(Hex.pildoraActiva)
-    static let tintaPildora = c(Hex.tintaEvento)            // texto e icono de la pestaña activa (5:1 sobre la píldora)
-    static let sobreRelleno = Color.white.opacity(0.75)     // bloque de hora e iconos dentro de una tarjeta pastel
+    // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, teñida de cobalto.
+    static let placaElegido = oscuro
+    static let hoySobreOscuro = par(Hex.hoySobreOscuro, HexOscuro.hoySobreOscuro) // número de hoy sobre la placa
+    static let pildoraActiva = par(Hex.pildoraActiva, HexOscuro.pildoraActiva)
+    static let tintaPildora = par(Hex.tintaPildora, HexOscuro.tintaPildora)    // texto e icono de la pestaña activa
+    static let sobreRelleno = c(0xFFFFFF, 0.72, oscuro: 0x000000, alfaOscuro: 0.28) // bloque de hora en una tarjeta pastel
 
     // Tinta
-    static let tinta = c(Hex.tinta)                         // títulos y texto principal
-    static let tintaSecundaria = c(Hex.tintaSecundaria)     // texto que informa (4,5:1 sobre fondo y tarjeta)
-    static let tintaTerciaria = c(Hex.tintaTerciaria)       // decorativo, placeholders, iconos inactivos
-    static let sobreOscuro = c(Hex.sobreOscuro)             // texto sobre negro
-    static let sobreOscuroSuave = c(Hex.sobreOscuro, 0.56)  // texto secundario sobre negro
-    static let sobreOscuroTenue = c(Hex.sobreOscuro, 0.32)  // placeholders sobre negro
-    static let sobreNaranja = c(Hex.oscuro)                 // texto sobre naranja: negro (7:1), como en la referencia
+    static let tinta = par(Hex.tinta, HexOscuro.tinta)                         // títulos y texto principal
+    static let tintaSecundaria = par(Hex.tintaSecundaria, HexOscuro.tintaSecundaria) // texto que informa (4,5:1 sobre fondo y tarjeta)
+    static let tintaTerciaria = par(Hex.tintaTerciaria, HexOscuro.tintaTerciaria)    // decorativo, placeholders, iconos inactivos
+    static let sobreOscuro = par(Hex.sobreOscuro, HexOscuro.sobreOscuro)       // texto sobre lo «oscuro»
+    static let sobreOscuroSuave = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.56, 0.62)
+    static let sobreOscuroTenue = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.32, 0.38)
+    static let sobreNaranja = par(Hex.sobreNaranja, HexOscuro.sobreNaranja)    // texto sobre el acento
 
     // Filetes
-    static let filo = c(Hex.oscuro, 0.06)                   // borde de tarjeta y separadores
-    static let filoFuerte = c(Hex.oscuro, 0.12)
-    static let filoOscuro = c(Hex.sobreOscuro, 0.08)        // separadores dentro de lo oscuro
+    static let filo = c(Hex.oscuro, 0.06, oscuro: 0xFFFFFF, alfaOscuro: 0.07)       // borde de tarjeta y separadores
+    static let filoFuerte = c(Hex.oscuro, 0.13, oscuro: 0xFFFFFF, alfaOscuro: 0.14)
+    static let filoOscuro = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.08, 0.1)            // separadores dentro de lo oscuro
 
     // Estados de dinero y avisos
-    static let positivo = c(Hex.verde)
-    static let negativo = c(Hex.rojo)
-    static let aviso = c(Hex.ambar)
+    static let positivo = par(Hex.verde, HexOscuro.verde)
+    static let negativo = par(Hex.rojo, HexOscuro.rojo)
+    static let aviso = par(Hex.ambar, HexOscuro.ambar)
 
     // Los puntitos de la semana y las marcas de tipo. Siempre por significado, nunca por gusto.
     enum Punto {
         static let evento = Lienzo.naranja
         static let tarea = Lienzo.tinta
-        static let estudio = Lienzo.c(Hex.azul)
-        static let rutina = Lienzo.c(Hex.verde)
-        static let cumple = Lienzo.c(Hex.ambar)
-        static let viaje = Lienzo.c(Hex.violeta)
-        static let dinero = Lienzo.c(Hex.verde)
+        static let estudio = Lienzo.par(Lienzo.Hex.estudio, Lienzo.HexOscuro.estudio)
+        static let rutina = Lienzo.par(Lienzo.Hex.verde, Lienzo.HexOscuro.verde)
+        static let cumple = Lienzo.par(Lienzo.Hex.ambar, Lienzo.HexOscuro.ambar)
+        static let viaje = Lienzo.par(Lienzo.Hex.violeta, Lienzo.HexOscuro.violeta)
+        static let dinero = Lienzo.par(Lienzo.Hex.verde, Lienzo.HexOscuro.verde)
         static let otro = Lienzo.tintaTerciaria
     }
-
-    // Degradado de bienvenida (fotos 1 y 2): naranja arriba que se funde con el lienzo. Solo cabeceras de portada.
-    // Lo que asoma por encima de la portada al tirar hacia abajo: del naranja más hondo al del arranque del degradado.
-    static let degradadoSobrePortada = LinearGradient(
-        colors: [c(Hex.naranjaProfundo), c(Hex.naranja, 0.95)], startPoint: .top, endPoint: .bottom)
-
-    static let degradadoCabecera = LinearGradient(
-        stops: [.init(color: c(Hex.naranja, 0.92), location: 0),
-                .init(color: c(0xFFA082, 0.55), location: 0.34),
-                .init(color: c(0xFFCDBE, 0.3), location: 0.58),
-                .init(color: c(Hex.fondo, 0), location: 1)],
-        startPoint: .top, endPoint: .bottom)
 }
 
 // 3.2, «pastel.»: cada tipo de evento lleva su tarjeta rellena; las tareas y lo demás siguen blancas.
@@ -116,11 +145,11 @@ extension TipoPunto {
     /// Relleno pastel de la tarjeta de este tipo; nil, tarjeta blanca (tarea, otro).
     var relleno: Color? {
         switch self {
-        case .evento: Lienzo.c(Lienzo.Hex.rellenoEvento)
-        case .estudio: Lienzo.c(Lienzo.Hex.rellenoEstudio)
-        case .cumple: Lienzo.c(Lienzo.Hex.rellenoCumple)
-        case .viaje: Lienzo.c(Lienzo.Hex.rellenoViaje)
-        case .dinero: Lienzo.c(Lienzo.Hex.rellenoDinero)
+        case .evento: Lienzo.par(Lienzo.Hex.rellenoEvento, Lienzo.HexOscuro.rellenoEvento)
+        case .estudio: Lienzo.par(Lienzo.Hex.rellenoEstudio, Lienzo.HexOscuro.rellenoEstudio)
+        case .cumple: Lienzo.par(Lienzo.Hex.rellenoCumple, Lienzo.HexOscuro.rellenoCumple)
+        case .viaje: Lienzo.par(Lienzo.Hex.rellenoViaje, Lienzo.HexOscuro.rellenoViaje)
+        case .dinero: Lienzo.par(Lienzo.Hex.rellenoDinero, Lienzo.HexOscuro.rellenoDinero)
         case .tarea, .otro: nil
         }
     }
@@ -128,16 +157,15 @@ extension TipoPunto {
     /// Texto secundario (detalle, hora) sobre el relleno; sin relleno, la tinta secundaria de siempre.
     var tintaRelleno: Color {
         switch self {
-        case .evento: Lienzo.c(Lienzo.Hex.tintaEvento)
-        case .estudio: Lienzo.c(Lienzo.Hex.tintaEstudio)
-        case .cumple: Lienzo.c(Lienzo.Hex.tintaCumple)
-        case .viaje: Lienzo.c(Lienzo.Hex.tintaViaje)
-        case .dinero: Lienzo.c(Lienzo.Hex.tintaDinero)
+        case .evento: Lienzo.par(Lienzo.Hex.tintaEvento, Lienzo.HexOscuro.tintaEvento)
+        case .estudio: Lienzo.par(Lienzo.Hex.tintaEstudio, Lienzo.HexOscuro.tintaEstudio)
+        case .cumple: Lienzo.par(Lienzo.Hex.tintaCumple, Lienzo.HexOscuro.tintaCumple)
+        case .viaje: Lienzo.par(Lienzo.Hex.tintaViaje, Lienzo.HexOscuro.tintaViaje)
+        case .dinero: Lienzo.par(Lienzo.Hex.tintaDinero, Lienzo.HexOscuro.tintaDinero)
         case .tarea, .otro: Lienzo.tintaSecundaria
         }
     }
 }
-
 // Medidas: radios, márgenes y alturas. Radios concéntricos: interior = max(exterior - relleno, 8).
 enum Medida {
     // Radios (siempre con style: .continuous)
@@ -276,21 +304,10 @@ extension View {
     // reserva a cada NavigationStack; usar esto solo en scrolls que viven fuera de él (hojas a pantalla completa).
     func huecoBarra() -> some View { contentMargins(.bottom, Medida.reservaBarra, for: .scrollContent) }
 
-    /// Cabecera de portada: el degradado naranja detrás de lo de arriba. `sobreBorde` lo sube por detrás de la barra de
-    /// estado (para tirar hacia abajo sin ver su borde); `aSangre` lo lleva hasta el borde de la pantalla.
+    /// Cabecera de portada. 3.6 (paleta cobalto): sin degradado; la portada es el propio lienzo, sin adornos. Se conserva
+    /// la firma para no tocar las pantallas que la llaman.
     func cabeceraPortada(alto: CGFloat = Medida.portada, sobreBorde: CGFloat = 0, aSangre: Bool = false) -> some View {
-        background(alignment: .top) {
-            // 3.0.1: al tirar hacia abajo para actualizar se veía el lienzo blanco por encima del degradado. Encima va un
-            // tramo que sigue subiendo de intensidad: cuanto más se tira, más naranja (el propio gesto hace la animación).
-            VStack(spacing: 0) {
-                Lienzo.degradadoSobrePortada.frame(height: Medida.sobreTirar)
-                Lienzo.degradadoCabecera.frame(height: alto)
-            }
-                .offset(y: -sobreBorde - Medida.sobreTirar)
-                .ignoresSafeArea(aSangre ? .all : [])
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        self
     }
 }
 

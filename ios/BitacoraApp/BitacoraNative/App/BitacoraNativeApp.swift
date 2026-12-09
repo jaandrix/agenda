@@ -6,6 +6,7 @@ struct BitacoraNativeApp: App {
     @UIApplicationDelegateAdaptor(DelegadoApp.self) private var delegado
     @State private var coordinador = AppCoordinator()
     @Environment(\.scenePhase) private var fase
+    @AppStorage(Apariencia.clave) private var apariencia = Apariencia.sistema.rawValue
 
     // Los títulos de navegación y las pestañas los dibuja UIKit, que no ve el `.font` de SwiftUI: sin esto salían
     // con la letra del sistema aunque Poppins estuviera cargada.
@@ -63,7 +64,7 @@ struct BitacoraNativeApp: App {
                 PruebaCarruselView()
             } else {
                 RaizView()
-                    .id("\(coordinador.tema.rawValue)-\(coordinador.letra.rawValue)")
+                    .id("\(coordinador.tema.rawValue)-\(coordinador.letra.rawValue)-\(apariencia)")
                     .environment(coordinador)
                     .preferredColorScheme(coordinador.tema.esquema)
                     .tint(Paleta.acento)

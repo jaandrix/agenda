@@ -271,6 +271,47 @@
 
     function logo(e) { return typeof e.logo === 'string' && e.logo.indexOf('data:image/') === 0 ? e.logo : ''; }
 
+    // «todo tu dinero.» (renderPatrimonioMovil, js/inversion.js): líquido, apartado, invertido y fuera del patrimonio.
+    function patrimonioDatos() {
+        var g = finPatrimonioGrupos();
+        return {
+            total: n2(g.liquido + g.sumaAhorro + g.dentro + g.fuera), patrimonio: g.fuera ? n2(patrimonioOperativo()) : null,
+            liquido: n2(g.liquido), apartado: n2(g.sumaAhorro), dentro: n2(g.dentro), fuera: n2(g.fuera),
+            ahorro: g.ahorro.map(function (x) { return { nombre: String(x.nombre), valor: n2(x.valor) }; }),
+            inversiones: g.inversiones.map(function (x) {
+                return { id: String(x.acc.id), nombre: String(x.acc.name || 'inversión').toLowerCase(), valor: n2(x.valor), aportado: n2(x.aportado),
+                    ganancia: n2(x.ganancia), pct: x.aportado > 0 ? x.ganancia / x.aportado * 100 : null, etiquetas: String(invEtiquetas(x.acc) || ''),
+                    vivo: !!x.vivo, fuera: x.acc.enPatrimonio === false };
+            })
+        };
+    }
+    function posicionDatos(p) {
+        var d = invPosicionDatos(p), plan = p.plan || {};
+        return {
+            id: String(p.id), nombre: String(p.nombre || p.simbolo || p.idPrecio || 'activo'), simbolo: String(p.simbolo || ''), tipo: String(INV_TIPO[p.tipo] || ''),
+            fuente: String(p.fuente || ''), idPrecio: String(p.idPrecio || ''), cantidad: d.cantidad, coste: d.coste, medio: n2(d.medio),
+            precio: d.precio ? Number(d.precio.eur) : null, precioEn: d.precio && d.precio.en ? String(d.precio.en) : '',
+            cambio24h: d.precio && d.precio.cambio24h != null ? Number(d.precio.cambio24h) : null,
+            valor: d.valor, ganancia: d.ganancia, pct: d.pct, realizado: d.realizado,
+            operaciones: (p.operaciones || []).slice().sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); }).map(function (o) {
+                return { id: String(o.id), fecha: String(o.fecha), dia: invFechaCorta(o.fecha), tipo: o.tipo === 'venta' ? 'venta' : 'compra',
+                    cantidad: Number(o.cantidad) || 0, precio: Number(o.precio) || 0, comision: Number(o.comision) || 0 };
+            }),
+            plan: { motivo: String(plan.motivo || ''), salida: String(plan.salida || ''), objetivo: Number(plan.objetivo) || null, aportacion: Number(plan.aportacion) || null, cada: String(plan.cada || '') }
+        };
+    }
+    // Euros como se escriben aquí: «60.000» son sesenta mil (invNumero lo leía como 60). Las cantidades van con invNumero:
+    // «1.234» bitcoin es uno y pico.
+    function euros(t) {
+        var x = String(t == null ? '' : t).trim().replace(/\s/g, '');
+        return /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(x) ? Number(x.replace(/\./g, '').replace(',', '.')) : invNumero(x);
+    }
+    function cuentaInv(id) {
+        var acc = invCuenta(id);
+        if (!acc) throw new Error('Esa inversión ya no está');
+        return acc;
+    }
+
     var pestanas = {
         cuentas: function (o) {
             var t = financeProMonthTotals(financeMonthKey());
@@ -291,7 +332,8 @@
                 })(),
                 cargos: cargos(3),
                 ultimos: financeProOrdenados().slice(0, 5).map(fila),
-                salud: saludResumen()
+                salud: saludResumen(),
+                patrimonio: typeof finPatrimonioGrupos === 'function' ? patrimonioDatos() : null
             };
         },
         movimientos: function (o) {
@@ -782,6 +824,103 @@
                 financeProfile.inversionRentabilidad = Math.max(-20, Math.min(30, n));
                 return true;
             }));
+        },
+        // ---- posiciones, horizonte, riesgo y precios (08-12, js/inversion.js) ----
+        inversionPosiciones: function (id) {
+            var acc = cuentaInv(id), v = invValorConPosiciones(acc);
+            return JSON.stringify({ horizonte: String(acc.horizonte || ''), riesgo: String(acc.riesgo || ''), enPatrimonio: acc.enPatrimonio !== false,
+                efectivo: v ? v.efectivo : 0, sinPrecio: v ? !!v.sinPrecio : false, posiciones: (acc.posiciones || []).map(posicionDatos) });
+        },
+        // invCambiarAjuste: horizonte y riesgo ('' lo quita) o enPatrimonio ('true' / 'false').
+        inversionAjuste: function (id, campo, valor) {
+            return JSON.stringify(enCopia(function () {
+                var acc = cuentaInv(id);
+                if (campo === 'enPatrimonio') { if (valor === 'true') delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
+                else if (campo === 'horizonte' || campo === 'riesgo') { if (valor) acc[campo] = valor; else delete acc[campo]; }
+                else throw new Error('Ajuste desconocido');
+                return true;
+            }));
+        },
+        // saveAddInvestmentAccount con invCrearCuenta (la primera cuenta conserva sus traspasos al crear la segunda).
+        inversionCrear: function (nombre, notas) {
+            return JSON.stringify(enCopia(function () {
+                var n = String(nombre || '').trim();
+                if (!n) throw new Error('Ponle un nombre a la cuenta');
+                var acc = invCrearCuenta(n, String(notas || '').trim());
+                syncInvestedTotal();
+                return String(acc.id);
+            }));
+        },
+        // guardarInvOperacion: activo {fuente, id, simbolo, nombre, tipo, posId?}; op {tipo, cantidad, precio, comision, fecha}.
+        inversionOperacion: function (id, activoTxt, opTxt) {
+            return JSON.stringify(enCopia(function () {
+                var acc = cuentaInv(id), activo = JSON.parse(activoTxt || 'null'), op = JSON.parse(opTxt || '{}');
+                if (!activo || !activo.fuente || !activo.id) throw new Error('Elige el activo');
+                var cantidad = invNumero(op.cantidad), precio = euros(op.precio), comision = euros(op.comision) || 0;
+                var tipo = op.tipo === 'venta' ? 'venta' : 'compra';
+                if (!(cantidad > 0) || !(precio > 0)) throw new Error('Pon la cantidad y el precio por unidad');
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(op.fecha || '')) throw new Error('Pon la fecha');
+                if (tipo === 'venta') {
+                    var p = (acc.posiciones || []).find(function (x) { return (activo.posId && x.id === activo.posId) || (x.fuente === activo.fuente && x.idPrecio === activo.id); });
+                    if (!p || invPosicionDatos(p).cantidad + 1e-9 < cantidad) throw new Error('No tienes tanta cantidad para vender');
+                }
+                invApuntarOperacion(acc, activo, { fecha: op.fecha, tipo: tipo, cantidad: cantidad, precio: precio, comision: comision });
+                invAplicarPrecios();
+                return tipo === 'venta' ? 'Venta apuntada.' : 'Compra apuntada.';
+            }));
+        },
+        inversionPlan: function (id, posId, planTxt) {
+            return JSON.stringify(enCopia(function () {
+                var p = (cuentaInv(id).posiciones || []).find(function (x) { return x.id === posId; });
+                if (!p) throw new Error('Esa posición ya no está');
+                var a = JSON.parse(planTxt || '{}');
+                var objetivo = euros(a.objetivo), aportacion = euros(a.aportacion), cada = String(a.cada || '');
+                var plan = { motivo: String(a.motivo || '').trim().slice(0, 400), salida: String(a.salida || '').trim().slice(0, 160) };
+                if (objetivo > 0) plan.objetivo = objetivo;
+                if (aportacion > 0 && cada) { plan.aportacion = aportacion; plan.cada = cada; }
+                if (Object.keys(plan).some(function (k) { return !!plan[k]; })) p.plan = plan; else delete p.plan;
+                return 'Plan guardado.';
+            }));
+        },
+        inversionBorrarOperacion: function (id, posId, opId) {
+            return JSON.stringify(enCopia(function () {
+                var p = (cuentaInv(id).posiciones || []).find(function (x) { return x.id === posId; });
+                if (!p) throw new Error('Esa posición ya no está');
+                p.operaciones = (p.operaciones || []).filter(function (o) { return o.id !== opId; });
+                invAplicarPrecios();
+                return true;
+            }));
+        },
+        inversionBorrarPosicion: function (id, posId) {
+            return JSON.stringify(enCopia(function () {
+                var acc = cuentaInv(id);
+                acc.posiciones = (acc.posiciones || []).filter(function (p) { return p.id !== posId; });
+                invAplicarPrecios();
+                return true;
+            }));
+        },
+        // Lo que hay que pedir a la función cotizaciones (invActualizarPrecios).
+        inversionPreciosPedir: function () {
+            var pos = (financeProfile.investmentAccounts || []).reduce(function (l, a) { return l.concat(a.posiciones || []); }, []).filter(function (p) { return p.fuente && p.idPrecio; });
+            var unicos = function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); };
+            return JSON.stringify({
+                cripto: unicos(pos.filter(function (p) { return p.fuente === 'coingecko'; }).map(function (p) { return String(p.idPrecio); })),
+                valores: unicos(pos.filter(function (p) { return p.fuente === 'yahoo'; }).map(function (p) { return String(p.idPrecio); }))
+            });
+        },
+        // Los precios que llegan de cotizaciones (o los guardados en el iPhone). Como la web, solo se guarda en la nube la
+        // foto del día (la primera de cada día); el resto se queda en la memoria del motor.
+        inversionPrecios: function (txt) {
+            var d = JSON.parse(txt || '{}');
+            Object.keys(d.cripto || {}).forEach(function (k) { if (d.cripto[k]) invPrecios['coingecko:' + k] = d.cripto[k]; });
+            Object.keys(d.valores || {}).forEach(function (k) { if (d.valores[k]) invPrecios['yahoo:' + k] = d.valores[k]; });
+            var hoy = todayISO();
+            var nueva = (financeProfile.investmentAccounts || []).some(function (a) { return invValorConPosiciones(a) && !(a.diario && a.diario[hoy] !== undefined); });
+            if (nueva) return JSON.stringify(enCopia(function () { invAplicarPrecios(); return true; }));
+            invAplicarPrecios();
+            cambio = true;
+            invalidar();
+            return JSON.stringify({ resultado: true, cambios: null });
         },
         // ---- presupuestos del mes en el móvil ----
         presupuestoDatos: function (mes) {

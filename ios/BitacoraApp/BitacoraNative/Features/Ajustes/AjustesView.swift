@@ -14,6 +14,7 @@ struct AjustesView: View {
     @State private var cerrandoOtros = false
     @State private var exportado: URL?
     @State private var exportando = false
+    @AppStorage(Apariencia.clave) private var aparienciaGuardada = Apariencia.sistema.rawValue
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     var body: some View {
@@ -92,10 +93,18 @@ struct AjustesView: View {
     // «restablecer apariencia.» vuelve a la letra normal.
     private var apariencia: some View {
         GrupoMenu(titulo: "apariencia.") {
-            FilaAjuste(icono: "tema", titulo: "tema.", detalle: "blanco, carbón y naranja coral. más temas, próximamente.") {
-                Chip(texto: TemaElegido.unico.nombre, tono: .naranja)
+            VStack(alignment: .leading, spacing: Medida.s) {
+                HStack(spacing: Medida.s) {
+                    IconoFila(id: "tema")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("tema.").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+                        Text("grafito, blanco y azul cobalto. claro, oscuro o como el iphone.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                    }
+                }
+                OpcionesAjuste(opciones: Apariencia.allCases.map { ($0, $0.nombre) },
+                               elegida: Apariencia(rawValue: aparienciaGuardada) ?? .sistema) { aparienciaGuardada = $0.rawValue }
             }
-            .accessibilityElement(children: .combine)
+            .padding(Medida.rellenoTarjeta)
             SeparadorMenu()
             IconoAppSelector()
             SeparadorMenu()

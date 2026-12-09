@@ -6,7 +6,7 @@ import UIKit
 // modo del iPhone como «sistema». Se guarda en este iPhone, nunca en la nube, así que la PWA no lo ve (Monocromo.swift).
 // En asfalto y papel la interfaz usa la arcilla del plan de la 0.12
 // (#C96A5A / #A64235) en lugar del naranja de la PWA: el #E5532B queda solo para el punto del logo (`Paleta.marca`).
-// 2.0 (23-11-2026): la app usa un único tema, «bitácora.» (blanco, carbón y naranja coral; DesignSystem/V2/Lienzo.swift).
+// 2.0 (23-11-2026): la app usa un único tema, «bitácora.» (3.6: grafito, blanco y cobalto, con modo oscuro; DesignSystem/V2/Lienzo.swift).
 // Los demás se conservan para las pruebas y para volver a ofrecerlos cuando el nuevo esté pulido; el coordinador fuerza
 // `.bitacora` (`TemaElegido.unico`).
 enum TemaElegido: String, CaseIterable, Identifiable {
@@ -18,7 +18,8 @@ enum TemaElegido: String, CaseIterable, Identifiable {
         switch self {
         case .sistema, .tinta: return nil
         case .asfalto, .fundador: return .dark
-        default: return .light   // bitácora 2.0 es solo claro, por ahora
+        case .bitacora: return Apariencia.elegida.esquema   // 3.6: sigue al iPhone, o lo elegido en Ajustes
+        default: return .light
         }
     }
 
@@ -30,6 +31,16 @@ enum TemaElegido: String, CaseIterable, Identifiable {
         default: return true
         }
     }
+}
+
+// 3.6: apariencia de «bitácora.» (claro, oscuro o la del iPhone). Se guarda en este iPhone.
+enum Apariencia: String, CaseIterable, Identifiable {
+    case sistema, claro, oscuro
+    static let clave = "bitacora.apariencia"
+    static var elegida: Apariencia { UserDefaults.standard.string(forKey: clave).flatMap(Apariencia.init(rawValue:)) ?? .sistema }
+    var id: String { rawValue }
+    var nombre: String { self == .sistema ? "como el iphone." : rawValue + "." }
+    var esquema: ColorScheme? { switch self { case .sistema: nil; case .claro: .light; case .oscuro: .dark } }
 }
 
 struct PermisosTemas: Codable, Equatable, Sendable {
@@ -73,12 +84,17 @@ struct TemaTokens {
         // 2.0: el tema único. Mismos valores que Lienzo (Lienzo.Hex) y el lienzo se separa de las tarjetas blancas (1,11).
         // 3.3: el acento de los controles heredados es el naranja de relleno (sobre él, texto carbón: 6:1); el profundo
         // se oscureció para el texto sobre blanco y con carbón encima ya no llegaba a 4,5:1.
+        // 3.6: cobalto con modo oscuro (Lienzo.Hex / Lienzo.HexOscuro). Sobre el acento, blanco en claro y casi negro en oscuro.
         case .bitacora:
-            return TemaTokens(fondo: Lienzo.Hex.fondo, superficie: Lienzo.Hex.tarjeta, texto: Lienzo.Hex.tinta,
-                              secundario: Lienzo.Hex.tintaSecundaria, acento: Lienzo.Hex.naranja,
-                              sobreAcento: Lienzo.Hex.oscuro, punto: Lienzo.Hex.sutil, oscuro: false)
-                .con(Lienzo.Hex.fondo, Lienzo.Hex.tinta, Lienzo.Hex.naranja, Lienzo.Hex.oscuro, Lienzo.Hex.rojo)
-                .estilo(titulo: Lienzo.Hex.tinta, barra: Lienzo.Hex.tarjeta, filo: Lienzo.Hex.oscuro, bordeAlfa: 0.07, aroAlfa: 0.5)
+            let h = sistemaOscuro
+            let fondo = h ? Lienzo.HexOscuro.fondo : Lienzo.Hex.fondo, tarjeta = h ? Lienzo.HexOscuro.tarjeta : Lienzo.Hex.tarjeta
+            let tinta = h ? Lienzo.HexOscuro.tinta : Lienzo.Hex.tinta, acento = h ? Lienzo.HexOscuro.naranja : Lienzo.Hex.naranja
+            let sobre = h ? Lienzo.HexOscuro.sobreNaranja : Lienzo.Hex.sobreNaranja
+            return TemaTokens(fondo: fondo, superficie: tarjeta, texto: tinta,
+                              secundario: h ? Lienzo.HexOscuro.tintaSecundaria : Lienzo.Hex.tintaSecundaria, acento: acento,
+                              sobreAcento: sobre, punto: h ? Lienzo.HexOscuro.sutil : Lienzo.Hex.sutil, oscuro: h)
+                .con(fondo, tinta, acento, sobre, h ? Lienzo.HexOscuro.rojo : Lienzo.Hex.rojo)
+                .estilo(titulo: tinta, barra: tarjeta, filo: h ? 0xFFFFFF : Lienzo.Hex.oscuro, bordeAlfa: h ? 0.08 : 0.07, aroAlfa: 0.5)
         // Retoque de la 0.20 (pedido de Alejandro: «que tengan un poco más de personalidad, que se diferencien más»).
         // Texto y secundario cumplen AA (4,5:1) sobre fondo y superficie en todos.
         // 0.22: el aro de marcar llega a 3:1 en todos (en los claros no llegaba), las superficies se separan del fondo
@@ -183,7 +199,7 @@ enum Paleta {
     static let tinteBarra = Color.delTema { UIColor(rgb: $0.acentoBarra ?? $0.acento, alfa: $0.barra != nil && $0.sobreBarra != nil ? 0.2 : ($0.oscuro ? 0.12 : 0.08)) }
     static let filoBarra = Color.delTema { UIColor(rgb: $0.sobreBarra ?? $0.filo ?? $0.texto, alfa: $0.sobreBarra != nil ? 0.12 : min(0.32, ($0.bordeAlfa ?? 0.08) * 2)) }
     // El punto oficial del logo «b.»: no cambia con el tema ni se usa en controles. En tinta, tinta (ni un punto de color).
-    static let marca = Color.delTema { UIColor(rgb: $0.mono ? $0.texto : 0xE5532B) }
+    static let marca = Color.delTema { UIColor(rgb: $0.mono ? $0.texto : $0.acento) }   // 3.6: el punto del logo, cobalto
 }
 
 enum Duracion {

@@ -167,6 +167,8 @@ struct FichaInversionView: View {
     @State private var aviso: String?
     @State private var confirmar: String?
     @State private var guardando = false
+    @State private var posiciones: DatosPosiciones?
+    @State private var hojaPos: HojaPosicion?
 
     private func din(_ v: Double) -> String { oculto ? "•••" : FormatoFin.dinero(v) }
     private func pct(_ v: Double?, _ dec: Int = 1) -> String {
@@ -194,6 +196,14 @@ struct FichaInversionView: View {
                 // openFichaInversion: las aportaciones de los movimientos, al día antes de enseñar nada.
                 _ = try? await escribirFinanzas(c, "inversionAbrir", [id])
                 await cargar("")
+                await cargarPosiciones()
+                if await PreciosInversion.actualizar(c) { await cargarPosiciones(); await cargar(mes) }
+            }
+            .sheet(item: $hojaPos, onDismiss: { Task { await cargarPosiciones(); await cargar(mes) } }) { h in
+                switch h {
+                case .operacion(let p): OperacionInversionView(cuenta: id, posicion: p)
+                case .posicion(let pid): PosicionInversionView(cuenta: id, posId: pid, oculto: oculto)
+                }
             }
         }
     }
@@ -207,6 +217,13 @@ struct FichaInversionView: View {
                 FilaDato(etiqueta: "rentabilidad acumulada", valor: pct(d.acumulada, 2))
                 FilaDato(etiqueta: "media al mes", valor: pct(d.media, 2) + (d.anual.map { ", \(pct($0)) al año" } ?? ""))
             } footer: { Text("La ganancia es lo que ha puesto el fondo, no tú.") }
+
+            SeccionesPosiciones(d: posiciones, oculto: oculto, abrir: { hojaPos = $0 }, ajustar: { campo, valor in
+                Task {
+                    do { _ = try await escribirFinanzas(c, "inversionAjuste", [id, campo, valor]); await cargarPosiciones() }
+                    catch { aviso = mensajeMotor(error, "no se pudo guardar.") }
+                }
+            })
 
             Section {
                 Picker("mes.", selection: Binding(get: { mes }, set: { m in Task { await cargar(m) } })) {
@@ -307,6 +324,11 @@ struct FichaInversionView: View {
         if let r = h.rent { partes.append(pct(r, 2)) }
         partes.append(h.origen)
         return partes.joined(separator: ", ")
+    }
+
+    private func cargarPosiciones() async {
+        guard let m = try? await motorListo(c) else { return }
+        posiciones = try? await m.llamar("inversionPosiciones", [id], como: DatosPosiciones.self)
     }
 
     private func cargar(_ m: String) async {

@@ -44,6 +44,12 @@ final class CalendarioModel {
     }
 }
 
+// 3.6, «diario plegable.» (elegido por Alejandro el 09-12-2026, ahora la vista por defecto): una lista seguida de días,
+// hoy arriba y hacia delante (los pasados, a un toque), cada uno con todo lo suyo: eventos, tareas, cumpleaños, viajes,
+// pagos, lo gastado, las rutinas hechas y las notas. Cada día se pliega y recuerda cómo lo dejaste; los pasados nacen
+// plegados. Arriba, el mes en bolitas para saltar a un día. «mes» y «semana» siguen como antes.
+enum ModoCalendario: String, CaseIterable { case diario, mes, semana }
+
 // Bitácora 2.0: el mes en una tarjeta semi flotante (o la semana, si se prefiere) y, debajo, la agenda del día en
 // tarjetas blancas. Cumpleaños y lo que dura todo el día van arriba; lo que tiene hora, en orden, con su bloque de hora.
 struct CalendarioView: View {
@@ -57,23 +63,35 @@ struct CalendarioView: View {
     // 3.0.1: las tareas del día elegido (solo para verlas: se marcan en Plan e Inicio).
     @State private var tareasDia: [TareaPlan] = []
     @State private var borrandoTarea: TareaPlan?
-    @AppStorage("bitacora.calendario.semana") private var enSemana = false
+    @AppStorage("bitacora.calendario.modo") private var modoGuardado = ModoCalendario.diario.rawValue
+    // Días cuyo plegado difiere del de serie («2026-12-09=0,2026-12-01=1»): 1 abierto, 0 plegado.
+    @AppStorage("bitacora.calendario.plegado") private var plegadoGuardado = ""
+    @State private var verPasados = false
+    @State private var extras: [LocalDay: ExtrasDia] = [:]
+    @State private var tareasMes: [LocalDay: [TareaPlan]] = [:]
+    @State private var irA: LocalDay?
 
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
     @Environment(\.scenePhase) private var fase
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
+    private var modo: ModoCalendario { ModoCalendario(rawValue: modoGuardado) ?? .diario }
+
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Medida.l) {
                 CabeceraPagina(titulo: "calendario.", subtitulo: nombreMes) {
-                    SegmentoCapsula(opciones: [.init(valor: false, titulo: "mes"), .init(valor: true, titulo: "semana")],
-                                    elegido: $enSemana, sobreBlanco: false)
-                        .frame(width: 156)
-                        .accessibilityLabel("ver el mes o la semana")
+                    SegmentoCapsula<ModoCalendario>(opciones: ModoCalendario.allCases.map { SegmentoCapsula<ModoCalendario>.Opcion(valor: $0, titulo: $0.rawValue) },
+                                    elegido: Binding(get: { modo }, set: { modoGuardado = $0.rawValue }), sobreBlanco: false)
+                        .frame(width: 228)
+                        .accessibilityLabel("ver el diario, el mes o la semana")
                 }
                 ZStack(alignment: .top) {
-                    if enSemana {
+                    if modo == .diario {
+                        BolitasMes(hoy: hoy, mes: modelo.mes, puntos: puntosDiario, cambiarMes: cambiarMes, ir: saltar)
+                            .transition(.opacity)
+                    } else if modo == .semana {
                         SemanaFlotante(hoy: hoy, elegido: modelo.elegido, puntos: puntos, elegir: elegir)
                             .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                     } else {
@@ -86,15 +104,25 @@ struct CalendarioView: View {
                 if let aviso {
                     Text(aviso).font(Letra.pie).foregroundStyle(Lienzo.negativo).padding(.horizontal, Medida.xxs)
                 }
-                ZStack(alignment: .top) {
-                    agenda(modelo.elegido)
-                        .id(modelo.elegido)
-                        .transition(transicionDia)
+                if modo == .diario {
+                    diario()
+                } else {
+                    ZStack(alignment: .top) {
+                        agenda(modelo.elegido)
+                            .id(modelo.elegido)
+                            .transition(transicionDia)
+                    }
                 }
             }
             .padding(.horizontal, Medida.margen)
             .padding(.top, Medida.xs)
             .padding(.bottom, Medida.l)
+        }
+        .onChange(of: irA) { _, d in
+            guard let d else { return }
+            withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { proxy.scrollTo("dia-" + d.iso, anchor: .top) }
+            irA = nil
+        }
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
@@ -102,6 +130,8 @@ struct CalendarioView: View {
         .refreshable { await c.sincronizar() }
         .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)") { await modelo.cargar(c) }
         .tareaVisible(id: "\(c.revision)-\(modelo.elegido.iso)") { await cargarTareas(modelo.elegido) }
+        .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)-\(modoGuardado)") { if modo == .diario { await cargarDiario(modelo.mes) } }
+        .onChange(of: modelo.mes) { _, _ in verPasados = false }
         .onChange(of: modelo.vista) { _, v in if let v { vistas[v.mes] = v } }
         .onChange(of: c.revision) { _, _ in vistas = vistas.filter { $0.key == modelo.mes } }
         .onChange(of: fase) { _, f in if f == .active { hoy = CalendarioBitacora.madrid.dia(de: Date()) } }
@@ -347,10 +377,10 @@ struct CalendarioView: View {
     }
 
     // Como Inicio (renderMobileDiaPanel): lo apuntado como evento y como tarea a la misma hora sale una sola vez.
-    private func tareasSinRepetir(_ eventos: [EventoDia]) -> [TareaPlan] {
+    private func tareasSinRepetir(_ eventos: [EventoDia], de lista: [TareaPlan]? = nil) -> [TareaPlan] {
         let clave = { (t: String, h: String?) -> String in "\(t.trimmingCharacters(in: .whitespaces).lowercased())|\(h ?? "")" }
         let ya = Set(eventos.map { clave($0.titulo, $0.hora) })
-        return tareasDia.filter { !ya.contains(clave($0.titulo, $0.hora)) }
+        return (lista ?? tareasDia).filter { !ya.contains(clave($0.titulo, $0.hora)) }
     }
 
     private func cargarTareas(_ d: LocalDay) async {
@@ -359,6 +389,193 @@ struct CalendarioView: View {
         guard let nuevas = await ultimaGana({ doc.map { LecturaPlanificador.vista($0, desplazamiento: desplazamiento).tareas } }) else { return }
         guard d == modelo.elegido else { return }
         tareasDia = nuevas ?? []
+    }
+
+    // MARK: - Diario plegable (3.6)
+
+    private var diasDelMes: [LocalDay] {
+        let m = modelo.mes
+        guard var d = LocalDay(year: m.year, month: m.month, day: 1) else { return [] }
+        var r: [LocalDay] = []
+        while d.yearMonth == m { r.append(d); d = d.sumando(dias: 1) }
+        return r
+    }
+
+    @ViewBuilder private func diario() -> some View {
+        let dias = diasDelMes
+        let pasados = modelo.mes == hoy.yearMonth ? dias.filter { $0 < hoy }.count : 0
+        let visibles = pasados > 0 && !verPasados ? dias.filter { $0 >= hoy } : dias
+        VStack(alignment: .leading, spacing: Medida.xs) {
+            if pasados > 0 {
+                Button(verPasados ? "ocultar los días pasados." : (pasados == 1 ? "ver el día pasado." : "ver los \(pasados) días pasados.")) {
+                    withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { verPasados.toggle() }
+                }
+                .font(Letra.pie)
+                .estiloEnlace()
+                .padding(.horizontal, Medida.xxs)
+                .frame(minHeight: Medida.toque)
+            }
+            if vista(modelo.mes) == nil {
+                Color.clear.frame(height: 120)
+            } else {
+                ForEach(visibles, id: \.self) { d in
+                    diaDiario(d).id("dia-" + d.iso)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var plegado: [String: Bool] {
+        var r: [String: Bool] = [:]
+        for par in plegadoGuardado.split(separator: ",") {
+            let p = par.split(separator: "=")
+            if p.count == 2 { r[String(p[0])] = p[1] == "1" }
+        }
+        return r
+    }
+
+    private func estaAbierto(_ d: LocalDay) -> Bool { plegado[d.iso] ?? (d >= hoy) }
+
+    private func alternar(_ d: LocalDay) {
+        var p = plegado
+        let nuevo = !estaAbierto(d)
+        if nuevo == (d >= hoy) { p.removeValue(forKey: d.iso) } else { p[d.iso] = nuevo }
+        // Solo se recuerdan los últimos 120 días (y lo que venga): el resto vuelve a su plegado de serie.
+        let limite = hoy.sumando(dias: -120).iso
+        plegadoGuardado = p.filter { $0.key >= limite }.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value ? 1 : 0)" }.joined(separator: ",")
+        Haptica.seleccion()
+    }
+
+    private func saltar(_ d: LocalDay) {
+        if d < hoy, d.yearMonth == hoy.yearMonth { verPasados = true }
+        if !estaAbierto(d) { alternar(d) }
+        irA = d
+    }
+
+    private func puntosDiario(_ d: LocalDay) -> [Color] {
+        var r = puntos(d)
+        if let ex = extras[d] {
+            if ex.movimientos > 0, r.count < 3, !r.contains(TipoPunto.dinero.color) { r.append(TipoPunto.dinero.color) }
+            if !ex.notas.isEmpty || !ex.rutinas.isEmpty, r.count < 3, !r.contains(Lienzo.tintaTerciaria) { r.append(Lienzo.tintaTerciaria) }
+        }
+        if r.isEmpty, !(tareasMes[d] ?? []).isEmpty { r.append(TipoPunto.tarea.color) }
+        return r
+    }
+
+    @ViewBuilder private func diaDiario(_ d: LocalDay) -> some View {
+        let lista = eventos(d)
+        let tareas = tareasSinRepetir(lista, de: tareasMes[d] ?? [])
+        let ex = extras[d]
+        let total = lista.count + tareas.count + (ex?.filas ?? 0)
+        let abierto = total > 0 && estaAbierto(d)
+        VStack(alignment: .leading, spacing: Medida.s) {
+            Button { if total > 0 { withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { alternar(d) } } } label: {
+                HStack(spacing: Medida.s) {
+                    Text(nombreDia(d) + ".")
+                        .font(d == hoy ? Letra.seccion : Letra.cuerpoFuerte)
+                        .foregroundStyle(total > 0 ? (d < hoy ? Lienzo.tintaSecundaria : Lienzo.tinta) : Lienzo.tintaTerciaria)
+                        .lineLimit(1)
+                    Spacer(minLength: Medida.xs)
+                    if total > 0 {
+                        if !abierto {
+                            HStack(spacing: 3) {
+                                ForEach(Array(puntosDiario(d).enumerated()), id: \.offset) { _, color in
+                                    Circle().fill(color).frame(width: 6, height: 6)
+                                }
+                            }
+                        }
+                        Text(total == 1 ? "1 cosa" : "\(total) cosas").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).monospacedDigit()
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Lienzo.tintaTerciaria)
+                            .rotationEffect(.degrees(abierto ? 0 : -90))
+                    } else {
+                        Text("libre").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
+                    }
+                }
+                .frame(minHeight: Medida.toque)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(total == 0 ? "libre" : (abierto ? "abierto" : "plegado") + ", \(total) " + (total == 1 ? "cosa" : "cosas"))
+            .contextMenu {
+                Button("nuevo evento.") { c.modal = .evento(EditorEvento(id: OperacionBitacora.nuevoIdEntrada(), nuevo: true, fecha: d)) }
+            }
+            if abierto {
+                let todoElDia = lista.filter { $0.hora == nil && $0.tipo == "birthday" } + lista.filter { $0.hora == nil && $0.tipo != "birthday" }
+                let delDia = ordenadas(lista.filter { $0.hora != nil }, tareas)
+                VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+                    if !todoElDia.isEmpty || !delDia.isEmpty {
+                        HiloAgenda {
+                            ForEach(todoElDia) { e in tarjeta(e, dia: d) }
+                            ForEach(delDia) { cosa in fila(cosa, dia: d) }
+                        }
+                    }
+                    if let ex { extrasDia(ex) }
+                }
+                .padding(.bottom, Medida.xs)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, Medida.xxs)
+        .overlay(alignment: .bottom) {
+            if !abierto { Rectangle().fill(Lienzo.filo).frame(height: 1).accessibilityHidden(true) }
+        }
+    }
+
+    @ViewBuilder private func extrasDia(_ ex: ExtrasDia) -> some View {
+        if ex.movimientos > 0 {
+            let partes = [ex.gastado > 0 ? "gastado " + Dinero.formato(ex.gastado) : "",
+                          ex.ingresado > 0 ? "ingresado " + Dinero.formato(ex.ingresado) : ""].filter { !$0.isEmpty }
+            filaExtra(icono: "finanzas", titulo: "dinero.", detalle: (partes + [ex.movimientos == 1 ? "1 movimiento" : "\(ex.movimientos) movimientos"]).joined(separator: ", "),
+                      tipo: .dinero) { c.abrirApartado("finances") }
+        }
+        if !ex.rutinas.isEmpty {
+            filaExtra(icono: "rutinas", titulo: ex.rutinas.count == 1 ? "1 rutina hecha." : "\(ex.rutinas.count) rutinas hechas.",
+                      detalle: ex.rutinas.joined(separator: ", "), tipo: .otro) { c.abrirApartado("habits") }
+        }
+        ForEach(ex.notas) { n in
+            filaExtra(icono: "notas", titulo: n.titulo, detalle: ["nota", n.hora ?? ""].filter { !$0.isEmpty }.joined(separator: ", "),
+                      tipo: .otro) { c.abrirApartado("notes") }
+        }
+    }
+
+    private func filaExtra(icono: String, titulo: String, detalle: String, tipo: TipoPunto, abrir: @escaping () -> Void) -> some View {
+        Button(action: abrir) {
+            HStack(spacing: Medida.s) {
+                IconoCuadrado(id: icono, tono: tipo.relleno != nil ? .blanco : .claro)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(detalle).font(Letra.pie).foregroundStyle(tipo.tintaRelleno).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Medida.toque)
+            .tarjetaTipo(tipo, relleno: Medida.s, radio: Medida.radioFila + 4)
+            .contentShape(RoundedRectangle(cornerRadius: Medida.radioFila + 4, style: .continuous))
+        }
+        .buttonStyle(.pulsable(0.97))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func cargarDiario(_ m: YearMonth) async {
+        let doc = await c.documentoVisible()
+        let base = CalendarioBitacora.madrid.diaLogico(Date())
+        let dias = diasDelMes
+        guard let r = await ultimaGana({ () -> ([LocalDay: ExtrasDia], [LocalDay: [TareaPlan]]) in
+            guard let doc else { return ([:], [:]) }
+            var t: [LocalDay: [TareaPlan]] = [:]
+            for d in dias {
+                let l = LecturaPlanificador.vista(doc, desplazamiento: base.dias(hasta: d)).tareas
+                if !l.isEmpty { t[d] = l }
+            }
+            return (LecturaDiario.mes(doc, m), t)
+        }) else { return }
+        guard m == modelo.mes else { return }
+        extras = r.0
+        tareasMes = r.1
     }
 
     // Tipos de EventoDia (LecturaCalendario y los partidos de ServiciosRemotos) → icono del catálogo y puntito.
@@ -432,5 +649,86 @@ struct HiloAgenda<Contenido: View>: View {
                     .padding(.vertical, Medida.l)
                     .accessibilityHidden(true)
             }
+    }
+}
+
+
+// 3.6: el mes en bolitas, encima del diario: una fila que se desliza con cada día del mes (inicial, número y sus
+// puntitos). Tocar una bolita lleva a ese día (y lo abre). Las flechas cambian de mes.
+struct BolitasMes: View {
+    let hoy: LocalDay
+    let mes: YearMonth
+    let puntos: (LocalDay) -> [Color]
+    let cambiarMes: (YearMonth) -> Void
+    let ir: (LocalDay) -> Void
+
+    private static let iniciales = ["D", "L", "M", "X", "J", "V", "S"]
+    private static let utc: Calendar = { var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!; return cal }()
+
+    private var dias: [LocalDay] {
+        guard var d = LocalDay(year: mes.year, month: mes.month, day: 1) else { return [] }
+        var r: [LocalDay] = []
+        while d.yearMonth == mes { r.append(d); d = d.sumando(dias: 1) }
+        return r
+    }
+
+    private func mover(_ n: Int) {
+        var y = mes.year, m = mes.month + n
+        while m < 1 { m += 12; y -= 1 }
+        while m > 12 { m -= 12; y += 1 }
+        if let nuevo = YearMonth(year: y, month: m) { cambiarMes(nuevo) }
+    }
+
+    var body: some View {
+        VStack(spacing: Medida.xs) {
+            HStack {
+                Button { mover(-1) } label: { Image(systemName: "chevron.left").frame(width: Medida.toque, height: Medida.toque) }
+                    .accessibilityLabel("mes anterior")
+                Spacer()
+                Text("\(MesFlotanteCalendario.meses[mes.month - 1]) \(String(mes.year)).").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+                Spacer()
+                Button { mover(1) } label: { Image(systemName: "chevron.right").frame(width: Medida.toque, height: Medida.toque) }
+                    .accessibilityLabel("mes siguiente")
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Lienzo.tintaSecundaria)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(dias, id: \.self) { d in bolita(d).id(d) }
+                    }
+                    .padding(.horizontal, Medida.xs)
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { if hoy.yearMonth == mes { proxy.scrollTo(hoy, anchor: .center) } }
+                .onChange(of: mes) { _, m in if hoy.yearMonth == m { proxy.scrollTo(hoy, anchor: .center) } else if let p = dias.first { proxy.scrollTo(p, anchor: .leading) } }
+            }
+        }
+        .padding(.vertical, Medida.xs)
+        .background { FondoTarjeta() }
+    }
+
+    private func bolita(_ d: LocalDay) -> some View {
+        let semana = Self.utc.component(.weekday, from: Self.utc.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12))!) - 1
+        let colores = puntos(d)
+        let esHoy = d == hoy
+        return Button { ir(d) } label: {
+            VStack(spacing: 3) {
+                Text(Self.iniciales[semana]).font(Letra.etiqueta).foregroundStyle(Lienzo.tintaTerciaria)
+                Text("\(d.day)")
+                    .font(Letra.numero)
+                    .foregroundStyle(esHoy ? Lienzo.sobreOscuro : (d < hoy ? Lienzo.tintaSecundaria : Lienzo.tinta))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(esHoy ? Lienzo.placaElegido : (colores.isEmpty ? Color.clear : Lienzo.sutil)))
+                HStack(spacing: 2) {
+                    ForEach(Array(colores.prefix(3).enumerated()), id: \.offset) { _, c in Circle().fill(c).frame(width: 4, height: 4) }
+                }
+                .frame(height: 4)
+            }
+            .frame(width: 38)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(d.day)" + (esHoy ? ", hoy" : "") + (colores.isEmpty ? "" : ", con cosas"))
     }
 }

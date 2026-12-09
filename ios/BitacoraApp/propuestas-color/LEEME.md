@@ -81,3 +81,15 @@ que el resto de pantallas hereda el lienzo y los tintes solo. `TemaTokens.bitaco
 
 Alejandro eligió la B el 25-11-2026 y está aplicada en `Lienzo.swift` (tokens, `TipoPunto.relleno` / `tintaRelleno`,
 `.tarjetaTipo`), `SemanaFlotante`, `BarraFlotante`, la semana de Inicio, `FilaEventoInicio`, el mes y la agenda del Calendario.
+
+## 3.6 · «cobalto», con modo oscuro (09-12-2026)
+
+El naranja seguía viéndose «muy Claude». La maqueta `maqueta-36.html` (renders en `36/`, con `render-36.sh`) enseñó
+tres caminos; Alejandro eligió el **1, cobalto**: grafito `#141414`, lienzo `#F4F4F3`, tarjetas blancas y un solo azul
+`#2B5CE6` (texto `#1F4BC4`). Sin degradado de portada. Modo oscuro: lienzo `#0E0E0F`, tarjetas `#19191B`, acento
+`#6E93FF`; las piezas «oscuras» (botón de apuntar, placa del día, modal) se invierten. Tipos: evento cobalto, tarea
+tinta, estudio verde azulado, cumple ámbar, viaje frambuesa, dinero verde.
+
+Aplicada en `DesignSystem/V2/Lienzo.swift` (`Lienzo.Hex` y `Lienzo.HexOscuro`; todos los colores con par claro/oscuro),
+`Tema.swift` (`TemaTokens.bitacora` según el modo; `Apariencia`: como el iPhone, claro u oscuro, en Ajustes →
+apariencia). Contrastes AA comprobados en los dos modos (`AjustesTests.testTemaUnicoYContrasteDeMenuYAjustes`).

@@ -269,6 +269,60 @@ test('objetivo, inversión desde y ficha de inversión en el iPhone', () => {
     assert.equal(JSON.parse(run(`__fin.inversionDatos('inv1', '')`)).estado.startsWith('guardado'), true);
 });
 
+test('posiciones, horizonte, riesgo y «todo tu dinero» en el iPhone (09-12)', () => {
+    const run = cargarMotor();
+    const mes = run('financeMonthKey()'), hoy = run('todayISO()');
+    const pro = { accounts: { online: { name: 'Revolut', balance0: 1000 } }, transactions: [
+        { id: 't1', date: mes + '-05', account: 'online', type: 'expense', amount: 303, note: 'Trade Republic, bitcoin', category: 'cat_inversion_gasto' }] };
+    const perfil = { emergency: 300, investmentAccounts: [{ id: 'indie', name: 'Fondo INDIE', contributions: [{ month: mes, amount: 130, value: 1512.48, guardado: true }] }] };
+    run(`__fin.cargar(${JSON.stringify(JSON.stringify(pro))}, '[]', ${JSON.stringify(JSON.stringify(perfil))}, null)`);
+    const nueva = JSON.parse(run(`__fin.inversionCrear('Trade Republic', '')`));
+    const tr = nueva.resultado;
+    assert.ok(tr.startsWith('inv_'));
+    assert.equal(nueva.cambios.perfil.investmentAccounts.length, 2);
+    assert.throws(() => run(`__fin.inversionCrear('  ', '')`), /nombre/);
+    assert.equal(JSON.parse(run(`__fin.inversionAjuste('${tr}', 'horizonte', 'largo')`)).cambios.perfil.investmentAccounts[1].horizonte, 'largo');
+    run(`__fin.inversionAjuste('${tr}', 'riesgo', 'alto')`);
+    const fuera = JSON.parse(run(`__fin.inversionAjuste('${tr}', 'enPatrimonio', 'false')`));
+    assert.equal(fuera.cambios.perfil.investmentAccounts[1].enPatrimonio, false);
+    assert.throws(() => run(`__fin.inversionOperacion('${tr}', 'null', '{}')`), /activo/);
+    const activo = JSON.stringify({ fuente: 'coingecko', id: 'bitcoin', simbolo: 'BTC', nombre: 'Bitcoin', tipo: 'cripto' });
+    assert.throws(() => run(`__fin.inversionOperacion('${tr}', ${JSON.stringify(activo)}, '{"tipo":"venta","cantidad":"1","precio":"10","fecha":"${hoy}"}')`), /tanta cantidad/);
+    const op = JSON.parse(run(`__fin.inversionOperacion('${tr}', ${JSON.stringify(activo)}, '{"tipo":"compra","cantidad":"0,006827","precio":"43.787,72","comision":"4,06","fecha":"${hoy}"}')`));
+    assert.equal(op.resultado, 'Compra apuntada.');
+    const pos = JSON.parse(run(`__fin.inversionPosiciones('${tr}')`));
+    assert.deepEqual([pos.horizonte, pos.riesgo, pos.enPatrimonio], ['largo', 'alto', false]);
+    assert.equal(pos.posiciones.length, 1);
+    const p = pos.posiciones[0];
+    assert.equal(p.cantidad, 0.006827);
+    assert.equal(p.coste, 303);
+    assert.equal(p.precio, null, 'sin precio todavía cuenta a coste');
+    assert.deepEqual(JSON.parse(run(`__fin.inversionPreciosPedir()`)), { cripto: ['bitcoin'], valores: [] });
+    run(`financeProfile.investmentAccounts[1].diario = {}`);
+    const precios = JSON.parse(run(`__fin.inversionPrecios('{"cripto":{"bitcoin":{"eur":45508,"cambio24h":3.4,"moneda":"EUR","en":"${hoy}T10:00:00Z"}}}')`));
+    assert.ok(precios.cambios, 'la primera foto del día se guarda');
+    assert.equal(precios.cambios.perfil.investmentAccounts[1].diario[hoy], 310.68);
+    const otra = JSON.parse(run(`__fin.inversionPrecios('{"cripto":{"bitcoin":{"eur":46000,"cambio24h":1,"moneda":"EUR","en":"${hoy}T10:01:00Z"}}}')`));
+    assert.equal(otra.cambios, null, 'el resto del día no se guarda en la nube');
+    const c = JSON.parse(run(`__fin.pestana('cuentas', '{}')`)).patrimonio;
+    assert.equal(c.inversiones.length, 2);
+    const trC = c.inversiones.find(x => x.id === tr);
+    assert.equal(trC.fuera, true);
+    assert.equal(trC.vivo, true);
+    assert.equal(trC.valor, 314.04);
+    assert.match(trC.etiquetas, /largo plazo, riesgo alto, fuera del patrimonio/);
+    assert.equal(c.fuera, 314.04);
+    assert.equal(c.apartado, 300);
+    assert.ok(c.patrimonio < c.total, 'el patrimonio no cuenta lo de fuera');
+    const plan = JSON.parse(run(`__fin.inversionPlan('${tr}', '${p.id}', '{"motivo":"largo plazo","objetivo":"60.000","aportacion":"50","cada":"mes"}')`));
+    assert.deepEqual(plan.cambios.perfil.investmentAccounts[1].posiciones[0].plan, { motivo: 'largo plazo', salida: '', objetivo: 60000, aportacion: 50, cada: 'mes' });
+    const opId = JSON.parse(run(`__fin.inversionPosiciones('${tr}')`)).posiciones[0].operaciones[0].id;
+    run(`__fin.inversionBorrarOperacion('${tr}', '${p.id}', '${opId}')`);
+    assert.equal(JSON.parse(run(`__fin.inversionPosiciones('${tr}')`)).posiciones[0].operaciones.length, 0);
+    run(`__fin.inversionBorrarPosicion('${tr}', '${p.id}')`);
+    assert.equal(JSON.parse(run(`__fin.inversionPosiciones('${tr}')`)).posiciones.length, 0);
+});
+
 test('el resumen dice de qué tipo es cada suscripción o gasto fijo (para «al año»)', () => {
     const run = cargarMotor();
     const ent = [{ id: 's1', type: 'subscription', title: 'Netflix', amount: 12.99, renewalDay: 3, active: true }, { id: 'f1', type: 'fixed_expense', title: 'Alquiler', amount: 500, renewalDay: 1, active: true }];

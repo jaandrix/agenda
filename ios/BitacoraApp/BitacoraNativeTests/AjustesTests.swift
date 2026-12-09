@@ -79,7 +79,23 @@ final class AjustesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cr(H.tintaSecundaria, H.sutil), 4.5, "opción sin elegir del segmento")
         XCTAssertGreaterThanOrEqual(cr(H.sobreOscuro, H.oscuro), 4.5, "opción elegida en la píldora negra")
         XCTAssertGreaterThanOrEqual(cr(H.rojo, H.tarjeta), 4.5, "eliminar mi cuenta")
-        XCTAssertGreaterThanOrEqual(cr(H.oscuro, H.naranja), 4.5, "cifra en el contador naranja")
+        XCTAssertGreaterThanOrEqual(cr(H.sobreNaranja, H.naranja), 4.5, "cifra en el contador de acento")
+        // 3.6: lo mismo en el modo oscuro, y los pasteles con su tinta en los dos modos.
+        typealias O = Lienzo.HexOscuro
+        XCTAssertGreaterThanOrEqual(cr(O.tinta, O.tarjeta), 4.5, "oscuro: título de fila")
+        XCTAssertGreaterThanOrEqual(cr(O.tintaSecundaria, O.tarjeta), 4.5, "oscuro: detalle en tarjeta")
+        XCTAssertGreaterThanOrEqual(cr(O.tintaSecundaria, O.fondo), 4.5, "oscuro: pie en el lienzo")
+        XCTAssertGreaterThanOrEqual(cr(O.tintaSecundaria, O.sutil), 4.5, "oscuro: segmento sin elegir")
+        XCTAssertGreaterThanOrEqual(cr(O.sobreOscuro, O.oscuro), 4.5, "oscuro: píldora invertida")
+        XCTAssertGreaterThanOrEqual(cr(O.rojo, O.tarjeta), 4.5, "oscuro: eliminar mi cuenta")
+        XCTAssertGreaterThanOrEqual(cr(O.sobreNaranja, O.naranja), 4.5, "oscuro: sobre el acento")
+        XCTAssertGreaterThanOrEqual(cr(O.naranjaProfundo, O.tarjeta), 4.5, "oscuro: acento como texto")
+        for (r, t) in [(H.rellenoEvento, H.tintaEvento), (H.rellenoEstudio, H.tintaEstudio), (H.rellenoCumple, H.tintaCumple),
+                       (H.rellenoViaje, H.tintaViaje), (H.rellenoDinero, H.tintaDinero), (H.pildoraActiva, H.tintaPildora),
+                       (O.rellenoEvento, O.tintaEvento), (O.rellenoEstudio, O.tintaEstudio), (O.rellenoCumple, O.tintaCumple),
+                       (O.rellenoViaje, O.tintaViaje), (O.rellenoDinero, O.tintaDinero), (O.pildoraActiva, O.tintaPildora)] {
+            XCTAssertGreaterThanOrEqual(cr(t, r), 4.5, String(format: "pastel %06X", r))
+        }
     }
 
     func testTodosLosTemasCumplenContraste() {
@@ -98,13 +114,15 @@ final class AjustesTests: XCTestCase {
             return r
         }
         for t in TemaElegido.allCases where t != .sistema {
-            let k = TemaTokens.de(t, sistemaOscuro: false)
+          for oscuro in t == .bitacora ? [false, true] : [false] {
+            let k = TemaTokens.de(t, sistemaOscuro: oscuro)
             XCTAssertGreaterThanOrEqual(cr(k.texto, k.superficie), 4.5, "\(t) texto")
             XCTAssertGreaterThanOrEqual(cr(k.secundario, k.fondo), 4.5, "\(t) secundario")
             XCTAssertGreaterThanOrEqual(cr(k.secundario, k.superficie), 4.5, "\(t) secundario sobre superficie")
             XCTAssertGreaterThanOrEqual(cr(k.sobreAcento, k.acento), 4.5, "\(t) sobre acento")
             XCTAssertGreaterThanOrEqual(cr(mezcla(k.texto, k.fondo, Double(k.aroAlfa ?? (k.oscuro ? 0.42 : 0.36))), k.fondo), 3, "\(t) aro")
             XCTAssertGreaterThanOrEqual(cr(k.superficie, k.fondo), 1.08, "\(t) superficie")
+          }
         }
     }
 }

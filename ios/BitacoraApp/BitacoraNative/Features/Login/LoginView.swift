@@ -81,7 +81,6 @@ struct LoginView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(alignment: .top) { Lienzo.degradadoCabecera.frame(height: 360).ignoresSafeArea() }
         .fondoLienzo()
         .sensoryFeedback(.error, trigger: error) { _, nuevo in nuevo != nil }
         .onAppear {
