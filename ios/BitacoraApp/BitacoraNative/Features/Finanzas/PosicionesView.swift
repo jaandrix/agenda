@@ -545,7 +545,7 @@ struct PosicionInversionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
             .task { await cargar(conPlan: true) }
-            .sheet(isPresented: $operacion, onDismiss: { Task { await cargar(conPlan: false) } }) { OperacionInversionView(cuenta: cuenta, posicion: p) }
+            .hoja(isPresented: $operacion, onDismiss: { Task { await cargar(conPlan: false) } }) { OperacionInversionView(cuenta: cuenta, posicion: p) }
             .confirmationDialog("¿Borrar esta operación?", isPresented: Binding(get: { borrarOp != nil }, set: { if !$0 { borrarOp = nil } }), titleVisibility: .visible) {
                 Button("borrar.", role: .destructive) {
                     if let o = borrarOp { Task { await escribir("inversionBorrarOperacion", [cuenta, posId, o.id]); await cargar(conPlan: false) } }

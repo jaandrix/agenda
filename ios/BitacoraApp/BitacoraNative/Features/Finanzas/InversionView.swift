@@ -199,7 +199,7 @@ struct FichaInversionView: View {
                 await cargarPosiciones()
                 if await PreciosInversion.actualizar(c) { await cargarPosiciones(); await cargar(mes) }
             }
-            .sheet(item: $hojaPos, onDismiss: { Task { await cargarPosiciones(); await cargar(mes) } }) { h in
+            .hoja(item: $hojaPos, onDismiss: { Task { await cargarPosiciones(); await cargar(mes) } }) { h in
                 switch h {
                 case .operacion(let p): OperacionInversionView(cuenta: id, posicion: p)
                 case .posicion(let pid): PosicionInversionView(cuenta: id, posId: pid, oculto: oculto)
