@@ -58,7 +58,7 @@ class SyncTest {
             datos = JsonObject(datos + parche)
             return ResultadoMezcla.APLICADA
         }
-        override suspend fun mezclar(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion) = error("no")
+        override suspend fun mezclarSi(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion) = error("no")
     }
 
     private fun motor(nube: NubeFalsa): MotorSync {

@@ -31,7 +31,7 @@ class SinActualizar : Exception("faltan las funciones de escritura protegida en 
 interface Remoto {
     suspend fun leerFila(sesion: Sesion): FilaRemota?
     suspend fun mezclar(parche: Map<String, JsonElement>, huellas: Map<String, String>, sesion: Sesion): ResultadoMezcla
-    suspend fun mezclar(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion): ResultadoMezcla
+    suspend fun mezclarSi(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion): ResultadoMezcla
 }
 
 // BitacoraRemoteDataSource.swift. Se lee con leer_bitacora (fila + md5 de cada clave) y se escribe con guardar_bitacora,
@@ -58,7 +58,7 @@ class RemotoSupabase(private val cliente: ClienteSupabase) : Remoto {
         return resultado(cliente.enviar("rest/v1/rpc/guardar_bitacora", "POST", token = sesion.accessToken, cuerpo = cuerpo, tiempoMs = 15_000))
     }
 
-    override suspend fun mezclar(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion): ResultadoMezcla {
+    override suspend fun mezclarSi(parche: Map<String, JsonElement>, esperado: Map<String, JsonElement?>, sesion: Sesion): ResultadoMezcla {
         require(parche.keys.none { it in ContratoDatos.especiales }) { "apuntes y _meta no se escriben desde Android" }
         val previo = JsonObject(esperado.filterValues { it != null }.mapValues { it.value!! })
         val cuerpo = JsonObject(mapOf("p_patch" to JsonObject(parche), "p_esperado" to previo)).toString()
@@ -194,7 +194,7 @@ class MotorSync(
                 val r = if (fila.huellas != null) {
                     remoto.mezclar(parche, fila.huellas, sesion)
                 } else {
-                    remoto.mezclar(parche, parche.keys.associateWith { nube.valor(it) }, sesion)
+                    remoto.mezclarSi(parche, parche.keys.associateWith { nube.valor(it) }, sesion)
                 }
                 if (r == ResultadoMezcla.CONFLICTO) {
                     intento += 1
