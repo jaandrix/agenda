@@ -607,7 +607,8 @@
                     <input id="modal-bday-lastname" class="modal-input" value="${isEdit ? entry.lastName || '' : ''}" placeholder="Ej: Pérez">
                     <div class="modal-label">Fecha de nacimiento</div>
                     <input type="date" id="modal-bday-date" class="modal-input" value="${isEdit ? entry.birthDate || '' : ''}">
-                    <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">El cumpleaños aparecerá todos los años en el calendario.</div>
+                    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--text-secondary);cursor:pointer"><input type="checkbox" id="modal-bday-sinanio" ${isEdit && entry.sinAnio ? 'checked' : ''}> no sé el año.</label>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">El cumpleaños aparecerá todos los años en el calendario. Sin año, elige el día y el mes con cualquier año.</div>
                 `;
             }
 
@@ -816,6 +817,8 @@
                 entry.firstName = document.getElementById('modal-bday-name')?.value?.trim() || '';
                 entry.lastName = document.getElementById('modal-bday-lastname')?.value?.trim() || '';
                 entry.birthDate = document.getElementById('modal-bday-date')?.value || '';
+                entry.sinAnio = !!(document.getElementById('modal-bday-sinanio')?.checked && entry.birthDate) || undefined;
+                if (entry.sinAnio) entry.birthDate = '2000' + entry.birthDate.slice(4);
                 entry.title = (entry.firstName + ' ' + entry.lastName).trim() || entry.title || 'Cumpleaños';
                 entry.date = entry.birthDate;
                 entry.tags = (document.getElementById('modal-tags')?.value || '')

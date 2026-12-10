@@ -376,7 +376,7 @@
 
             (Array.isArray(entries) ? entries : []).forEach(e => {
                 // Los «Completado: ...» que deja marcar una tarea no son un recuerdo.
-                if (e.calendarLog || /^(planner_done_|recurring_done_)/.test(e.id || '')) return;
+                if (e.calendarLog || e.sinAnio || /^(planner_done_|recurring_done_)/.test(e.id || '')) return;
                 const raw = e.date || e.startDate || e.createdAt;
                 if (!raw) return;
                 const d = parseFechaSegura(raw);

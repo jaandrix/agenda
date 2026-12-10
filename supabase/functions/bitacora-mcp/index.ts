@@ -1231,7 +1231,7 @@ const HERRAMIENTAS = [
     {
         name: 'cumpleanos',
         description: 'Apunta el cumpleaños de alguien (aparece en el calendario cada año). Se aplica solo y se puede deshacer desde la bandeja.',
-        inputSchema: { type: 'object', properties: { nombre: { type: 'string' }, apellido: { type: 'string' }, fecha: { type: 'string', description: 'AAAA-MM-DD; si no se sabe el año, usa 2000' } }, required: ['nombre', 'fecha'] },
+        inputSchema: { type: 'object', properties: { nombre: { type: 'string' }, apellido: { type: 'string' }, fecha: { type: 'string', description: 'AAAA-MM-DD, o MM-DD si no se sabe el año (no lo inventes ni preguntes por él)' } }, required: ['nombre', 'fecha'] },
     },
     {
         name: 'horario_clase',
@@ -2306,12 +2306,16 @@ async function llamar(userId: string, nombre: string, a: any) {
             return `Enlace guardado${cat ? ' en ' + cat.name : ''}: «${a.titulo || url}».${SOLO}`;
         }
         case 'cumpleanos': {
-            if (!esFecha(a.fecha)) throw new Error('Fecha en formato AAAA-MM-DD (si no sabes el año, usa 2000)');
+            // Sin año se guarda 2000 con sinAnio, como «apuntar.» y la app de iPhone.
+            const f = String(a.fecha || '').trim().replace(/^-+/, '');
+            const sinAnio = /^\d{2}-\d{2}$/.test(f);
+            const fecha = /^\d{2}-\d{2}$/.test(f) ? '2000-' + f : f;
+            if (!esFecha(fecha) || isNaN(Date.parse(fecha + 'T12:00:00Z'))) throw new Error('Fecha en formato AAAA-MM-DD, o MM-DD si no se sabe el año');
             const titulo = [a.nombre, a.apellido].filter(Boolean).join(' ').trim();
             const ya = (data.entries || []).find((e: any) => e?.type === 'birthday' && norm(e.title).trim() === norm(titulo));
-            if (ya) return `Ya estaba el cumpleaños de ${ya.title} (${ya.birthDate}).`;
-            await encolar(userId, { tipo: 'entrada_crear', entryType: 'birthday', datos: { title: titulo, firstName: String(a.nombre || ''), lastName: String(a.apellido || ''), birthDate: a.fecha, date: a.fecha, tags: [] } });
-            return `Cumpleaños apuntado: ${titulo}, el ${a.fecha.slice(8)}/${a.fecha.slice(5, 7)}.${SOLO}`;
+            if (ya) return `Ya estaba el cumpleaños de ${ya.title} (${ya.sinAnio ? String(ya.birthDate || '').slice(5) : ya.birthDate}).`;
+            await encolar(userId, { tipo: 'entrada_crear', entryType: 'birthday', datos: { title: titulo, firstName: String(a.nombre || ''), lastName: String(a.apellido || ''), birthDate: fecha, date: fecha, ...(sinAnio ? { sinAnio: true } : {}), tags: [] } });
+            return `Cumpleaños apuntado: ${titulo}, el ${fecha.slice(8)}/${fecha.slice(5, 7)}${sinAnio ? ' (sin año)' : ''}.${SOLO}`;
         }
         case 'horario_clase': {
             const dia = DIAS_CLASE[norm(a.dia)];

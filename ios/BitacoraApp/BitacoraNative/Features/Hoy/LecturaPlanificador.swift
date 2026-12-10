@@ -171,7 +171,7 @@ struct Recuerdo: Sendable, Identifiable, Equatable {
         let lista = { (k: String) -> [JSONValue] in ((try? doc.valor(de: k)) ?? nil)?.lista ?? [] }
         for e in lista("entries") {
             let id = e["id"]?.comoId ?? ""
-            if e["calendarLog"]?.booleano == true || id.hasPrefix("planner_done_") || id.hasPrefix("recurring_done_") { continue }
+            if e["calendarLog"]?.booleano == true || e["sinAnio"]?.booleano == true || id.hasPrefix("planner_done_") || id.hasPrefix("recurring_done_") { continue }
             guard let d = dia(e["date"]?.texto ?? e["startDate"]?.texto ?? e["createdAt"]?.texto), d.month == hoy.month, d.day == hoy.day, d.year < hoy.year else { continue }
             let tipo = e["type"]?.texto ?? ""
             let t = tipos[tipo] ?? (tipo.isEmpty ? "entrada" : tipo, "calendar")
