@@ -23,17 +23,23 @@
             return null;
         }
 
+        const LISTAS_CONECTOR = {
+            evento: () => entries, entrada: () => entries, movimiento: () => financePro.transactions,
+            habito: () => habits, recurrente: () => recurringTasks, nota: () => notes, enlace: () => links,
+            deseo: () => (ensureLongTermData(), financeProfile.wishlist), coleccionable: () => collectibles, pedido: () => pedidos,
+            receta: () => listaCompra?.recetas,
+        };
+
         function localizarConector(coleccion, id) {
             if (coleccion === 'tarea') return localizarTareaConector(id);
-            const lista = coleccion === 'evento' ? entries : coleccion === 'movimiento' ? financePro.transactions : null;
+            const lista = LISTAS_CONECTOR[coleccion]?.() || null;
             const i = lista ? lista.findIndex(x => x.id === id) : -1;
             return i >= 0 ? { lista, i, dia: null } : null;
         }
 
         function insertarConector(coleccion, item, dia, i) {
             let lista;
-            if (coleccion === 'evento') lista = entries;
-            else if (coleccion === 'movimiento') lista = financePro.transactions;
+            if (LISTAS_CONECTOR[coleccion]) lista = LISTAS_CONECTOR[coleccion]();
             else if (dia) lista = dayPlanner.days[dia] = Array.isArray(dayPlanner.days[dia]) ? dayPlanner.days[dia] : [];
             else lista = dayPlanner.backlog;
             lista.splice(Math.min(Math.max(0, i ?? lista.length), lista.length), 0, item);
@@ -126,7 +132,7 @@
             if (op.tipo === 'pedido') {
                 const seg = String(op.seguimiento || '').toUpperCase();
                 if (pedidos.some(p => p.id === ref || (seg && p.seguimiento === seg))) return null;
-                pedidos.push({ id: ref, titulo: op.titulo || 'Pedido', tienda: op.tienda || op.transportista || '', seguimiento: seg, url: op.url || '', fechaPedido: op.fechaPedido || todayISO(), fechaEstimada: op.fechaEstimada || '', estado: 'pedido', historial: [{ fecha: todayISO(), estado: 'pedido', nota: 'Llegó por tu correo' }] });
+                pedidos.push({ id: ref, titulo: op.titulo || 'Pedido', tienda: op.tienda || op.transportista || '', seguimiento: seg, url: op.url || '', fechaPedido: op.fechaPedido || todayISO(), fechaEstimada: op.fechaEstimada || '', estado: 'pedido', historial: [{ fecha: todayISO(), estado: 'pedido', nota: op.nota || 'Llegó por tu correo' }] });
                 return linea('pedido', `envío «${corto(op.titulo)}»${op.tienda ? ' de ' + op.tienda : ''}.`, { accion: 'pedido_quitar', id: ref });
             }
             if (op.tipo === 'tarea') {
@@ -606,12 +612,46 @@
                 setTimeout(() => typeof invActualizarPrecios === 'function' && invActualizarPrecios(true), 0);
                 return linea('inversion', texto, { accion: 'posicion', cuentaId: acc.id, antes });
             }
+            if (op.tipo === 'coleccionable') {
+                if (collectibles.some(c => c.id === ref)) return null;
+                const cat = collectibleCategories.find(c => c.id === op.categoria) || collectibleCategories[0];
+                if (!cat) return null;
+                collectibles.push({ id: ref, name: op.nombre, category: cat.id, value: Math.max(0, Number(op.valor) || 0), notes: op.notas || undefined, createdAt: new Date().toISOString() });
+                return linea('coleccionable', `coleccionable «${corto(op.nombre)}» en ${cat.name.toLowerCase()}.`, { accion: 'quitar', coleccion: 'coleccionable', id: ref });
+            }
+            if (op.tipo === 'plato') {
+                const d = datosCompra();
+                if (op.accion === 'quitar') {
+                    const dia = d.plan[op.fecha] || [];
+                    const i = dia.findIndex(x => x.id === op.id);
+                    if (i < 0) return null;
+                    const item = dia.splice(i, 1)[0];
+                    if (!dia.length) delete d.plan[op.fecha];
+                    return linea('compra', `quitado «${corto(item.nombre)}» del ${financeDateLabelShort(op.fecha)}.`, { accion: 'plato_reponer', fecha: op.fecha, item, i });
+                }
+                if (Object.values(d.plan).some(dia => (dia || []).some(x => x.id === ref))) return null;
+                const receta = op.receta ? (d.recetas || []).find(r => r.id === op.receta || (r.nombre || '').toLowerCase() === String(op.receta).toLowerCase()) : null;
+                const plato = { id: ref, momento: PLAN_MOMENTOS.some(m => m[0] === op.momento) ? op.momento : 'comida', nombre: op.nombre || receta?.nombre || 'Plato', recetaId: receta && !(op.ingredientes || []).length ? receta.id : undefined, ingredientes: (op.ingredientes || []).length ? compraLeerIngredientes(op.ingredientes.join('\n')) : (receta?.ingredientes || []) };
+                (d.plan[op.fecha] = d.plan[op.fecha] || []).push(plato);
+                return linea('compra', `${plato.momento} del ${financeDateLabelShort(op.fecha)}: «${corto(plato.nombre)}».`, { accion: 'plato_quitar', fecha: op.fecha, id: ref });
+            }
+            if (op.tipo === 'cambiar') {
+                if (!['entrada', 'habito', 'recurrente', 'nota', 'enlace', 'deseo', 'coleccionable', 'pedido', 'receta'].includes(op.coleccion)) return null;
+                const loc = localizarConector(op.coleccion, op.id);
+                const c = op.cambios || {};
+                if (!loc || !Object.keys(c).length) return null;
+                const x = loc.lista[loc.i];
+                const antes = {};
+                Object.keys(c).forEach(k => { antes[k] = x[k] === undefined ? null : x[k]; if (c[k] === null) delete x[k]; else x[k] = c[k]; });
+                if (op.coleccion === 'entrada') { filteredEntries = [...entries]; if (x.type === 'travel' && ('destination' in c || 'itinerary' in c)) geocodificarItinerarioViaje(x); }
+                return linea('cambio', `${corto(op.resumen)}: ${Object.keys(c).length === 1 ? 'un cambio' : Object.keys(c).length + ' cambios'}.`, { accion: 'cambiar', coleccion: op.coleccion, id: op.id, antes });
+            }
             if (op.tipo === 'borrar') {
                 const loc = localizarConector(op.coleccion, op.id);
                 if (!loc) return null;
                 const item = loc.lista.splice(loc.i, 1)[0];
                 if (op.coleccion === 'tarea' && item.done && loc.dia) marcarTareaConector({ ...item }, true, false);
-                if (op.coleccion === 'evento') filteredEntries = [...entries];
+                if (op.coleccion === 'evento' || op.coleccion === 'entrada') filteredEntries = [...entries];
                 return linea('borrado', `borrado: ${corto(op.resumen)}.`, { accion: 'reinsertar', coleccion: op.coleccion, item, dia: loc.dia, i: loc.i });
             }
             if (op.tipo === 'dia') {
@@ -680,6 +720,17 @@
                     if (d.creada && !acc.contributions.length) financeProfile.investmentAccounts = financeProfile.investmentAccounts.filter(c => c.id !== acc.id);
                     if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
                 }
+            } else if (d.accion === 'plato_quitar') {
+                const pl = datosCompra().plan;
+                if (pl[d.fecha]) { pl[d.fecha] = pl[d.fecha].filter(x => x.id !== d.id); if (!pl[d.fecha].length) delete pl[d.fecha]; }
+            } else if (d.accion === 'plato_reponer') {
+                const pl = datosCompra().plan;
+                const dia = pl[d.fecha] = pl[d.fecha] || [];
+                if (!dia.some(x => x.id === d.item.id)) dia.splice(Math.min(d.i, dia.length), 0, d.item);
+            } else if (d.accion === 'cambiar') {
+                const loc = localizarConector(d.coleccion, d.id);
+                if (loc) { const x = loc.lista[loc.i]; Object.entries(d.antes || {}).forEach(([k, v]) => { if (v === null) delete x[k]; else x[k] = v; }); }
+                if (d.coleccion === 'entrada') filteredEntries = [...entries];
             } else if (d.accion === 'restaurar') {
                 const ev = entries.find(e => e.id === d.id);
                 if (ev) Object.assign(ev, d.antes);
@@ -814,7 +865,7 @@
         // Desde el 23-10 casi todo se aplica solo (con deshacer en el historial). En la bandeja quedan el dinero
         // (movimientos, correcciones, extractos) y los borrados, donde un error de la IA cuesta más.
         const OPS_AUTOMATICAS = ['evento', 'inversion', 'posicion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
-            'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar'];
+            'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar', 'cambiar', 'coleccionable', 'plato'];
         // Filas ya validadas o descartadas aquí que el servidor quizá aún no
         // ha borrado (se borran después de guardar): sin esto, una lectura
         // de la bandeja en ese intervalo las devolvía como pendientes y
@@ -907,7 +958,10 @@
             if (op.tipo === 'laboral' || op.tipo === 'carrera') return 'empleo';
             if (op.tipo === 'profe') return 'profesorado';
             if (op.tipo === 'test') return 'estudios';
-            if (op.tipo === 'borrar') return { evento: 'eventos', tarea: 'planificador', movimiento: 'finanzas' }[op.coleccion] || 'otros';
+            if (op.tipo === 'coleccionable') return 'coleccionables';
+            if (op.tipo === 'plato') return 'despensa';
+            if (op.tipo === 'cambiar') return op.coleccion === 'entrada' ? 'otros' : apartadoDeOp({ tipo: 'borrar', coleccion: op.coleccion });
+            if (op.tipo === 'borrar') return { evento: 'eventos', tarea: 'planificador', movimiento: 'finanzas', habito: 'rutinas y esfuerzo', recurrente: 'planificador', nota: 'notas', enlace: 'enlaces', deseo: 'finanzas', coleccionable: 'coleccionables', pedido: 'envíos', receta: 'despensa' }[op.coleccion] || 'otros';
             return { tarea: 'planificador', editar_tarea: 'planificador', movimiento: 'finanzas', editar_movimiento: 'finanzas', importar: 'finanzas', nota: 'notas', dia: 'rutinas y esfuerzo', estudio_crear: 'estudios', estudio_editar: 'estudios' }[op.tipo] || 'otros';
         }
 
@@ -931,6 +985,7 @@
                     const nombres = ids => (ids || []).map(id => habits.find(h => h.id === id)?.texto).filter(Boolean).map(x => x.toLowerCase());
                     return { tipo: 'día', texto: [op.esfuerzo ? `esfuerzo ${op.esfuerzo}/5` : '', ...nombres(op.hechos).map(n => n + ' ✓'), ...nombres(op.noHechos).map(n => n + ' ✗')].filter(Boolean).join(', ') || 'sin cambios', meta: fecha(op.fecha) };
                 }
+                case 'cambiar': return { tipo: `cambiar ${op.coleccion}`, texto: op.resumen, meta: Object.keys(op.cambios || {}).join(', ') };
                 case 'borrar': return { tipo: `borrar ${op.coleccion}`, texto: op.resumen, meta: 'se puede deshacer después' };
                 case 'entrada_crear': {
                     const d = op.datos || {};

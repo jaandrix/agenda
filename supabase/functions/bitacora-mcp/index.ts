@@ -141,6 +141,9 @@ function aplicarOp(data: any, op: any, id: string) {
     } else if (op.tipo === 'entrada_editar') {
         const e = (data.entries || []).find((x: any) => x?.id === op.id);
         if (e) Object.assign(e, op.datos || {});
+    } else if (op.tipo === 'cambiar') {
+        const x = (LISTAS_BORRAR[op.coleccion]?.[0](data) || []).find((y: any) => y?.id === op.id);
+        if (x) Object.entries(op.cambios || {}).forEach(([k, v]) => { if (v === null) delete x[k]; else x[k] = v; });
     } else if (op.tipo === 'deseo') {
         data.financeProfile = data.financeProfile || {};
         const l = data.financeProfile.wishlist = data.financeProfile.wishlist || [];
@@ -196,6 +199,7 @@ function aplicarOp(data: any, op: any, id: string) {
         if (op.coleccion === 'evento') data.entries = (data.entries || []).filter((e: any) => e?.id !== op.id);
         if (op.coleccion === 'movimiento' && data.financePro) data.financePro.transactions = (data.financePro.transactions || []).filter((t: any) => t?.id !== op.id);
         if (op.coleccion === 'tarea') { const loc = buscarTarea(data.dayPlanner, op.id); if (loc) loc.lista.splice(loc.i, 1); }
+        if (LISTAS_BORRAR[op.coleccion]) { const l = LISTAS_BORRAR[op.coleccion][0](data); const i = Array.isArray(l) ? l.findIndex((x: any) => x?.id === op.id) : -1; if (i >= 0) l!.splice(i, 1); }
     } else if (op.tipo === 'listas') {
         listasAplicarOp(data.listasPanorama = Array.isArray(data.listasPanorama) ? data.listasPanorama : [], op);
     } else if (op.tipo === 'dia') {
@@ -334,6 +338,18 @@ function listasTexto(listas: any[]): string {
 
 // Misma lógica que moverTareaConector en app.js: con día y hora va a la
 // línea de ese día; sin alguno de los dos, a "tareas pendientes".
+const LISTAS_BORRAR: Record<string, [(d: any) => any[] | undefined, (x: any) => string]> = {
+    entrada: [d => d.entries, x => `${x.title || x.name || 'entrada'} (${x.type || ''})`],
+    habito: [d => d.habits, x => `rutina ${x.texto || ''}`],
+    recurrente: [d => d.recurringTasks, x => `recurrente ${x.texto || ''}`],
+    nota: [d => d.notes, x => `nota ${x.title || String(x.content || '').slice(0, 40) || x.date || ''}`],
+    enlace: [d => d.links, x => `enlace ${x.title || x.url || ''}`],
+    deseo: [d => d.financeProfile?.wishlist, x => `deseo ${x.title || ''}`],
+    coleccionable: [d => d.collectibles, x => `coleccionable ${x.name || x.title || ''}`],
+    pedido: [d => d.pedidos, x => `envío ${x.titulo || x.tienda || ''}`],
+    receta: [d => d.listaCompra?.recetas, x => `receta ${x.nombre || x.title || ''}`],
+};
+
 function buscarTarea(dp: any, id: string) {
     if (!dp) return null;
     let i = (dp.backlog || []).findIndex((t: any) => t?.id === id);
@@ -814,7 +830,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
     estudios: d => d.studies,
     notas: d => ({ notas_del_dia: (d.notes || []).slice(-60).map((n: any) => ({ fecha: n.date, titulo: n.title || undefined, texto: n.content })), inbox_antiguo: d.inbox }),
     viajes: d => ({ viajes: (d.entries || []).filter((e: any) => e?.type === 'travel' || e?.type === 'place'), planeados: d.plannedTrips }),
-    coleccionables: d => ({ categorias: d.collectibleCategories, objetos: (d.collectibles || []).map((c: any) => ({ nombre: c.name, categoria: c.category, valor: c.value, carta: c.carta })) }),
+    coleccionables: d => ({ categorias: d.collectibleCategories, objetos: (d.collectibles || []).map((c: any) => ({ id: c.id, nombre: c.name, categoria: c.category, valor: c.value, carta: c.carta })) }),
     // Agrupado por tipo y con los nombres de la herramienta ocio, que busca
     // por título: los ids, el tipo repetido en cada registro y la categoría
     // interna de la app eran un tercio de la respuesta.
@@ -824,7 +840,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
         (d.entries || []).forEach((e: any) => {
             if (!destino[e?.type]) return;
             grupos[destino[e.type]].push({
-                titulo: e.title, autor: e.author, estado: e.status, fecha: e.type === 'movie' ? e.date : undefined,
+                id: e.id, titulo: e.title, autor: e.author, estado: e.status, fecha: e.type === 'movie' ? e.date : undefined,
                 fecha_inicio: e.startDate, fecha_fin: e.endDate, valoracion: Number(e.rating) > 0 ? Number(e.rating) : undefined,
                 notas: e.notes, etiquetas: e.tags,
             });
@@ -832,6 +848,18 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
         return { ...grupos, listas: d.cultureLists };
     },
     objetivos: d => (d.entries || []).filter((e: any) => e?.type === 'goal'),
+    documentos: d => (d.entries || []).filter((e: any) => e?.type === 'document'),
+    cumpleanos: d => (d.entries || []).filter((e: any) => e?.type === 'birthday').map((e: any) => ({ id: e.id, nombre: e.title, fecha: e.sinAnio ? String(e.birthDate || e.date || '').slice(5) : (e.birthDate || e.date), sin_anio: e.sinAnio || undefined, notas: e.notes })),
+    empleos: d => (d.entries || []).filter((e: any) => e?.type === 'work'),
+    proyectos_entradas: d => (d.entries || []).filter((e: any) => e?.type === 'project').map((e: any) => ({ id: e.id, titulo: e.title, estado: e.status, fecha: e.date, fin: e.endDate, notas: e.notes })),
+    envios: d => (d.pedidos || []).map((p: any) => ({ id: p.id, titulo: p.titulo, tienda: p.tienda, estado: p.estado, seguimiento: p.seguimiento, pedido: p.fechaPedido, estimada: p.fechaEstimada, ultimo: (p.historial || []).slice(-1)[0] })),
+    suscripciones: d => (d.entries || []).filter((e: any) => e?.type === 'subscription' || e?.type === 'fixed_expense').map((e: any) => ({ id: e.id, nombre: e.title, tipo: e.type === 'subscription' ? 'suscripcion' : 'gasto fijo', importe: e.amount, dia: e.renewalDay, cuenta: e.proAccount, activa: e.active !== false, alta_desde: e.altaDesde, bajas: e.bajas })),
+    deseos: d => (d.financeProfile?.wishlist || []).map((w: any) => ({ id: w.id, deseo: w.title, precio: w.price })),
+    comidas: d => {
+        const plan = d.listaCompra?.plan || {};
+        const desde = sumarDias(hoyISO(), -7), hasta = sumarDias(hoyISO(), 21);
+        return Object.keys(plan).filter(k => k >= desde && k <= hasta).sort().map(k => ({ fecha: k, platos: (plan[k] || []).map((p: any) => ({ id: p.id, momento: p.momento, nombre: p.nombre, ingredientes: p.ingredientes })) }));
+    },
     agenda_laboral: d => {
         const a = d.agendaLaboral || {};
         const dias = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
@@ -905,7 +933,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
             })),
             compras_recientes: historial.slice(0, 8).map((c: any) => ({ fecha: c.fecha, tienda: c.tienda || '', total: c.total || null, con_ticket: c.fuente === 'ticket', productos: (c.items || []).map((i: any) => i.texto), extras: (c.items || []).filter((i: any) => !i.planeado).map((i: any) => i.texto) })),
             ultimos_precios: Object.values(precios).slice(0, 150),
-            recetas: (lc.recetas || []).map((r: any) => ({ nombre: r.nombre, raciones: r.raciones || null, ingredientes: (r.ingredientes || []).map((i: any) => [i.cantidad, i.texto].filter(Boolean).join(' ')) })),
+            recetas: (lc.recetas || []).map((r: any) => ({ id: r.id, nombre: r.nombre, raciones: r.raciones || null, ingredientes: (r.ingredientes || []).map((i: any) => [i.cantidad, i.texto].filter(Boolean).join(' ')) })),
         };
     },
 };
@@ -938,7 +966,7 @@ const HERRAMIENTAS = [
     },
     {
         name: 'apartado',
-        description: 'Datos completos de un apartado de Bitácora para preguntas que no cubren las otras herramientas.',
+        description: 'Datos completos de un apartado de Bitácora para preguntas que no cubren las otras herramientas, con los ids que piden editar_entrada y borrar.',
         inputSchema: { type: 'object', properties: { nombre: { type: 'string', enum: Object.keys(APARTADOS) } }, required: ['nombre'] },
         annotations: { readOnlyHint: true },
     },
@@ -1003,9 +1031,37 @@ const HERRAMIENTAS = [
         inputSchema: { type: 'object', properties: { id: { type: 'string' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string', enum: CUENTAS } }, required: ['id'] },
     },
     {
+        name: 'envio',
+        description: 'Apunta un pedido por internet en Envíos para seguirlo (título, tienda, número de seguimiento, fecha estimada). Si lleva número de seguimiento, Bitácora lo actualiza sola. Para quitarlo, borrar con tipo pedido. Se aplica solo y se puede deshacer.',
+        inputSchema: { type: 'object', properties: { titulo: { type: 'string' }, tienda: { type: 'string' }, seguimiento: { type: 'string' }, url: { type: 'string' }, fecha_pedido: { type: 'string' }, fecha_estimada: { type: 'string' } }, required: ['titulo'] },
+    },
+    {
+        name: 'coleccionable',
+        description: 'Añade un objeto a Coleccionables con su categoría (por nombre: las del usuario salen en apartado coleccionables) y su valor de mercado en euros. Para cambiarlo, editar_entrada no sirve: bórralo y créalo de nuevo. Se aplica solo y se puede deshacer.',
+        inputSchema: { type: 'object', properties: { nombre: { type: 'string' }, categoria: { type: 'string' }, valor: { type: 'number' }, notas: { type: 'string' } }, required: ['nombre'] },
+    },
+    {
+        name: 'comidas',
+        description: 'Planificación de comidas de la Despensa: anadir un plato a un día (momento desayuno/comida/merienda/cena, con una receta suya por nombre o con sus ingredientes) o quitar uno (con su id de apartado comidas). Lo que hace falta comprar para la semana lo calcula la app. Se aplica solo y se puede deshacer.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                accion: { type: 'string', enum: ['anadir', 'quitar'] }, fecha: { type: 'string', description: 'AAAA-MM-DD' },
+                momento: { type: 'string', enum: ['desayuno', 'comida', 'merienda', 'cena'] }, nombre: { type: 'string' }, receta: { type: 'string', description: 'Nombre de una receta suya' },
+                ingredientes: { type: 'array', items: { type: 'string' }, description: 'Uno por elemento, con cantidad delante si la hay: «200 g arroz»' }, id: { type: 'string', description: 'Para quitar' },
+            },
+            required: ['accion', 'fecha'],
+        },
+    },
+    {
+        name: 'editar_entrada',
+        description: 'Cambia cualquier campo de una entrada que no sea un evento ni una suscripción: viaje, proyecto, objetivo, documento, libro/serie/peli/juego, cumpleaños, empleo. Saca antes su id y sus campos con apartado o buscar y pasa en campos solo lo que cambia, con las mismas claves (title, date, endDate, location, notes, status, rating...); null quita un campo. Para un cumpleaños sin año, date en MM-DD. Para eventos usa editar_evento; para suscripciones, suscripcion. Se aplica sola y se puede deshacer.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' }, campos: { type: 'object', description: 'Clave: valor nuevo (null para quitarlo)' } }, required: ['id', 'campos'] },
+    },
+    {
         name: 'borrar',
-        description: 'Borra un evento, una tarea o un movimiento por su id. CONFIRMA SIEMPRE CON EL USUARIO ANTES de llamar a esta herramienta, diciéndole qué vas a borrar.',
-        inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['evento', 'tarea', 'movimiento'] }, id: { type: 'string' } }, required: ['tipo', 'id'] },
+        description: 'Borra algo por su id: un evento, una tarea, un movimiento, una entrada (viaje, proyecto, objetivo, suscripción, documento, libro/serie/peli/juego, cumpleaños, empleo), una rutina (habito), una tarea recurrente, una nota, un enlace, un deseo, un coleccionable, un envío (pedido) o una receta. Saca el id con agenda, buscar, movimientos o apartado. CONFIRMA SIEMPRE CON EL USUARIO ANTES de llamar a esta herramienta, diciéndole qué vas a borrar. Queda en la bandeja y se puede deshacer.',
+        inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['evento', 'tarea', 'movimiento', 'entrada', 'habito', 'recurrente', 'nota', 'enlace', 'deseo', 'coleccionable', 'pedido', 'receta'] }, id: { type: 'string' } }, required: ['tipo', 'id'] },
         annotations: { destructiveHint: true },
     },
     {
@@ -1121,8 +1177,8 @@ const HERRAMIENTAS = [
     },
     {
         name: 'deseo',
-        description: 'Añade algo a la lista de deseos (wishlist de Largo plazo) con su precio, o lo quita. Se aplica solo y se puede deshacer desde la bandeja.',
-        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['anadir', 'quitar'] }, titulo: { type: 'string' }, precio: { type: 'number' } }, required: ['accion', 'titulo'] },
+        description: 'Añade algo a la lista de deseos (wishlist de Largo plazo) con su precio, lo cambia (editar: nuevo_titulo y/o precio) o lo quita. Se aplica solo y se puede deshacer desde la bandeja.',
+        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['anadir', 'editar', 'quitar'] }, titulo: { type: 'string' }, nuevo_titulo: { type: 'string' }, precio: { type: 'number' } }, required: ['accion', 'titulo'] },
     },
     {
         name: 'puedo_permitirmelo',
@@ -1132,16 +1188,16 @@ const HERRAMIENTAS = [
     },
     {
         name: 'habito',
-        description: 'Crea un hábito (rutina) nuevo, o pausa o reactiva uno existente por su nombre. Un hábito puede tener un objetivo numérico por día («8 vasos de agua», «20 minutos de lectura»): pasa objetivo_dia (2 o más) y, si quieres, unidad; cuenta como hecho al llegar. Para marcar un hábito como hecho un día, usa registrar_dia. Se aplica solo y se puede deshacer desde la bandeja.',
-        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'pausar', 'reactivar'] }, nombre: { type: 'string' }, objetivo_dia: { type: 'number', description: 'Solo al crear: cuántas veces o cuánto al día (2 o más)' }, unidad: { type: 'string', description: 'Solo al crear, con objetivo_dia: vasos, minutos, páginas...' } }, required: ['accion', 'nombre'] },
+        description: 'Crea un hábito (rutina) nuevo, lo cambia (editar: nuevo_nombre, objetivo_dia, unidad; objetivo_dia 0 lo quita), o pausa o reactiva uno existente por su nombre. Un hábito puede tener un objetivo numérico por día («8 vasos de agua», «20 minutos de lectura»): pasa objetivo_dia (2 o más) y, si quieres, unidad; cuenta como hecho al llegar. Para marcar un hábito como hecho un día, usa registrar_dia. Se aplica solo y se puede deshacer desde la bandeja.',
+        inputSchema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'editar', 'pausar', 'reactivar'] }, nombre: { type: 'string' }, nuevo_nombre: { type: 'string', description: 'Solo al editar' }, objetivo_dia: { type: 'number', description: 'Al crear o editar: cuántas veces o cuánto al día (2 o más)' }, unidad: { type: 'string', description: 'Con objetivo_dia: vasos, minutos, páginas...' } }, required: ['accion', 'nombre'] },
     },
     {
         name: 'tarea_recurrente',
-        description: 'Crea una tarea que se repite (cada día, ciertos días de la semana, un día de cada mes o cada N días), o pausa/reactiva una existente. Con "intervalo", desde_que_la_completo hace que la siguiente salga N días después del día en que se marca (regar las plantas cada 3 días). sin_amontonar: si un día no se hace, sigue pendiente (una sola) hasta marcarla. Se aplica solo y se puede deshacer desde la bandeja.',
+        description: 'Crea una tarea que se repite (cada día, ciertos días de la semana, un día de cada mes o cada N días), la cambia (editar: nuevo_texto y/o la frecuencia con sus datos) o pausa/reactiva una existente. Con "intervalo", desde_que_la_completo hace que la siguiente salga N días después del día en que se marca (regar las plantas cada 3 días). sin_amontonar: si un día no se hace, sigue pendiente (una sola) hasta marcarla. Se aplica solo y se puede deshacer desde la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
-                accion: { type: 'string', enum: ['crear', 'pausar', 'reactivar'] }, texto: { type: 'string' },
+                accion: { type: 'string', enum: ['crear', 'editar', 'pausar', 'reactivar'] }, texto: { type: 'string' }, nuevo_texto: { type: 'string', description: 'Solo al editar' },
                 frecuencia: { type: 'string', enum: ['diaria', 'semanal', 'mensual', 'intervalo'] },
                 dias_semana: { type: 'array', items: { type: 'string', enum: Object.keys(DIAS_SEMANA_NUM) } },
                 dia_mes: { type: 'number' }, cada_dias: { type: 'number' }, desde: { type: 'string', description: 'AAAA-MM-DD, para "intervalo"' },
@@ -1486,7 +1542,7 @@ const soloLeer = () => ['leer'];
 const leerDinero = () => ['leer', 'dinero'];
 const soloAnadir = () => ['anadir'];
 const PERMISOS_DE: Record<string, (a: any) => string[]> = {
-    agenda: soloLeer, buscar: soloLeer, apartado: soloLeer, resumen_periodo: soloLeer,
+    agenda: soloLeer, buscar: soloLeer, apartado: a => ['suscripciones', 'deseos'].includes(a.nombre) ? leerDinero() : soloLeer(), resumen_periodo: soloLeer,
     finanzas: leerDinero, movimientos: leerDinero, detectar_suscripciones: leerDinero, puedo_permitirmelo: leerDinero, analisis: leerDinero, patrimonio: leerDinero,
     crear_evento: soloAnadir, anadir_entrada: soloAnadir, crear_tarea: soloAnadir, estudios_crear: soloAnadir, cumpleanos: soloAnadir, guardar_enlace: soloAnadir,
     documento: soloAnadir, tarjetas: soloAnadir, compra: soloAnadir, receta: soloAnadir, test: soloAnadir, anotar: soloAnadir, registrar_dia: soloAnadir, avisar: soloAnadir,
@@ -1494,13 +1550,14 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     ocio: a => a.titulo_nuevo ? ['anadir', 'editar'] : ['anadir'],
     viaje: a => a.id || (Array.isArray(a.quitar) && a.quitar.length) ? ['editar'] : ['anadir'],
     horario_clase: a => [a.accion === 'quitar' ? 'editar' : 'anadir'],
-    editar_evento: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
+    envio: soloAnadir, coleccionable: soloAnadir, comidas: a => [a.accion === 'quitar' ? 'editar' : 'anadir'],
+    editar_evento: () => ['editar'], editar_entrada: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
     borrar: a => a.tipo === 'movimiento' ? ['editar', 'dinero'] : ['editar'],
     registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
     posicion: a => [a.accion === 'compra' || a.accion === 'venta' ? 'anadir' : 'editar', 'dinero'],
     editar_movimiento: () => ['editar', 'dinero'],
     suscripcion: a => [a.accion === 'alta' ? 'anadir' : 'editar', 'dinero'],
-    deseo: a => [a.accion === 'quitar' ? 'editar' : 'anadir', 'dinero'],
+    deseo: a => [a.accion === 'anadir' ? 'anadir' : 'editar', 'dinero'],
     habito: a => [a.accion === 'crear' ? 'anadir' : 'editar'],
     tarea_recurrente: a => [a.accion === 'crear' ? 'anadir' : 'editar'],
     objetivo: a => [['actualizar', 'hitos', 'hito_hecho', 'hito_quitar', 'progreso', 'quitar'].includes(a.accion) ? 'editar' : 'anadir'],
@@ -1664,11 +1721,68 @@ async function llamar(userId: string, nombre: string, a: any) {
             await encolar(userId, { tipo: 'editar_movimiento', id: t.id, cambios, resumen: `${t.note || t.bankNote || 'movimiento'} (${euros(Number(t.amount) || 0)})` });
             return `Corrección propuesta para «${t.note || t.bankNote || ''}» del ${t.date}${cambios.category ? ', categoría ' + nombreCategoria(data, cambios.category) : ''}.${PENDIENTE}`;
         }
+        case 'envio': {
+            if (!a.titulo) throw new Error('Falta el título del pedido');
+            const seg = String(a.seguimiento || '').trim().toUpperCase();
+            if (seg && (data.pedidos || []).some((p: any) => p?.seguimiento === seg)) return `Ese número de seguimiento ya está en Envíos.`;
+            await encolar(userId, { tipo: 'pedido', titulo: String(a.titulo).slice(0, 120), tienda: String(a.tienda || '').slice(0, 60), seguimiento: seg, url: /^https?:\/\//.test(a.url || '') ? a.url : '', fechaPedido: esFecha(a.fecha_pedido) ? a.fecha_pedido : hoy, fechaEstimada: esFecha(a.fecha_estimada) ? a.fecha_estimada : '', nota: 'Desde tu IA' });
+            return `Apuntado en Envíos: «${a.titulo}»${seg ? ' (' + seg + ')' : ''}.${SOLO}`;
+        }
+        case 'coleccionable': {
+            if (!a.nombre) throw new Error('Falta el nombre');
+            const cats = data.collectibleCategories || [];
+            const q = norm(a.categoria || '').trim();
+            const cat = q ? cats.find((c: any) => norm(c.name).includes(q) || q.includes(norm(c.name))) : cats[0];
+            if (!cat) throw new Error(`No encuentro la categoría «${a.categoria}». Las suyas: ${cats.map((c: any) => c.name).join(', ')}`);
+            await encolar(userId, { tipo: 'coleccionable', nombre: String(a.nombre).slice(0, 120), categoria: cat.id, valor: Math.max(0, Number(a.valor) || 0), notas: a.notas ? String(a.notas) : undefined });
+            return `Coleccionable «${a.nombre}» en ${cat.name}.${SOLO}`;
+        }
+        case 'comidas': {
+            if (!esFecha(a.fecha)) throw new Error('fecha en AAAA-MM-DD');
+            if (a.accion === 'quitar') {
+                const p = (data.listaCompra?.plan?.[a.fecha] || []).find((x: any) => x?.id === a.id || (a.nombre && norm(x?.nombre).includes(norm(a.nombre).trim())));
+                if (!p) throw new Error('No encuentro ese plato ese día; mira apartado comidas');
+                await encolar(userId, { tipo: 'plato', accion: 'quitar', fecha: a.fecha, id: p.id });
+                return `Quitado «${p.nombre}» del ${a.fecha}.${SOLO}`;
+            }
+            if (!a.nombre && !a.receta) throw new Error('Falta el plato (nombre o receta)');
+            let receta = '';
+            if (a.receta) {
+                const r = (data.listaCompra?.recetas || []).find((x: any) => norm(x.nombre).includes(norm(a.receta).trim()));
+                if (!r) throw new Error(`No encuentro la receta «${a.receta}»`);
+                receta = r.id;
+            }
+            const ingredientes = (Array.isArray(a.ingredientes) ? a.ingredientes : []).map((t: any) => String(t).trim()).filter(Boolean).slice(0, 40);
+            await encolar(userId, { tipo: 'plato', accion: 'anadir', fecha: a.fecha, momento: a.momento || 'comida', nombre: a.nombre ? String(a.nombre).slice(0, 100) : '', receta, ingredientes });
+            return `${a.momento || 'comida'} del ${a.fecha}: «${a.nombre || a.receta}».${SOLO}`;
+        }
+        case 'editar_entrada': {
+            const e = (data.entries || []).find((x: any) => x?.id === a.id);
+            if (!e) throw new Error('No encuentro esa entrada; saca su id con apartado o buscar');
+            if (e.type === 'event') throw new Error('Es un evento: usa editar_evento');
+            if (['subscription', 'fixed_expense', 'income', 'expense', 'transfer'].includes(e.type)) throw new Error('Es dinero: usa suscripcion o las herramientas de movimientos');
+            const prohibidas = new Set(['id', 'type', 'categoryId', 'entradas', 'bajas', 'altaDesde', 'amount', 'proAccount', 'expenses', 'compartidoId', 'ejemplo']);
+            const cambios: any = {};
+            Object.entries(a.campos && typeof a.campos === 'object' ? a.campos : {}).forEach(([k, v]) => {
+                if (prohibidas.has(k) || !/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k)) return;
+                cambios[k] = typeof v === 'string' ? sinPuntoMedio(v) : v;
+            });
+            if (e.type === 'birthday' && typeof cambios.date === 'string') {
+                const f = cambios.date.trim().replace(/^-+/, '');
+                if (/^\d{2}-\d{2}$/.test(f)) { cambios.date = cambios.birthDate = '2000-' + f; cambios.sinAnio = true; }
+                else if (esFecha(f)) { cambios.date = cambios.birthDate = f; cambios.sinAnio = null; }
+                else throw new Error('Fecha de cumpleaños: AAAA-MM-DD o MM-DD');
+            } else if ('date' in cambios && cambios.date !== null && !esFecha(cambios.date)) throw new Error('date va en AAAA-MM-DD');
+            if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar (o solo campos que no se pueden tocar aquí)');
+            await encolar(userId, { tipo: 'cambiar', coleccion: 'entrada', id: e.id, cambios, resumen: e.title || e.name || 'entrada' });
+            return `Cambios en «${e.title || e.name || 'entrada'}»: ${Object.keys(cambios).join(', ')}.${SOLO}`;
+        }
         case 'borrar': {
             let resumen = '';
             if (a.tipo === 'evento') resumen = (data.entries || []).find((e: any) => e?.id === a.id && e.type === 'event')?.title || '';
             if (a.tipo === 'tarea') { const loc = buscarTarea(data.dayPlanner, a.id); resumen = loc ? loc.lista[loc.i].title : ''; }
             if (a.tipo === 'movimiento') { const t = (data.financePro?.transactions || []).find((x: any) => x?.id === a.id); resumen = t ? `${t.note || t.bankNote || 'movimiento'} (${euros(Number(t.amount) || 0)}, ${t.date})` : ''; }
+            if (LISTAS_BORRAR[a.tipo]) { const [lista, nombre] = LISTAS_BORRAR[a.tipo]; const x = (lista(data) || []).find((y: any) => y?.id === a.id); resumen = x ? sinPuntoMedio(nombre(x)).trim() : ''; }
             if (!resumen) throw new Error('No encuentro eso; comprueba el tipo y el id');
             await encolar(userId, { tipo: 'borrar', coleccion: a.tipo, id: a.id, resumen });
             return `Borrado propuesto: ${resumen}.${PENDIENTE}`;
@@ -1787,6 +1901,16 @@ async function llamar(userId: string, nombre: string, a: any) {
             return r.length ? r : 'No veo cargos mensuales repetidos sin dar de alta.';
         }
         case 'deseo': {
+            if (a.accion === 'editar') {
+                const d = (data.financeProfile?.wishlist || []).find((x: any) => norm(x.title).includes(norm(a.titulo).trim()));
+                if (!d) throw new Error(`No encuentro «${a.titulo}» en la lista de deseos`);
+                const cambios: any = {};
+                if (a.nuevo_titulo) cambios.title = String(a.nuevo_titulo).trim();
+                if (a.precio !== undefined && Number.isFinite(Number(a.precio))) cambios.price = Math.abs(Number(a.precio));
+                if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
+                await encolar(userId, { tipo: 'cambiar', coleccion: 'deseo', id: d.id, cambios, resumen: `deseo ${d.title}` });
+                return `Cambiado «${d.title}» en la lista de deseos.${SOLO}`;
+            }
             if (a.accion === 'quitar') {
                 const d = (data.financeProfile?.wishlist || []).find((x: any) => norm(x.title).includes(norm(a.titulo).trim()));
                 if (!d) throw new Error(`No encuentro «${a.titulo}» en la lista de deseos`);
@@ -1822,6 +1946,15 @@ async function llamar(userId: string, nombre: string, a: any) {
             }
             const h = (data.habits || []).find((x: any) => norm(x.texto).includes(norm(a.nombre).trim()));
             if (!h) throw new Error(`No encuentro el hábito «${a.nombre}». Los del usuario: ${(data.habits || []).map((x: any) => x.texto).join(', ')}`);
+            if (a.accion === 'editar') {
+                const cambios: any = {};
+                if (a.nuevo_nombre) cambios.texto = String(a.nuevo_nombre).trim();
+                if (a.objetivo_dia !== undefined) { const o = Math.round(Number(a.objetivo_dia)); cambios.objetivoDia = o >= 2 ? Math.min(9999, o) : null; if (o < 2) cambios.unidad = null; }
+                if (a.unidad && cambios.objetivoDia !== null) cambios.unidad = String(a.unidad).slice(0, 30);
+                if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
+                await encolar(userId, { tipo: 'cambiar', coleccion: 'habito', id: h.id, cambios, resumen: `rutina ${h.texto}` });
+                return `Cambiado el hábito «${h.texto}».${SOLO}`;
+            }
             await encolar(userId, { tipo: 'habito', accion: 'activo', id: h.id, texto: h.texto, activo: a.accion === 'reactivar' });
             return `${a.accion === 'reactivar' ? 'Reactivado' : 'En pausa'}: «${h.texto}».${SOLO}`;
         }
@@ -1839,6 +1972,22 @@ async function llamar(userId: string, nombre: string, a: any) {
             }
             const t = (data.recurringTasks || []).find((x: any) => norm(x.texto).includes(norm(a.texto).trim()));
             if (!t) throw new Error(`No encuentro la tarea recurrente «${a.texto}»`);
+            if (a.accion === 'editar') {
+                const cambios: any = {};
+                if (a.nuevo_texto) cambios.texto = String(a.nuevo_texto).trim();
+                const f = ['diaria', 'semanal', 'mensual', 'intervalo'].includes(a.frecuencia) ? a.frecuencia : '';
+                if (f) {
+                    cambios.frecuencia = f;
+                    cambios.diasSemana = null; cambios.diaMes = null; cambios.intervaloDias = null; cambios.intervaloInicio = null; cambios.desdeCompletada = null;
+                    if (f === 'semanal') { const d = (a.dias_semana || []).map((x: string) => DIAS_SEMANA_NUM[norm(x)]).filter((x: any) => x !== undefined); cambios.diasSemana = d.length ? d : (t.diasSemana || [1]); }
+                    if (f === 'mensual') cambios.diaMes = Math.min(31, Math.max(1, Math.round(Number(a.dia_mes)) || t.diaMes || 1));
+                    if (f === 'intervalo') { cambios.intervaloDias = Math.max(2, Math.round(Number(a.cada_dias)) || t.intervaloDias || 2); cambios.intervaloInicio = esFecha(a.desde) ? a.desde : (t.intervaloInicio || hoy); if (a.desde_que_la_completo === true) cambios.desdeCompletada = true; }
+                }
+                if (typeof a.sin_amontonar === 'boolean') cambios.sinAmontonar = a.sin_amontonar || null;
+                if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
+                await encolar(userId, { tipo: 'cambiar', coleccion: 'recurrente', id: t.id, cambios, resumen: `recurrente ${t.texto}` });
+                return `Cambiada la tarea recurrente «${t.texto}».${SOLO}`;
+            }
             await encolar(userId, { tipo: 'tarea_recurrente', accion: 'activo', id: t.id, texto: t.texto, activo: a.accion === 'reactivar' });
             return `${a.accion === 'reactivar' ? 'Reactivada' : 'En pausa'}: «${t.texto}».${SOLO}`;
         }
