@@ -79,3 +79,18 @@ Datos vinculados a ti, solo para que la app funcione, nunca para rastrear:
 - Identificadores: nombre visible para tus amigos.
 Cifrado en tránsito: sí. Se puede pedir el borrado: sí (en la app y en la web).
 No se recogen: ubicación, contactos, historial de navegación, identificadores de publicidad, diagnósticos de terceros.
+
+## Notas para la revisión
+
+Cuenta de prueba: el correo de la cuenta de revisión y su contraseña van en el formulario de App Store Connect
+(«App Review Information → Sign-in required») y en Play Console («Acceso a la app»), nunca en este repositorio.
+Antes de enviar, recargar los datos para que la semana caiga alrededor del día de la revisión:
+`SB_SERVICE=<clave service_role> node tienda/cuenta-revision.mjs datos <correo>`.
+
+Texto para el revisor (en inglés, es lo que leen):
+
+> Bitácora is a personal organizer: calendar, daily plan, finances, studies and habits in one place, synced with the
+> free web version at appbitacora.es. The demo account already has a week of sample data (events, tasks, expenses,
+> two subjects with an exam). There are no in-app purchases or subscriptions: the app is a one-time paid download.
+> Features in Settings → connections (Claude/ChatGPT connector, calendar feed) are optional and use the user's own
+> accounts on those services.
