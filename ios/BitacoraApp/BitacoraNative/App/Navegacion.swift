@@ -1,14 +1,41 @@
 import Foundation
 
-// Tocar una pestaña de la barra. En «menú.», un segundo toque vacía la pila y vuelve a la raíz (y la sube arriba).
+import SwiftUI
+
+// Tocar una pestaña de la barra. Si ya estás en ella, la pantalla sube arriba del todo.
+// 3.7 (petición de Alejandro): dentro de un apartado de «menú.», el toque sube ese apartado; un segundo toque seguido
+// (antes de 1,2 s) vuelve a la raíz del menú, como hacía antes el primero.
 enum Navegacion {
     struct Resultado: Equatable { var pestana: Pestana; var ruta: [String]; var subir: Bool }
 
-    static func tocar(_ p: Pestana, actual: Pestana, ruta: [String]) -> Resultado {
+    static func tocar(_ p: Pestana, actual: Pestana, ruta: [String], seguido: Bool = false) -> Resultado {
         guard p == actual else { return Resultado(pestana: p, ruta: ruta, subir: false) }
-        if p == .mas { return Resultado(pestana: p, ruta: [], subir: ruta.isEmpty) }
+        if p == .mas && !ruta.isEmpty && seguido { return Resultado(pestana: p, ruta: [], subir: false) }
         return Resultado(pestana: p, ruta: ruta, subir: true)
     }
+}
+
+/// Se pone en lo primero de la pantalla, dentro de su ScrollView: al tocar otra vez su pestaña, sube hasta aquí.
+struct SubirConPestana: ViewModifier {
+    @Environment(AppCoordinator.self) private var c
+    @Environment(\.pestanaDeLaPila) private var pestana
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    @State private var ancla = "arriba-" + UUID().uuidString
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .background(alignment: .top) { Color.clear.frame(height: 1).id(ancla).accessibilityHidden(true) }
+                .onChange(of: pestana.map { c.subir[$0, default: 0] } ?? 0) { antes, ahora in
+                    guard pestana != nil, ahora > antes else { return }
+                    withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { proxy.scrollTo(ancla, anchor: .top) }
+                }
+        }
+    }
+}
+
+extension View {
+    func subirConPestana() -> some View { modifier(SubirConPestana()) }
 }
 
 // Aperturas de cada apartado en este iPhone, por cuenta (nunca se sincronizan ni guardan textos del usuario).

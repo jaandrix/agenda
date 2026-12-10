@@ -230,41 +230,34 @@ struct CabeceraPagina<Derecha: View>: View {
     var volver: (() -> Void)?
     @ViewBuilder var derecha: () -> Derecha
 
+    // 3.7 (STOIC): el título grande y centrado con su línea gris debajo; las acciones, en círculos centrados bajo el
+    // título (sin volver) o arriba a la derecha junto a «volver».
     var body: some View {
-        Group {
-            if volver == nil, Derecha.self != EmptyView.self {
-                // 3.2 (petición de Alejandro): sin volver, las acciones van a la altura del título y no en una fila
-                // propia encima; se recupera ese hueco en todos los apartados.
-                HStack(alignment: .center, spacing: Medida.s) {
-                    titulos(enFila: true)
-                    Spacer(minLength: 0)
+        VStack(spacing: Medida.xs) {
+            if let volver {
+                HStack {
+                    BotonRedondo(sistema: "chevron.left", tono: .oscuro, etiqueta: "volver", accion: volver)
+                    Spacer()
                     derecha()
                 }
-            } else {
-                VStack(alignment: .leading, spacing: Medida.s) {
-                    if let volver {
-                        HStack {
-                            BotonRedondo(sistema: "chevron.left", tono: .oscuro, etiqueta: "volver", accion: volver)
-                            Spacer()
-                            derecha()
-                        }
-                    }
-                    titulos(enFila: false)
+            }
+            VStack(spacing: 4) {
+                Text(titulo).font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.7)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitulo, !subtitulo.isEmpty {
+                    Text(subtitulo).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria)
+                        .multilineTextAlignment(.center).lineLimit(2)
                 }
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func titulos(enFila: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(titulo).font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
-                .lineLimit(enFila ? 1 : nil).minimumScaleFactor(enFila ? 0.7 : 1)
-                .accessibilityAddTraits(.isHeader)
-            if let subtitulo, !subtitulo.isEmpty {
-                Text(subtitulo).font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(enFila ? 1 : nil)
+            .padding(.top, volver == nil ? Medida.xs : 0)
+            if volver == nil, Derecha.self != EmptyView.self {
+                HStack(spacing: Medida.xs) { derecha() }.padding(.top, Medida.xxs)
             }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, Medida.xxs)
+        .subirConPestana()
     }
 }
 

@@ -1079,6 +1079,7 @@
                 { view: 'graph', icon: '◇', text: 'Conexiones' },
             ] },
             { label: 'Sistema', items: [
+                { view: 'avisos', icon: '◌', text: 'Avisos' },
                 { view: 'bandeja', icon: '▣', text: 'Propuestas' },
                 { view: 'suggestions', icon: '✎', text: 'Sugerencias' },
                 { view: 'settings', icon: '⚙', text: 'Ajustes' },
@@ -2061,7 +2062,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             home: () => renderHome(), work: () => renderWork(), goals: () => renderGoals(), projects: () => renderProjects(), links: () => renderLinks(),
             culture: () => renderCulture(), collectibles: () => renderCollectibles(), documents: () => renderDocuments(),
             friends: () => renderFriendsView(), tags: () => renderTagsView(), graph: () => renderGraph(),
-            bandeja: () => renderBandeja(), suggestions: () => renderSuggestions(), settings: () => renderSettings(),
+            bandeja: () => renderBandeja(), suggestions: () => renderSuggestions(), settings: () => renderSettings(), avisos: () => renderAvisosApartado(),
             actualizaciones: () => renderActualizaciones(), universidad: () => renderUniversidad(), profesorado: () => renderProfesorado(), compra: () => renderCompra(),
             estudiar: () => renderEstudiar(), transporte: () => renderTransporte(),
         };

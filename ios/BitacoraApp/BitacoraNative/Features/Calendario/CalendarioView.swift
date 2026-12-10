@@ -692,14 +692,21 @@ struct BolitasMes: View {
             }
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Lienzo.tintaSecundaria)
+            // 3.7 (captura de Alejandro: «los días no encajan»): siete días enteros a la vista, cada uno un séptimo del
+            // ancho, y el deslizamiento se detiene siempre en un día, nunca a medias. Recortado a la tarjeta.
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: 4) {
-                        ForEach(dias, id: \.self) { d in bolita(d).id(d) }
+                    LazyHStack(spacing: 4) {
+                        ForEach(dias, id: \.self) { d in
+                            bolita(d).id(d).containerRelativeFrame(.horizontal, count: 7, spacing: 4)
+                        }
                     }
-                    .padding(.horizontal, Medida.xs)
+                    .scrollTargetLayout()
                 }
+                .contentMargins(.horizontal, Medida.xs, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
+                .clipShape(Rectangle())
                 .onAppear { if hoy.yearMonth == mes { proxy.scrollTo(hoy, anchor: .center) } }
                 .onChange(of: mes) { _, m in if hoy.yearMonth == m { proxy.scrollTo(hoy, anchor: .center) } else if let p = dias.first { proxy.scrollTo(p, anchor: .leading) } }
             }
@@ -718,6 +725,7 @@ struct BolitasMes: View {
                 Text("\(d.day)")
                     .font(Letra.numero)
                     .foregroundStyle(esHoy ? Lienzo.sobreOscuro : (d < hoy ? Lienzo.tintaSecundaria : Lienzo.tinta))
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(esHoy ? Lienzo.placaElegido : (colores.isEmpty ? Color.clear : Lienzo.sutil)))
                 HStack(spacing: 2) {
@@ -725,7 +733,7 @@ struct BolitasMes: View {
                 }
                 .frame(height: 4)
             }
-            .frame(width: 38)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

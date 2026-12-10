@@ -12,7 +12,10 @@ final class Direccion02Tests: XCTestCase {
     }
 
     func testSegundoToqueDeMenuVuelveALaRaiz() {
-        XCTAssertEqual(Navegacion.tocar(.mas, actual: .mas, ruta: ["studies", "x"]), .init(pestana: .mas, ruta: [], subir: false))
+        // 3.7: el primer toque sube el apartado abierto; uno seguido vuelve a la raíz del menú.
+        XCTAssertEqual(Navegacion.tocar(.mas, actual: .mas, ruta: ["studies", "x"]), .init(pestana: .mas, ruta: ["studies", "x"], subir: true))
+        XCTAssertEqual(Navegacion.tocar(.mas, actual: .mas, ruta: ["studies", "x"], seguido: true), .init(pestana: .mas, ruta: [], subir: false))
+        XCTAssertEqual(Navegacion.tocar(.plan, actual: .plan, ruta: []), .init(pestana: .plan, ruta: [], subir: true))
         XCTAssertEqual(Navegacion.tocar(.mas, actual: .mas, ruta: []), .init(pestana: .mas, ruta: [], subir: true))
         // Desde otra pestaña se abre el menú tal como estaba.
         XCTAssertEqual(Navegacion.tocar(.mas, actual: .plan, ruta: ["transporte"]), .init(pestana: .mas, ruta: ["transporte"], subir: false))

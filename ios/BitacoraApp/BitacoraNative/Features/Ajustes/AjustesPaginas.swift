@@ -124,35 +124,9 @@ struct AjustesApartadosView: View {
 // MARK: avisos
 
 struct AjustesAvisosView: View {
-    @Environment(AppCoordinator.self) private var c
-    @State private var apagados: Set<String> = []
-
     var body: some View {
-        PaginaAjustes(titulo: "avisos", contexto: "\(OperacionesAjustes.avisos.count - apagados.count) de \(OperacionesAjustes.avisos.count).") {
-            PieGrupo(texto: "los manda bitácora cada mañana a las 9:00 y antes de tus eventos: como mucho 3 al día y nunca dos veces lo mismo. valen para la web y para este iphone.")
-            GrupoMenu(titulo: "automáticos.") {
-                ForEach(Array(OperacionesAjustes.avisos.enumerated()), id: \.offset) { n, a in
-                    if n > 0 { SeparadorMenu() }
-                    FilaInterruptor(icono: "avisos", titulo: a.titulo, detalle: a.texto,
-                                    activo: Binding(get: { !apagados.contains(a.tipo) }, set: { v in poner(a.tipo, v) }))
-                }
-            }
-        }
-        .tareaVisible(id: c.revision) {
-            guard let doc = await c.documentoVisible() else { return }
-            guard let nuevo = await ultimaGana({ OperacionesAjustes.leer(doc).avisosApagados }) else { return }
-            apagados = nuevo
-        }
-    }
-
-    private func poner(_ tipo: String, _ v: Bool) {
-        if v { apagados.remove(tipo) } else { apagados.insert(tipo) }
-        Task {
-            if await c.ponerAjuste("aviso:" + tipo, [OperacionesAjustes.avisoOp(tipo: tipo, activo: v)]) {
-                if tipo == "eventos" { c.reconciliarAvisos() }
-            } else {
-                if v { apagados.insert(tipo) } else { apagados.remove(tipo) }
-            }
+        PaginaAjustes(titulo: "avisos", contexto: nil) {
+            GrupoAvisosAutomaticos()
         }
     }
 }

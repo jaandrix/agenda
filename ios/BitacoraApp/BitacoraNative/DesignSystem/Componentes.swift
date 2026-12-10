@@ -459,19 +459,22 @@ struct SelectorMasUsados: View {
     var body: some View {
         // 3.4 (petición de Alejandro: «el último eslabón de la versión anterior»): con las piezas de V2, la tarjeta blanca,
         // el rótulo de sección y la sombra flotante, como el resto de la app.
-        VStack(alignment: .leading, spacing: 0) {
-            EtiquetaSeccion(texto: "más usados.")
-                .padding(.horizontal, Medida.rellenoTarjeta).padding(.top, Medida.s).padding(.bottom, Medida.xxs)
-            ForEach(Array(apartados.enumerated()), id: \.element.id) { n, a in
-                if n > 0 { SeparadorMenu() }
-                Button { elegir(a.vista) } label: { FilaMenu(nombre: a.nombre, inicial: a.vista) }
-                    .buttonStyle(.plain)
-                    // Las cinco filas entran con 18 ms de desfase, sin rebote.
-                    .opacity(visible ? 1 : 0)
-                    .offset(y: visible || sinMovimiento ? 0 : 6)
-                    .animation(sinMovimiento ? nil : .easeOut(duration: 0.18).delay(Double(n) * 0.018), value: visible)
+        // 3.7 (Alejandro: «sin líneas ni flechas, pastillitas más bonitas y sutiles»): una nube de pastillas con su icono
+        // en pequeño, que se reparten en líneas según quepan. Ninguna destaca: es un atajo, no una lista.
+        VStack(alignment: .leading, spacing: Medida.s) {
+            Text("más usados.").font(Letra.rotulo).foregroundStyle(Lienzo.tintaSecundaria)
+                .padding(.leading, 2)
+            NubeFluida(espacio: Medida.xs) {
+                ForEach(Array(apartados.enumerated()), id: \.element.id) { n, a in
+                    Button { elegir(a.vista) } label: { PastillaApartado(nombre: a.nombre, vista: a.vista) }
+                        .buttonStyle(.pulsable(0.94))
+                        .opacity(visible ? 1 : 0)
+                        .scaleEffect(visible || sinMovimiento ? 1 : 0.9)
+                        .animation(sinMovimiento ? nil : .easeOut(duration: 0.18).delay(Double(n) * 0.022), value: visible)
+                }
             }
         }
+        .padding(Medida.rellenoTarjeta - 2)
         .onAppear { visible = true }
         .padding(.bottom, FormaBocadillo.picoAlto + 4)
         .background {
@@ -483,6 +486,64 @@ struct SelectorMasUsados: View {
             }
         }
         .accessibilityAction(.escape, cerrar)
+    }
+}
+
+struct PastillaApartado: View {
+    let nombre: String
+    let vista: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Icono(id: Icono.deVista(vista), detalle: Lienzo.naranja)
+                .scaleEffect(15 / 24)
+                .frame(width: 15, height: 15)
+                .foregroundStyle(Lienzo.tintaSecundaria)
+            Text(nombre).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1)
+        }
+        .padding(.leading, 10).padding(.trailing, 13)
+        .frame(height: Medida.alturaPastilla)
+        .background(Lienzo.sutil.opacity(0.7), in: RoundedRectangle(cornerRadius: Medida.radioPastilla, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Medida.radioPastilla, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(nombre)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Reparte sus hijos en líneas, de izquierda a derecha, y salta de línea cuando no caben.
+struct NubeFluida: Layout {
+    var espacio: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let filas = colocar(ancho: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(width: proposal.width ?? filas.map(\.ancho).max() ?? 0, height: filas.last.map { $0.y + $0.alto } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for fila in colocar(ancho: bounds.width, subviews: subviews) {
+            for (i, x) in zip(fila.indices, fila.xs) {
+                subviews[i].place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + fila.y), proposal: .unspecified)
+            }
+        }
+    }
+
+    private struct Fila { var indices: [Int] = []; var xs: [CGFloat] = []; var ancho: CGFloat = 0; var alto: CGFloat = 0; var y: CGFloat = 0 }
+
+    private func colocar(ancho: CGFloat, subviews: Subviews) -> [Fila] {
+        var filas: [Fila] = [Fila()]
+        for (i, v) in subviews.enumerated() {
+            let t = v.sizeThatFits(.unspecified)
+            if !filas[filas.count - 1].indices.isEmpty && filas[filas.count - 1].ancho + espacio + t.width > ancho {
+                let ultima = filas[filas.count - 1]
+                filas.append(Fila(y: ultima.y + ultima.alto + espacio))
+            }
+            var f = filas[filas.count - 1]
+            let x = f.indices.isEmpty ? 0 : f.ancho + espacio
+            f.indices.append(i); f.xs.append(x); f.ancho = x + t.width; f.alto = max(f.alto, t.height)
+            filas[filas.count - 1] = f
+        }
+        return filas
     }
 }
 

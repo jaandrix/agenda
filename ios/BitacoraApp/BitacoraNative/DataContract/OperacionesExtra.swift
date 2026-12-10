@@ -18,7 +18,7 @@ enum OperacionesExtra {
 
     static func claves(_ tipo: String) -> [String] {
         switch tipo {
-        case entradaQR, quitarEntradaQR, FichaDocumentoOp.tipo, FichaEmpleoOp.tipo, CoordsItinerarioOp.tipo: return ["entries"]
+        case entradaQR, quitarEntradaQR, FichaDocumentoOp.tipo, FichaCumpleOp.tipo, FichaEmpleoOp.tipo, CoordsItinerarioOp.tipo: return ["entries"]
         case quitarConector, conector, descartarConector: return clavesConector
         case CambioFinanzas.tipo: return CambioFinanzas.claves
         case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado: return MetodoOp.claves(tipo)
@@ -107,6 +107,8 @@ enum OperacionesExtra {
             r = OperacionesDespensa.aplicar(tipo, d, r)
         case FichaDocumentoOp.tipo:
             r = FichaDocumentoOp.aplicar(d, r)
+        case FichaCumpleOp.tipo:
+            r = FichaCumpleOp.aplicar(d, r)
         case FichaEmpleoOp.tipo:
             r = FichaEmpleoOp.aplicar(d, r)
         case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado:

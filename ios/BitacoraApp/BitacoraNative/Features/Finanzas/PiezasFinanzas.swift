@@ -12,16 +12,15 @@ struct BotonAcceso: View {
 
     var body: some View {
         Button(action: accion) {
-            VStack(spacing: Medida.xs) {
-                IconoFinanzas(clave: icono, tono: destacado ? .naranja : .claro, tamano: Medida.iconoGrande)
+            // 3.7 (teselas de STOIC): el rótulo arriba, el icono debajo, sin filete ni sombra.
+            VStack(spacing: Medida.s) {
                 Text(titulo).font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1).minimumScaleFactor(0.85)
+                IconoFinanzas(clave: icono, tono: destacado ? .naranja : .claro, tamano: Medida.iconoGrande)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Medida.s)
-            .background(Lienzo.tarjeta, in: RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous).strokeBorder(Lienzo.filo))
-            .sombra(.suave)
-            .contentShape(RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
+            .padding(.top, Medida.s).padding(.bottom, Medida.m)
+            .background(Lienzo.tarjeta, in: RoundedRectangle(cornerRadius: Medida.radioTesela, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Medida.radioTesela, style: .continuous))
         }
         .buttonStyle(.pulsable(0.94))
         .accessibilityLabel(titulo)

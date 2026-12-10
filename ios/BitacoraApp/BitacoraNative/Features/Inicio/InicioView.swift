@@ -162,6 +162,7 @@ struct InicioView: View {
                          elegir: { d in elegir(d) },
                          aviso: aviso)
             .equatable()
+            .subirConPestana()
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
@@ -314,7 +315,7 @@ struct InicioCuerpo: View {
         VStack(alignment: .leading, spacing: Medida.entreSecciones) {
             VStack(alignment: .leading, spacing: Medida.s) {
                 cabecera
-                saludo
+                saludo.frame(maxWidth: .infinity).padding(.vertical, Medida.xxs)
             }
             if let v = vista {
                 CarruselDias(dias: v.semana, dia: v.dia, hoy: v.hoy, conCosas: v.conCosas, elegir: elegir, tipos: v.tipos)
@@ -361,13 +362,15 @@ struct InicioCuerpo: View {
         }
     }
 
+    // 3.7 (STOIC): el saludo grande y centrado, con la cuenta del día en gris debajo.
     private var saludo: some View {
-        VStack(alignment: .leading, spacing: Medida.xxs) {
+        VStack(spacing: Medida.xxs) {
             Text(vista.map(Self.saludo) ?? "hola.")
-                .font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
+                .font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.7)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             if let v = vista {
-                Text(contexto(v)).font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                Text(contexto(v)).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria).multilineTextAlignment(.center)
                     .contentTransition(.numericText())
                     .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: contexto(v))
             }

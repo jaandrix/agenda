@@ -369,6 +369,47 @@
             `);
         }
 
+        // Apartado «avisos.» (10-12, petición de Alejandro): los cumpleaños, con su editor de siempre, y los avisos
+        // automáticos en un solo sitio. La app del iPhone tiene el mismo (AvisosView.swift).
+        function avisosProximoCumple(e, hoy) {
+            const f = String(e.birthDate || e.date || '');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
+            const anio = Number(hoy.slice(0, 4));
+            const este = `${anio}${f.slice(4)}`;
+            return este >= hoy ? este : `${anio + 1}${f.slice(4)}`;
+        }
+
+        function renderAvisosApartado() {
+            const hoy = todayISO();
+            const cumples = entries.filter(e => e.type === 'birthday')
+                .map(e => ({ e, proximo: avisosProximoCumple(e, hoy) })).filter(x => x.proximo)
+                .sort((a, b) => a.proximo.localeCompare(b.proximo) || String(a.e.title).localeCompare(String(b.e.title)));
+            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            const filas = cumples.map(({ e, proximo }) => {
+                const dias = Math.round((new Date(proximo + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
+                const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+                const f = String(e.birthDate || e.date);
+                const edad = e.sinAnio ? '' : `, cumple ${Number(proximo.slice(0, 4)) - Number(f.slice(0, 4))}`;
+                return `<button class="avisos-cumple ${dias <= 7 ? 'pronto' : ''}" onclick="openEditEntry('${jsAttr(e.id)}')">
+                    <span class="avisos-cumple-nombre">${escapeHtml(e.title || e.firstName || 'sin nombre')}.</span>
+                    <span class="avisos-cumple-fecha">${Number(f.slice(8))} de ${meses[Number(f.slice(5, 7)) - 1]}${edad}${e.sinAnio ? ', sin año' : ''}</span>
+                    <span class="avisos-cumple-cuando">${cuando}</span>
+                </button>`;
+            }).join('');
+            return `<div class="avisos-apartado">
+                <div class="vista-cab"><div><div class="vista-cab-titulo">avisos.</div><div class="vista-cab-sub">Cumpleaños y lo que Bitácora te avisa.</div></div><div class="vista-cab-acciones"><button class="vista-btn" onclick="openNewEntry('birthday')">+ cumpleaños.</button></div></div>
+                <section class="avisos-bloque">
+                    <h2 class="avisos-bloque-titulo">cumpleaños. <small>${cumples.length}</small></h2>
+                    ${filas || '<div class="vista-vacio">aún no hay ninguno. con «+ cumpleaños.» los apuntas, también sin saber el año.</div>'}
+                </section>
+                <section class="avisos-bloque">
+                    <h2 class="avisos-bloque-titulo">automáticos.</h2>
+                    <div class="finance-modal-note">Una hora antes de cada evento con hora y, cada mañana a las 9:00, lo que toca ese día: como mucho 3 al día y nunca dos veces lo mismo. Valen para la web y para el iPhone; las notificaciones de este dispositivo se encienden en Ajustes.</div>
+                    <div id="avisos-automaticos-lista">${renderAvisosAutomaticosLista()}</div>
+                </section>
+            </div>`;
+        }
+
         async function toggleAvisoAutomatico(tipo) {
             if (preferenciasAvisos[tipo] === false) delete preferenciasAvisos[tipo];
             else preferenciasAvisos[tipo] = false;

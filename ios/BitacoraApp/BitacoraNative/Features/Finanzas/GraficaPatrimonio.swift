@@ -37,63 +37,79 @@ struct GraficaPatrimonio: View {
 
     private var indice: Int? { tocado.map { min(max($0, 0), g.serie.count - 1) } }
 
+    // 3.7 (gráficas de STOIC): tarjeta blanca, la cifra centrada con su rótulo encima y la variación debajo; la línea
+    // suave en el acento, sin relleno, la raya discontinua de donde empezaste, el punto de hoy con su aro y el rango en
+    // chips pequeños dentro de la tarjeta.
     var body: some View {
         let i = indice
         let valor = i.map { g.serie[$0].valor } ?? g.total
-        VStack(alignment: .leading, spacing: Medida.s) {
-            TarjetaOscura {
-                VStack(alignment: .leading, spacing: Medida.xs) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(g.titulo.uppercased()).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: Medida.xs)
-                        Text(g.sub).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).lineLimit(1)
-                    }
-                    Text(oculto ? "•••••" : FormatoFin.dinero(valor))
-                        .font(Letra.numeroGrande).foregroundStyle(Lienzo.sobreOscuro)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                        .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: valor)
-                    if g.serie.count > 1 {
-                        let base = g.serie[0].valor
-                        let c = i.map { g.serie[$0].valor - base } ?? g.cambio
-                        HStack(spacing: Medida.xs) {
-                            ChipCifra(texto: CifraFin.texto(c, oculto: oculto, signo: true), signo: oculto || abs(c) < 0.005 ? 0 : (c > 0 ? 1 : -1), sobreOscuro: true)
-                                .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: c)
-                            Text(i.map { "hasta el \(fechaCorta(g.serie[$0].fecha))." } ?? g.periodo + ".")
-                                .font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).lineLimit(1)
-                        }
-                        if !oculto {
-                            linea.frame(height: 150).padding(.top, Medida.s)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Evolución del patrimonio \(g.periodo): de \(FormatoFin.dinero(base)) a \(FormatoFin.dinero(g.total)).")
-                        }
-                    } else {
-                        Text("La gráfica empieza en cuanto apuntes o importes tu primer movimiento.")
-                            .font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave)
-                    }
+        VStack(spacing: Medida.s) {
+        VStack(spacing: Medida.xs) {
+            Text(i.map { "\(g.titulo), \(fechaCorta(g.serie[$0].fecha))." } ?? "\(g.titulo), \(g.sub)")
+                .font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Text(oculto ? "•••••" : FormatoFin.dinero(valor))
+                .font(Letra.cifraCentro).foregroundStyle(Lienzo.tinta)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: valor)
+            if g.serie.count > 1 {
+                let base = g.serie[0].valor
+                let c = i.map { g.serie[$0].valor - base } ?? g.cambio
+                Text("\(CifraFin.texto(c, oculto: oculto, signo: true)) \(i == nil ? g.periodo : "desde el principio").")
+                    .font(Letra.pieFuerte)
+                    .foregroundStyle(oculto || abs(c) < 0.005 ? Lienzo.tintaSecundaria : (c > 0 ? Lienzo.naranjaProfundo : Lienzo.negativo))
+                    .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: c)
+                if !oculto {
+                    linea.frame(height: 150).padding(.top, Medida.xs)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Evolución del patrimonio \(g.periodo): de \(FormatoFin.dinero(base)) a \(FormatoFin.dinero(g.total)).")
                 }
+            } else {
+                Text("La gráfica empieza en cuanto apuntes o importes tu primer movimiento.")
+                    .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).multilineTextAlignment(.center)
             }
-            if g.rangos.count > 1 {
-                SegmentoCapsula(opciones: g.rangos.map { SegmentoCapsula<String>.Opcion(valor: $0.key, titulo: $0.corto) },
-                                elegido: Binding(get: { g.rango }, set: { rango = $0 }), sobreBlanco: false)
-            }
+            if g.rangos.count > 1 { rangos.padding(.top, Medida.xxs) }
             if g.tieneExtras {
                 Button {
                     Haptica.ligera()
                     extras.toggle()
                 } label: {
-                    Text(g.extras ? "solo las cuentas." : "con inversión y emergencia.").font(Letra.pieFuerte).estiloEnlace()
+                    Text(g.extras ? "solo las cuentas." : "con inversión y emergencia.").font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaSecundaria)
                         .frame(minHeight: Medida.toque).contentShape(Rectangle())
                 }
                 .buttonStyle(.pulsable(0.94))
-                .padding(.horizontal, Medida.xxs)
-                if g.extras { InversionDesdeView(actual: g.inversionDesde) }
             }
+        }
+        .frame(maxWidth: .infinity)
+        .tarjeta()
+            if g.tieneExtras && g.extras { InversionDesdeView(actual: g.inversionDesde) }
         }
         .onAppear { dibujar() }
         .onChange(of: g.rango) { _, _ in trazo = 0; dibujar() }
         .onChange(of: g.extras) { _, _ in trazo = 0; dibujar() }
+    }
+
+    private var rangos: some View {
+        HStack(spacing: Medida.xxs) {
+            ForEach(g.rangos, id: \.key) { r in
+                let on = r.key == g.rango
+                Button {
+                    guard !on else { return }
+                    Haptica.seleccion()
+                    rango = r.key
+                } label: {
+                    Text(r.corto).font(Letra.pieFuerte)
+                        .foregroundStyle(on ? Lienzo.tinta : Lienzo.tintaSecundaria)
+                        .padding(.horizontal, Medida.s).frame(minHeight: 30)
+                        .background(on ? Lienzo.sutil : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pulsable(0.94))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func dibujar() {
@@ -110,26 +126,24 @@ struct GraficaPatrimonio: View {
                 // La raya de donde empezaste el periodo.
                 if let v0 = norm.first {
                     Path { r in r.move(to: CGPoint(x: 0, y: y(v0))); r.addLine(to: CGPoint(x: w, y: y(v0))) }
-                        .stroke(Lienzo.sobreOscuroTenue, style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                        .stroke(Lienzo.filoFuerte, style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
                 }
-                AreaSerie(puntos: norm)
-                    .fill(LinearGradient(colors: [Lienzo.naranja.opacity(0.22), Lienzo.naranja.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: w, height: h)
-                    .opacity(Double(trazo))
-                LineaSerie(puntos: norm)
+                LineaSerie(puntos: norm, suave: true)
                     .trim(from: 0, to: trazo)
-                    .stroke(Lienzo.naranja, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(Lienzo.naranja, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .frame(width: w, height: h)
                 if let t = tocado, t >= 0, t < n {
                     Path { v in v.move(to: CGPoint(x: x(t), y: 0)); v.addLine(to: CGPoint(x: x(t), y: h)) }
-                        .stroke(Lienzo.sobreOscuroTenue, lineWidth: 1)
+                        .stroke(Lienzo.filoFuerte, lineWidth: 1)
                     Circle().fill(Lienzo.naranja)
-                        .overlay(Circle().strokeBorder(Lienzo.oscuro, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(Lienzo.tarjeta, lineWidth: 2))
                         .frame(width: 10, height: 10)
                         .position(x: x(t), y: y(norm[t]))
                 } else if trazo >= 1, n > 0 {
                     // El punto de hoy, al final de la línea.
-                    Circle().fill(Lienzo.naranja).frame(width: 7, height: 7)
+                    Circle().fill(Lienzo.naranja).frame(width: 9, height: 9)
+                        .overlay(Circle().strokeBorder(Lienzo.tarjeta, lineWidth: 2))
+                        .background(Circle().fill(Lienzo.naranjaSuave).frame(width: 18, height: 18))
                         .position(x: x(n - 1), y: y(norm[n - 1]))
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -138,7 +152,7 @@ struct GraficaPatrimonio: View {
                     Spacer()
                     Text("hoy")
                 }
-                .font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroTenue)
+                .font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
                 .frame(width: w).offset(y: h + 6)
             }
             .contentShape(Rectangle())

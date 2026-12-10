@@ -49,7 +49,7 @@ struct MasView: View {
     static let pestanas: [String: Pestana] = ["calendar": .calendario, "planner": .plan, "finances": .finanzas]
     static let paginas: Set<String> = ["listas", "habits", "notes", "studies", "projects", "settings", "events", "transporte", "home", "compra", "culture", "travels", "work", "goals", "links", "actualizaciones", "documents", "bandeja",
                                           // 3.1: ya nativos (antes abrían la web).
-                                          "friends", "collectibles", "tags", "graph", "profesorado", "suggestions"]
+                                          "friends", "collectibles", "tags", "graph", "profesorado", "suggestions", "avisos"]
 
     var body: some View {
         ScrollViewReader { lector in
@@ -213,6 +213,7 @@ struct MasView: View {
         case "graph": ConexionesView()
         case "profesorado": ProfesoradoView()
         case "suggestions": SugerenciasView()
+        case "avisos": AvisosView()
         default: Color.clear.onAppear { c.rutaMas = []; c.web = Apartados.webURL(vista) }
         }
     }

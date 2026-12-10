@@ -17,7 +17,7 @@ enum Apartados {
                         a("projects", "proyectos"), a("links", "enlaces")]),
         ("otros", [a("culture", "ocio"), a("friends", "social"), a("travels", "viajes"), a("actualizaciones", "envíos"),
                    a("transporte", "transporte"), a("collectibles", "coleccionables"), a("tags", "etiquetas"), a("graph", "conexiones")]),
-        ("sistema", [a("bandeja", "propuestas"), a("suggestions", "sugerencias"), a("settings", "ajustes")]),
+        ("sistema", [a("avisos", "avisos"), a("bandeja", "propuestas"), a("suggestions", "sugerencias"), a("settings", "ajustes")]),
     ]
     private static func a(_ v: String, _ n: String) -> Apartado { Apartado(vista: v, nombre: n) }
 
@@ -25,7 +25,7 @@ enum Apartados {
 
     // Lo que no se puede ocultar (inicio, plan, menú y ajustes). «listas» (0.27) solo existe en el iPhone como página: en la
     // web son parte de Panorama, así que no tiene interruptor en apartados.
-    static let fijos: Set<String> = ["planner", "settings", "calendar", "home", "listas"]
+    static let fijos: Set<String> = ["planner", "settings", "calendar", "home", "listas", "avisos"]
 
     static func nombre(_ vista: String) -> String {
         secciones.flatMap(\.1).first { $0.vista == vista }?.nombre ?? vista

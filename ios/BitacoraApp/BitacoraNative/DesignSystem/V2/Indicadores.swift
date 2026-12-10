@@ -168,15 +168,28 @@ struct InicialCuadrada: View {
 struct LineaSerie: Shape {
     let puntos: [Double]
     var margenX: CGFloat = 3
+    /// 3.7 (gráficas de STOIC): la línea curva y sin picos.
+    var suave = false
 
     func path(in r: CGRect) -> Path {
         var p = Path()
         let n = puntos.count
         guard n > 0 else { return p }
-        for (i, v) in puntos.enumerated() {
-            let x = CGFloat(i) / CGFloat(max(n - 1, 1)) * (r.width - margenX * 2) + margenX
-            let y = r.height - CGFloat(v) * r.height
-            if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+        let pts = puntos.enumerated().map { i, v in
+            CGPoint(x: CGFloat(i) / CGFloat(max(n - 1, 1)) * (r.width - margenX * 2) + margenX, y: r.height - CGFloat(v) * r.height)
+        }
+        p.move(to: pts[0])
+        guard suave, n > 2 else {
+            pts.dropFirst().forEach { p.addLine(to: $0) }
+            return p
+        }
+        // Catmull-Rom: la curva pasa por cada punto (el dedo y el punto de hoy caen encima de la línea).
+        for i in 1..<n {
+            let a = pts[i - 1], b = pts[i]
+            let antes = pts[max(i - 2, 0)], despues = pts[min(i + 1, n - 1)]
+            p.addCurve(to: b,
+                       control1: CGPoint(x: a.x + (b.x - antes.x) / 6, y: a.y + (b.y - antes.y) / 6),
+                       control2: CGPoint(x: b.x - (despues.x - a.x) / 6, y: b.y - (despues.y - a.y) / 6))
         }
         return p
     }

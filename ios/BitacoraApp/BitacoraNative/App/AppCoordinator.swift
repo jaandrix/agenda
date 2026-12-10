@@ -121,8 +121,13 @@ final class AppCoordinator {
     @ObservationIgnored private(set) var uso = UsoApartados()
 
     // Un toque en la barra. En «menú.», el segundo toque vacía `rutaMas` y vuelve a la raíz.
+    @ObservationIgnored private var ultimoToque: (Pestana, Date)?
+
     func tocarPestana(_ p: Pestana) {
-        let r = Navegacion.tocar(p, actual: pestana, ruta: rutaMas)
+        let ahora = Date()
+        let seguido = ultimoToque.map { $0.0 == p && ahora.timeIntervalSince($0.1) < 1.2 } ?? false
+        ultimoToque = (p, ahora)
+        let r = Navegacion.tocar(p, actual: pestana, ruta: rutaMas, seguido: seguido)
         if r.ruta != rutaMas { rutaMas = r.ruta }
         pestana = r.pestana
         if r.subir { subir[p, default: 0] += 1 }

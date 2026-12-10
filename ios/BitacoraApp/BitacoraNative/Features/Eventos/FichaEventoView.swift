@@ -17,6 +17,7 @@ struct FichaEventoView: View {
     @State private var borrando: EventoDia?
     @State private var entradaAbierta = false
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
+    @State private var cumple: CumpleEditando?
 
     var body: some View {
         ScrollView {
@@ -46,6 +47,7 @@ struct FichaEventoView: View {
             EntradaPantallaCompleta(titulo: evento.titulo, detalle: [evento.lugar, evento.hora ?? ""].filter { !$0.isEmpty }.joined(separator: ", "),
                                     entradas: entradas, indice: min(indice, max(entradas.count - 1, 0)))
         }
+        .hoja(item: $cumple) { k in EditorCumple(editando: k) }
         .confirmarBorrado($borrando, titulo: { _ in "¿borrar este evento?" }) { e in
             Task { @MainActor in if await c.guardar(.borrarEntrada(id: e.id), fallo: "no se pudo borrar en este iPhone.") { Haptica.exito(); cerrar() } }
         }
@@ -170,6 +172,10 @@ struct FichaEventoView: View {
                 }
                 .buttonStyle(.capsula(.oscuro, ancho: true))
             }
+            if evento.tipo == "birthday" {
+                Button("editar.") { Task { await abrirCumple() } }
+                    .buttonStyle(.capsula(.oscuro, ancho: true))
+            }
             ShareLink(item: textoCompartir) { Text("compartir.") }
                 .buttonStyle(.capsula(.blanco, ancho: true))
             if evento.editable {
@@ -184,6 +190,13 @@ struct FichaEventoView: View {
         return [evento.titulo, cuando, evento.lugar].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
+    private func abrirCumple() async {
+        guard let doc = await c.documentoVisible() else { return }
+        let id = evento.id
+        guard let k = await ultimaGana({ LecturaCumples.leer(doc).first { $0.id == id } }) ?? nil else { return }
+        cumple = CumpleEditando(id: k.id, cumple: k)
+    }
+
     private func pasar(_ paso: Int) {
         Haptica.ligera()
         withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { indice = (indice + entradas.count + paso) % entradas.count }
@@ -194,7 +207,7 @@ struct FichaEventoView: View {
         case "work", "laboral": return "viene de empleo. se cambia en la agenda laboral de la web."
         case "pago": return "pago recurrente de finanzas."
         case "estudio": return "viene de estudios."
-        case "birthday": return "cumpleaños."
+        case "birthday": return "cumpleaños. todos están en avisos."
         case "partido": return "lo añade bitácora porque sigues a este equipo."
         default: return evento.id.hasPrefix("evt_") ? "lo mantiene estudios: se cambia allí." : ""
         }

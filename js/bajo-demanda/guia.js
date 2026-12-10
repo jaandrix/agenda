@@ -553,6 +553,12 @@ const GUIA = [
         pasos: ['Elige un centro en la columna izquierda (un viaje, un equipo, una persona...).', 'Verás su constelación y, debajo, la lista. Toca cualquier punto para abrir esa entrada.'],
     },
     {
+        id: 'avisos', grupo: 'sistema', titulo: 'avisos.',
+        lema: 'Los cumpleaños y lo que Bitácora te avisa, en un sitio.',
+        intro: 'Arriba, todos los cumpleaños ordenados por cuál llega antes, con cuántos días faltan y cuántos cumple si sabes el año. Debajo, los avisos automáticos para encender o apagar uno a uno. Es lo mismo en la web y en la app del iPhone.',
+        pasos: ['Pulsa «+ cumpleaños.» para apuntar uno. Si no sabes el año, marca «no sé el año.» (en el iPhone, apaga «sé el año.»): no se cuenta la edad.', 'Toca un cumpleaños para cambiar el nombre, la fecha o las notas (ideas de regalo), o para borrarlo.', 'En «automáticos.», apaga lo que no quieras recibir. Las notificaciones de cada dispositivo se encienden en Ajustes.'],
+    },
+    {
         id: 'bandeja', grupo: 'sistema', titulo: 'propuestas.',
         lema: 'Lo que Claude propone, esperando tu visto bueno.',
         intro: 'Los cambios que piden Claude o ChatGPT (salvo eventos, entradas con QR, Ocio, tarjetas de estudio, tests, compra, proyectos, hitos y progreso de objetivos, agenda laboral y profesorado, que se aplican solos y se pueden deshacer aquí) no se aplican hasta que los validas. El número en granate del menú es lo que tienes pendiente.',

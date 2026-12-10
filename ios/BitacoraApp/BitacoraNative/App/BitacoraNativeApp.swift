@@ -229,11 +229,11 @@ struct PrincipalView: View {
     private func pantallas(reserva: CGFloat) -> some View {
         @Bindable var c = c
         return TabView(selection: $c.pestana) {
-            NavigationStack { InicioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .inicio).toolbar(.hidden, for: .tabBar).tag(Pestana.inicio).transition(transicionPestana)
-            NavigationStack { PlanView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .plan).toolbar(.hidden, for: .tabBar).tag(Pestana.plan).transition(transicionPestana)
-            NavigationStack { CalendarioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .calendario).toolbar(.hidden, for: .tabBar).tag(Pestana.calendario).transition(transicionPestana)
-            NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas).transition(transicionPestana)
-            NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas).transition(transicionPestana)
+            NavigationStack { InicioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .inicio).environment(\.pestanaDeLaPila, .inicio).toolbar(.hidden, for: .tabBar).tag(Pestana.inicio).transition(transicionPestana)
+            NavigationStack { PlanView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .plan).environment(\.pestanaDeLaPila, .plan).toolbar(.hidden, for: .tabBar).tag(Pestana.plan).transition(transicionPestana)
+            NavigationStack { CalendarioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .calendario).environment(\.pestanaDeLaPila, .calendario).toolbar(.hidden, for: .tabBar).tag(Pestana.calendario).transition(transicionPestana)
+            NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .finanzas).environment(\.pestanaDeLaPila, .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas).transition(transicionPestana)
+            NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .mas).environment(\.pestanaDeLaPila, .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas).transition(transicionPestana)
         }
         .animation(sinMovimiento ? nil : Muelle.rapido, value: c.pestana)
     }
@@ -318,7 +318,16 @@ private struct PestanaVisibleClave: EnvironmentKey {
     static let defaultValue = true
 }
 
+private struct PestanaDeLaPilaClave: EnvironmentKey {
+    static let defaultValue: Pestana? = nil
+}
+
 extension EnvironmentValues {
+    /// La pestaña de la barra a la que pertenece esta pantalla (nil en hojas y lo que no cuelga de una).
+    var pestanaDeLaPila: Pestana? {
+        get { self[PestanaDeLaPilaClave.self] }
+        set { self[PestanaDeLaPilaClave.self] = newValue }
+    }
     var pestanaVisible: Bool {
         get { self[PestanaVisibleClave.self] }
         set { self[PestanaVisibleClave.self] = newValue }

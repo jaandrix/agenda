@@ -10949,3 +10949,15 @@ body:not(.papel) .lst-caja-titulo.tinta, body:not(.papel) .lst-color-muestra { -
 .car-ficha-botones { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
 .car-ficha-botones > * { width:auto; margin:0; text-decoration:none; }
 .car-quitar { width:auto; color:var(--text-secondary); }
+
+/* Apartado «avisos.» (10-12): cumpleaños en renglones y los avisos automáticos. */
+.avisos-apartado { max-width:760px; }
+.avisos-bloque { margin:0 0 28px; }
+.avisos-bloque-titulo { font-size:15px; font-weight:600; color:var(--text-primary); margin:0 0 10px; }
+.avisos-bloque-titulo small { font-size:12px; font-weight:500; color:var(--text-secondary); margin-left:4px; }
+.avisos-cumple { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:'nombre cuando' 'fecha cuando'; gap:2px 16px; width:100%; text-align:left; padding:12px 14px; border:0; border-radius:10px; background:transparent; color:var(--text-primary); font:inherit; cursor:pointer; }
+.avisos-cumple:hover { background:var(--bg-hover, rgba(127,127,127,.08)); }
+.avisos-cumple-nombre { grid-area:nombre; font-weight:600; font-size:14.5px; }
+.avisos-cumple-fecha { grid-area:fecha; font-size:13px; color:var(--text-secondary); }
+.avisos-cumple-cuando { grid-area:cuando; align-self:center; font-size:12.5px; font-weight:600; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+.avisos-cumple.pronto .avisos-cumple-cuando { color:var(--accent); }

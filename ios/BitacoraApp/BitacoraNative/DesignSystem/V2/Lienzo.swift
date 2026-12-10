@@ -25,18 +25,18 @@ enum Lienzo {
 
     // Valores crudos del modo claro: los comparten Lienzo y TemaTokens.bitacora (Tema.swift). Nadie más debe leerlos.
     enum Hex {
-        static let fondo: UInt32 = 0xF4F4F3
+        static let fondo: UInt32 = 0xEFF0F2         // 3.7 (STOIC): gris frío
         static let tarjeta: UInt32 = 0xFFFFFF
-        static let oscuro: UInt32 = 0x141414
+        static let oscuro: UInt32 = 0x111213
         static let oscuroElevado: UInt32 = 0x26262A
-        static let sutil: UInt32 = 0xE8E8E6
+        static let sutil: UInt32 = 0xE9EAED
         static let naranja: UInt32 = 0x2B5CE6          // acento cobalto (relleno, puntos, indicadores)
         static let naranjaClaro: UInt32 = 0x6E93FF
         static let naranjaProfundo: UInt32 = 0x1F4BC4  // acento para texto e iconos sobre blanco (6,9:1)
         static let sobreNaranja: UInt32 = 0xFFFFFF     // texto sobre el acento (5,2:1)
-        static let tinta: UInt32 = 0x141414
-        static let tintaSecundaria: UInt32 = 0x5B5B57
-        static let tintaTerciaria: UInt32 = 0x8E8E89
+        static let tinta: UInt32 = 0x111213
+        static let tintaSecundaria: UInt32 = 0x5F6267
+        static let tintaTerciaria: UInt32 = 0x9A9DA2
         static let sobreOscuro: UInt32 = 0xF2F2F0
         static let verde: UInt32 = 0x2F8A57
         static let rojo: UInt32 = 0xC8372D
@@ -57,11 +57,11 @@ enum Lienzo {
 
     // Pareja de cada valor en el modo oscuro.
     enum HexOscuro {
-        static let fondo: UInt32 = 0x0E0E0F
-        static let tarjeta: UInt32 = 0x19191B
+        static let fondo: UInt32 = 0x000000          // 3.7 (STOIC): negro puro y tarjetas grafito
+        static let tarjeta: UInt32 = 0x1C1C1E
         static let oscuro: UInt32 = 0xF2F2F0            // invertido: botón de apuntar, placa del día, modal
         static let oscuroElevado: UInt32 = 0xDEDEDB
-        static let sutil: UInt32 = 0x242427
+        static let sutil: UInt32 = 0x2A2A2D
         static let naranja: UInt32 = 0x6E93FF
         static let naranjaClaro: UInt32 = 0x9DB6FF
         static let naranjaProfundo: UInt32 = 0x9DB6FF
@@ -169,10 +169,12 @@ extension TipoPunto {
 // Medidas: radios, márgenes y alturas. Radios concéntricos: interior = max(exterior - relleno, 8).
 enum Medida {
     // Radios (siempre con style: .continuous)
-    static let radioTarjeta: CGFloat = 22
+    static let radioTarjeta: CGFloat = 24        // 3.7 (STOIC)
     static let radioModal: CGFloat = 28
     static let radioControl: CGFloat = 14
     static let radioFila: CGFloat = 16
+    static let radioTesela: CGFloat = 20         // teselas de acceso (3.7, STOIC)
+    static let radioPastilla: CGFloat = 12        // pastillas de atajo («más usados.»)
     static let radioIcono: CGFloat = 10          // para un IconoCuadrado de 34; el componente lo escala solo
     static func concentrico(_ exterior: CGFloat, relleno: CGFloat) -> CGFloat { max(exterior - relleno, 8) }
 
@@ -195,6 +197,7 @@ enum Medida {
     static let toque: CGFloat = 44               // área táctil mínima
     static let alturaControl: CGFloat = 44
     static let alturaBuscador: CGFloat = 42
+    static let alturaPastilla: CGFloat = 36
     static let icono: CGFloat = 34               // IconoCuadrado por defecto
     static let iconoGrande: CGFloat = 44
     static let iconoPequeno: CGFloat = 26
@@ -221,7 +224,7 @@ enum Medida {
 // y Dynamic Type.
 enum Letra {
     static var portada: Font { Tipo.poppins(26, .bold, estilo: .title) }           // «hola, alejandro.»
-    static var titulo: Font { Tipo.poppins(22, .bold, estilo: .title2) }           // título de página
+    static var titulo: Font { Tipo.poppins(30, .bold, estilo: .largeTitle) }       // título de página, centrado (3.7, STOIC)
     static var marca: Font { Tipo.poppins(17, .bold, estilo: .headline) }          // «bitácora» junto a la b.
     static var seccion: Font { Tipo.poppins(15, .semibold, estilo: .headline) }    // cabecera de sección
     static var tituloTarjeta: Font { Tipo.poppins(15, .semibold, estilo: .headline) }
@@ -234,6 +237,7 @@ enum Letra {
     static var rotulo: Font { Tipo.poppins(13, .semibold, estilo: .subheadline) }  // título de sección (EtiquetaSeccion): «Este mes.»
     static var boton: Font { Tipo.poppins(14, .semibold, estilo: .body) }
     static var pestana: Font { Tipo.poppins(13, .semibold, estilo: .footnote) }
+    static var cifraCentro: Font { Tipo.poppins(36, .semibold, estilo: .largeTitle).monospacedDigit() } // cifra de una gráfica (3.7)
     static var numeroGrande: Font { Tipo.poppins(28, .semibold, estilo: .title).monospacedDigit() }
     static var numero: Font { Tipo.poppins(15, .semibold, estilo: .headline).monospacedDigit() }
     static var hora: Font { Tipo.poppins(12, .medium, estilo: .footnote).monospacedDigit() }
@@ -248,23 +252,25 @@ enum Letra {
 
 // Sombras: difusas, casi imperceptibles. Solo estas tres.
 enum Sombra {
-    case suave       // tarjetas sobre el lienzo
+    case suave       // tarjetas sobre el lienzo; 3.7 (STOIC): sin sombra, la tarjeta blanca se separa sola del gris
     case flotante    // barra, semana, buscador flotante
     case oscura      // botón de apuntar y modal oscuro
 
     var color: Color {
         switch self {
-        case .suave: return .black.opacity(0.05)
+        case .suave: return .clear
         case .flotante: return .black.opacity(0.09)
         case .oscura: return .black.opacity(0.26)
         }
     }
-    var radio: CGFloat { switch self { case .suave: 12; case .flotante: 22; case .oscura: 18 } }
-    var y: CGFloat { switch self { case .suave: 4; case .flotante: 10; case .oscura: 10 } }
+    var radio: CGFloat { switch self { case .suave: 0; case .flotante: 22; case .oscura: 18 } }
+    var y: CGFloat { switch self { case .suave: 0; case .flotante: 10; case .oscura: 10 } }
 }
 
 extension View {
-    func sombra(_ s: Sombra) -> some View { shadow(color: s.color, radius: s.radio, x: 0, y: s.y) }
+    @ViewBuilder func sombra(_ s: Sombra) -> some View {
+        if s == .suave { self } else { shadow(color: s.color, radius: s.radio, x: 0, y: s.y) }
+    }
 
     // Tarjeta blanca estándar: relleno, radio 22 continuo, filete casi invisible y sombra suave.
     // 3.2 (rendimiento): la sombra va en la forma del fondo, no en la tarjeta entera. Puesta sobre todo el contenido,
@@ -311,15 +317,14 @@ extension View {
     }
 }
 
-/// El fondo blanco de `.tarjeta()`: radio continuo, filete casi invisible y sombra suave en la forma.
+/// El fondo blanco de `.tarjeta()`: radio continuo.
 struct FondoTarjeta: View {
     var radio: CGFloat = Medida.radioTarjeta
 
     var body: some View {
         let forma = RoundedRectangle(cornerRadius: radio, style: .continuous)
+        // 3.7 (STOIC): blanca sobre el gris, sin filete ni sombra.
         forma.fill(Lienzo.tarjeta)
-            .overlay(forma.strokeBorder(Lienzo.filo))
-            .sombra(.suave)
             .accessibilityHidden(true)
     }
 }
