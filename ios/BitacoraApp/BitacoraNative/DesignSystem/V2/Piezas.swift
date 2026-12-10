@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Piezas base de Bitácora 2.0: estilos de botón táctiles, iconos cuadrados, la marca «b.» y chips.
 
@@ -181,20 +182,21 @@ struct IconoCuadrado: View {
 // MARK: - Marca
 
 /// El símbolo «b.»: la b de Poppins en un cuadrado carbón con el punto naranja (img/marca/icono-512.png).
+// 3.6: el logo es el icono que cada cual tiene elegido en Ajustes (IconoAppSelector), no una b. dibujada aparte.
 struct LogoB: View {
     var tamano: CGFloat = 28
+    @AppStorage(IconoAppSelector.claveElegido) private var elegido = ""
 
     var body: some View {
-        RoundedRectangle(cornerRadius: tamano * 0.28, style: .continuous)
-            .fill(Lienzo.oscuro)
+        Image(IconoAppSelector.muestra(de: elegido))
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(1, contentMode: .fill)
             .frame(width: tamano, height: tamano)
-            .overlay {
-                HStack(alignment: .lastTextBaseline, spacing: tamano * 0.02) {
-                    Text("b").font(.custom("Poppins-Bold", fixedSize: tamano * 0.74)).foregroundStyle(Lienzo.sobreOscuro)
-                    Circle().fill(Lienzo.naranja).frame(width: tamano * 0.15, height: tamano * 0.15)
-                        .offset(y: -tamano * 0.06)
-                }
-                .offset(x: tamano * 0.03, y: -tamano * 0.02)
+            .clipShape(RoundedRectangle(cornerRadius: tamano * 0.2237, style: .continuous))
+            .onAppear {
+                let actual = UIApplication.shared.alternateIconName ?? ""
+                if actual != elegido { elegido = actual }
             }
             .accessibilityHidden(true)
     }

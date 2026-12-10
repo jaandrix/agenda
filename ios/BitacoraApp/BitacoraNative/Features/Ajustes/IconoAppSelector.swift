@@ -18,6 +18,12 @@ struct IconoAppSelector: View {
         Opcion(nombre: "IconoClaro", muestra: "MuestraIconoClaro", titulo: "claro."),
     ]
 
+    static let claveElegido = "bitacora.iconoApp"
+    static func muestra(de nombre: String) -> String {
+        opciones.first { ($0.nombre ?? "") == nombre }?.muestra ?? "MuestraIconoElegido"
+    }
+
+    @AppStorage(IconoAppSelector.claveElegido) private var elegidoGuardado = ""
     @State private var actual: String? = UIApplication.shared.alternateIconName
     @State private var cambiando = false
     @State private var error: String?
@@ -81,6 +87,7 @@ struct IconoAppSelector: View {
                 cambiando = false
                 if fallo == nil {
                     actual = nombre
+                    elegidoGuardado = nombre ?? ""
                     error = nil
                     Haptica.exito()
                 } else {
