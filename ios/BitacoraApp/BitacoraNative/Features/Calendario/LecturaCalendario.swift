@@ -16,6 +16,8 @@ struct EventoDia: Sendable, Identifiable, Equatable {
     var suave = false
     // `endTime` de la entrada (0.21).
     var fin: String? = nil
+    // `eventType` de un evento (social, cine, futbol...): su símbolo y su nombre (3.7).
+    var tipoEvento = ""
 }
 
 struct VistaMes: Sendable, Equatable {
@@ -83,10 +85,21 @@ enum LecturaCalendario {
             titulo = "viaje: " + (o["destination"]?.texto.flatMap { $0.isEmpty ? nil : $0 } ?? titulo)
         }
         let hora = (o["time"]?.texto ?? o["startTime"]?.texto).flatMap { $0.isEmpty ? nil : $0 }
+        // 3.7: debajo del título, la categoría del evento (como en la web) y no la categoría genérica («eventos.», «general.»).
+        let tipoEvento = tipo == "event" ? (o["eventType"]?.texto ?? "") : ""
+        let categoria: String
+        if tipo == "event" {
+            categoria = CategoriaEvento.imagenFila(tipoEvento) == nil ? "" : CategoriaEvento.nombre(tipoEvento)
+        } else if tipo == "birthday" {
+            categoria = ""
+        } else {
+            categoria = o["categoryId"]?.comoId.flatMap { categorias[$0] } ?? ""
+        }
         return EventoDia(id: id, titulo: titulo, hora: hora, lugar: o["place"]?.texto ?? "", notas: o["notes"]?.texto ?? "",
                          tipo: tipo, editable: tipo == "event" && o["linkedItemId"] == nil, sinAviso: o["sinAviso"]?.booleano == true,
-                         meta: [o["place"]?.texto ?? "", o["categoryId"]?.comoId.flatMap { categorias[$0] } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "),
-                         entradas: o["entradas"]?.lista?.count ?? 0, fin: o["endTime"]?.texto.flatMap { $0.isEmpty ? nil : $0 })
+                         meta: [o["place"]?.texto ?? "", categoria].filter { !$0.isEmpty }.joined(separator: ", "),
+                         entradas: o["entradas"]?.lista?.count ?? 0, fin: o["endTime"]?.texto.flatMap { $0.isEmpty ? nil : $0 },
+                         tipoEvento: tipoEvento)
     }
 
     static let tiposLaborales = ["reunion": "reunión", "turno": "turno", "formacion": "formación", "viaje": "viaje de trabajo", "otro": "trabajo"]

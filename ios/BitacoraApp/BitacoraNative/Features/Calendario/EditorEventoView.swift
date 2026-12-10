@@ -36,6 +36,10 @@ struct EditorEventoView: View {
     @State private var ocio = ""
     @State private var ocioInicial = ""
     @State private var ocioTocado = false
+    // 3.7: la categoría de la web (`eventType`); vacía hasta que se elige o se lee la del evento.
+    @State private var categoria = ""
+    @State private var categoriaInicial = ""
+    @State private var categoriaTocada = false
     static let opcionesOcio: [(String, String)] = [("", "nada."), ("movie", "película."), ("series", "serie."), ("concierto", "concierto."),
                                                    ("teatro", "teatro."), ("book", "libro."), ("game", "videojuego.")]
 
@@ -99,6 +103,13 @@ struct EditorEventoView: View {
                     .tarjeta(relleno: Medida.rellenoTarjeta)
                     .environment(\.locale, Locale(identifier: "es_ES"))
 
+                    EtiquetaSeccion(texto: "categoría").padding(.top, Medida.xs)
+                    filaCategorias(CategoriaEvento.lista, elegida: CategoriaEvento.deportes.contains(categoria) ? "deportes" : categoria)
+                    if categoria == "deportes" || CategoriaEvento.deportes.contains(categoria) {
+                        filaCategorias(["deportes"] + CategoriaEvento.deportes, elegida: categoria)
+                            .transition(.opacity)
+                    }
+
                     EtiquetaSeccion(texto: "de ocio").padding(.top, Medida.xs)
                     ScrollView(.horizontal) {
                         HStack(spacing: Medida.xs) {
@@ -156,6 +167,7 @@ struct EditorEventoView: View {
         .fondoLienzo()
         .tint(Lienzo.naranja)
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: ocio.isEmpty)
+        .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: categoria)
         .confirmationDialog("¿borrar este evento?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
             Button("borrar.", role: .destructive) { Task { await enviar(.borrarEntrada(id: inicial.id)) } }
             Button("cancelar.", role: .cancel) {}
@@ -168,6 +180,9 @@ struct EditorEventoView: View {
         .task {
             guard !inicial.nuevo, let doc = await c.documentoVisible(),
                   let e = (((try? doc.valor(de: "entries")) ?? nil)?.lista ?? []).first(where: { $0["id"]?.comoId == inicial.id })?.objeto else { return }
+            let t = e["eventType"]?.texto ?? ""
+            categoriaInicial = t
+            if !categoriaTocada { categoria = t }
             let v = ValorarOcio.clase(e) ?? ""
             if !ocioTocado { ocio = v }
             ocioInicial = v
@@ -224,6 +239,38 @@ struct EditorEventoView: View {
         .frame(minHeight: Medida.alturaControl + 4)
     }
 
+    // Fila deslizable de categorías con su símbolo, como el selector de la web.
+    private func filaCategorias(_ tipos: [String], elegida: String) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Medida.xs) {
+                ForEach(tipos, id: \.self) { t in
+                    let on = elegida == t
+                    Button {
+                        guard !on else { return }
+                        Haptica.seleccion()
+                        withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { categoria = t; categoriaTocada = true }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(CategoriaEvento.imagen(t)).resizable().scaledToFit().frame(width: 13, height: 13)
+                            Text(CategoriaEvento.nombre(t) + ".").font(Letra.pieFuerte).lineLimit(1)
+                        }
+                        .padding(.horizontal, 11).frame(height: 30)
+                        .foregroundStyle(on ? Lienzo.sobreOscuro : Lienzo.tinta)
+                        .background(on ? Lienzo.oscuro : Lienzo.tarjeta, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(minHeight: Medida.toque)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pulsable(0.92))
+                    .accessibilityLabel(CategoriaEvento.nombre(t))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Medida.margen)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -Medida.margen)
+    }
+
     private func limpio(_ s: String, _ max: Int = 500) -> String { String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max)) }
 
     private var guardado: OperacionBitacora {
@@ -243,6 +290,7 @@ struct EditorEventoView: View {
         if horaTexto != inicial.hora { campos["time"] = horaTexto ?? "" }
         if ocio != ocioInicial { campos.merge(Self.camposOcio(ocio)) { _, b in b } }
         if finTexto != finInicial { campos["endTime"] = finTexto ?? "" }
+        if categoriaTocada, categoria != categoriaInicial { campos["eventType"] = categoria }
         return .parcharEvento(id: inicial.id, campos: campos)
     }
 
@@ -255,7 +303,7 @@ struct EditorEventoView: View {
         let textos = limpio(titulo) != limpio(inicial.titulo) || limpio(lugar) != limpio(inicial.lugar)
         let notasCambiadas = limpio(notas, 2000) != limpio(inicial.notas, 2000)
         let cuando = dia != inicial.fecha || horaTexto != inicial.hora || finTexto != finInicial
-        return textos || notasCambiadas || cuando || (ocioTocado && ocio != ocioInicial)
+        return textos || notasCambiadas || cuando || (ocioTocado && ocio != ocioInicial) || (categoriaTocada && categoria != categoriaInicial)
     }
 
     private var finTexto: String? {
@@ -280,6 +328,7 @@ struct EditorEventoView: View {
             var extra: [String: String] = [:]
             if inicial.nuevo, !ocio.isEmpty { extra = Self.camposOcio(ocio) }
             if inicial.nuevo, let f = finTexto { extra["endTime"] = f }
+            if inicial.nuevo, categoriaTocada, !categoria.isEmpty { extra["eventType"] = categoria }
             if !extra.isEmpty { ops.append(.parcharEvento(id: inicial.id, campos: extra)) }
             // «valorar …» suena con la app cerrada solo si hay permiso de avisos.
             if !ocio.isEmpty { _ = await Recordatorios.pedirPermiso() }

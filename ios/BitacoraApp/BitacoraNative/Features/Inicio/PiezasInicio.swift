@@ -111,7 +111,14 @@ struct FilaEventoInicio: View {
 
     private var contenido: some View {
         HStack(spacing: 0) {
-            Puntito(color: suave ? Lienzo.tintaTerciaria : tipo.color, tamano: MedidaInicio.puntoFila)
+            // 3.7: con categoría, su símbolo en el color del tipo; sin ella, el puntito de siempre.
+            Group {
+                if let imagen = CategoriaEvento.imagenFila(evento?.tipoEvento) {
+                    Image(imagen).resizable().scaledToFit().frame(width: 14, height: 14).foregroundStyle(tipo.color)
+                } else {
+                    Puntito(color: suave ? Lienzo.tintaTerciaria : tipo.color, tamano: MedidaInicio.puntoFila)
+                }
+            }
                 .frame(width: Medida.iconoPequeno, height: Medida.iconoPequeno)
                 .background(tipoTarjeta.relleno == nil ? Color.clear : Lienzo.sobreRelleno,
                             in: RoundedRectangle(cornerRadius: Medida.concentrico(Medida.radioFila, relleno: Medida.xs), style: .continuous))

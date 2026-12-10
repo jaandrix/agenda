@@ -141,6 +141,8 @@ struct IconoCuadrado: View {
     let id: String
     var tono: Tono = .claro
     var tamano: CGFloat = Medida.icono
+    /// Una imagen del catálogo (plantilla) en lugar del icono por `id`: los símbolos de cada tipo de evento (3.7).
+    var imagen: String? = nil
 
     var body: some View {
         RoundedRectangle(cornerRadius: tamano * 0.3, style: .continuous)
@@ -151,9 +153,14 @@ struct IconoCuadrado: View {
                 }
             }
             .overlay {
-                Icono(id: Icono.deVista(id), activo: tono == .oscuro, detalle: Lienzo.naranja)
-                    .scaleEffect(tamano * 0.56 / 24)
-                    .foregroundStyle(tinta)
+                if let imagen {
+                    Image(imagen).resizable().scaledToFit().frame(width: tamano * 0.52, height: tamano * 0.52)
+                        .foregroundStyle(tinta)
+                } else {
+                    Icono(id: Icono.deVista(id), activo: tono == .oscuro, detalle: Lienzo.naranja)
+                        .scaleEffect(tamano * 0.56 / 24)
+                        .foregroundStyle(tinta)
+                }
             }
             .frame(width: tamano, height: tamano)
             .accessibilityHidden(true)

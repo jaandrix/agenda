@@ -84,9 +84,24 @@ struct FichaEventoView: View {
                 SeparadorFila()
                 FilaTarjeta(icono: "viajes", titulo: evento.lugar, detalle: "dónde.")
             }
-            if !evento.meta.isEmpty && evento.meta != evento.lugar {
+            // 3.7: la categoría con su símbolo, como en la web; «más.» solo si queda algo aparte del lugar y la categoría.
+            if let imagen = CategoriaEvento.imagenFila(evento.tipoEvento) {
                 SeparadorFila()
-                FilaTarjeta(icono: "eventos", titulo: evento.meta, detalle: "más.")
+                HStack(spacing: Medida.s) {
+                    IconoCuadrado(id: "eventos", imagen: imagen)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(CategoriaEvento.nombre(evento.tipoEvento) + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+                        Text("categoría.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 52)
+                .accessibilityElement(children: .combine)
+            }
+            let resto = evento.meta.components(separatedBy: ", ").filter { $0 != evento.lugar && (evento.tipo != "event" || $0 != CategoriaEvento.nombre(evento.tipoEvento)) }.joined(separator: ", ")
+            if !resto.isEmpty {
+                SeparadorFila()
+                FilaTarjeta(icono: "eventos", titulo: resto, detalle: "más.")
             }
             if !evento.notas.isEmpty {
                 SeparadorFila()

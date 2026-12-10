@@ -23,6 +23,26 @@ extension MedidaEventos {
 
 // 3.2: el tipo del evento (eventCategoria en js/nucleo.js) da un fondo palo a su tarjeta, y la cercanía, un velo rojo
 // sobre el bloque de fecha (.event-sq-day-en-N del escritorio), más oscuro cuanto más cerca.
+// 3.7 (Alejandro: «antes tenían categorías como en el PC y su propio símbolo»): las categorías de la web
+// (EVENT_CATEGORIAS, EVENT_TYPE_LABELS y EVENT_TYPE_ICONS en js/nucleo.js). Deportes guarda la subcategoría en
+// `eventType` (futbol, f1...), como la web. Los símbolos son los SVG de la web en IconosEventos.xcassets.
+enum CategoriaEvento {
+    static let lista = ["social", "teatro", "cine", "concierto", "deportes", "estudios", "trabajo", "salud", "hogar", "viajes", "otro"]
+    static let deportes = ["futbol", "baloncesto", "f1", "motogp"]
+    static let nombres = ["social": "social", "teatro": "teatro", "cine": "cine", "concierto": "concierto", "deportes": "deportes",
+                          "futbol": "fútbol", "baloncesto": "baloncesto", "f1": "f1", "motogp": "moto gp", "estudios": "estudios",
+                          "trabajo": "trabajo", "salud": "salud", "hogar": "hogar", "viajes": "viajes", "otro": "otro"]
+
+    static func nombre(_ tipo: String?) -> String { nombres[tipo?.lowercased() ?? ""] ?? "otro" }
+    /// El símbolo del tipo exacto (fútbol antes que deportes); lo desconocido, el de «otro».
+    static func imagen(_ tipo: String?) -> String { "evento-" + (nombres[tipo?.lowercased() ?? ""] == nil ? "otro" : tipo!.lowercased()) }
+    /// El que se ve en las filas: sin tipo o «otro», nil (se queda el icono de siempre).
+    static func imagenFila(_ tipo: String?) -> String? {
+        guard let t = tipo?.lowercased(), !t.isEmpty, t != "otro", nombres[t] != nil else { return nil }
+        return "evento-" + t
+    }
+}
+
 enum TonoEventos {
     static let deportes: Set<String> = ["futbol", "baloncesto", "f1", "motogp"]
     static let categorias: Set<String> = ["social", "teatro", "cine", "concierto", "deportes", "estudios", "trabajo", "salud", "hogar", "viajes", "otro"]

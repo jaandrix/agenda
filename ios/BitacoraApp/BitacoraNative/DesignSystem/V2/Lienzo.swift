@@ -174,7 +174,7 @@ enum Medida {
     static let radioControl: CGFloat = 14
     static let radioFila: CGFloat = 16
     static let radioTesela: CGFloat = 20         // teselas de acceso (3.7, STOIC)
-    static let radioPastilla: CGFloat = 12        // pastillas de atajo («más usados.»)
+    static let radioPastilla: CGFloat = 8         // pastillas de atajo («más usados.»): casi cuadradas
     static let radioIcono: CGFloat = 10          // para un IconoCuadrado de 34; el componente lo escala solo
     static func concentrico(_ exterior: CGFloat, relleno: CGFloat) -> CGFloat { max(exterior - relleno, 8) }
 

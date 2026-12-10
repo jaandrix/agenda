@@ -177,7 +177,7 @@ struct PrincipalView: View {
                     ZStack(alignment: .bottom) {
                         Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { masUsados = nil }
                             .accessibilityHidden(true)
-                        let ancho: CGFloat = min(300, g.size.width - 20)
+                        let ancho: CGFloat = min(236, g.size.width - 20)  // 3.7: lista vertical, columna estrecha
                         let centroX = rect?.midX ?? (g.size.width - 46)
                         let x = min(max(10 + ancho / 2, centroX), g.size.width - 10 - ancho / 2)
                         let abajo = g.size.height - (rect?.minY ?? (g.size.height - BarraBitacora.altoHuecoLateral)) + 8

@@ -459,12 +459,12 @@ struct SelectorMasUsados: View {
     var body: some View {
         // 3.4 (petición de Alejandro: «el último eslabón de la versión anterior»): con las piezas de V2, la tarjeta blanca,
         // el rótulo de sección y la sombra flotante, como el resto de la app.
-        // 3.7 (Alejandro: «sin líneas ni flechas, pastillitas más bonitas y sutiles»): una nube de pastillas con su icono
-        // en pequeño, que se reparten en líneas según quepan. Ninguna destaca: es un atajo, no una lista.
-        VStack(alignment: .leading, spacing: Medida.s) {
+        // 3.7 (Alejandro: «sin líneas ni flechas»; y luego, con captura: «una lista en vertical, cada pastilla ocupa lo
+        // mismo, lo más cuadrado posible»): una columna de pastillas del mismo ancho, esquinas pequeñas, sin separadores.
+        VStack(alignment: .leading, spacing: Medida.xs) {
             Text("más usados.").font(Letra.rotulo).foregroundStyle(Lienzo.tintaSecundaria)
                 .padding(.leading, 2)
-            NubeFluida(espacio: Medida.xs) {
+            VStack(spacing: 6) {
                 ForEach(Array(apartados.enumerated()), id: \.element.id) { n, a in
                     Button { elegir(a.vista) } label: { PastillaApartado(nombre: a.nombre, vista: a.vista) }
                         .buttonStyle(.pulsable(0.94))
@@ -474,14 +474,14 @@ struct SelectorMasUsados: View {
                 }
             }
         }
-        .padding(Medida.rellenoTarjeta - 2)
+        .padding(Medida.s)
         .onAppear { visible = true }
         .padding(.bottom, FormaBocadillo.picoAlto + 4)
         .background {
             GeometryReader { g in
                 let x = picoCentroX ?? (g.size.width - 34)
-                FormaBocadillo(radio: Medida.radioTarjeta, picoCentroX: x).fill(Lienzo.tarjeta)
-                    .overlay(FormaBocadillo(radio: Medida.radioTarjeta, picoCentroX: x).stroke(Lienzo.filo))
+                FormaBocadillo(radio: Medida.radioControl, picoCentroX: x).fill(Lienzo.tarjeta)
+                    .overlay(FormaBocadillo(radio: Medida.radioControl, picoCentroX: x).stroke(Lienzo.filo))
                     .sombra(.flotante)
             }
         }
@@ -496,13 +496,14 @@ struct PastillaApartado: View {
     var body: some View {
         HStack(spacing: 6) {
             Icono(id: Icono.deVista(vista), detalle: Lienzo.naranja)
-                .scaleEffect(15 / 24)
-                .frame(width: 15, height: 15)
+                .scaleEffect(16 / 24)
+                .frame(width: 16, height: 16)
                 .foregroundStyle(Lienzo.tintaSecundaria)
             Text(nombre).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .padding(.leading, 10).padding(.trailing, 13)
-        .frame(height: Medida.alturaPastilla)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: Medida.alturaPastilla + 4, alignment: .leading)
         .background(Lienzo.sutil.opacity(0.7), in: RoundedRectangle(cornerRadius: Medida.radioPastilla, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Medida.radioPastilla, style: .continuous))
         .accessibilityElement(children: .ignore)

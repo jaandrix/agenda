@@ -278,7 +278,7 @@ struct CalendarioView: View {
                 if let hora = e.hora {
                     BloqueHoraCalendario(hora: hora, fin: e.fin, tinte: Self.punto(e.tipo), fondo: pastel ? Lienzo.sobreRelleno : nil)
                 } else {
-                    IconoCuadrado(id: Self.icono(e.tipo), tono: pastel ? .blanco : (e.tipo == "birthday" ? .suave : .claro))
+                    IconoCuadrado(id: Self.icono(e.tipo), tono: pastel ? .blanco : (e.tipo == "birthday" ? .suave : .claro), imagen: CategoriaEvento.imagenFila(e.tipoEvento))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(e.titulo).font(Letra.tituloTarjeta).foregroundStyle(e.suave ? Lienzo.tintaSecundaria : Lienzo.tinta)
@@ -291,7 +291,7 @@ struct CalendarioView: View {
                 if e.entradas > 0 {
                     BotonQRDirecto(evento: e, dia: d, texto: e.entradas == 1 ? "1 entrada" : "\(e.entradas) entradas", tono: pastel ? .blanco : .naranja)
                 }
-                if e.hora != nil { IconoCuadrado(id: Self.icono(e.tipo), tono: pastel ? .blanco : .claro, tamano: Medida.iconoPequeno) }
+                if e.hora != nil { IconoCuadrado(id: Self.icono(e.tipo), tono: pastel ? .blanco : .claro, tamano: Medida.iconoPequeno, imagen: CategoriaEvento.imagenFila(e.tipoEvento)) }
             }
             .frame(minHeight: Medida.toque)
             .tarjetaTipo(tipo, relleno: Medida.s, radio: Medida.radioFila + 4)
