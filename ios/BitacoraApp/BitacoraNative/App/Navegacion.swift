@@ -17,7 +17,8 @@ enum Navegacion {
 
 /// Se pone en lo primero de la pantalla, dentro de su ScrollView: al tocar otra vez su pestaña, sube hasta aquí.
 struct SubirConPestana: ViewModifier {
-    @Environment(AppCoordinator.self) private var c
+    // Opcional: la cabecera también se pinta fuera de la app (pruebas, vistas previas), sin coordinador.
+    @Environment(AppCoordinator.self) private var c: AppCoordinator?
     @Environment(\.pestanaDeLaPila) private var pestana
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var ancla = "arriba-" + UUID().uuidString
@@ -26,7 +27,7 @@ struct SubirConPestana: ViewModifier {
         ScrollViewReader { proxy in
             content
                 .background(alignment: .top) { Color.clear.frame(height: 1).id(ancla).accessibilityHidden(true) }
-                .onChange(of: pestana.map { c.subir[$0, default: 0] } ?? 0) { antes, ahora in
+                .onChange(of: pestana.flatMap { p in c?.subir[p, default: 0] } ?? 0) { antes, ahora in
                     guard pestana != nil, ahora > antes else { return }
                     withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { proxy.scrollTo(ancla, anchor: .top) }
                 }
