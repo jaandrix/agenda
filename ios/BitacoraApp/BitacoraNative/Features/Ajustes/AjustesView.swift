@@ -158,10 +158,7 @@ struct AjustesView: View {
 
     private var cuenta: some View {
         GrupoMenu(titulo: "cuenta.") {
-            NavigationLink { AjustesCuentaView(suscripcion: suscripcion).huecoDeBarra() } label: {
-                FilaAjuste(icono: "suscripcion", titulo: "suscripción.", detalle: resumenCuenta)
-            }.buttonStyle(EstiloFila())
-            SeparadorMenu()
+            // 3.7 (lanzamiento en el App Store, regla 3.1.1): la app no enseña planes, precios ni enlaces para pagar.
             NavigationLink { AjustesInvitarView().huecoDeBarra() } label: {
                 FilaAjuste(icono: "invitar", titulo: "invitar a un amigo.", detalle: "tu código y tu enlace.")
             }.buttonStyle(EstiloFila())
@@ -222,9 +219,10 @@ struct AjustesView: View {
 
     // MARK: lógica
 
+    // Solo los socios fundadores ven su número; nada de planes ni pruebas (la app se paga una vez en la tienda).
     private var resumenCuenta: String? {
-        guard let s = suscripcion else { return nil }
-        return AjustesCuentaView.resumen(s)
+        guard let s = suscripcion, s.estado == "fundador" else { return nil }
+        return "socio fundador nº \(String(format: "%02d", s.socioNumero ?? 0))."
     }
 
     private var detalleAvisos: String {

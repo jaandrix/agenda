@@ -1,0 +1,142 @@
+name: iOS - Bitácora para el App Store (firmada, a TestFlight)
+
+# Se lanza a mano (Actions → este workflow → Run workflow) cuando una versión está lista para la tienda.
+# Necesita estos secretos del repositorio (Settings → Secrets and variables → Actions), que se crean después de darse
+# de alta en el Apple Developer Program:
+#   APPLE_TEAM_ID              el Team ID de la cuenta (10 caracteres, en developer.apple.com → Membership).
+#   APPLE_CERT_P12             el certificado «Apple Distribution» exportado como .p12, en base64.
+#   APPLE_CERT_PASSWORD        la contraseña con la que se exportó el .p12.
+#   APPLE_PROFILE              el perfil de aprovisionamiento «App Store» de com.bitacora.app, en base64.
+#   ASC_KEY_ID, ASC_ISSUER_ID  la clave de la API de App Store Connect (Users and Access → Integrations).
+#   ASC_KEY_P8                 el archivo .p8 de esa clave, en base64.
+# En Windows, para pasar un archivo a base64: [Convert]::ToBase64String([IO.File]::ReadAllBytes("ruta"))
+
+on:
+  workflow_dispatch:
+    inputs:
+      subir:
+        description: 'Subir a TestFlight (si no, solo compila y firma)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-tienda
+  cancel-in-progress: false
+
+jobs:
+  tienda:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios/BitacoraApp
+    env:
+      PERFIL: ${{ secrets.APPLE_PROFILE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar que están los secretos
+        env:
+          T: ${{ secrets.APPLE_TEAM_ID }}
+          C: ${{ secrets.APPLE_CERT_P12 }}
+          K: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in T C K PERFIL; do
+            if [ -z "${!v}" ]; then echo "::error::Faltan los secretos de Apple (ver el comentario al principio de ios-tienda.yml)."; exit 1; fi
+          done
+
+      - name: Usar el Xcode más reciente del runner
+        run: |
+          LATEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Instalar XcodeGen y generar el proyecto
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      # Llavero temporal con el certificado y el perfil; se borra al acabar (último paso).
+      - name: Certificado y perfil
+        env:
+          P12: ${{ secrets.APPLE_CERT_P12 }}
+          P12_CLAVE: ${{ secrets.APPLE_CERT_PASSWORD }}
+        run: |
+          LLAVERO="$RUNNER_TEMP/firma.keychain-db"
+          CLAVE_LLAVERO=$(openssl rand -hex 16)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$CLAVE_LLAVERO" "$LLAVERO"
+          security set-keychain-settings -lut 3600 "$LLAVERO"
+          security unlock-keychain -p "$CLAVE_LLAVERO" "$LLAVERO"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_CLAVE" -A -t cert -f pkcs12 -k "$LLAVERO"
+          security set-key-partition-list -S apple-tool:,apple: -k "$CLAVE_LLAVERO" "$LLAVERO" > /dev/null
+          security list-keychains -d user -s "$LLAVERO" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "$PERFIL" | base64 --decode > "$RUNNER_TEMP/perfil.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/perfil.mobileprovision" | plutil -extract UUID raw -)
+          NOMBRE=$(security cms -D -i "$RUNNER_TEMP/perfil.mobileprovision" | plutil -extract Name raw -)
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/perfil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PERFIL_NOMBRE=$NOMBRE" >> "$GITHUB_ENV"
+
+      # La misma identidad que la .ipa definitiva de ios-nativa.yml (com.bitacora.app, «Bitácora», bitacora://).
+      # El número de compilación es el de la ejecución: App Store Connect exige que suba en cada envío.
+      - name: Archivar
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild -project BitacoraApp.xcodeproj -scheme BitacoraNative -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Bitacora.xcarchive" \
+            CURRENT_PROJECT_VERSION=$((1000 + ${{ github.run_number }})) PRODUCT_BUNDLE_IDENTIFIER=com.bitacora.app \
+            NOMBRE_APP="Bitácora" ESQUEMA_URL=bitacora \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$TEAM" \
+            PROVISIONING_PROFILE_SPECIFIER="$PERFIL_NOMBRE" \
+            archive 2>&1 | tee archivar.log | tail -5
+
+      - name: Exportar la .ipa
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/exportar.plist" <<FIN
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>com.bitacora.app</key><string>$PERFIL_NOMBRE</string></dict>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          FIN
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Bitacora.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/exportar.plist" -exportPath "$RUNNER_TEMP/exportada"
+          ls -la "$RUNNER_TEMP/exportada"
+
+      - name: Subir a TestFlight
+        if: ${{ inputs.subir }}
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$P8" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8"
+          xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/exportada/*.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+
+      - name: Guardar la .ipa firmada
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bitacora-AppStore-ipa
+          path: ${{ runner.temp }}/exportada/*.ipa
+          retention-days: 14
+
+      - name: Borrar el llavero y la clave
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/firma.keychain-db" 2>/dev/null || true
+          rm -rf "$HOME/.appstoreconnect" "$RUNNER_TEMP/perfil.mobileprovision"

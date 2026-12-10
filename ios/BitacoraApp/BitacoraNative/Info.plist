@@ -59,6 +59,9 @@
         <string>Poppins-SemiBold.ttf</string>
         <string>Poppins-Bold.ttf</string>
     </array>
+    <!-- Solo HTTPS del sistema: exento de la declaración de exportación de cifrado (App Store Connect). -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UILaunchScreen</key>

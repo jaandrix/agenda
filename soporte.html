@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitácora, soporte</title>
+    <meta name="description" content="Ayuda y contacto de Bitácora: cómo escribirnos, preguntas frecuentes y cómo borrar tu cuenta.">
+    <link rel="icon" href="icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var t = localStorage.getItem('bitacora_theme');
+            if (t === 'papel' || t === 'acuarela' || t === 'light' || t === 'beige') document.documentElement.classList.add('claro');
+        })();
+    </script>
+    <style>
+        :root { --fondo:#302f2c; --tarjeta:#3a3934; --texto:#efede3; --suave:#a9a89c; --borde:#4a4941; --acento:#F0643A; }
+        :root.claro { --fondo:#FAF8F5; --tarjeta:#ffffff; --texto:#302f2c; --suave:#6b6a62; --borde:#e2ddd3; --acento:#E5532B; }
+        * { box-sizing:border-box; }
+        html { scroll-behavior:smooth; scroll-padding-top:80px; }
+        body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Poppins', -apple-system, system-ui, sans-serif; font-size:15px; line-height:1.65; }
+        header { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; background:color-mix(in srgb, var(--fondo) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--borde); }
+        header a { color:var(--texto); text-decoration:none; font-weight:800; }
+        header nav { display:flex; gap:6px; flex-wrap:wrap; }
+        header nav a { font-size:12.5px; font-weight:600; padding:6px 12px; border-radius:999px; border:1px solid var(--borde); }
+        header nav a:hover { border-color:var(--texto); }
+        main { max-width:760px; margin:0 auto; padding:40px 20px 80px; }
+        h1 { font-size:40px; line-height:1.05; letter-spacing:-1px; margin:0 0 8px; }
+        .actualizado { color:var(--suave); font-size:13px; margin-bottom:36px; }
+        section { margin-bottom:56px; }
+        h2 { font-size:26px; letter-spacing:-.5px; margin:0 0 6px; padding-top:8px; border-top:3px solid var(--texto); }
+        h3 { font-size:16px; margin:26px 0 6px; }
+        p, li { color:var(--texto); }
+        ul, ol { padding-left:22px; }
+        li { margin-bottom:6px; }
+        .suave { color:var(--suave); }
+        .ficha { background:var(--tarjeta); border:1px solid var(--borde); border-radius:16px; padding:16px 20px; margin:14px 0; }
+        .ficha p { margin:4px 0; }
+        table { width:100%; border-collapse:collapse; font-size:13.5px; margin:12px 0; }
+        th, td { text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--borde); }
+        th { font-size:12px; color:var(--suave); font-weight:600; }
+        a { color:var(--acento); }
+        .volver { display:inline-block; margin-top:20px; font-weight:700; }
+        @media (max-width:600px) { h1 { font-size:32px; } header nav { display:none; } table { font-size:12.5px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="./">bitácora.</a>
+        <nav>
+            <a href="soporte.html">soporte.</a>
+            <a href="borrar-cuenta.html">borrar la cuenta.</a>
+            <a href="legal.html#privacidad">privacidad.</a>
+        </nav>
+    </header>
+    <main>
+        <h1>soporte.</h1>
+        <div class="actualizado">¿Algo no funciona o tienes una duda? Te respondemos en uno o dos días.</div>
+
+        <section>
+            <h2>escríbenos.</h2>
+            <div class="ficha">
+                <p><b>Correo:</b> <a href="mailto:soporte@appbitacora.es">soporte@appbitacora.es</a></p>
+                <p><b>Desde la app:</b> en el menú, «sugerencias.». Va directo a quien hace Bitácora.</p>
+            </div>
+            <p class="suave">Si nos escribes por un fallo, cuéntanos qué hacías, en qué dispositivo (iPhone, Android u ordenador) y, si puedes, añade una captura. Nunca te pediremos tu contraseña.</p>
+        </section>
+
+        <section>
+            <h2>preguntas frecuentes.</h2>
+            <h3>¿Cuánto cuesta?</h3>
+            <p>En el ordenador y en el navegador, Bitácora es gratis y con todas las funciones. Las apps de iPhone y Android se pagan una sola vez en su tienda; no hay suscripciones ni compras dentro de la app.</p>
+            <h3>¿Se sincroniza entre mis dispositivos?</h3>
+            <p>Sí, al momento, con la misma cuenta en el móvil y en el ordenador. Sin conexión sigue funcionando y lo que cambies se sube al volver la red.</p>
+            <h3>Compré la app en otro móvil. ¿Tengo que pagar otra vez?</h3>
+            <p>No en la misma tienda: vuelve a descargarla con la misma cuenta de Apple o de Google. Tus datos están en tu cuenta de Bitácora, no en el móvil.</p>
+            <h3>He olvidado mi contraseña.</h3>
+            <p>En la pantalla de entrar, «¿has olvidado tu contraseña?». Te llega un correo para poner una nueva.</p>
+            <h3>¿Puedo llevarme mis datos?</h3>
+            <p>Sí: en Ajustes, «tus datos.», descargas todo en un archivo que puedes volver a importar.</p>
+            <h3>¿Cómo borro mi cuenta?</h3>
+            <p>Desde la app o desde la web. Los pasos están en <a href="borrar-cuenta.html">borrar la cuenta</a>.</p>
+            <h3>¿Quién ve mis datos?</h3>
+            <p>Solo tú, y lo que decidas compartir con tus amigos. Sin anuncios y sin vender datos. Todo el detalle está en la <a href="legal.html#privacidad">política de privacidad</a>.</p>
+        </section>
+        <a class="volver" href="./">← volver a bitácora.</a>
+    </main>
+</body>
+</html>

@@ -438,72 +438,6 @@ struct CorreoSemanalFila: View {
 
 // MARK: cuenta
 
-struct AjustesCuentaView: View {
-    let suscripcion: Suscripcion?
-    @Environment(AppCoordinator.self) private var c
-    @State private var abriendo = false
-
-    static func resumen(_ s: Suscripcion) -> String {
-        switch s.estado {
-        case "fundador": return "socio fundador nº \(String(format: "%02d", s.socioNumero ?? 0))."
-        case "legado": return "acceso gratuito permanente."
-        case "prueba": return "prueba gratuita."
-        case "regalo": return "regalo de un socio fundador."
-        case "active", "trialing": return "suscripción \(s.plan == "anual" ? "anual" : "mensual")."
-        case "past_due": return "pago pendiente."
-        case "canceled": return "suscripción terminada."
-        default: return "beta abierta."
-        }
-    }
-
-    private var pagando: Bool { ["active", "trialing", "past_due"].contains(suscripcion?.estado ?? "") }
-
-    var body: some View {
-        PaginaAjustes(titulo: "suscripción", contexto: suscripcion.map(Self.resumen)) {
-            GrupoMenu(titulo: "tu plan.") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(suscripcion.map(Self.resumen) ?? "cargando.").font(Letra.seccion).foregroundStyle(Lienzo.tinta)
-                    Text(nota).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Medida.rellenoTarjeta)
-                if pagando {
-                    SeparadorMenu()
-                    Button { Task { await portal() } } label: {
-                        FilaAjuste(icono: "suscripcion", titulo: abriendo ? "abriendo." : "pagos y facturas.", detalle: "tarjeta, facturas, cambiar de plan o cancelar.", web: true)
-                    }.buttonStyle(EstiloFila()).disabled(abriendo)
-                } else {
-                    SeparadorMenu()
-                    Button { c.web = URL(string: "https://appbitacora.es/#settings")! } label: {
-                        FilaAjuste(icono: "suscripcion", titulo: "planes y códigos regalo.", detalle: "en ajustes de la web.", web: true)
-                    }.buttonStyle(EstiloFila())
-                }
-            }
-        }
-    }
-
-    private var nota: String {
-        guard let s = suscripcion else { return "" }
-        let fin = String((s.periodoFin ?? s.trialFin ?? "").prefix(10))
-        switch s.estado {
-        case "fundador": return "bitácora de por vida. tu tema exclusivo, «fundador.», está en apariencia."
-        case "prueba": return fin.isEmpty ? "sin tarjeta. si te convence, suscríbete cuando quieras." : "hasta el \(fin). sin tarjeta; tus datos se quedan guardados."
-        case "regalo": return fin.isEmpty ? "seis meses sin pagar nada." : "hasta el \(fin)."
-        case "active", "trialing", "past_due": return fin.isEmpty ? "" : "se renueva el \(fin)."
-        case "legado": return "cuenta anterior al lanzamiento de pago."
-        default: return "bitácora es gratis y completa mientras dura la beta."
-        }
-    }
-
-    private func portal() async {
-        abriendo = true
-        defer { abriendo = false }
-        do { c.web = try await ServidorAjustes(cliente: c.entorno.cliente, auth: c.entorno.auth).portalPago() } catch {
-            c.avisar("no se pudo abrir el portal de pagos.")
-        }
-    }
-}
-
 struct AjustesInvitarView: View {
     @Environment(AppCoordinator.self) private var c
     @State private var codigo: CodigoInvitacion?
@@ -511,7 +445,7 @@ struct AjustesInvitarView: View {
 
     var body: some View {
         PaginaAjustes(titulo: "invitar") {
-            PieGrupo(texto: "quien entre con tu enlace tiene 30 días gratis, y los dos desbloqueáis el tema «oliva.».")
+            PieGrupo(texto: "quien entre con tu enlace y tú desbloqueáis el tema «oliva.».")
             if let codigo {
                 GrupoMenu(titulo: "tu código.") {
                     VStack(alignment: .leading, spacing: 4) {
@@ -522,7 +456,7 @@ struct AjustesInvitarView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(Medida.rellenoTarjeta)
                 }
-                ShareLink(item: codigo.enlace, message: Text("yo organizo mi vida con bitácora. con mi enlace tienes 30 días gratis:")) {
+                ShareLink(item: codigo.enlace, message: Text("yo organizo mi vida con bitácora. pruébala con mi enlace:")) {
                     Text("compartir enlace.")
                 }
                 .buttonStyle(.capsula(.oscuro, ancho: true))
@@ -553,7 +487,7 @@ struct AjustesEliminarView: View {
             GrupoMenu(titulo: "antes de seguir.") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("se borran tu cuenta y todos tus datos de bitácora, en la nube y en todos tus dispositivos. no se puede deshacer.")
-                    Text("si pagas una suscripción, se cancela. si eres socio fundador, tu plaza no se recupera.")
+                    Text("si eres socio fundador, tu plaza no se recupera.")
                 }
                 .font(Letra.cuerpo).foregroundStyle(Lienzo.tinta).fixedSize(horizontal: false, vertical: true)
                 .padding(Medida.rellenoTarjeta)

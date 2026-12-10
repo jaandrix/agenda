@@ -149,15 +149,6 @@ actor ServidorAjustes {
         return url
     }
 
-    func portalPago() async throws -> URL {
-        let (j, codigo) = try await pedir("functions/v1/portal-pago", metodo: "POST")
-        guard codigo == 200, let u = (j as? [String: Any])?["url"] as? String, let url = URL(string: u),
-              Self.seguro(url, hosts: ["billing.stripe.com"]) else {
-            throw ErrorAjustes.servidor(mensaje(j, "no se pudo abrir el portal de pagos."))
-        }
-        return url
-    }
-
     // 0.23 (auditoría): lo que devuelve el servidor solo se abre si es HTTPS y del sitio esperado.
     static func seguro(_ url: URL, hosts: [String]) -> Bool {
         guard url.scheme?.lowercased() == "https", let h = url.host?.lowercased() else { return false }

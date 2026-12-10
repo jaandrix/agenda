@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitácora, borrar la cuenta</title>
+    <meta name="description" content="Cómo eliminar tu cuenta de Bitácora y todos tus datos, con la app o sin ella.">
+    <link rel="icon" href="icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var t = localStorage.getItem('bitacora_theme');
+            if (t === 'papel' || t === 'acuarela' || t === 'light' || t === 'beige') document.documentElement.classList.add('claro');
+        })();
+    </script>
+    <style>
+        :root { --fondo:#302f2c; --tarjeta:#3a3934; --texto:#efede3; --suave:#a9a89c; --borde:#4a4941; --acento:#F0643A; }
+        :root.claro { --fondo:#FAF8F5; --tarjeta:#ffffff; --texto:#302f2c; --suave:#6b6a62; --borde:#e2ddd3; --acento:#E5532B; }
+        * { box-sizing:border-box; }
+        html { scroll-behavior:smooth; scroll-padding-top:80px; }
+        body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Poppins', -apple-system, system-ui, sans-serif; font-size:15px; line-height:1.65; }
+        header { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; background:color-mix(in srgb, var(--fondo) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--borde); }
+        header a { color:var(--texto); text-decoration:none; font-weight:800; }
+        header nav { display:flex; gap:6px; flex-wrap:wrap; }
+        header nav a { font-size:12.5px; font-weight:600; padding:6px 12px; border-radius:999px; border:1px solid var(--borde); }
+        header nav a:hover { border-color:var(--texto); }
+        main { max-width:760px; margin:0 auto; padding:40px 20px 80px; }
+        h1 { font-size:40px; line-height:1.05; letter-spacing:-1px; margin:0 0 8px; }
+        .actualizado { color:var(--suave); font-size:13px; margin-bottom:36px; }
+        section { margin-bottom:56px; }
+        h2 { font-size:26px; letter-spacing:-.5px; margin:0 0 6px; padding-top:8px; border-top:3px solid var(--texto); }
+        h3 { font-size:16px; margin:26px 0 6px; }
+        p, li { color:var(--texto); }
+        ul, ol { padding-left:22px; }
+        li { margin-bottom:6px; }
+        .suave { color:var(--suave); }
+        .ficha { background:var(--tarjeta); border:1px solid var(--borde); border-radius:16px; padding:16px 20px; margin:14px 0; }
+        .ficha p { margin:4px 0; }
+        table { width:100%; border-collapse:collapse; font-size:13.5px; margin:12px 0; }
+        th, td { text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--borde); }
+        th { font-size:12px; color:var(--suave); font-weight:600; }
+        a { color:var(--acento); }
+        .volver { display:inline-block; margin-top:20px; font-weight:700; }
+        @media (max-width:600px) { h1 { font-size:32px; } header nav { display:none; } table { font-size:12.5px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="./">bitácora.</a>
+        <nav>
+            <a href="soporte.html">soporte.</a>
+            <a href="borrar-cuenta.html">borrar la cuenta.</a>
+            <a href="legal.html#privacidad">privacidad.</a>
+        </nav>
+    </header>
+    <main>
+        <h1>borrar la cuenta.</h1>
+        <div class="actualizado">Puedes eliminar tu cuenta de Bitácora y todos tus datos cuando quieras, con la app o sin ella.</div>
+
+        <section>
+            <h2>desde la app.</h2>
+            <ol>
+                <li>Abre Bitácora y entra en <b>Ajustes</b>.</li>
+                <li>Baja hasta <b>eliminar mi cuenta.</b></li>
+                <li>Escribe «eliminar» para confirmar.</li>
+            </ol>
+        </section>
+
+        <section>
+            <h2>sin la app.</h2>
+            <ol>
+                <li>Entra en <a href="./">appbitacora.es</a> desde cualquier navegador con tu correo y tu contraseña.</li>
+                <li>Ve a <b>Ajustes</b>, «zona de riesgo.», y pulsa <b>eliminar mi cuenta.</b></li>
+                <li>Confirma. Se borra al momento.</li>
+            </ol>
+            <p>¿No puedes entrar? Escríbenos a <a href="mailto:soporte@appbitacora.es">soporte@appbitacora.es</a> desde el correo de tu cuenta, pidiendo que la borremos. Lo hacemos en un máximo de 30 días y te avisamos cuando esté hecho.</p>
+        </section>
+
+        <section>
+            <h2>qué se borra.</h2>
+            <ul>
+                <li><b>Todo lo tuyo, al momento:</b> tu cuenta, tu correo, tus eventos, tareas, notas, finanzas, estudios y lo demás que hayas apuntado, tu foto de perfil, tus enlaces compartidos y tus conexiones con Claude, ChatGPT o Siri.</li>
+                <li><b>Lo compartido:</b> se borran tus amistades y lo que compartiste con ellas. Los gastos que apuntaste en un grupo con otras personas se quedan para ellas, porque son de todo el grupo; si el grupo lo creaste tú, pasa a otro miembro.</li>
+                <li><b>Copias de seguridad:</b> tus datos desaparecen de las copias del servidor cuando estas caducan, en pocos días.</li>
+                <li><b>Lo que la ley obliga a guardar</b>, como las facturas de un pago, se conserva solo el tiempo que marca la ley.</li>
+            </ul>
+            <p class="suave">Antes de borrar, puedes descargar una copia en Ajustes, «tus datos.». Borrar la cuenta no cancela una compra hecha en el App Store o en Google Play: eso lo gestiona cada tienda.</p>
+        </section>
+        <a class="volver" href="./">← volver a bitácora.</a>
+    </main>
+</body>
+</html>
