@@ -249,8 +249,10 @@
         position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
         font-size: 34px; letter-spacing: -1.2px; white-space: nowrap; pointer-events: auto;
     }
-    #main-header h1 { animation: tituloEntra .5s var(--ease-suave) both; }
-    @keyframes tituloEntra { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); filter: blur(6px); } }
+    /* El título va en su propia capa de la transición: si no, la foto de la
+       página fundía el nombre viejo con el nuevo y se veían dos títulos. */
+    #main-header h1 { animation: tituloEntra .32s var(--ease-suave) both; view-transition-name: titulo; }
+    @keyframes tituloEntra { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } }
     #main-header { min-height: 76px; }
     #main-header .notif-bell-btn {
         width: 34px; height: 34px; border: 0; border-radius: 10px;
@@ -284,8 +286,8 @@
     .ps-fecha::first-letter { text-transform: none; }
 
     @keyframes psSube {
-        from { opacity: 0; transform: translateY(16px); filter: blur(8px); }
-        to { opacity: 1; transform: none; filter: blur(0); }
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: none; }
     }
     .portada-saludo.animar .ps-palabra,
     .portada-saludo.animar .ps-fecha { animation: psSube .8s var(--ease-suave) both; animation-delay: calc(var(--i) * 80ms + 120ms); }
@@ -307,17 +309,20 @@
 }
 
 /* ---------- Cambiar de apartado ----------
-   Lo viejo se desenfoca y se aleja un poco; lo nuevo sube enfocándose.
+   Lo viejo se aleja un poco; lo nuevo sube. Sin desenfoque: filter sobre
+   la foto de toda la página costaba fotogramas en cada salto (11-12).
    Sustituye al deslizamiento recto de antes solo en los saltos de la
    barra lateral (abajo/arriba): meses y zoom del calendario siguen igual. */
-@keyframes vtSaleSuave { to { opacity: 0; transform: scale(.985); filter: blur(4px); } }
-@keyframes vtEntraBajando { from { opacity: 0; transform: translateY(18px) scale(.996); filter: blur(10px); } }
-@keyframes vtEntraSubiendo { from { opacity: 0; transform: translateY(-18px) scale(.996); filter: blur(10px); } }
+@keyframes vtSaleSuave { to { opacity: 0; transform: scale(.99); } }
+@keyframes vtEntraBajando { from { opacity: 0; transform: translateY(12px); } }
+@keyframes vtEntraSubiendo { from { opacity: 0; transform: translateY(-12px); } }
 @media (min-width: 769px) {
     html[data-vt="abajo"]::view-transition-old(contenido),
-    html[data-vt="arriba"]::view-transition-old(contenido) { animation: vtSaleSuave .18s ease-out both; }
-    html[data-vt="abajo"]::view-transition-new(contenido) { animation: vtEntraBajando .5s var(--ease-suave) .07s both; }
-    html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntraSubiendo .5s var(--ease-suave) .07s both; }
+    html[data-vt="arriba"]::view-transition-old(contenido) { animation: vtSaleSuave .14s ease-out both; }
+    html[data-vt="abajo"]::view-transition-new(contenido) { animation: vtEntraBajando .3s var(--ease-suave) .04s both; }
+    html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntraSubiendo .3s var(--ease-suave) .04s both; }
+    ::view-transition-old(titulo) { animation: none; opacity: 0; }
+    ::view-transition-new(titulo) { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -325,3 +330,35 @@
     body.barra-moviendose #sidebar, #sidebar > *, .nav-ico, .nav-mas-toggle .ico { transition: none !important; }
     .portada-saludo.animar .ps-palabra, .portada-saludo.animar .ps-fecha, .nav-fila.recien-movida .nav-item, #main-header h1 { animation: none !important; }
 }
+
+/* ---------- Logo «b.» en la barra (11-12) ----------
+   Sustituye a la insignia «BT» y al porcentaje del día. Con beta, la misma
+   b en azules con un destello que brilla de vez en cuando; al pasar el
+   ratón sale el bocadillo de siempre. */
+@media (min-width: 769px) {
+    .sidebar-brand { align-items: center; }
+    .sidebar-brand .marca-logo { width: 28px; height: 28px; margin-left: auto; flex: none; display: block; }
+    .marca-logo .ml-fondo { fill: #32302C; }
+    .marca-logo .ml-b { fill: #EEEBE3; }
+    .marca-logo .ml-punto { fill: #E8552E; }
+    .marca-beta .ml-b { fill: #fff; }
+    .marca-beta .ml-punto { fill: #A9C2F2; }
+    .marca-beta .ml-destello { fill: #fff; transform-box: fill-box; transform-origin: center; animation: mlDestello 5s var(--ease-suave) infinite; }
+    @keyframes mlDestello {
+        0%, 70%, 100% { opacity: .55; transform: scale(.7) rotate(0deg); }
+        80% { opacity: 1; transform: scale(1.15) rotate(45deg); }
+        90% { opacity: .8; transform: scale(.85) rotate(90deg); }
+    }
+    .sidebar-brand:has(#beta-insignia:not([hidden])) > .marca-logo { display: none; }
+    .sidebar-brand .beta-insignia, body:not(.papel) .sidebar-brand .beta-insignia {
+        display: block; width: auto; height: auto; margin: 0 0 0 auto; top: 0;
+        border-radius: 0; background: none; cursor: default;
+    }
+    .sidebar-brand .beta-insignia[hidden] { display: none; }
+    .sidebar-brand .beta-insignia .marca-logo { margin: 0; transition: transform .3s var(--ease-muelle); }
+    .sidebar-brand .beta-insignia:hover .marca-logo { transform: rotate(-6deg) scale(1.06); }
+    .sidebar-brand .beta-bocadillo { left: auto; right: -6px; width: 230px; border: 0; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 20px 50px -18px rgba(0,0,0,.3); }
+    .sidebar-brand .beta-bocadillo::before { left: auto; right: 14px; border: 0; }
+    #sidebar-progress-row { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .marca-beta .ml-destello { animation: none; } }

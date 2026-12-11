@@ -743,7 +743,7 @@
             links: 'Enlaces',
             actualizaciones: 'Envíos',
             transporte: 'Transporte',
-            bandeja: 'Propuestas',
+            bandeja: 'Bandeja IA',
             suggestions: 'Sugerencias',
             settings: 'Ajustes'
         };
@@ -787,7 +787,7 @@
             ] },
             { label: 'Sistema', items: [
                 { view: 'avisos', icon: '◌', text: 'Avisos' },
-                { view: 'bandeja', icon: '▣', text: 'Propuestas' },
+                { view: 'bandeja', icon: '▣', text: 'Bandeja IA' },
                 { view: 'suggestions', icon: '✎', text: 'Sugerencias' },
                 { view: 'settings', icon: '⚙', text: 'Ajustes' },
             ] },

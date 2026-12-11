@@ -724,8 +724,103 @@
             });
         }
 
+        // Semana por horas en el escritorio (11-12, a petición de Alejandro, con Upcoming de referencia): una columna
+        // por día, lo que no tiene hora arriba y cada cosa con hora como un bloque de su duración. Sin hora de fin se
+        // pinta como una casilla corta, sin inventar cuánto dura. El móvil sigue con la semana en tarjetas.
+        const CAL_SEMANA_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+        const CAL_SEMANA_HORA = 52;
+        function calMinutos(h) {
+            const m = /^(\d{1,2}):(\d{2})/.exec(h || '');
+            return m ? Math.min(24 * 60, (+m[1]) * 60 + (+m[2])) : null;
+        }
+        function renderCalSemanaHoras(monday) {
+            const today = todayISO();
+            const entriesByDate = buildEntriesByDate(monday.getFullYear());
+            const dias = [];
+            let primera = 8 * 60, ultima = 21 * 60;
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const fecha = isoLocal(d);
+                const todas = [...(entriesByDate[fecha] || []), ...getRecurringCalendarEntries(fecha)];
+                const conHora = [], sinHora = [];
+                todas.forEach(e => {
+                    const ini = calMinutos(e.time || e.startTime);
+                    if (ini === null) { sinHora.push(e); return; }
+                    let fin = calMinutos(e.endTime);
+                    const corta = fin === null || fin <= ini;
+                    if (corta) fin = ini + 40;
+                    conHora.push({ e, ini, fin, corta });
+                    primera = Math.min(primera, Math.floor(ini / 60) * 60);
+                    ultima = Math.max(ultima, Math.ceil(fin / 60) * 60);
+                });
+                conHora.sort((x, y) => x.ini - y.ini || y.fin - x.fin);
+                let grupo = [], finGrupo = -1;
+                const cerrar = () => { const n = Math.max(...grupo.map(x => x.carril)) + 1; grupo.forEach(x => x.carriles = n); grupo = []; };
+                conHora.forEach(x => {
+                    if (grupo.length && x.ini >= finGrupo) cerrar();
+                    const ocupados = grupo.filter(y => y.fin > x.ini).map(y => y.carril);
+                    let c = 0; while (ocupados.includes(c)) c++;
+                    x.carril = c; grupo.push(x); finGrupo = Math.max(finGrupo, x.fin);
+                });
+                if (grupo.length) cerrar();
+                dias.push({ d, fecha, conHora, sinHora, hoy: fecha === today });
+            }
+            ultima = Math.min(24 * 60, ultima);
+            const alto = m => ((m - primera) / 60) * CAL_SEMANA_HORA;
+            const colorDe = e => colorTema(tintaCategoria(categories.find(c => c.id === e.categoryId)?.color) || 'var(--text-secondary)');
+            const abrir = e => e.id ? `event.stopPropagation();openEntryDetail('${jsAttr(e.id)}')` : '';
+            const horas = [];
+            for (let m = primera; m < ultima; m += 60) horas.push(m);
+            const ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
+            const fin = new Date(monday); fin.setDate(monday.getDate() + 6);
+            const titulo = monday.getMonth() === fin.getMonth()
+                ? `${monday.getDate()} al ${fin.getDate()} de ${CAL_MONTH_NAMES[monday.getMonth()].toLowerCase()}`
+                : `${monday.getDate()} de ${CAL_MONTH_NAMES[monday.getMonth()].toLowerCase()} al ${fin.getDate()} de ${CAL_MONTH_NAMES[fin.getMonth()].toLowerCase()}`;
+            const haySinHora = dias.some(x => x.sinHora.length);
+            return `
+            <div class="cal-sem-nav">
+                <button class="cal-nav-arrow" onclick="changeWeek(-1)" aria-label="Semana anterior"><i class='ico ico-izq' aria-hidden=true></i></button>
+                <span class="cal-sem-titulo">${titulo}.</span>
+                <button class="cal-nav-arrow" onclick="changeWeek(1)" aria-label="Semana siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
+            </div>
+            <div class="cal-sem vt-interior" style="--hora:${CAL_SEMANA_HORA}px">
+                <div class="cal-sem-cab">
+                    <span></span>
+                    ${dias.map(x => `<button class="cal-sem-dia ${x.hoy ? 'hoy' : ''}" onclick="selectCalDate('${x.fecha}');setCalView('day')"><span>${CAL_SEMANA_DIAS[x.d.getDay()]}</span><b>${x.d.getDate()}</b></button>`).join('')}
+                </div>
+                ${haySinHora ? `<div class="cal-sem-todo">
+                    <span class="cal-sem-etq">todo el día</span>
+                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => `<button class="cal-sem-chip" onclick="${abrir(e)}"><i style="background:${colorDe(e)}"></i>${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
+                </div>` : ''}
+                <div class="cal-sem-cuerpo">
+                    <div class="cal-sem-rejilla" style="height:${alto(ultima)}px">
+                        <div class="cal-sem-horas">${horas.map(m => `<span style="top:${alto(m)}px">${String(m / 60).padStart(2, '0')}:00</span>`).join('')}</div>
+                        ${dias.map(x => `<div class="cal-sem-col ${x.hoy ? 'hoy' : ''}" onclick="selectCalDate('${x.fecha}');setCalView('day')">
+                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${colorDe(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
+                            ${x.hoy && minAhora >= primera && minAhora <= ultima ? `<div class="cal-sem-ahora" style="top:${alto(minAhora)}px"></div>` : ''}
+                        </div>`).join('')}
+                    </div>
+                </div>
+            </div>`;
+        }
+        function calSemanaColocar() {
+            const c = document.querySelector('.cal-sem-cuerpo');
+            if (!c || c.dataset.colocado) return;
+            c.dataset.colocado = '1';
+            const ahora = c.querySelector('.cal-sem-ahora'), ev = c.querySelector('.cal-sem-ev');
+            const y = ahora ? ahora.offsetTop - c.clientHeight / 3 : ev ? ev.offsetTop - 24 : 0;
+            c.scrollTop = Math.max(0, y);
+        }
+
         function renderCalWeek() {
             const base = new Date(calSelectedDate + 'T12:00:00');
+            if (!mobileStandaloneActive && window.matchMedia('(min-width: 769px)').matches) {
+                const lunes = new Date(base);
+                lunes.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+                requestAnimationFrame(calSemanaColocar);
+                return renderCalSemanaHoras(lunes);
+            }
             const dow = base.getDay();
             const monday = new Date(base);
             monday.setDate(base.getDate() - ((dow + 6) % 7));
