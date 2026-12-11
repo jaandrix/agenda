@@ -1,1 +1,195 @@
 /* Rediseño del escritorio (11-12): estudios-empleo. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+
+@media (min-width: 769px) {
+
+    /* ================= ESTUDIOS: asignaturas ================= */
+    body:not(.mobile-standalone) .studies-view { max-width: none; }
+
+    /* Próximo examen: una tarjeta blanca, sin borde ni color de asignatura. */
+    body:not(.mobile-standalone) .studies-view .event-hero {
+        background: var(--bg-card); border: 0 !important; border-radius: 16px; box-shadow: none;
+        padding: 22px 26px; margin-bottom: 20px !important;
+    }
+    body:not(.mobile-standalone) .studies-view .event-hero-kicker { color: var(--text-secondary) !important; font-weight: 500; margin-bottom: 4px; }
+    body:not(.mobile-standalone) .studies-view .event-hero-title { font-size: 24px; font-weight: 700; }
+
+    /* Horario: dentro de una tarjeta, sin rayas. */
+    body:not(.mobile-standalone) .studies-view #studies-schedule-section {
+        background: var(--bg-card); border-radius: 16px; padding: 22px 26px 18px; margin-bottom: 20px;
+    }
+    body:not(.mobile-standalone) .studies-view .horario { border: 0; }
+    body:not(.mobile-standalone) .studies-view .horario-fila { border-top: 0; }
+    body:not(.mobile-standalone) .studies-view .horario-fila:nth-child(even) {
+        background: color-mix(in srgb, var(--text-primary) 3%, transparent); border-radius: 10px;
+    }
+    body:not(.mobile-standalone) .studies-view .horario-guia { border-left-color: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+    body:not(.mobile-standalone) .studies-view .horario-btn { background: none; }
+    body:not(.mobile-standalone) .studies-view .horario-btn:hover { background: var(--bg-card-hover); }
+
+    /* Acciones: «+ asignatura.» es la principal; el resto, texto que se tiñe. */
+    body:not(.mobile-standalone) .studies-view .studies-actions-row { justify-content: flex-start; margin: 0 0 18px; }
+    body:not(.mobile-standalone) .studies-view .studies-actions-stack { gap: 2px; }
+    body:not(.mobile-standalone) .studies-view .studies-inline-add-btn {
+        background: none; box-shadow: none; color: var(--text-secondary);
+        padding: 8px 12px; border-radius: 10px; font-weight: 500;
+    }
+    body:not(.mobile-standalone) .studies-view .studies-inline-add-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    body:not(.mobile-standalone) .studies-view .studies-inline-add-btn.btn-accent-blue {
+        background: var(--text-primary); color: var(--bg-card); font-weight: 600; margin-right: 8px;
+    }
+    body:not(.mobile-standalone) .studies-view .studies-inline-add-btn.btn-accent-blue:hover { background: var(--text-primary); opacity: .88; color: var(--bg-card); }
+
+    /* Asignaturas: tarjetas en rejilla que crece con la ventana. */
+    body:not(.mobile-standalone) .studies-view .studies-section h3 { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin: 0 0 10px; }
+    body:not(.mobile-standalone) .studies-view .studies-uni-link { border: 0; background: none; }
+    body:not(.mobile-standalone) .studies-view .studies-subjects-list {
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 0;
+    }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row,
+    body:not(.mobile-standalone) .studies-view .studies-subject-row.studies-subject-row-lastrow {
+        background: var(--bg-card); border: 0; border-radius: 16px; padding: 18px 20px;
+        transition: transform .25s var(--ease-suave), opacity .15s ease;
+    }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row:hover { opacity: 1; background: var(--bg-card); transform: translateY(0); }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row:active { transform: scale(.985); }
+    body:not(.mobile-standalone) .studies-view .studies-subject-index { font-size: 20px; width: 30px; color: var(--text-muted); font-weight: 600; }
+
+    /* Calendario de entregas. */
+    body:not(.mobile-standalone) .studies-view #studies-entregas {
+        background: var(--bg-card); border-radius: 16px; padding: 20px 26px 12px; margin-top: 20px;
+    }
+
+    /* ================= EMPLEO ================= */
+    body:not(.mobile-standalone) .emp-view [style*="max-width:980px"] { max-width: none !important; }
+    body:not(.mobile-standalone) .emp-view .emp-titulo { display: none; }
+    body:not(.mobile-standalone) .emp-view .emp-cab { justify-content: flex-end; margin-bottom: 14px !important; }
+    body:not(.mobile-standalone) .emp-view .emp-acciones .btn-secondary,
+    body:not(.mobile-standalone) .emp-view .emp-acciones .btn-secondary.btn-acento {
+        background: none; border: 0; box-shadow: none; color: var(--text-secondary);
+    }
+    body:not(.mobile-standalone) .emp-view .emp-acciones .btn-secondary:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    /* Agenda laboral y agente de carrera: tarjeta blanca, sin marco. */
+    body:not(.mobile-standalone) .emp-view .lab {
+        max-width: none; border: 0; border-radius: 16px; padding: 26px 30px 24px; margin-bottom: 20px;
+    }
+    body:not(.mobile-standalone) .emp-view .lab-cab { border-bottom: 0; padding-bottom: 12px; }
+    body:not(.mobile-standalone) .emp-view .lab-cab .lab-sobre { display: none; }
+    body:not(.mobile-standalone) .emp-view .lab-sobre { letter-spacing: 0; font-size: 12.5px; font-weight: 500; }
+    body:not(.mobile-standalone) .emp-view .lab-btn {
+        border: 0; border-radius: 10px; color: var(--text-secondary); font-weight: 500;
+    }
+    body:not(.mobile-standalone) .emp-view .lab-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    body:not(.mobile-standalone) .emp-view .lab-btn.lab-btn-principal { background: var(--text-primary); color: var(--bg-card); }
+    body:not(.mobile-standalone) .emp-view .lab-btn.lab-btn-principal:hover { opacity: .88; background: var(--text-primary); }
+    body:not(.mobile-standalone) .emp-view .lab-sep { display: none; }
+    body:not(.mobile-standalone) .emp-view .lab-letras span { letter-spacing: 0; font-weight: 500; }
+    body:not(.mobile-standalone) .emp-view .lab-rejilla { border: 0; gap: 6px; }
+    body:not(.mobile-standalone) .emp-view .lab-celda {
+        border: 0; border-radius: 12px; background: var(--bg-app); min-height: 88px;
+    }
+    body:not(.mobile-standalone) .emp-view .lab-celda.fuera { background: none; }
+    body:not(.mobile-standalone) .emp-view .lab-celda.finde { background: var(--bg-app); opacity: .6; }
+    body:not(.mobile-standalone) .emp-view .lab-celda.hoy { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+    body:not(.mobile-standalone) .emp-view .lab-celda.hoy .lab-num { background: none; color: var(--text-primary); font-weight: 800; padding: 0; }
+    body:not(.mobile-standalone) .emp-view .lab-turno { border-left: 0; padding-left: 0; }
+    body:not(.mobile-standalone) .emp-view .lab-proxima { border-bottom: 0; }
+    body:not(.mobile-standalone) .emp-view .lab-proxima em { letter-spacing: 0; }
+    body:not(.mobile-standalone) .emp-view .lab-interruptor { border-left: 0; padding-left: 0; }
+
+    /* Evolución y empleos: blanco, sin borde. */
+    body:not(.mobile-standalone) .emp-view .card.work-bubble-flow-card { border: 0; box-shadow: none; border-radius: 16px; padding: 22px 28px 16px; }
+    body:not(.mobile-standalone) .emp-view .work-bubble-flow-title { font-weight: 500; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .emp-view .work-bubble-flow-wrap svg { height: 220px; max-height: 220px; min-width: 0; }
+    body:not(.mobile-standalone) .emp-view .work-bubble-flow-wrap ellipse { fill: var(--text-primary); }
+    body:not(.mobile-standalone) .emp-view .work-bubble-flow-wrap text { fill: var(--bg-card); }
+    body:not(.mobile-standalone) .emp-view .work-current-list {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px;
+    }
+    body:not(.mobile-standalone) .emp-view .work-current-card {
+        background: var(--bg-card); color: var(--text-primary); box-shadow: none; margin: 0;
+        border-radius: 16px; padding: 24px 26px;
+    }
+    body:not(.mobile-standalone) .emp-view .work-current-card-eyebrow { display: none; }
+    body:not(.mobile-standalone) .emp-view .work-current-card-sub,
+    body:not(.mobile-standalone) .emp-view .work-current-card-meta,
+    body:not(.mobile-standalone) .emp-view .work-current-card-days-label { color: var(--text-secondary); }
+    body:not(.mobile-standalone) .emp-view .work-current-card-days { color: var(--text-primary); }
+    body:not(.mobile-standalone) .emp-view .work-current-card-icon { color: var(--text-primary); background: none; }
+    body:not(.mobile-standalone) .emp-view .line-row-list {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px;
+    }
+    body:not(.mobile-standalone) .emp-view .line-row {
+        background: var(--bg-card); border: 0; border-radius: 16px; padding: 18px 22px;
+    }
+    body:not(.mobile-standalone) .emp-view .line-row:hover { opacity: 1; }
+    body:not(.mobile-standalone) .emp-view .line-row-icon { background: none; color: var(--text-muted); }
+    /* ================= ESTUDIOS: repaso ================= */
+    body:not(.mobile-standalone) .estudiar { max-width: none; }
+    body:not(.mobile-standalone) .estudiar > .compra-cab { justify-content: flex-end; margin-bottom: 8px; }
+    body:not(.mobile-standalone) .estudiar > .compra-cab .compra-titulo,
+    body:not(.mobile-standalone) .estudiar > .compra-cab .compra-sub { display: none; }
+    body:not(.mobile-standalone) .estudiar .est-pomo {
+        border: 0; border-radius: 16px; background: var(--bg-card); margin-bottom: 12px;
+    }
+    body:not(.mobile-standalone) .estudiar .est-cifras { gap: 12px; margin-bottom: 20px; }
+    body:not(.mobile-standalone) .estudiar .est-cifras > * { border: 0; border-radius: 16px; padding: 16px 18px; }
+    body:not(.mobile-standalone) .estudiar .est-cifras button:not(:disabled):hover { background: var(--bg-card-hover); }
+    body:not(.mobile-standalone) .estudiar .est-bloque { margin-bottom: 14px; }
+    body:not(.mobile-standalone) .estudiar .est-bloque-cab { border-bottom: 0; padding-bottom: 0; margin-bottom: 8px; }
+    body:not(.mobile-standalone) .estudiar .est-bloque-cab b { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .estudiar .est-tema { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); }
+}
+
+@media (min-width: 1100px) {
+    body:not(.mobile-standalone) .estudiar .est-hoy { columns: 2 440px; column-gap: 24px; }
+    body:not(.mobile-standalone) .estudiar .est-hoy > * { break-inside: avoid; }
+}
+
+@media (min-width: 769px) {
+
+    /* ================= ESTUDIOS: carrera ================= */
+    body:not(.mobile-standalone) .uni-vista { max-width: none; gap: 14px; }
+    body:not(.mobile-standalone) .uni-vista .uni-cabecera .uni-titulo { display: none; }
+    body:not(.mobile-standalone) .uni-vista .uni-cabecera { align-items: center; }
+    body:not(.mobile-standalone) .uni-vista .pedido-btn { background: none; border: 0; box-shadow: none; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .uni-vista .pedido-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    body:not(.mobile-standalone) .uni-vista .uni-cifra,
+    body:not(.mobile-standalone) .uni-vista .uni-actual { border: 0; border-radius: 16px; }
+    body:not(.mobile-standalone) .uni-vista .uni-cifra { padding: 22px 24px; }
+    body:not(.mobile-standalone) .uni-vista .uni-actual { padding: 24px 28px; }
+    body:not(.mobile-standalone) .uni-vista .uni-asig { border-top: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    body:not(.mobile-standalone) .uni-vista .uni-asignaturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 32px; }
+    body:not(.mobile-standalone) .uni-vista .uni-curso-cuatris { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+    /* ================= PROFESORADO ================= */
+    body:not(.mobile-standalone) .profe .uni-cabecera .uni-titulo { display: none; }
+    body:not(.mobile-standalone) .profe .uni-vacio { border: 0; border-radius: 16px; }
+    body:not(.mobile-standalone) .profe .profe-botones .pedido-btn { background: none; border: 0; box-shadow: none; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .profe .profe-botones .pedido-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    body:not(.mobile-standalone) .profe .profe-pendientes { border: 0; border-radius: 16px; padding: 18px 22px; }
+    body:not(.mobile-standalone) .profe .profe-pend-fila { border-top-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-tabla-wrap {
+        border: 0; border-radius: 16px; max-height: max(420px, calc(100vh - 320px));
+    }
+    body:not(.mobile-standalone) .profe .profe-tabla th,
+    body:not(.mobile-standalone) .profe .profe-tabla td { border-right-color: transparent; border-bottom-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-tabla .profe-col-dia { border-right-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-tabla thead th { border-bottom-color: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-tabla tr.profe-semana-nueva > * { border-top: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-celda.libre { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--text-primary) 5%, transparent) 6px 7px); }
+    body:not(.mobile-standalone) .profe .profe-item { border-left: 0; }
+    body:not(.mobile-standalone) .profe .profe-item.descartada { border-left: 0; }
+    body:not(.mobile-standalone) .profe .profe-tarjeta {
+        border: 0; border-top: 0; border-radius: 16px; padding: 18px 18px 16px;
+    }
+    body:not(.mobile-standalone) .profe .profe-tarjeta-nueva { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    body:not(.mobile-standalone) .profe .profe-clases-rejilla { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+
+    /* ================= Ficha de asignatura ================= */
+    body:not(.mobile-standalone) .subject-detail-modal .asig-panel { border: 0; border-radius: 16px; background: var(--bg-app); padding: 20px 22px; }
+    body:not(.mobile-standalone) .subject-detail-modal .asig-cifra { border: 0; background: var(--bg-app); }
+    body:not(.mobile-standalone) .subject-detail-modal .studies-row { border-top-color: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+    body:not(.mobile-standalone) .subject-detail-modal .asig-panel-cab h3,
+    body:not(.mobile-standalone) .subject-detail-modal .asig-panel-cab .studies-editorial-heading { font-size: 17px; }
+}
