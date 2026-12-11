@@ -854,6 +854,7 @@
             const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 3) / (geo.iw - 6))) * (geo.n - 1));
             const d = g.serie[i];
             const panel = el.closest('.fin-grafica');
+            panel.classList.add('scrub');
             const cx = geo.x(i).toFixed(1), cy = geo.y(d.v).toFixed(1);
             const cursor = el.querySelector('.fin-cursor');
             cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx); cursor.style.display = '';
@@ -870,6 +871,7 @@
             if (!g || g.serie.length < 2) return;
             document.querySelectorAll('.fin-grafica').forEach(panel => {
                 const el = panel.querySelector('.fin-graf');
+                panel.classList.remove('scrub');
                 if (!el || !el._geo) return;
                 const n = g.serie.length, ult = g.serie[n - 1];
                 const cx = el._geo.x(n - 1).toFixed(1), cy = el._geo.y(ult.v).toFixed(1);

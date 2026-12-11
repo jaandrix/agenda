@@ -1,1 +1,201 @@
 /* Rediseño del escritorio (11-12): finanzas. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+
+@media (min-width: 769px) {
+    /* ---------- Ancho completo y tarjetas sin borde ---------- */
+    body:not(.mobile-standalone) .finance-dashboard { max-width: none; padding-bottom: 40px; }
+    body:not(.mobile-standalone) .finance-dashboard .finance-panel {
+        border: 0; border-radius: 16px; box-shadow: none; padding: 24px 28px; background: var(--bg-card);
+    }
+
+    /* Barra de arriba: «acciones.» y el ojo, sin caja */
+    .finance-dashboard .finance-toolbar-row { margin-bottom: 6px; }
+    .finance-dashboard .finance-toolbar-row .vista-btn {
+        border: 0; background: none; box-shadow: none; color: var(--text-secondary);
+    }
+    .finance-dashboard .finance-toolbar-row .vista-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .finance-blur-toggle { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .finance-dashboard .finance-blur-toggle:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .fin-pestanas { margin: 2px 0 22px; }
+
+    /* ---------- Cuentas: gráfica y reparto a dos columnas ---------- */
+    .finance-dashboard #finance-tab-cuerpo > * { min-width: 0; }
+    .finance-dashboard #finance-tab-cuerpo > * + * { margin-top: 16px; }
+    @media (min-width: 1280px) {
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) {
+            display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px 20px; align-items: start;
+        }
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > * { margin-top: 0; grid-column: 1 / -1; }
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-grafica { grid-column: 1; }
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-patrimonio { grid-column: 2; margin-top: 0; }
+    }
+
+    /* Gráfica de patrimonio: una línea azul, sin relleno ni sombra */
+    .finance-dashboard .fin-grafica .fin-graf-cab h3 { font-size: 15px; font-weight: 700; }
+    .finance-dashboard .fin-grafica .fin-graf-sub { display: none; }
+    .finance-dashboard .fin-grafica.scrub .fin-graf-sub { display: block; }
+    .finance-dashboard .fin-grafica .fin-graf-cifra { font-size: 46px; margin-top: 8px; }
+    .finance-dashboard .fin-graf { color: var(--azul-stoic); }
+    .finance-dashboard .fin-graf .fin-area { display: none; }
+    .finance-dashboard .fin-graf .fin-linea { stroke: var(--azul-stoic); stroke-width: 2.25; }
+    .finance-dashboard .fin-graf .fin-base { stroke: var(--text-muted); opacity: .45; }
+    .finance-dashboard .fin-graf .fin-cursor { stroke: var(--text-muted); opacity: .5; }
+    .finance-dashboard .fin-graf .fin-fin { fill: var(--azul-stoic); }
+    .finance-dashboard .fin-graf .fin-fin-halo { fill: var(--bg-card); }
+    .finance-dashboard .fin-graf text { fill: var(--text-muted); }
+    .finance-dashboard .fin-graf-pie .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .finance-dashboard .fin-graf-pie .vista-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .fin-graf-desde input { border: 0; background: var(--bg-input); border-radius: 10px; }
+
+    /* ---------- Reparto del dinero y cuentas ---------- */
+    .finance-dashboard .fin-patrimonio { margin-top: 0; gap: 18px; background: var(--bg-card); border-radius: 16px; padding: 24px 28px; }
+    .finance-dashboard .fin-pat-cab b { font-size: 30px; }
+    .finance-dashboard .fin-pat-reparto { height: 6px; }
+    .finance-dashboard .fin-pat-reparto i { background: var(--text-primary); }
+    .finance-dashboard .fin-pat-reparto i.aho { background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
+    .finance-dashboard .fin-pat-reparto i.inv { background: var(--azul-stoic); }
+    .finance-dashboard .fin-pat-reparto i.fue { background: color-mix(in srgb, var(--azul-stoic) 45%, transparent); }
+    .finance-dashboard .fin-pat-leyenda i.inv { background: var(--azul-stoic); }
+    .finance-dashboard .fin-pat-leyenda i.fue { background: color-mix(in srgb, var(--azul-stoic) 45%, transparent); }
+    .finance-dashboard .fin-pat-leyenda i.aho { background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
+    .finance-dashboard .fin-pat-grupo-cab h4 { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+    .finance-dashboard .fin-pat-grupo-cab > span { font-size: 13px; }
+    body:not(.mobile-standalone) .finance-dashboard .fin-patrimonio .fin-cuentas,
+    body:not(.mobile-standalone) .finance-dashboard .fin-patrimonio .finance-panel { padding: 0; background: none; border-radius: 0; margin-bottom: 0; }
+    .finance-dashboard .fin-cuenta { border-bottom: 0; min-height: 46px; border-radius: 10px; padding: 0 6px; margin: 0 -6px; transition: background-color .15s ease; }
+    .finance-dashboard .fin-cuenta:hover { background: var(--bg-card-hover); }
+    .finance-dashboard .fin-cuenta .vista-icono-btn,
+    .finance-dashboard .fin-cuenta .finance-icon-btn { opacity: 0; transition: opacity .15s ease; }
+    .finance-dashboard .fin-cuenta:hover .vista-icono-btn,
+    .finance-dashboard .fin-cuenta:hover .finance-icon-btn,
+    .finance-dashboard .fin-cuenta .vista-icono-btn:focus-visible { opacity: 1; }
+    .finance-dashboard .fin-cuenta-icono { color: var(--text-muted); }
+    .finance-dashboard .fin-cuenta-nombre { font-weight: 500; font-size: 14px; }
+    .finance-dashboard .fin-cuenta-saldo { font-size: 15px; }
+    .finance-dashboard button.fin-cuenta-inv { border-bottom: 0; }
+    .finance-dashboard .fin-pat-grupo-cab .vista-icono-btn { border: 0; background: none; }
+
+    /* Avisos y sugerencias debajo: sin caja propia */
+    .finance-dashboard .asist-suscripciones { background: var(--bg-card); border-radius: 16px; padding: 8px 28px; }
+    .finance-dashboard .asist-suscripcion { border: 0; box-shadow: none; background: none; padding: 14px 0; }
+    .finance-dashboard .asist-suscripcion .pedido-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .finance-dashboard .asist-suscripcion .pedido-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .finance-networth-compact {
+        display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 24px;
+    }
+    .finance-dashboard .finance-networth-compact-note,
+    .finance-dashboard .finance-networth-compact-icon { display: none; }
+    .finance-dashboard .finance-networth-compact-foot { grid-column: 2; grid-row: 1; }
+    .finance-dashboard .finance-networth-action-btn {
+        border: 0; background: none; box-shadow: none; color: var(--text-secondary); border-radius: 10px;
+        padding: 8px 14px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .finance-dashboard .finance-networth-action-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .finance-networth-pct-btn { background: none; padding: 0 0 0 10px; align-self: center; }
+    .finance-dashboard .finance-networth-pct-btn.positive,
+    .finance-dashboard .finance-networth-pct-btn.negative { background: none; }
+
+    /* ---------- Planificación ---------- */
+    .finance-dashboard .pres { padding: 28px 32px; margin-bottom: 20px; gap: 20px; }
+    .finance-dashboard .pres .pres-titulo { font-size: 22px; }
+    .finance-dashboard .pres-explica { display: none; }
+    .finance-dashboard .pres-resumen { background: none; padding: 0; gap: 14px; }
+    .finance-dashboard .pres-cifra { padding: 0 24px; }
+    .finance-dashboard .pres-cifra + .pres-cifra { border-left: 0; }
+    .finance-dashboard .pres-cifra b { font-size: 26px; letter-spacing: -.5px; }
+    .finance-dashboard .pres-reparto { height: 6px; background: var(--bg-input); }
+    .finance-dashboard .pres-reparto-pres { background: var(--azul-stoic); }
+    .finance-dashboard .pres-reparto-comp { background: color-mix(in srgb, var(--text-primary) 35%, transparent); }
+    .finance-dashboard .pres-tabla-cab { border-bottom: 0; }
+    .finance-dashboard .pres-fila { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 12px 0; }
+    .finance-dashboard .pres-fila:last-child { border-bottom: 0; }
+    .finance-dashboard .pres-barra { height: 6px; background: var(--bg-input); }
+    .finance-dashboard .pres-grupo { border-top: 0; }
+    .finance-dashboard .pres-guardar { border-top: 0; }
+    .finance-dashboard .pres .pres-acciones .vista-btn { border: 0; background: var(--text-primary); color: var(--bg-card); box-shadow: none; }
+    .finance-dashboard .pres .pres-acciones .vista-btn:hover { opacity: .85; }
+    .finance-dashboard .pres-compromiso-icono { background: none; }
+
+    /* Atajos de largo plazo, metas, fondo...: tarjetas blancas en rejilla, todas iguales */
+    .finance-dashboard .finance-bitacora-row {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; overflow: visible; padding: 0;
+    }
+    .finance-dashboard .finance-bitacora-card,
+    .finance-dashboard .finance-plan-btn {
+        width: auto; min-width: 0; aspect-ratio: auto; min-height: 124px; border: 0; border-radius: 16px; box-shadow: none;
+        background: var(--bg-card); color: var(--text-primary); padding: 18px 20px;
+        transition: background-color .15s ease;
+    }
+    .finance-dashboard .finance-plan-btn-solid,
+    .finance-dashboard .finance-plan-btn-outline { background: var(--bg-card); color: var(--text-primary); border: 0; }
+    @media (hover: hover) and (pointer: fine) {
+        .finance-dashboard .finance-plan-btn:hover { background: var(--bg-card-hover); opacity: 1; }
+    }
+    .finance-dashboard .finance-plan-btn-label { font-size: 15px; }
+    .finance-dashboard .finance-plan-btn-icon { color: var(--text-muted); }
+    .finance-dashboard .finance-bitacora-add { background: none; color: var(--text-muted); box-shadow: none; min-height: 124px; }
+    @media (hover: hover) and (pointer: fine) {
+        .finance-dashboard .finance-bitacora-add:hover { background: var(--bg-card-hover); }
+    }
+    /* «corregir registros.» ya está en el menú de acciones */
+    .finance-dashboard .finance-dashboard-foot-actions { display: none; }
+
+    /* ---------- Movimientos ---------- */
+    .finance-dashboard .finance-section-head { margin: 0 0 18px; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+    .finance-dashboard .finance-section-head > .finance-kicker { display: none; }
+    .finance-dashboard .finance-section-head .finance-oneoff-btn { background: none; box-shadow: none; color: var(--text-secondary); }
+    .finance-dashboard .finance-section-head .finance-oneoff-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .finance-dashboard .finance-section-head .finance-chart-config-btn { background: var(--text-primary); color: var(--bg-card); }
+    .finance-dashboard .finance-section-head .finance-chart-config-btn:hover { background: var(--text-primary); opacity: .85; }
+    .finance-dashboard .finance-section-head .vista-icono-btn { border: 0; background: none; }
+    .finance-dashboard .finance-pro-tx-month-group {
+        background: var(--bg-card); border-radius: 16px; padding: 8px 20px 12px; margin-bottom: 16px;
+    }
+    .finance-dashboard .finance-pro-tx-month-summary { padding: 16px 0 10px; }
+    .finance-dashboard .finance-pro-tx-month-bar { height: 4px; background: var(--bg-input); }
+    .finance-dashboard .finance-pro-tx-month-bar span { background: var(--azul-stoic); }
+    .finance-dashboard .finance-pro-tx-row { padding: 11px 8px; margin: 0 -8px; }
+    .finance-dashboard .finance-pro-tx-icon.finance-metric-icon { background: none; width: 30px; height: 30px; }
+    .finance-dashboard .finance-pro-tx-title { font-size: 14px; font-weight: 500; }
+    .finance-dashboard .finance-pro-tx-sub { font-size: 12px; }
+    .finance-dashboard .finance-pro-tx-note { display: none; }
+    .finance-dashboard .finance-pro-tx-amount { font-size: 14px; }
+    .finance-dashboard .finance-pro-tx-expand-btn {
+        border: 0; background: none; box-shadow: none; color: var(--text-secondary); font-size: 12.5px;
+    }
+    .finance-dashboard .finance-pro-tx-expand-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    /* ---------- Resumen: rejilla que crece con la ventana ---------- */
+    .finance-dashboard .fin-res { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .finance-dashboard .fin-res .fin-res-ancho { grid-column: span 2; }
+    @media (max-width: 1100px) { .finance-dashboard .fin-res .fin-res-ancho { grid-column: 1 / -1; } }
+    .finance-dashboard .fin-res-panel { gap: 10px; }
+    .finance-dashboard .fin-res-cab h3 { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+    .finance-dashboard .fin-res-cifra { font-size: 34px; }
+    .finance-dashboard .fin-res-sub { color: var(--text-muted); }
+    .finance-dashboard .fin-res-pie { border-top: 0; padding-top: 12px; }
+    .finance-dashboard .fin-res-barra-pista { height: 6px; background: var(--bg-input); }
+    .finance-dashboard .fin-res-barra-pista .entra { background: var(--azul-stoic); }
+    .finance-dashboard .fin-res-barra-pista .sale { background: color-mix(in srgb, var(--text-primary) 55%, transparent); }
+    .finance-dashboard .fin-res-ahorro-fila { border-bottom: 0; }
+    .finance-dashboard .fin-res-ahorro-fila .fin-res-barra-pista i { background: var(--azul-stoic); }
+    .finance-dashboard .fin-res-graf .area { display: none; }
+    .finance-dashboard .fin-res-graf .real { stroke: var(--azul-stoic); stroke-width: 2.25; }
+    .finance-dashboard .fin-res-graf .prevision { stroke: var(--azul-stoic); opacity: .55; }
+    .finance-dashboard .fin-res-graf-punto { background: var(--azul-stoic); }
+    .finance-dashboard .fin-res-activo { border-bottom: 0; padding: 9px 0; }
+    .finance-dashboard .fin-res-var { background: none; padding: 0; }
+    .finance-dashboard .fin-res-var.sube { background: none; }
+    .finance-dashboard .fin-res-var.baja { background: none; }
+    .finance-dashboard .fin-res-lineas div { border-bottom: 0; }
+    .finance-dashboard .fin-res-sub-tesela { border: 0; background: var(--bg-input); }
+    .finance-dashboard .fin-res-sub-tesela.pronto { box-shadow: inset 0 0 0 1px var(--text-primary); }
+    .finance-dashboard .fin-res-inicial { background: none; color: var(--text-primary); }
+    .finance-dashboard .fin-res-panel .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .finance-dashboard .fin-res-panel .vista-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    /* ---------- Modales propios de Finanzas ---------- */
+    .modal-sheet .finance-stats-card,
+    .modal-sheet .finance-stat-box { border: 0; box-shadow: none; background: var(--bg-input); border-radius: 14px; }
+    .modal-sheet .presu-mes { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); border-radius: 0; background: none; }
+    .modal-sheet .presu-fila { border-bottom: 0; }
+}
