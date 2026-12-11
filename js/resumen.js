@@ -161,10 +161,6 @@
             return `
             <div>
                 <div class="home-cabecera">
-                    <div>
-                        <div class="resumen-titulo vista-cab-titulo">panorama.</div>
-                        <div class="vista-cab-sub" style="margin-bottom:18px">${new Date().toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long', year:'numeric' })}.</div>
-                    </div>
                     <button class="vista-btn pano-editar" onclick="openEditarPanorama()">editar.</button>
                 </div>
                 <div class="pano pano-res">
