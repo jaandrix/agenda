@@ -16,7 +16,6 @@
     .pano.pano-res .pano-card {
         border: 0; border-radius: 16px; padding: 26px 28px; gap: 16px;
         background: var(--bg-card); box-shadow: none;
-        transition: background-color .2s ease;
     }
     .pano.pano-res .pano-card:hover { border: 0; background: var(--bg-card); }
     .pano.pano-res .pano-card:hover .pano-card-tit b { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
