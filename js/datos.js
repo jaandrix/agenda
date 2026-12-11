@@ -821,7 +821,13 @@
             document.body.classList.toggle('en-portada', currentView === 'calendar');
             if (!mobileStandaloneActive && window.matchMedia('(min-width: 769px)').matches) {
                 const nombre = (NAV_VIEW_LABELS[currentView] || VIEW_LABELS[currentView] || '').toLowerCase();
-                titleEl.innerHTML = currentView === 'calendar' || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
+                const nuevo = currentView === 'calendar' || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
+                if (titleEl.innerHTML !== nuevo) {
+                    titleEl.innerHTML = nuevo;
+                    titleEl.style.animation = 'none';
+                    void titleEl.offsetWidth;
+                    titleEl.style.animation = '';
+                }
             } else if (currentView === 'calendar') {
                 const greeting = greetingText().replace(/\.$/, '');
                 titleEl.innerHTML = `Calendario - ${greeting} ${nameLink}`;
