@@ -151,10 +151,10 @@ async function guardarMiPerfil() {
     }
 }
 
-// Botón con tu foto junto al título de Home (escritorio).
+// Botón con tu foto arriba de la barra lateral (escritorio).
 function pintarAvatarCabecera() {
     const btn = document.getElementById('mi-avatar');
     if (!btn) return;
-    btn.hidden = currentView !== 'calendar';
-    if (!btn.hidden) btn.innerHTML = avatarHtml(miPerfil.foto, miNombreVisible(), 'avatar-cabecera');
+    btn.hidden = false;
+    btn.innerHTML = avatarHtml(miPerfil.foto, miNombreVisible(), 'avatar-cabecera');
 }

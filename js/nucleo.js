@@ -2164,14 +2164,13 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const perfil = PERFILES.some(p => p.id === c.perfil) ? c.perfil : 'ambos';
             const opcionales = { ...(c.opcionales || {}) };
             APARTADOS_OPCIONALES.forEach(o => { if (opcionales[o.view] === undefined) opcionales[o.view] = o.porDefecto(); });
-            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null };
+            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null, barra: Array.isArray(c.barra) ? c.barra : null };
         }
 
-        function apartadoVisible(view) {
-            const { opcionales } = configApartados();
-            if (APARTADOS_OPCIONALES.some(o => o.view === view) && !opcionales[view]) return false;
-            return true;
-        }
+        // Desde el rediseño del 11-12 todo apartado está disponible para todos: los que no se usan a diario esperan
+        // en «más apartados.» de la barra lateral en vez de apagarse en Ajustes. `opcionales` se conserva por las
+        // cuentas antiguas y la bienvenida, pero ya no esconde nada.
+        function apartadoVisible() { return true; }
 
         // Estudios, Repaso (antes Estudiar) y Carrera (antes Universidad) son
         // pestañas de un mismo apartado: en los menús sale una sola entrada, que
@@ -2436,7 +2435,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const menu = document.createElement('div');
             menu.id = 'nav-context-menu';
             menu.className = 'nav-context-menu';
-            menu.innerHTML = `<button onclick="hideSection('${view}')">Ocultar «${escapeHtml(label)}»</button>`;
+            const enBarra = !!event.target.closest?.('#sidebar');
+            if (enBarra && (view === 'calendar' || !barraApartados().includes(view))) return;
+            menu.innerHTML = enBarra
+                ? `<button onclick="closeNavContextMenu(); barraMover('${view}', ${!barraPrincipales().includes(view)})">${barraPrincipales().includes(view) ? 'llevar a más apartados.' : 'subir a la barra.'}</button>`
+                : `<button onclick="hideSection('${view}')">Ocultar «${escapeHtml(label)}»</button>`;
             document.body.appendChild(menu);
             const x = Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8);
             const y = Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8);
@@ -2483,23 +2486,162 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 </div>`;
         }
 
+        // ============================================================
+        //  BARRA LATERAL DEL ESCRITORIO (rediseño del 11-12)
+        //  Arriba, los apartados que sirven a todo el mundo; el resto espera en «más apartados.», un desplegable
+        //  donde cada uno lleva un «+» que lo sube. La lista de arriba se guarda en apartadosConfig.barra
+        //  (sincronizado); null = la de serie según el perfil. El menú del móvil no cambia.
+        // ============================================================
+        const BARRA_SISTEMA = ['avisos', 'bandeja', 'suggestions', 'settings'];
+        let barraMasAbierto = false;
+
+        function barraPrincipalesPorDefecto() {
+            const perfil = configApartados().perfil;
+            return ['calendar', 'home', 'planner', 'habits', 'notes', 'events', 'finances',
+                ...(perfil !== 'trabajador' ? ['studies'] : []), ...(perfil !== 'estudiante' ? ['work'] : [])];
+        }
+        function barraApartados() {
+            return [...new Set(NAV_SECTIONS.flatMap(s => s.items).map(i => i.view))].filter(v => !BARRA_SISTEMA.includes(v) && enMenu(v));
+        }
+        function barraPrincipales() {
+            const disponibles = new Set(barraApartados());
+            return [...new Set(['calendar', ...(configApartados().barra || barraPrincipalesPorDefecto())])].filter(v => disponibles.has(v));
+        }
+
+        // Al subir o bajar uno, la fila sale de donde estaba y vuela a su sitio nuevo (FLIP), así se ve adónde ha ido.
+        function barraMover(view, subir) {
+            const antes = document.querySelector(`#sidebar .nav-fila[data-fila="${view}"]`)?.getBoundingClientRect();
+            const actuales = barraPrincipales();
+            const barra = subir ? [...actuales.filter(v => v !== view), view] : actuales.filter(v => v !== view);
+            apartadosConfig = { ...configApartados(), barra };
+            renderAllNavs();
+            const fila = document.querySelector(`#sidebar .nav-fila[data-fila="${view}"]`);
+            if (antes && fila && !vtReducido()) {
+                const ahora = fila.getBoundingClientRect();
+                fila.animate([
+                    { transform: `translateY(${antes.top - ahora.top}px)`, opacity: .4 },
+                    { transform: 'none', opacity: 1 },
+                ], { duration: 420, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+                fila.classList.add('recien-movida');
+                setTimeout(() => fila.classList.remove('recien-movida'), 900);
+            }
+            saveData().catch(e => { console.error(e); showToast('No se pudo guardar en la nube', true); });
+        }
+
+        function barraAlternarMas() {
+            barraMasAbierto = !barraMasAbierto;
+            const caja = document.querySelector('#sidebar .nav-mas');
+            if (!caja) return;
+            caja.classList.toggle('abierto', barraMasAbierto);
+            caja.querySelector('.nav-mas-toggle')?.setAttribute('aria-expanded', barraMasAbierto);
+            caja.querySelector('.nav-mas-lista')?.toggleAttribute('inert', !barraMasAbierto);
+            requestAnimationFrame(barraColocarIndicador);
+        }
+
+        const NAV_ICONOS = {
+            calendar: '<path fill-rule="evenodd" d="M16 20h68a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8V28a8 8 0 0 1 8-8zm4 30v30h60V50z"/><rect x="26" y="6" width="12" height="22" rx="6"/><rect x="62" y="6" width="12" height="22" rx="6"/>',
+            home: '<rect x="8" y="8" width="38" height="38" rx="10"/><rect x="54" y="8" width="38" height="38" rx="19"/><rect x="8" y="54" width="38" height="38" rx="19"/><rect x="54" y="54" width="38" height="38" rx="10"/>',
+            planner: '<circle cx="18" cy="22" r="10"/><rect x="36" y="16" width="56" height="12" rx="6"/><circle cx="18" cy="50" r="10"/><rect x="36" y="44" width="56" height="12" rx="6"/><circle cx="18" cy="78" r="10"/><rect x="36" y="72" width="40" height="12" rx="6"/>',
+            habits: '<path fill-rule="evenodd" d="M50 8a42 42 0 1 1 0 84 42 42 0 0 1 0-84zm0 16a26 26 0 1 0 0 52 26 26 0 0 0 0-52z"/><circle cx="50" cy="50" r="12"/>',
+            notes: '<path d="M18 6h42l26 26v54a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8zm38 8v22h22z"/>',
+            events: '<path d="M50 4l13 31 33 3-25 22 8 33-29-18-29 18 8-33L4 38l33-3z"/>',
+            finances: '<rect x="8" y="14" width="84" height="20" rx="10"/><rect x="8" y="40" width="84" height="20" rx="10"/><rect x="8" y="66" width="60" height="20" rx="10"/>',
+            work: '<path fill-rule="evenodd" d="M36 10h28a8 8 0 0 1 8 8v8h14a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V34a8 8 0 0 1 8-8h14v-8a8 8 0 0 1 8-8zm4 10v6h20v-6z"/>',
+            studies: '<path d="M6 18c16-8 30-8 40 2v68c-10-8-24-8-40-2zm88 0c-16-8-30-8-40 2v68c10-8 24-8 40-2z"/>',
+            profesorado: '<path fill-rule="evenodd" d="M14 8h72a6 6 0 0 1 6 6v72a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6zm6 12v18h24V20zm36 0v18h24V20zM20 50v30h24V50zm36 0v30h24V50z"/>',
+            documents: '<path fill-rule="evenodd" d="M20 6h44l22 22v58a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8zm8 44v10h44V50zm0 18v10h32V68z"/>',
+            goals: '<path fill-rule="evenodd" d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zm0 16a28 28 0 1 0 0 56 28 28 0 0 0 0-56z"/><circle cx="50" cy="50" r="14"/>',
+            compra: '<path d="M10 34h80l-8 50a8 8 0 0 1-8 6H26a8 8 0 0 1-8-6z"/><path d="M30 34l12-24 9 4-10 20zm40 0L58 10l-9 4 10 20z"/>',
+            culture: '<path fill-rule="evenodd" d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zM40 30v40l32-20z"/>',
+            friends: '<circle cx="34" cy="30" r="18"/><circle cx="70" cy="36" r="14"/><path d="M4 86c0-18 14-30 30-30s30 12 30 30zm64 0c0-10-3-18-8-24 4-2 7-3 11-3 14 0 25 11 25 27z"/>',
+            travels: '<path d="M50 4c20 0 34 15 34 33 0 24-34 59-34 59S16 61 16 37C16 19 30 4 50 4zm0 20a13 13 0 1 0 0 26 13 13 0 0 0 0-26z" fill-rule="evenodd"/>',
+            actualizaciones: '<path d="M50 4l42 20v52L50 96 8 76V24zm0 14L26 29l24 12 24-12z" fill-rule="evenodd"/>',
+            transporte: '<path fill-rule="evenodd" d="M22 6h56a12 12 0 0 1 12 12v54a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8V18A12 12 0 0 1 22 6zm-2 18v24h60V24z"/><circle cx="28" cy="88" r="8"/><circle cx="72" cy="88" r="8"/>',
+            collectibles: '<path d="M30 8h40l24 26-44 58L6 34z"/>',
+            tags: '<path d="M8 14a6 6 0 0 1 6-6h34l44 44-40 40L8 48zm24 10a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" fill-rule="evenodd"/>',
+            graph: '<circle cx="22" cy="24" r="14"/><circle cx="78" cy="34" r="14"/><circle cx="44" cy="80" r="14"/><path d="M24 20l56 10-2 8-56-10zm-6 6l8-4 24 54-8 4zm56 6l8 4-34 46-8-4z"/>',
+            projects: '<rect x="8" y="8" width="24" height="84" rx="8"/><rect x="38" y="8" width="24" height="56" rx="8"/><rect x="68" y="8" width="24" height="70" rx="8"/>',
+            links: '<path fill-rule="evenodd" d="M30 30h22a20 20 0 0 1 0 40h-6V58h6a8 8 0 0 0 0-16H30a8 8 0 0 0-8 8h-12a20 20 0 0 1 20-20zm40 40H48a20 20 0 0 1 0-40h6v12h-6a8 8 0 0 0 0 16h22a8 8 0 0 0 8-8h12a20 20 0 0 1-20 20z"/>',
+            avisos: '<path d="M50 6a8 8 0 0 1 8 8v3c14 4 22 16 22 30v19l10 12v6H10v-6l10-12V47c0-14 8-26 22-30v-3a8 8 0 0 1 8-8zM38 88h24a12 12 0 0 1-24 0z"/>',
+            bandeja: '<path d="M8 50l14-38h56l14 38v32a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8zm14 0h18a10 10 0 0 0 20 0h18L68 24H32z" fill-rule="evenodd"/>',
+            suggestions: '<path d="M16 8h68a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H44L22 92V72h-6a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8z"/>',
+            settings: '<rect x="8" y="18" width="84" height="12" rx="6"/><circle cx="66" cy="24" r="13"/><rect x="8" y="44" width="84" height="12" rx="6"/><circle cx="32" cy="50" r="13"/><rect x="8" y="70" width="84" height="12" rx="6"/><circle cx="58" cy="76" r="13"/>',
+            vault: '<path fill-rule="evenodd" d="M50 6a24 24 0 0 1 24 24v12h4a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8V50a8 8 0 0 1 8-8h4V30A24 24 0 0 1 50 6zm0 12a12 12 0 0 0-12 12v12h24V30a12 12 0 0 0-12-12z"/>',
+        };
+        function navIcono(view) {
+            const d = NAV_ICONOS[view];
+            return d ? `<svg class="nav-ico" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${d}</svg>` : '<span class="nav-ico" aria-hidden="true"></span>';
+        }
+
+        function barraFila(view, mover) {
+            const nombre = (NAV_VIEW_LABELS[view] || view).toLowerCase();
+            const aviso = view === 'bandeja' && bandejaPendiente.length ? `<span class="nav-bandeja-badge">${bandejaPendiente.length}</span>` : '';
+            const boton = mover ? `<button class="nav-mover" onclick="barraMover('${view}', ${mover === 'subir'})" title="${mover === 'subir' ? 'subir a la barra.' : 'llevar a más apartados.'}" aria-label="${mover === 'subir' ? 'subir' : 'bajar'} ${escapeHtml(nombre)}"><i class="ico ${mover === 'subir' ? 'ico-mas' : 'ico-menos'}" aria-hidden="true"></i></button>` : '';
+            return `<div class="nav-fila" data-fila="${view}"><button class="nav-item" onclick="switchView('${view}')" oncontextmenu="openNavContextMenu(event,'${view}')" data-view="${view}">${navIcono(view)}<span class="nav-text">${escapeHtml(nombre)}</span>${aviso}</button>${boton}</div>`;
+        }
+
+        function renderBarraLateral() {
+            const top = document.getElementById('sidebar-nav-top');
+            const bottom = document.getElementById('sidebar-nav-bottom');
+            if (!top || !bottom) return;
+            const principales = barraPrincipales();
+            const resto = barraApartados().filter(v => !principales.includes(v));
+            top.innerHTML = `<span class="nav-indicador" aria-hidden="true"></span>` + principales.map(v => barraFila(v, v === 'calendar' ? null : 'bajar')).join('');
+            bottom.innerHTML = (resto.length ? `
+                <div class="nav-mas ${barraMasAbierto ? 'abierto' : ''}">
+                    <button class="nav-mas-toggle" onclick="barraAlternarMas()" aria-expanded="${barraMasAbierto}">
+                        <span class="nav-text">más apartados.</span><span class="nav-mas-cuenta">${resto.length}</span><i class="ico ico-der" aria-hidden="true"></i>
+                    </button>
+                    <div class="nav-mas-lista" ${barraMasAbierto ? '' : 'inert'}><div class="nav-mas-dentro">${resto.map((v, i) => barraFila(v, 'subir').replace('class="nav-fila"', `class="nav-fila" style="--i:${i}"`)).join('')}</div></div>
+                </div>` : '') +
+                `<div class="nav-sistema">${BARRA_SISTEMA.filter(v => enMenu(v)).map(v => barraFila(v, null)).join('')}</div>`;
+            barraMarcarActivo();
+        }
+
+        function barraMarcarActivo() {
+            // currentView vive en interfaz.js, que aún no se ha cargado la primera vez que se pinta la barra.
+            const vista = typeof currentView === 'undefined' ? 'calendar' : currentView;
+            const activa = ESTUDIOS_GRUPO.includes(vista) ? 'studies' : vista;
+            document.querySelectorAll('#sidebar [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === activa));
+            barraColocarIndicador();
+        }
+
+        // Una sola píldora que se desliza hasta el apartado activo, en vez de encenderse y apagarse cada botón.
+        function barraColocarIndicador() {
+            const ind = document.querySelector('#sidebar .nav-indicador');
+            if (!ind) return;
+            const activo = document.querySelector('#sidebar-nav-top .nav-item.active');
+            if (!activo) { ind.style.opacity = '0'; return; }
+            ind.style.transform = `translateY(${activo.parentElement.offsetTop}px)`;
+            ind.style.height = activo.offsetHeight + 'px';
+            ind.style.opacity = '1';
+        }
+
+        let barraOculta = false;
+        try { barraOculta = localStorage.getItem('bitacora-barra-oculta') === '1'; } catch (_) { /* sin almacenamiento */ }
+        function aplicarBarraOculta() { document.body.classList.toggle('barra-oculta', barraOculta); }
+        function alternarBarraLateral() {
+            barraOculta = !barraOculta;
+            try { localStorage.setItem('bitacora-barra-oculta', barraOculta ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
+            document.body.classList.add('barra-moviendose');
+            aplicarBarraOculta();
+            setTimeout(() => document.body.classList.remove('barra-moviendose'), 420);
+            (barraOculta ? document.getElementById('barra-mostrar') : document.getElementById('barra-ocultar'))?.focus({ preventScroll: true });
+        }
+
         function renderAllNavs() {
             const top = NAV_SECTIONS.slice(0, 3);
             const bottom = NAV_SECTIONS.slice(3);
-            const targets = [
-                ['sidebar-nav-top', top, false], ['sidebar-nav-bottom', bottom, false],
-                ['mobile-nav-top', top, true], ['mobile-nav-bottom', bottom, true],
-            ];
-            targets.forEach(([id, sections, mobile]) => {
+            [['mobile-nav-top', top], ['mobile-nav-bottom', bottom]].forEach(([id, sections]) => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = renderNavButtons(sections, mobile);
+                if (el) el.innerHTML = renderNavButtons(sections, true);
             });
-            [['sidebar-hidden-drawer', false], ['mobile-hidden-drawer', true]].forEach(([id, mobile]) => {
-                const el = document.getElementById(id);
-                if (el) el.innerHTML = renderHiddenSectionsDrawer(mobile);
-            });
+            const cajon = document.getElementById('mobile-hidden-drawer');
+            if (cajon) cajon.innerHTML = renderHiddenSectionsDrawer(true);
+            renderBarraLateral();
         }
         renderAllNavs();
+        aplicarBarraOculta();
 
         const NON_CALENDAR_TYPES = ['document', 'restaurant', 'place', 'goal', 'subscription', 'fixed_expense'];
 

@@ -46,7 +46,7 @@ const GUIA = [
             [guiaBoton('/año, /tema, /backup, /exportar'), 'Comandos del buscador: escribe «/» para verlos. Abren tu esfuerzo del año, cambian el tema, hacen una copia o exportan tus datos.'],
             [guiaBoton('preguntas'), 'El buscador también responde con tus datos: «¿cuándo fue la última vez que fui al dentista?», «¿cuánto gasté en gasolina en septiembre?», «¿cuándo es el cumple de Ana?», «¿cuántas veces fui al cine este año?», «¿puedo permitirme 300 €?». La respuesta sale arriba; tocándola vas al día o al apartado.'],
         ],
-        trucos: ['Haz clic derecho sobre un apartado del menú para ver sus opciones rápidas.'],
+        trucos: ['Haz clic derecho sobre un apartado de la barra lateral para subirlo o llevarlo a «más apartados.».', 'El botón de arriba a la izquierda oculta la barra; para traerla, el mismo botón queda flotando en la esquina.'],
     },
     {
         id: 'crear', grupo: 'empezar', titulo: 'crear cosas.',
@@ -584,7 +584,7 @@ const GUIA = [
             [guiaBoton('busca un ajuste.'), 'Escribe lo que buscas (tema, avisos, exportar, borrar cuenta...) y solo quedan los ajustes que tienen que ver.'],
             [guiaBoton('semana de ejemplo.'), 'En ayuda: pone una semana inventada para ver cómo se conecta todo, o la quita si ya la tienes. Solo se borra lo del ejemplo.'],
             [guiaBoton('tu cuenta.'), 'La web de Bitácora es gratis y con todas las funciones; las apps de iPhone y Android se compran una vez en su tienda. Los beta testers (quien ya tenía cuenta al abrir la beta y quien entra con un código promocional) la tendrán así, sin coste, mientras la app exista. En el ordenador lo dice la insignia «beta tester» de arriba. El código se pone al crear la cuenta o aquí.'],
-            [guiaBoton('elegir apartados.'), 'Los apartados que no todo el mundo usa, agrupados por ramas (#school, #home, #work, #mind): estudios, estudiar, universidad, profesorado, empleo, compra, envíos, proyectos, enlaces, etiquetas, conexiones y coleccionables. Marca los que quieras y pulsa <b>guardar selección.</b> abajo. Lo que apagas desaparece de menús, buscador e inicio móvil; sus datos se conservan.'],
+            [guiaBoton('restablecer la barra.'), 'Todos los apartados están siempre disponibles. En el ordenador, la barra lateral enseña arriba los de cada día y guarda el resto en «más apartados.»: el + sube uno y el − (al pasar el ratón) lo devuelve. Este botón vuelve a la barra de serie de tu perfil.'],
             [guiaBoton('tu calendario en otras apps.'), 'Un enlace personal para suscribirte a Bitácora desde Google Calendar, el Calendario del iPhone u Outlook: eventos, cumpleaños, viajes y fechas límite de proyectos, que se actualizan solos. «cambiar enlace» anula el anterior si lo compartiste sin querer.'],
             [guiaBoton('importar calendario.'), 'Al revés: trae a Bitácora otro calendario (archivo .ics o enlace).'],
             [guiaBoton('tamaño de letra en el móvil.'), 'Pequeña, normal, grande o muy grande. Solo en este dispositivo.'],

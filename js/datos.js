@@ -817,7 +817,12 @@
             const hasName = userName && userName.trim();
             const nameDisplay = hasName ? escapeHtml(userName.trim()) : 'tu nombre';
             const nameLink = `<a href="javascript:void(0)" class="username-link" onclick="editUserName()">${nameDisplay}</a><span class="title-period">.</span>`;
-            if (currentView === 'calendar') {
+            // Rediseño del 11-12: el escritorio solo nombra el apartado; en la portada saluda el propio calendario.
+            document.body.classList.toggle('en-portada', currentView === 'calendar');
+            if (!mobileStandaloneActive && window.matchMedia('(min-width: 769px)').matches) {
+                const nombre = (NAV_VIEW_LABELS[currentView] || VIEW_LABELS[currentView] || '').toLowerCase();
+                titleEl.innerHTML = currentView === 'calendar' || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
+            } else if (currentView === 'calendar') {
                 const greeting = greetingText().replace(/\.$/, '');
                 titleEl.innerHTML = `Calendario - ${greeting} ${nameLink}`;
             } else {
@@ -897,12 +902,12 @@
         const THEME_MIGRATION = { dark: 'asfalto', light: 'papel', beige: 'papel' };
 
         function loadTheme() {
-            let theme = localStorage.getItem('bitacora_theme') || 'asfalto';
+            let theme = localStorage.getItem('bitacora_theme') || 'papel';
             if (THEME_MIGRATION[theme]) {
                 theme = THEME_MIGRATION[theme];
                 localStorage.setItem('bitacora_theme', theme);
             }
-            aplicarClasesTema(THEMES.includes(theme) ? theme : 'asfalto');
+            aplicarClasesTema(THEMES.includes(theme) ? theme : 'papel');
         }
 
         function aplicarClasesTema(tema) {
@@ -928,7 +933,7 @@
 
         function temaActual() {
             const guardado = localStorage.getItem('bitacora_theme');
-            return THEMES.includes(guardado) ? guardado : 'asfalto';
+            return THEMES.includes(guardado) ? guardado : 'papel';
         }
 
         // Asfalto y papel son en blanco y negro: los colores que vienen de los datos (categorías, asignaturas, proyectos)

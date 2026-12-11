@@ -208,9 +208,9 @@ const GUIA_IA_RECETAS = [
         'Ajustes → apariencia: tema, tipografía y modo ancho.',
         'En el móvil, al final del menú: los círculos cambian el tema y «letra.» el tamaño.',
     ]],
-    ['Encender o apagar apartados', [
-        'Ajustes → «apartados.» → «elegir apartados.».',
-        'Marca los que quieras y pulsa «guardar selección.». Lo que apagas desaparece de los menús, pero sus datos se conservan.',
+    ['Ordenar los apartados', [
+        'Todos los apartados están siempre disponibles. En el ordenador, los que no salen arriba están en «más apartados.», al final de la barra lateral.',
+        'El + sube uno a la barra y el − lo devuelve. Ajustes → «apartados.» → «restablecer la barra.» vuelve a la de serie.',
     ]],
 ];
 
@@ -238,7 +238,7 @@ const GUIA_IA_PROBLEMAS = [
         'Lo que apuntes se sube solo al volver la red. El tiempo, la luz, los partidos, Social y los avisos necesitan conexión.',
     ]],
     ['No encuentro un apartado', [
-        'Probablemente esté apagado: Ajustes → «apartados.» → «elegir apartados.».',
+        'En el ordenador, abre «más apartados.» al final de la barra lateral: ahí está todo lo que no sale arriba.',
         'En el ordenador, pulsa Enter y escribe su nombre en el buscador.',
         'Estudios, repaso y carrera salen juntos en el menú como «Estudios», con pestañas arriba.',
     ]],

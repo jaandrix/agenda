@@ -489,6 +489,7 @@
                     b.classList.toggle('active', b.dataset.view === (ESTUDIOS_GRUPO.includes(view) ? 'studies' : view));
                 });
 
+                barraColocarIndicador();
                 updatePageTitle();
                 render();
                 animateContentSwitch();

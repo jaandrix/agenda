@@ -1,0 +1,273 @@
+/* ============================================================
+   ESCRITORIO, REDISEÑO DEL 11-12 (inspirado en Stoic)
+   Va después de styles.css y solo toca el escritorio: la barra
+   lateral casi fundida con el contenido (una línea fina las separa),
+   sin cabecera con raya, papel en blancos y grises neutros y un
+   movimiento propio. Lo de cada apartado va en su propio archivo
+   de esta carpeta (css/apartados/*.css), así varias sesiones pueden
+   trabajar a la vez sin pisarse.
+   ============================================================ */
+
+/* ---------- Papel: blancos y grises de Stoic ----------
+   Solo papel puro: teja, pizarra y oliva llevan también la clase
+   papel pero conservan su paleta. El móvil tendrá la suya. */
+@media (min-width: 769px) {
+    body.papel:not(.acuarela):not(.pizarra):not(.oliva):not(.mobile-standalone) {
+        --bg-app: #F3F3F3;
+        --bg-sidebar: #F3F3F3;
+        --bg-card: #FFFFFF;
+        --bg-card-hover: #EBEBEB;
+        --bg-input: #EDEDED;
+        --bg-modal: #FFFFFF;
+        --bg-fab: #161616;
+        --border: #E3E3E3;
+        --border-strong: #D3D3D3;
+        --text-primary: #161616;
+        --text-secondary: #6A6A6A;
+        --text-muted: #8C8C8C;
+        --accent: #161616;
+        --accent-contrast: #FFFFFF;
+        --badge-pending-bg: #EFEFEF;
+        --badge-pending-text: #3A3A3A;
+        --badge-progress-bg: #E2E2E2;
+        --badge-progress-text: #161616;
+        --badge-done-bg: #161616;
+        --badge-done-text: #FFFFFF;
+        --badge-default-bg: #EFEFEF;
+        --badge-default-text: #161616;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px -14px rgba(0, 0, 0, .10);
+        --nav-activo: #E3E3E3;
+    }
+}
+
+.ico-menos { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 43h80v14H10z'/%3E%3C/svg%3E"); }
+
+/* ---------- Curvas propias ----------
+   --ease-muelle pasa un pelo de largo y vuelve: para lo que se
+   desplaza (la píldora de la barra, el botón flotante). */
+:root {
+    --ease-muelle: cubic-bezier(.3, 1.3, .5, 1);
+    --ease-suave: cubic-bezier(.16, 1, .3, 1);
+    --barra-ancho: 236px;
+}
+
+@media (min-width: 769px) {
+    /* ---------- Barra lateral ---------- */
+    body:not(.mobile-standalone) #sidebar {
+        width: var(--barra-ancho);
+        min-width: var(--barra-ancho);
+        padding: 14px 12px 12px;
+        background: var(--bg-app);
+        border-right: 1px solid var(--border);
+    }
+    body.barra-moviendose #sidebar {
+        transition: width .42s var(--ease-in-out), min-width .42s var(--ease-in-out), padding .42s var(--ease-in-out), border-color .3s ease;
+    }
+    /* El contenido de la barra conserva su ancho mientras ella se cierra: se recorta, no se aplasta. */
+    #sidebar > * { min-width: calc(var(--barra-ancho) - 24px); transition: opacity .22s ease .08s; }
+    #sidebar::after { background: linear-gradient(to bottom, transparent, var(--bg-app) 88%); }
+
+    body.barra-oculta #sidebar { width: 0; min-width: 0; padding-left: 0; padding-right: 0; border-right-color: transparent; }
+    body.barra-oculta #sidebar > * { opacity: 0; transition: opacity .12s ease; }
+
+    .sidebar-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin: 0 2px 16px; }
+    .barra-boton {
+        display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+        border: 0; border-radius: 10px; background: none; color: var(--text-secondary);
+        cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .2s var(--ease-out);
+    }
+    .barra-boton:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .barra-boton:active { transform: scale(.92); }
+    #barra-ocultar svg { transition: transform .42s var(--ease-suave); }
+    #barra-ocultar:hover svg { transform: translateX(-2px); }
+    #sidebar .mi-avatar .avatar-cabecera { width: 30px; height: 30px; }
+
+    .barra-flotante {
+        position: fixed; top: 16px; left: 16px; z-index: 40;
+        background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow);
+        opacity: 0; visibility: hidden; transform: translateX(-10px) scale(.8);
+        transition: opacity .18s ease, transform .2s var(--ease-out), visibility 0s linear .2s, background-color .15s ease;
+    }
+    body.barra-oculta .barra-flotante {
+        opacity: 1; visibility: visible; transform: none;
+        transition: opacity .25s ease .22s, transform .5s var(--ease-muelle) .22s, visibility 0s, background-color .15s ease;
+    }
+    body.barra-oculta .barra-flotante:hover { background: var(--bg-card-hover); }
+    body.barra-oculta #main-header { padding-left: 64px; }
+
+    .sidebar-brand { margin: 0 10px 14px; padding: 0; }
+    .sidebar-brand .brand-name { font-size: 25px; font-weight: 800; letter-spacing: -.9px; line-height: 1; }
+    .sidebar-brand .brand-punto { color: var(--text-muted); }
+
+    #sidebar-progress-row { padding: 0 10px 18px; }
+
+    .sidebar-nav { gap: 0; }
+    #sidebar-nav-top { position: relative; display: flex; flex-direction: column; gap: 2px; }
+    #sidebar-nav-bottom { flex: 1; display: flex; flex-direction: column; }
+
+    /* Una sola píldora para el apartado activo, que viaja de uno a otro. */
+    .nav-indicador {
+        position: absolute; left: 0; right: 0; top: 0; height: 36px; z-index: 0;
+        border-radius: 10px; background: var(--nav-activo, var(--bg-card-hover));
+        opacity: 0; pointer-events: none;
+        transition: transform .5s var(--ease-muelle), height .3s var(--ease-out), opacity .2s ease;
+    }
+
+    .nav-fila { position: relative; z-index: 1; display: flex; align-items: center; }
+    .sidebar-nav .nav-fila .nav-item {
+        gap: 11px; padding: 8px 34px 8px 10px; border-radius: 10px;
+        font-size: 14.5px; font-weight: 500; letter-spacing: -.1px; text-transform: none;
+        color: var(--text-primary); background: none;
+    }
+    .sidebar-nav .nav-fila .nav-item::before { display: none; }
+    .sidebar-nav .nav-fila .nav-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+    #sidebar-nav-top .nav-item.active { background: none; font-weight: 600; }
+    #sidebar-nav-top .nav-item.active:hover { background: none; }
+    .nav-ico { width: 16px; height: 16px; flex-shrink: 0; transition: transform .45s var(--ease-muelle); }
+    .nav-item:hover .nav-ico { transform: scale(1.12) rotate(-6deg); }
+    .nav-item.active .nav-ico { transform: none; }
+    .sidebar-nav .nav-fila .nav-bandeja-badge { margin-left: auto; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+    .sidebar-nav .nav-fila .nav-mover {
+        position: absolute; right: 6px; top: 50%; width: 24px; height: 24px; padding: 0;
+        display: grid; place-items: center; margin-top: -12px;
+        border-radius: 8px; color: var(--text-secondary); background: none;
+        opacity: 0; transform: scale(.8);
+        transition: opacity .15s ease, transform .25s var(--ease-muelle), background-color .15s ease, color .15s ease;
+    }
+    .sidebar-nav .nav-fila .nav-mover::before { display: none; }
+    .sidebar-nav .nav-fila .nav-mover .ico { width: 11px; height: 11px; }
+    .sidebar-nav .nav-fila .nav-mover:hover { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow); }
+    #sidebar-nav-top .nav-fila:hover .nav-mover, .sidebar-nav .nav-fila .nav-mover:focus-visible { opacity: 1; transform: none; }
+
+    @keyframes navLlega {
+        0% { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+        100% { background: transparent; }
+    }
+    .nav-fila.recien-movida .nav-item { animation: navLlega .9s ease-out; }
+
+    /* ---------- «más apartados.» ----------
+       Se despliega con grid-template-rows (0fr → 1fr) para animar la altura
+       real sin medirla, y las filas caen una tras otra. */
+    .nav-mas { margin-top: 18px; }
+    .sidebar-nav .nav-mas-toggle {
+        display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px;
+        border-radius: 10px; font-size: 12.5px; font-weight: 500; text-transform: none;
+        color: var(--text-secondary); background: none;
+    }
+    .sidebar-nav .nav-mas-toggle::before { display: none; }
+    .sidebar-nav .nav-mas-toggle:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+    .nav-mas-cuenta {
+        display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+        border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+        font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+        transition: transform .3s var(--ease-muelle);
+    }
+    .nav-mas-toggle .ico { margin-left: auto; width: 10px; height: 10px; transition: transform .4s var(--ease-suave); }
+    .nav-mas.abierto .nav-mas-toggle .ico { transform: rotate(90deg); }
+    .nav-mas.abierto .nav-mas-cuenta { transform: scale(.85); }
+    .nav-mas-lista { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease-in-out); }
+    .nav-mas.abierto .nav-mas-lista { grid-template-rows: 1fr; }
+    .nav-mas-dentro { min-height: 0; overflow: hidden; padding-top: 2px; }
+    .nav-mas .nav-fila {
+        opacity: 0; transform: translateY(-8px);
+        transition: opacity .2s ease, transform .3s var(--ease-out);
+    }
+    .nav-mas.abierto .nav-fila {
+        opacity: 1; transform: none;
+        transition: opacity .3s ease calc(var(--i, 0) * 22ms + 60ms), transform .45s var(--ease-suave) calc(var(--i, 0) * 22ms + 60ms);
+    }
+    .sidebar-nav .nav-mas .nav-fila .nav-item { color: var(--text-secondary); font-weight: 400; }
+    .sidebar-nav .nav-mas .nav-fila .nav-item:hover, .sidebar-nav .nav-mas .nav-fila .nav-item.active { color: var(--text-primary); }
+    .sidebar-nav .nav-mas .nav-fila .nav-item.active { background: var(--nav-activo, var(--bg-card-hover)); }
+    .sidebar-nav .nav-mas .nav-fila .nav-mover { opacity: .6; transform: none; }
+    .sidebar-nav .nav-mas .nav-fila:hover .nav-mover { opacity: 1; }
+
+    /* ---------- Sistema, al pie ---------- */
+    .nav-sistema { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 1px; }
+    .sidebar-nav .nav-sistema .nav-fila .nav-item { padding: 6px 10px; font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+    .sidebar-nav .nav-sistema .nav-fila .nav-item:hover { color: var(--text-primary); }
+    .sidebar-nav .nav-sistema .nav-fila .nav-item.active { color: var(--text-primary); background: var(--nav-activo, var(--bg-card-hover)); }
+    .nav-sistema .nav-ico { width: 14px; height: 14px; opacity: .8; }
+
+    .sidebar-actions { border-top: 0; padding-top: 6px; margin-top: 4px; justify-content: flex-start; }
+    .sidebar-actions button { color: var(--text-muted); }
+
+    /* ---------- Cabecera: sin raya, en la misma superficie ---------- */
+    #main-header { border-bottom: 0; padding: 16px 40px 4px; min-height: 64px; box-sizing: border-box; transition: padding .42s var(--ease-in-out); }
+    #main-header h1 { gap: 0; font-size: 26px; font-weight: 800; letter-spacing: -.8px; }
+    #main-header h1 .title-period { font-size: inherit; margin-left: 0; color: var(--text-muted); }
+    #main-header h1:empty { display: none; }
+    #main-header .notif-bell-btn {
+        width: 34px; height: 34px; border: 0; border-radius: 10px;
+        background: transparent; color: var(--text-secondary);
+        transition: background-color .15s ease, color .15s ease, transform .2s var(--ease-out);
+    }
+    #main-header .notif-bell-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    #main-header .notif-bell-btn:active { transform: scale(.92); }
+    #header-clock { display: none; }
+    #main-header .header-left { min-height: 34px; }
+
+    /* En la portada la cabecera flota: el saludo sube a la altura de la ayuda y la campana. */
+    body.en-portada #main-header { position: absolute; top: 0; left: 0; right: 0; z-index: 6; justify-content: flex-end; pointer-events: none; }
+    body.en-portada #main-header > * { pointer-events: auto; }
+
+    #content { padding: 8px 40px 48px; }
+
+    /* ---------- Portada: saludo y calendario más recogido ---------- */
+    .cal-home { max-width: 920px; margin: 0 auto; }
+    .portada-saludo { text-align: center; padding: 20px 0 26px; }
+    .portada-saludo h2 { font-size: 34px; font-weight: 800; letter-spacing: -1.2px; line-height: 1.1; color: var(--text-primary); }
+    .ps-palabra { display: inline-block; }
+    .portada-saludo .username-link {
+        color: inherit; text-decoration: none;
+        background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+        transition: background-size .45s var(--ease-suave);
+    }
+    .portada-saludo .username-link:hover { background-size: 100% 2px; }
+    .ps-punto { color: var(--text-muted); }
+    .ps-fecha { margin-top: 8px; font-size: 14px; color: var(--text-secondary); }
+    .ps-fecha::first-letter { text-transform: none; }
+
+    @keyframes psSube {
+        from { opacity: 0; transform: translateY(16px); filter: blur(8px); }
+        to { opacity: 1; transform: none; filter: blur(0); }
+    }
+    .portada-saludo.animar .ps-palabra,
+    .portada-saludo.animar .ps-fecha { animation: psSube .8s var(--ease-suave) both; animation-delay: calc(var(--i) * 80ms + 120ms); }
+    .portada-saludo.animar .ps-fecha { display: block; }
+
+    .cal-month-cell { border: 0; border-radius: 12px; }
+    .cal-month-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+    .cal-nav-arrow { border: 0; background: transparent; }
+    .cal-nav-arrow:hover { background: var(--bg-card-hover); }
+}
+
+@media (min-width: 1024px) {
+    .cal-home { max-width: 920px; }
+    .cal-month-cell { min-height: clamp(48px, calc((100vh - 500px) / 6), 104px); }
+}
+
+@media (max-width: 768px) {
+    .barra-flotante, #barra-ocultar { display: none; }
+}
+
+/* ---------- Cambiar de apartado ----------
+   Lo viejo se desenfoca y se aleja un poco; lo nuevo sube enfocándose.
+   Sustituye al deslizamiento recto de antes solo en los saltos de la
+   barra lateral (abajo/arriba): meses y zoom del calendario siguen igual. */
+@keyframes vtSaleSuave { to { opacity: 0; transform: scale(.985); filter: blur(4px); } }
+@keyframes vtEntraBajando { from { opacity: 0; transform: translateY(18px) scale(.996); filter: blur(10px); } }
+@keyframes vtEntraSubiendo { from { opacity: 0; transform: translateY(-18px) scale(.996); filter: blur(10px); } }
+@media (min-width: 769px) {
+    html[data-vt="abajo"]::view-transition-old(contenido),
+    html[data-vt="arriba"]::view-transition-old(contenido) { animation: vtSaleSuave .18s ease-out both; }
+    html[data-vt="abajo"]::view-transition-new(contenido) { animation: vtEntraBajando .5s var(--ease-suave) .07s both; }
+    html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntraSubiendo .5s var(--ease-suave) .07s both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-indicador, .nav-mas-lista, .nav-mas .nav-fila, .nav-mas.abierto .nav-fila, .barra-flotante, body.barra-oculta .barra-flotante,
+    body.barra-moviendose #sidebar, #sidebar > *, .nav-ico, .nav-mas-toggle .ico { transition: none !important; }
+    .portada-saludo.animar .ps-palabra, .portada-saludo.animar .ps-fecha, .nav-fila.recien-movida .nav-item { animation: none !important; }
+}

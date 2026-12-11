@@ -581,8 +581,23 @@
         }
 
         let calAnimClave = null;
+        let portadaSaludada = false;
+        function renderPortadaSaludo() {
+            const nombre = userName && userName.trim() ? escapeHtml(userName.trim().split(/\s+/)[0].toLowerCase()) : 'tú';
+            const palabras = `${greetingText().replace(/\.$/, '')},`.split(' ');
+            // Las palabras suben una a una solo la primera vez de la sesión; al volver a la portada ya no.
+            const animar = !portadaSaludada;
+            portadaSaludada = true;
+            const trozo = (t, i) => `<span class="ps-palabra" style="--i:${i}">${t}</span>`;
+            const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+            return `<header class="portada-saludo ${animar ? 'animar' : ''}">
+                <h2>${palabras.map(trozo).join(' ')} ${trozo(`<a href="javascript:void(0)" class="username-link" onclick="editUserName()" title="cambiar tu nombre.">${nombre}</a><span class="ps-punto">.</span>`, palabras.length)}</h2>
+                <p class="ps-fecha" style="--i:${palabras.length + 1}">${escapeHtml(fecha)}</p>
+            </header>`;
+        }
+
         function renderCalendar() {
-            let html = `<div class="cal-home">`;
+            let html = `<div class="cal-home">${renderPortadaSaludo()}`;
             html += renderCalendarioHoy().replace(/<\/section>$/, `${renderTiempoWidget()}</section>`);
             html += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
                 <div class="culture-tabs" style="margin-bottom:0">

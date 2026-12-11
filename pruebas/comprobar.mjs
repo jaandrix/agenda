@@ -97,12 +97,12 @@ for (const [nombre, lugares] of globales) {
 
 const html = readFileSync(join(raiz, 'app', 'index.html'), 'utf8');
 // Solo los .js y .css propios: iconos, manifiesto e imágenes llevan su propia versión.
-const versiones = [...html.matchAll(/(?:src|href)="(?:js\/[^"?]+\.js|styles\.css)\?v=([^"'&\s>]+)/g)].map(m => m[1]);
+const versiones = [...html.matchAll(/(?:src|href)="(?:js\/[^"?]+\.js|styles\.css|css\/[^"?]+\.css)\?v=([^"'&\s>]+)/g)].map(m => m[1]);
 if (new Set(versiones).size > 1) fallos.push(`valores ?v= distintos en index.html: ${[...new Set(versiones)].join(', ')}`);
 
 // El service worker sirve su copia de cada ?v=: sin subirlo, lo nuevo no llega a quien ya tiene la app (pasó con cuatro commits seguidos).
 const git = (...args) => spawnSync('git', ['-C', raiz, ...args], { encoding: 'utf8' });
-const cambiados = git('diff', '--name-only', 'origin/main', '--', 'js', 'styles.css').stdout.trim();
+const cambiados = git('diff', '--name-only', 'origin/main', '--', 'js', 'styles.css', 'css').stdout.trim();
 const versionSubida = (git('show', 'origin/main:app/index.html').stdout ? git('show', 'origin/main:app/index.html') : git('show', 'origin/main:index.html')).stdout.match(/styles\.css\?v=([^"'&\s>]+)/)?.[1];
 if (cambiados && versionSubida === versiones[0]) fallos.push(`hay cambios en js/ o styles.css sin subir ?v= en index.html (sigue en ${versionSubida})`);
 

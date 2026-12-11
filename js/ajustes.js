@@ -494,12 +494,13 @@
             guia: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M8 18c14-6 28-6 38 2v66c-10-8-24-8-38-2zm84 0c-14-6-28-6-38 2v66c10-8 24-8 38-2z"/></svg>',
         };
 
+        // Desde el 11-12 no se apaga ningún apartado: se ordenan en la barra lateral (+ sube, − baja a «más apartados.»).
         function renderAjustesApartados() {
-            const { opcionales } = configApartados();
+            const propia = !!configApartados().barra;
             return `
                 <div class="ajustes-opcionales-resumen">
-                    <span>${(() => { const activos = APARTADOS_OPCIONALES.filter(o => opcionales[o.view]); return activos.length ? `${activos.length} de ${APARTADOS_OPCIONALES.length} activos: ${activos.map(o => o.titulo.replace(/\.$/, '')).join(', ')}.` : 'Ninguno activo.'; })()}</span>
-                    <button class="btn-secondary" style="width:auto" onclick="openApartadosOpcionales()">elegir apartados.</button>
+                    <span>Todos los apartados están siempre disponibles. En la barra lateral, «más apartados.» guarda los que no usas a diario: el + sube uno arriba y el − lo devuelve.</span>
+                    ${propia ? `<button class="btn-secondary" style="width:auto" onclick="guardarConfigApartados({ barra: null })">restablecer la barra.</button>` : ''}
                 </div>`;
         }
 
@@ -662,7 +663,7 @@
 
                     </div>
                     <div class="ajustes-seccion" data-grupo="apartados"><div class="ajustes-grupo" id="ajg-apartados">apartados.</div>
-                    ${bloqueAjuste('settings-apartados-section', 'apartados', 'qué quieres ver.', 'Activa solo los apartados que vayas a usar. Lo que desactives desaparece de los menús, pero sus datos se quedan guardados.', renderAjustesApartados(), 'ajuste-ancho')}
+                    ${bloqueAjuste('settings-apartados-section', 'apartados', 'qué quieres ver.', 'Tu perfil decide qué apartados salen arriba en la barra de serie. Luego, ordénala a tu gusto.', renderAjustesApartados(), 'ajuste-ancho')}
 
                     </div>
                     <div class="ajustes-seccion" data-grupo="conexiones"><div class="ajustes-grupo" id="ajg-conexiones">conexiones.</div>
