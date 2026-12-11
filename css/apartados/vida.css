@@ -92,13 +92,20 @@
     .etiqueta-tarjeta { border: 0; border-radius: 16px; box-shadow: none; }
     .etiqueta-tarjeta-barra { display: none; }
 
+    .coll-filas { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+
     /* ---------- Conexiones ---------- */
+    @media (min-width: 1500px) {
+        .conexiones-detalle { flex-direction: row; align-items: flex-start; }
+        .conexiones-detalle > * { flex: 1 1 0; min-width: 0; }
+    }
     .conexiones-cuerpo { gap: 20px; }
 
     /* ---------- Viajes ---------- */
     .viajes-vista .vista-cab { justify-content: flex-end; margin-bottom: 22px; }
     .viajes-vista .vista-buscar .modal-input { border: 0; background: var(--bg-card); }
     .viajes-vista .vista-btn:not(.principal) { border: 0; background: none; box-shadow: none; }
+    .viaje-dest { overflow: hidden; }
     .viaje-dest, .viaje-card { border: 0; border-radius: 16px; box-shadow: none; }
     .viajes-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 
