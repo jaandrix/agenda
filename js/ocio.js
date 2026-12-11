@@ -28,7 +28,7 @@
             const tipoActivo = CULTURE_TAB_TO_TYPE[cultureTab];
             const pendientes = recomendaciones.filter(r => r.tipo === tipoActivo).length;
 
-            let html = `<div style="max-width:1240px">
+            let html = `<div class="culture-raiz">
                 <div class="culture-barra" style="display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap">
                 <div class="culture-tabs" style="margin-bottom:0">
                     ${tabs.map(t => `
@@ -628,7 +628,7 @@
             const cifra = (t, n) => `<div class="card" style="flex:1;padding:10px 12px"><div class="card-title" style="font-size:10px">${t}</div><div class="card-value" style="font-size:17px">${n}</div></div>`;
 
             let html = banner + `<div>
-                <div class="culture-cifras" style="display:flex;gap:10px;margin-bottom:16px;max-width:${porLeer.length ? 420 : 280}px">
+                <div class="culture-cifras" style="display:flex;gap:10px;margin-bottom:16px">
                     ${cifra('leyendo.', reading.length)}${porLeer.length ? cifra('por leer.', porLeer.length) : ''}${cifra('completados.', completed.length)}
                 </div>`;
 

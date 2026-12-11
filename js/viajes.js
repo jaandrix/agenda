@@ -243,7 +243,7 @@
             else if (tripManagerTab === 'gastos') body = renderTripGastosTab(t);
 
             return `
-            <div style="max-width:820px">
+            <div class="viaje-gestor">
                 <button class="btn-secondary" style="width:auto;margin-bottom:14px" onclick="closeTripManager()">← Volver a Viajes</button>
                 <div class="trip-manager-header">
                     <div>
