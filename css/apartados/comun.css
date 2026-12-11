@@ -223,3 +223,13 @@
     /* ---------- Sugerencias y tarjetas genéricas ---------- */
     body:not(.mobile-standalone) .chart-container { border: 0; border-radius: 16px; }
 }
+
+@media (min-width: 769px) {
+    /* ---------- Propuestas (bandeja) ----------
+       El título grande repetía el de la cabecera y su raya gruesa separaba
+       sin necesidad: fuera los dos, y las cifras a la escala común. */
+    body:not(.mobile-standalone) .bandeja-cabecera { border-bottom: 0; padding-bottom: 0; }
+    body:not(.mobile-standalone) .bandeja-titulo { display: none; }
+    body:not(.mobile-standalone) .bandeja-cabecera b { font-size: var(--fs-cifra); }
+    body:not(.mobile-standalone) .bandeja-conectar-titulo { font-size: var(--fs-titulo); }
+}
