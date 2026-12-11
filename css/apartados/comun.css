@@ -163,3 +163,63 @@
     body:not(.mobile-standalone) .culture-tab.active { animation: none; }
     body:not(.mobile-standalone) #toast { transition: opacity .2s ease; }
 }
+
+@media (min-width: 769px) {
+    /* ---------- Calendario: semana y día ----------
+       Siete columnas iguales (con 1fr, un título largo ensanchaba su día),
+       sin borde, hoy con un anillo fino como en el mes. */
+    body:not(.mobile-standalone) .cal-week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    body:not(.mobile-standalone) .cal-week-col { border: 0; border-radius: 14px; padding: 12px 8px; min-height: clamp(180px, calc(100vh - 470px), 420px); }
+    body:not(.mobile-standalone) .cal-week-col.is-today { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+    body:not(.mobile-standalone) .cal-week-col-head { font-size: var(--fs-mini); margin-bottom: 10px; }
+    body:not(.mobile-standalone) .cal-week-col-num { font-size: var(--fs-titulo); font-weight: 800; }
+    body:not(.mobile-standalone) .cal-week-item {
+        font-size: var(--fs-mini); line-height: 1.35; padding: 5px 7px; border-radius: 8px;
+        white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    }
+    body:not(.mobile-standalone) .cal-week-empty { color: var(--text-muted); }
+    body:not(.mobile-standalone) .cal-day-title { font-size: var(--fs-titulo) !important; font-weight: 800 !important; text-transform: lowercase !important; }
+}
+
+@media (min-width: 769px) {
+    /* ---------- Ajustes ----------
+       La cabecera ya dice «ajustes.»: fuera el título repetido. Las tres
+       guías dejan de ser bloques negros y pasan a tarjetas blancas en fila;
+       los ajustes, sin borde, a tres columnas cuando hay sitio. */
+    body:not(.mobile-standalone) .ajustes-vista { max-width: none; }
+    body:not(.mobile-standalone) .ajustes-cabecera { display: none; }
+    body:not(.mobile-standalone) .ajustes-vista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; align-content: start; }
+    body:not(.mobile-standalone) .ajustes-vista > :not(.ajustes-guia) { grid-column: 1 / -1; }
+    body:not(.mobile-standalone) .ajustes-guia {
+        margin: 0; padding: 18px 20px; border-radius: 16px;
+        background: var(--bg-card); color: var(--text-primary);
+        transition: background-color .15s ease, transform .2s var(--ease-out);
+    }
+    body:not(.mobile-standalone) .ajustes-guia:hover { background: color-mix(in srgb, var(--bg-card) 92%, var(--text-primary)); }
+    body:not(.mobile-standalone) .ajustes-guia .ajuste-icono { background: none; color: var(--text-primary); width: 22px; height: 22px; }
+    body:not(.mobile-standalone) .ajustes-guia b { font-size: var(--fs-cuerpo); }
+    body:not(.mobile-standalone) .ajustes-guia small { font-size: var(--fs-sub); color: var(--text-secondary); opacity: 1; }
+    body:not(.mobile-standalone) .ajustes-guia-flecha { font-size: 16px; color: var(--text-muted); }
+    body:not(.mobile-standalone) .ajustes-guia:hover .ajustes-guia-flecha { transform: translateX(3px); color: var(--text-primary); }
+
+    body:not(.mobile-standalone) .ajustes-buscador { margin-top: 22px; }
+    body:not(.mobile-standalone) .ajustes-indice button { border: 0; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+    body:not(.mobile-standalone) .ajustes-indice button:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    body:not(.mobile-standalone) .ajustes-grupo { margin: 30px 0 12px; font-size: var(--fs-titulo); color: var(--text-primary); }
+    body:not(.mobile-standalone) .ajustes-rejilla { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+    body:not(.mobile-standalone) .ajuste { border: 0; border-radius: 16px; }
+    body:not(.mobile-standalone) .ajuste .ajuste-icono { background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); }
+    body:not(.mobile-standalone) .settings-subscription-card { border: 0; }
+}
+
+@media (min-width: 769px) {
+    /* ---------- Cabecera de vista (.vista-cab) ----------
+       Su título y su subtítulo repetían el nombre que ya está centrado en la
+       cabecera: se quedan solo las acciones y el buscador, como en el móvil. */
+    body:not(.mobile-standalone) .vista-cab > div:first-child:has(.vista-cab-titulo) { display: none; }
+    body:not(.mobile-standalone) .vista-cab { justify-content: flex-end; align-items: center; }
+
+    /* ---------- Sugerencias y tarjetas genéricas ---------- */
+    body:not(.mobile-standalone) .chart-container { border: 0; border-radius: 16px; }
+}
