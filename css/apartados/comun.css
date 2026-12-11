@@ -1,1 +1,165 @@
 /* Rediseño del escritorio (11-12): comun. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+
+@media (min-width: 769px) {
+    /* ---------- Buscador «¿dónde quieres ir?» (Intro) ----------
+       Una caja limpia con el campo de escribir redondeado y relleno,
+       sin raya debajo ni marco de foco cuadrado; el resultado elegido
+       lleva su icono y la pista «intro.». */
+    body:not(.mobile-standalone) .command-palette-overlay {
+        padding-top: 18vh;
+        background: color-mix(in srgb, var(--text-primary) 18%, transparent);
+        animation: cpVeloEntra .22s ease both;
+    }
+    @keyframes cpVeloEntra { from { opacity: 0; } }
+    body:not(.mobile-standalone) .command-palette-box {
+        max-width: 560px; padding: 10px; border-radius: 26px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 30px 80px -24px rgba(0, 0, 0, .35);
+        animation: cpCajaEntra .42s var(--ease-suave) both;
+        transform-origin: 50% 0;
+    }
+    @keyframes cpCajaEntra {
+        from { opacity: 0; transform: translateY(-10px) scale(.96); filter: blur(6px); }
+        to { opacity: 1; transform: none; filter: blur(0); }
+    }
+    body:not(.mobile-standalone) .command-palette-prompt {
+        margin: 6px 12px 10px; font-size: 13px; font-weight: 500; color: var(--text-secondary);
+    }
+    body:not(.mobile-standalone) .command-palette-prompt .cp-accent { color: var(--text-primary); font-weight: 700; }
+    .cp-campo {
+        position: relative; display: flex; align-items: center; gap: 12px;
+        padding: 0 18px; border-radius: 18px; background: var(--bg-input);
+        transition: background-color .15s ease, box-shadow .2s ease;
+        cursor: text;
+    }
+    .cp-campo:focus-within { background: var(--bg-card-hover); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 14%, transparent); }
+    .cp-campo .ico { width: 16px; height: 16px; flex-shrink: 0; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .command-palette-input {
+        flex: 1; min-width: 0; padding: 16px 0; border: 0; border-radius: 0;
+        font-size: 18px; font-weight: 500; letter-spacing: -.2px; color: var(--text-primary);
+        background: transparent; outline: none; box-shadow: none;
+    }
+    body:not(.mobile-standalone) .command-palette-input:focus,
+    body:not(.mobile-standalone) .command-palette-input:focus-visible { outline: none; box-shadow: none; border: 0; }
+    body:not(.mobile-standalone) .command-palette-input::placeholder { color: var(--text-muted); font-weight: 400; }
+
+    body:not(.mobile-standalone) .command-palette-list-wrap { margin-top: 6px; }
+    body:not(.mobile-standalone) .command-palette-list { max-height: 360px; padding: 2px 0; }
+    body:not(.mobile-standalone) .command-palette-item {
+        position: relative; gap: 12px; padding: 11px 14px; border-radius: 14px;
+        font-size: 14.5px; font-weight: 500;
+        transition: background-color .12s ease;
+    }
+    body:not(.mobile-standalone) .command-palette-item:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+    body:not(.mobile-standalone) .command-palette-item.active { background: var(--bg-card-hover); }
+    .command-palette-item .nav-ico { width: 15px; height: 15px; color: var(--text-secondary); flex-shrink: 0; }
+    .command-palette-item.active .nav-ico { color: var(--text-primary); }
+    .command-palette-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body:not(.mobile-standalone) .command-palette-item.active::after {
+        content: 'intro.'; flex-shrink: 0; margin-left: 12px;
+        font-size: 11.5px; font-weight: 500; color: var(--text-muted);
+        animation: cpPista .25s var(--ease-out) both;
+    }
+    @keyframes cpPista { from { opacity: 0; transform: translateX(-4px); } }
+    body:not(.mobile-standalone) .command-palette-item.command-palette-respuesta { border: 0; background: var(--bg-input); }
+    body:not(.mobile-standalone) .command-palette-item.command-palette-respuesta::after { content: none; }
+    body:not(.mobile-standalone) .command-palette-empty { padding: 22px 4px; font-size: 13px; }
+    body:not(.mobile-standalone) .command-palette-fade { border-radius: 0 0 18px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:not(.mobile-standalone) .command-palette-box, body:not(.mobile-standalone) .command-palette-item.active::after { animation: none !important; }
+}
+
+@media (min-width: 769px) {
+    /* ---------- Pestañas (día./semana./mes., las de cada apartado) ----------
+       Un carril gris sin borde y la pestaña elegida en blanco, como el
+       selector de Stoic; la elegida aparece creciendo un pelo. */
+    body:not(.mobile-standalone) .culture-tabs {
+        gap: 2px; padding: 4px; border: 0; border-radius: 12px;
+        background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    }
+    body:not(.mobile-standalone) .culture-tab { padding: 7px 16px; border-radius: 8px; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .culture-tab:hover { color: var(--text-primary); }
+    body:not(.mobile-standalone) .culture-tab.active {
+        background: var(--bg-card); color: var(--text-primary); font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 8px -4px rgba(0, 0, 0, .12);
+        animation: pestanaElegida .35s var(--ease-muelle);
+    }
+    @keyframes pestanaElegida { from { transform: scale(.94); } }
+
+    body:not(.mobile-standalone) .year-cal-btn { border: 0; background: transparent; }
+    body:not(.mobile-standalone) .year-cal-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    /* ---------- Botones ---------- */
+    body:not(.mobile-standalone) .btn-modal-primary { border-radius: 14px; transition: opacity .15s ease, transform .2s var(--ease-out); }
+    body:not(.mobile-standalone) .btn-modal-primary:active { transform: scale(.98); }
+    body:not(.mobile-standalone) .btn-secondary {
+        border: 0; border-radius: 10px;
+        background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    }
+    body:not(.mobile-standalone) .btn-secondary:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    body:not(.mobile-standalone) .btn-secondary:active { transform: scale(.97); }
+    body:not(.mobile-standalone) .pedido-btn { border: 0; background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    body:not(.mobile-standalone) .pedido-btn:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+
+    /* ---------- Avisos en línea (festivos, servicios) ---------- */
+    body:not(.mobile-standalone) .serv-linea { border: 0; background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+
+    /* ---------- Modales ---------- */
+    body:not(.mobile-standalone) .modal-sheet {
+        border-radius: 28px; padding: 30px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 30px 80px -24px rgba(0, 0, 0, .35);
+    }
+    body:not(.mobile-standalone) .modal-title { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
+
+    /* ---------- Campos ---------- */
+    body:not(.mobile-standalone) .modal-input { border-color: transparent; border-radius: 12px; }
+    body:not(.mobile-standalone) .modal-input:hover { border-color: transparent; background: var(--bg-card-hover); }
+    body:not(.mobile-standalone) .modal-input:focus,
+    body:not(.mobile-standalone) .modal-input.abierto {
+        border-color: transparent; background: var(--bg-card);
+        box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 22%, transparent);
+    }
+
+    /* ---------- Panel de avisos (campana) ---------- */
+    body:not(.mobile-standalone) .notif-panel {
+        border: 0; border-radius: 20px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 24px 60px -20px rgba(0, 0, 0, .3);
+    }
+
+    /* ---------- Barra de apuntar ----------
+       Más redonda, sin marco: una pastilla blanca que flota sobre el gris
+       y, al escribir, se enciende con un anillo suave. */
+    body:not(.mobile-standalone) .barra-apuntar { padding: 8px 40px 18px; max-width: 1680px; }
+    body:not(.mobile-standalone) .barra-caja {
+        height: 54px; padding: 0 8px 0 20px; border: 0; border-radius: 20px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 30px -18px rgba(0, 0, 0, .25);
+        transition: box-shadow .25s ease, transform .3s var(--ease-suave);
+    }
+    body:not(.mobile-standalone) .barra-apuntar:focus-within .barra-caja,
+    body:not(.mobile-standalone) .barra-apuntar.escribiendo .barra-caja {
+        box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 22%, transparent), 0 14px 36px -18px rgba(0, 0, 0, .3);
+        transform: translateY(-1px);
+    }
+    body:not(.mobile-standalone) .barra-tecla { border: 0; border-radius: 8px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 3px 9px; }
+    body:not(.mobile-standalone) .barra-ir { width: 40px; height: 40px; border-radius: 14px; transition: opacity .2s ease, transform .3s var(--ease-muelle); }
+    body:not(.mobile-standalone) .barra-apuntar.escribiendo .barra-ir { transform: none; }
+    body:not(.mobile-standalone) .barra-apuntar:not(.escribiendo) .barra-ir { transform: scale(.88); }
+    body:not(.mobile-standalone) .barra-panel {
+        border: 0; border-radius: 22px; width: calc(100% - 80px);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 24px 60px -20px rgba(0, 0, 0, .3);
+    }
+
+    /* ---------- Aviso breve ---------- */
+    body:not(.mobile-standalone) #toast {
+        border-radius: 14px; padding: 11px 20px; bottom: 96px;
+        transform: translate(-50%, 8px) scale(.97);
+        transition: opacity .25s ease, transform .4s var(--ease-muelle);
+    }
+    body:not(.mobile-standalone) #toast.show { transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:not(.mobile-standalone) .culture-tab.active { animation: none; }
+    body:not(.mobile-standalone) #toast { transition: opacity .2s ease; }
+}
