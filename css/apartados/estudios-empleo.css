@@ -11,7 +11,7 @@
         padding: 22px 26px; margin-bottom: 20px !important;
     }
     body:not(.mobile-standalone) .studies-view .event-hero-kicker { color: var(--text-secondary) !important; font-weight: 500; margin-bottom: 4px; }
-    body:not(.mobile-standalone) .studies-view .event-hero-title { font-size: 24px; font-weight: 700; }
+    body:not(.mobile-standalone) .studies-view .event-hero-title { font-size: var(--fs-titulo); font-weight: 800; }
 
     /* Horario: dentro de una tarjeta, sin rayas. */
     body:not(.mobile-standalone) .studies-view #studies-schedule-section {
@@ -40,7 +40,7 @@
     body:not(.mobile-standalone) .studies-view .studies-inline-add-btn.btn-accent-blue:hover { background: var(--text-primary); opacity: .88; color: var(--bg-card); }
 
     /* Asignaturas: tarjetas en rejilla que crece con la ventana. */
-    body:not(.mobile-standalone) .studies-view .studies-section h3 { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin: 0 0 10px; }
+    body:not(.mobile-standalone) .studies-view .studies-section h3 { font-size: var(--fs-cuerpo); font-weight: 600; color: var(--text-secondary); margin: 0 0 10px; }
     body:not(.mobile-standalone) .studies-view .studies-uni-link { border: 0; background: none; }
     body:not(.mobile-standalone) .studies-view .studies-subjects-list {
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 0;
@@ -52,7 +52,7 @@
     }
     body:not(.mobile-standalone) .studies-view .studies-subject-row:hover { opacity: 1; background: var(--bg-card); transform: translateY(0); }
     body:not(.mobile-standalone) .studies-view .studies-subject-row:active { transform: scale(.985); }
-    body:not(.mobile-standalone) .studies-view .studies-subject-index { font-size: 20px; width: 30px; color: var(--text-muted); font-weight: 600; }
+    body:not(.mobile-standalone) .studies-view .studies-subject-index { font-size: var(--fs-titulo); width: 30px; color: var(--text-muted); font-weight: 600; }
 
     /* Calendario de entregas. */
     body:not(.mobile-standalone) .studies-view #studies-entregas {
@@ -75,7 +75,7 @@
     }
     body:not(.mobile-standalone) .emp-view .lab-cab { border-bottom: 0; padding-bottom: 12px; }
     body:not(.mobile-standalone) .emp-view .lab-cab .lab-sobre { display: none; }
-    body:not(.mobile-standalone) .emp-view .lab-sobre { letter-spacing: 0; font-size: 12.5px; font-weight: 500; }
+    body:not(.mobile-standalone) .emp-view .lab-sobre { letter-spacing: 0; font-size: var(--fs-sub); font-weight: 500; }
     body:not(.mobile-standalone) .emp-view .lab-btn {
         border: 0; border-radius: 10px; color: var(--text-secondary); font-weight: 500;
     }
@@ -137,7 +137,7 @@
     body:not(.mobile-standalone) .estudiar .est-cifras button:not(:disabled):hover { background: var(--bg-card-hover); }
     body:not(.mobile-standalone) .estudiar .est-bloque { margin-bottom: 14px; }
     body:not(.mobile-standalone) .estudiar .est-bloque-cab { border-bottom: 0; padding-bottom: 0; margin-bottom: 8px; }
-    body:not(.mobile-standalone) .estudiar .est-bloque-cab b { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+    body:not(.mobile-standalone) .estudiar .est-bloque-cab b { font-size: var(--fs-cuerpo); font-weight: 600; color: var(--text-secondary); }
     body:not(.mobile-standalone) .estudiar .est-tema { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); }
 }
 
@@ -192,4 +192,27 @@
     body:not(.mobile-standalone) .subject-detail-modal .studies-row { border-top-color: color-mix(in srgb, var(--text-primary) 7%, transparent); }
     body:not(.mobile-standalone) .subject-detail-modal .asig-panel-cab h3,
     body:not(.mobile-standalone) .subject-detail-modal .asig-panel-cab .studies-editorial-heading { font-size: 17px; }
+
+    /* ================= Escala de letra (una sola para todo el escritorio) ================= */
+    body:not(.mobile-standalone) .uni-vista .uni-cifra-num,
+    body:not(.mobile-standalone) .uni-vista .uni-momento-cifra,
+    body:not(.mobile-standalone) .estudiar .est-cifras b,
+    body:not(.mobile-standalone) .emp-view .work-current-card-days,
+    body:not(.mobile-standalone) .emp-view .work-history-days { font-size: var(--fs-cifra); letter-spacing: -.5px; }
+    body:not(.mobile-standalone) .uni-vista .uni-cifra-num small { font-size: var(--fs-titulo); }
+    body:not(.mobile-standalone) .uni-vista .uni-actual-nombre,
+    body:not(.mobile-standalone) .emp-view .work-current-card-title,
+    body:not(.mobile-standalone) .emp-view .lab-mes,
+    body:not(.mobile-standalone) .uni-vista .uni-curso-num { font-size: var(--fs-titulo); font-weight: 800; letter-spacing: -.2px; }
+    body:not(.mobile-standalone) .emp-view .lab-mes span { font-weight: 800; }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row-name,
+    body:not(.mobile-standalone) .uni-vista .uni-asig-nombre,
+    body:not(.mobile-standalone) .estudiar .est-tema { font-size: var(--fs-cuerpo); }
+    body:not(.mobile-standalone) .uni-vista .uni-asig-nota { font-size: var(--fs-titulo); }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row-prof,
+    body:not(.mobile-standalone) .uni-vista .uni-asig-meta,
+    body:not(.mobile-standalone) .emp-view .work-current-card-sub { font-size: var(--fs-sub); }
+    body:not(.mobile-standalone) .emp-view .lab-celda .lab-num,
+    body:not(.mobile-standalone) .emp-view .lab-turno,
+    body:not(.mobile-standalone) .emp-view .lab-cita { font-size: var(--fs-mini); }
 }
