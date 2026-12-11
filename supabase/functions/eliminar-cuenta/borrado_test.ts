@@ -6,7 +6,7 @@ const UID = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
 const MIO = 'AAAAAAAAAAAAAAAA', AJENO = 'BBBBBBBBBBBBBBBB';
 
 // Un "servidor" en memoria: archivos por bucket, filas por tabla y un registro de lo que se hizo.
-function mundo(opciones: { falla?: string; sub?: any; nDocs?: number } = {}) {
+function mundo(opciones: { falla?: string; nDocs?: number } = {}) {
     const hecho: string[] = [];
     const archivos: Record<string, Set<string>> = {
         documents: new Set(Array.from({ length: opciones.nDocs ?? 3 }, (_, i) => `${UID}/${i < 2 ? 'carpeta/' : ''}doc${i}.pdf`)),
@@ -15,8 +15,6 @@ function mundo(opciones: { falla?: string; sub?: any; nDocs?: number } = {}) {
     const metas: Record<string, any> = { [`${MIO}/meta.json`]: { owner: UID }, [`${AJENO}/meta.json`]: { owner: 'otra-persona' } };
     const f = (paso: string) => opciones.falla === paso ? { error: { message: 'fallo inyectado: ' + paso } } : null;
     const dep: Dependencias = {
-        leerSuscripcion: async () => f('leerSuscripcion') || { data: opciones.sub === undefined ? { stripe_customer_id: 'cus_1', stripe_subscription_id: 'sub_1' } : opciones.sub },
-        cancelarStripe: async () => { if (opciones.falla === 'stripe') throw new Error('Stripe caído'); hecho.push('stripe'); },
         listar: async (bucket, prefijo, offset, limite) => {
             const fallo = f('listar:' + bucket); if (fallo) return fallo;
             const nombres = new Map<string, boolean>();
@@ -41,11 +39,10 @@ function mundo(opciones: { falla?: string; sub?: any; nDocs?: number } = {}) {
     return { dep, hecho, archivos };
 }
 
-Deno.test('todo bien: Stripe primero, Auth lo último y no queda nada', async () => {
+Deno.test('todo bien: Auth lo último y no queda nada', async () => {
     const { dep, hecho, archivos } = mundo();
     const r = await eliminarCuenta(UID, dep);
     assertEquals(r, { ok: true });
-    assertEquals(hecho[0], 'stripe');
     assertEquals(hecho.at(-1), 'auth');
     assertEquals(archivos.documents.size, 0);
     assertFalse(archivos.compartidos.has(`${MIO}/meta.json`));
@@ -55,28 +52,6 @@ Deno.test('todo bien: Stripe primero, Auth lo último y no queda nada', async ()
     assert(hecho.includes('borrar grupo g2'));
     for (const t of ['bitacora', 'bitacora_secrets', 'amistades', 'perfiles_fotos', 'conector_tokens', 'conector_bandeja', 'actividad', 'correo_semanal', 'push_subscriptions']) assert(hecho.some(h => h.startsWith(`tabla ${t}.`)), t);
     assertEquals(hecho.filter(h => h.startsWith('tabla ')).at(-1), 'tabla bitacora.user_id');
-});
-
-Deno.test('si Stripe falla no se borra nada', async () => {
-    const { dep, hecho, archivos } = mundo({ falla: 'stripe' });
-    const r = await eliminarCuenta(UID, dep);
-    assertFalse(r.ok);
-    if (!r.ok) { assertEquals(r.paso, 'stripe'); assertEquals(r.status, 502); }
-    assertEquals(hecho, []);
-    assertEquals(archivos.documents.size, 3);
-});
-
-Deno.test('si no se puede leer la suscripción tampoco se borra nada', async () => {
-    const { dep, hecho } = mundo({ falla: 'leerSuscripcion' });
-    const r = await eliminarCuenta(UID, dep);
-    assertFalse(r.ok);
-    assertEquals(hecho, []);
-});
-
-Deno.test('sin suscripción de Stripe no se llama a Stripe', async () => {
-    const { dep, hecho } = mundo({ sub: null });
-    assertEquals(await eliminarCuenta(UID, dep), { ok: true });
-    assertFalse(hecho.includes('stripe'));
 });
 
 for (const paso of ['listar:documents', 'quitar:documents', 'leerDatos', 'quitar:compartidos', 'grupos', 'tabla:bitacora', 'tabla:amistades', 'auth']) {

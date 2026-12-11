@@ -88,21 +88,14 @@
         const consultaConRed = llamada => conRed(llamada, 12000, { data: null });
 
         // ============================================================
-        //  SUSCRIPCIÓN DE PAGO (Stripe)
+        //  CUENTA
         // ============================================================
-        // Toda cuenta creada antes de esta fecha queda con acceso gratis
-        // para siempre ("legado"), sin necesidad de mantener una lista.
-        const CUTOFF_LANZAMIENTO_PAGO = '2026-09-15T00:00:00Z';
-        // Prueba gratuita sin tarjeta, contada desde que se crea la cuenta.
-        // El pago (mensual, anual o socio fundador) lo crea la Edge Function
-        // crear-pago, ya sin periodo de prueba de Stripe.
-        const DIAS_PRUEBA = 14;
-        // Estado de la suscripción de esta sesión (startApp): lo usan el
-        // número de socio de Home, el tema de fundador y el aviso de prueba.
+        // La web es gratis y con todo; las apps de iPhone y Android se compran una vez en su tienda. La fila de
+        // `suscripciones` solo dice si alguien es socio fundador (número, insignia y tema dorado).
+        // Las cuentas anteriores a esta fecha no ven la bienvenida ni la pregunta de los 7 días (estado «legado»).
+        const CUENTAS_ANTERIORES = '2026-09-15T00:00:00Z';
+        // Lo que lee startApp: lo usan el número de socio de Home y el tema de fundador.
         let suscripcionActual = null;
-        // Margen de gracia si un cobro falla (past_due), antes de cortar
-        // el acceso, contado desde que se guardó ese estado.
-        const DIAS_GRACIA_PAST_DUE = 3;
 
         // ============================================================
         //  AUTH FUNCTIONS
@@ -138,7 +131,6 @@
             const superficies = {
                 landing: ['landing-screen'],
                 login: ['login-screen'],
-                paywall: ['paywall-screen'],
                 app: ['app', 'fab', 'mobile-menu-overlay', 'mobile-menu-panel', 'mobile-shell']
             };
             Object.entries(superficies).forEach(([nombre, ids]) => ids.forEach(id => {
@@ -153,8 +145,6 @@
 
         function resetToLoginScreen() {
             document.getElementById('app').classList.remove('ready');
-            const paywall = document.getElementById('paywall-screen');
-            if (paywall) paywall.style.display = 'none';
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('login-email').value = '';
             document.getElementById('login-password').value = '';
@@ -170,10 +160,7 @@
             cambiarSuperficieActiva('landing');
             document.getElementById('app').classList.remove('ready');
             document.getElementById('login-screen').style.display = 'none';
-            const paywall = document.getElementById('paywall-screen');
-            if (paywall) paywall.style.display = 'none';
             document.getElementById('landing-screen').classList.add('visible');
-            cargarPlazasFundador();
         }
 
         // La tarjeta entra desde abajo y la "b." de la derecha se monta
@@ -197,12 +184,7 @@
             showLandingScreen();
         }
 
-        // El plan elegido en la landing (si lo hay) se recuerda para que, una
-        // vez creada la cuenta, la pantalla de pago lo destaque en vez de
-        // hacer que el usuario elija dos veces lo mismo.
-        function goToSignup(plan) {
-            if (plan) sessionStorage.setItem('bitacoraPlanIntencion', plan);
-            else sessionStorage.removeItem('bitacoraPlanIntencion');
+        function goToSignup() {
             document.getElementById('landing-screen').classList.remove('visible');
             entrarLogin();
             showAuthMode('signup');
@@ -263,26 +245,16 @@
             }
             if (!user) { document.body.classList.remove('pwa'); goToLogin(); return; }
             usuarioArranque = user;
-            const veniaDeCheckout = new URLSearchParams(window.location.search).get('checkout') === 'success';
-            // Sin pagos, la suscripción no decide el acceso: se usa la última leída y se consulta de fondo (para la
-            // insignia de socio y el tema dorado), sin hacer esperar a la primera pantalla.
+            // La cuenta no decide el acceso: se usa la última leída y se consulta de fondo (para la insignia de socio y
+            // el tema dorado), sin hacer esperar a la primera pantalla.
             let sub;
-            if (PAGOS_ACTIVOS || veniaDeCheckout) sub = await getSubscriptionStatus(user, { allowRetry: veniaDeCheckout });
-            else {
-                try { sub = JSON.parse(localStorage.getItem('bitacora-sub-' + user.id) || 'null'); } catch (_) { sub = null; }
-                sub ||= { estado: 'active', modulos: ['base'] };
-                getSubscriptionStatus(user).then(s => {
-                    suscripcionActual = s;
-                    if (!temasDisponibles().includes('fundador') && temaActual() === 'fundador') aplicarClasesTema('asfalto');
-                    if (appInitialized && s.socio_numero) repintarTrasModal();
-                }).catch(e => console.error(e));
-            }
-
-            if (!hasAccess(sub)) {
-                document.body.classList.remove('pwa');
-                showPaywallScreen(user, { confirmando: veniaDeCheckout, sub });
-                return;
-            }
+            try { sub = JSON.parse(localStorage.getItem('bitacora-sub-' + user.id) || 'null'); } catch (_) { sub = null; }
+            sub ||= { estado: 'active' };
+            getSubscriptionStatus(user).then(s => {
+                suscripcionActual = s;
+                if (!temasDisponibles().includes('fundador') && temaActual() === 'fundador') aplicarClasesTema('asfalto');
+                if (appInitialized && s.socio_numero) repintarTrasModal();
+            }).catch(e => console.error(e));
             suscripcionActual = sub;
             const insignia = document.getElementById('beta-insignia');
             if (insignia) insignia.hidden = !(user.created_at && new Date(user.created_at) <= new Date(BETA_FIN));
@@ -299,22 +271,11 @@
                 }
             } catch (e) { /* sin almacenamiento */ }
             // Sin el tema «oliva.» desbloqueado (p. ej. otra cuenta en este dispositivo), vuelve al de por defecto.
-            (sub.estado === 'prueba' ? Promise.resolve() : cargarInvitacion(user)).then(() => { if (temaActual() === 'oliva' && !temasDisponibles().includes('oliva')) aplicarClasesTema('asfalto'); }).catch(e => console.error(e));
+            cargarInvitacion(user).then(() => { if (temaActual() === 'oliva' && !temasDisponibles().includes('oliva')) aplicarClasesTema('asfalto'); }).catch(e => console.error(e));
             if (!temasDisponibles().includes('fundador') && temaActual() === 'fundador') aplicarClasesTema('asfalto');
-            if (sessionStorage.getItem('bitacoraPlanIntencion') === 'fundador' && sub.estado !== 'fundador') {
-                sessionStorage.removeItem('bitacoraPlanIntencion');
-                setTimeout(() => startStripeCheckout('fundador'), 1500);
-            }
-            if (veniaDeCheckout && sub.estado === 'fundador') setTimeout(() => showToast(`Bienvenido, socio fundador nº ${sub.socio_numero}`), 1500);
             if (isMobileStandaloneMode()) document.body.classList.add('pwa');
 
-            // Limpia el ?checkout=success de la URL para que recargar la
-            // página no repita el reintento cada vez.
-            if (veniaDeCheckout) history.replaceState(null, '', window.location.pathname);
-
             document.getElementById('login-screen').style.display = 'none';
-            const paywall = document.getElementById('paywall-screen');
-            if (paywall) paywall.style.display = 'none';
             document.getElementById('app').classList.add('ready');
             cambiarSuperficieActiva('app');
 
@@ -323,120 +284,24 @@
             await init();
         }
 
-        // Lee el estado de suscripción del usuario. Si vuelve justo del
-        // checkout de Stripe, el webhook puede tardar uno o dos segundos
-        // en escribir la fila — se reintenta unas cuantas veces antes de
-        // rendirse, en vez de enseñar el pago de nuevo de inmediato.
-        async function getSubscriptionStatus(user, opts = {}) {
-            const intentos = opts.allowRetry ? 4 : 1;
+        // La fila de `suscripciones` (socios fundadores). Sin fila: «legado» para las cuentas antiguas y «active» para
+        // las demás. Sin red vale la última que se leyó.
+        async function getSubscriptionStatus(user) {
             const claveGuardada = 'bitacora-sub-' + user.id;
-            for (let i = 0; i < intentos; i++) {
-                const { data, error } = await consultaConRed(() => sb.from('suscripciones').select('*').eq('user_id', user.id).maybeSingle());
-                if (data) { try { localStorage.setItem(claveGuardada, JSON.stringify(data)); } catch (_) { /* sin almacenamiento */ } return data; }
-                // Sin red no se sabe: vale la última que se leyó, para no
-                // enseñar la pantalla de pago a quien sí paga.
-                if (error && esErrorDeRed(error)) {
-                    try { const g = JSON.parse(localStorage.getItem(claveGuardada) || 'null'); if (g) return g; } catch (_) { /* sin almacenamiento */ }
-                    // Nunca leída en este dispositivo: se deduce por la fecha de
-                    // alta (las cuentas antiguas no tienen fila) y, si no se
-                    // puede, sin red no se cierra la puerta.
-                    if (user.created_at && new Date(user.created_at) < new Date(CUTOFF_LANZAMIENTO_PAGO)) return { estado: 'legado', modulos: ['base'] };
-                    return { estado: 'active', modulos: ['base'], sinRed: true };
-                }
-                if (i < intentos - 1) await new Promise(r => setTimeout(r, 1500));
+            const guardar = v => { try { localStorage.setItem(claveGuardada, JSON.stringify(v)); } catch (_) { /* sin almacenamiento */ } return v; };
+            const { data, error } = await consultaConRed(() => sb.from('suscripciones').select('*').eq('user_id', user.id).maybeSingle());
+            if (data) return guardar(data);
+            if (error && esErrorDeRed(error)) {
+                try { const g = JSON.parse(localStorage.getItem(claveGuardada) || 'null'); if (g) return g; } catch (_) { /* sin almacenamiento */ }
+                return { estado: 'active', sinRed: true };
             }
-            const esLegado = new Date(user.created_at) < new Date(CUTOFF_LANZAMIENTO_PAGO);
-            // Sin fila también se guarda: sin red no se podría calcular si el
-            // usuario guardado no trae la fecha de alta.
-            if (esLegado) { try { localStorage.setItem(claveGuardada, JSON.stringify({ estado: 'legado', modulos: ['base'] })); } catch (_) { /* sin almacenamiento */ } return { estado: 'legado', modulos: ['base'] }; }
-            // Quien entra con el código de un amigo tiene 30 días en vez de 14 (js/invitar.js).
-            try { await aplicarCodigoAmigoPendiente(user); await cargarInvitacion(user); } catch (e) { console.error(e); }
-            const diasTotal = invitacion.invitado ? DIAS_PRUEBA_AMIGO : DIAS_PRUEBA;
-            const finPrueba = new Date(new Date(user.created_at).getTime() + diasTotal * 86400000);
-            if (new Date() < finPrueba) return { estado: 'prueba', trial_fin: finPrueba.toISOString(), diasTotal, modulos: ['base'] };
-            return { estado: 'sin_suscripcion', modulos: ['base'] };
+            if (user.created_at && new Date(user.created_at) < new Date(CUENTAS_ANTERIORES)) return guardar({ estado: 'legado' });
+            try { await aplicarCodigoAmigoPendiente(user); } catch (e) { console.error(e); }
+            return guardar({ estado: 'active' });
         }
 
-        // Beta abierta (27-10-2026): Bitácora es gratis y completa para todo el mundo, sin pagos ni fin de prueba.
-        // Para volver a cobrar basta con poner PAGOS_ACTIVOS a true (y tiene_acceso en el servidor).
-        const PAGOS_ACTIVOS = false;
         // Beta testers: las cuentas que ya existían al abrir la beta y quien entra con el código promocional.
         const BETA_FIN = '2026-10-27T23:59:59+01:00';
-        function hasAccess(sub) {
-            if (!PAGOS_ACTIVOS) return true;
-            if (['legado', 'fundador', 'prueba', 'active', 'trialing'].includes(sub.estado)) return true;
-            if (sub.estado === 'regalo') return new Date(sub.periodo_fin) > new Date();
-            if (sub.estado === 'past_due') {
-                const limite = new Date(sub.actualizado_en || 0);
-                limite.setDate(limite.getDate() + DIAS_GRACIA_PAST_DUE);
-                return new Date() < limite;
-            }
-            return false;
-        }
-
-        function showPaywallScreen(user, opts = {}) {
-            cambiarSuperficieActiva('paywall');
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('app').classList.remove('ready');
-
-            const screen = document.getElementById('paywall-screen');
-            screen.style.display = 'flex';
-            screen.innerHTML = opts.confirmando ? `
-                <div id="paywall-box">
-                    <h1>Confirmando tu <span class="login-brand-accent">pago</span></h1>
-                    <p class="sub">Puede tardar unos segundos en reflejarse. Si no cambia, pulsa reintentar.</p>
-                    <button onclick="startApp()">reintentar ahora.</button>
-                    <a class="login-back" onclick="handleLogout()">Cerrar sesión</a>
-                </div>
-            ` : (() => {
-                // Solo se aplica una vez, justo tras venir de elegir un plan
-                // en la landing — no debe quedar "pegado" en visitas futuras.
-                const elegido = sessionStorage.getItem('bitacoraPlanIntencion');
-                sessionStorage.removeItem('bitacoraPlanIntencion');
-                const terminada = opts.sub?.estado === 'canceled';
-                const regalo = opts.sub?.estado === 'regalo';
-                setTimeout(cargarPlazasFundador, 0);
-                return `
-                <div id="paywall-box">
-                    <h1>${terminada ? 'Tu suscripción ha terminado' : regalo ? 'Tus 6 meses de regalo han terminado' : 'Tu prueba gratuita ha terminado'}</h1>
-                    <p class="sub">${terminada ? 'Si quieres volver, puedes suscribirte de nuevo cuando quieras.' : 'Si Bitácora te ha gustado, puedes seguir usándola por 1,99 € al mes.'} Tus datos siguen guardados tal y como los dejaste: no se pierde nada.</p>
-                    ${renderPlanesPago(elegido)}
-                    <div class="paywall-trial-note">Cancela cuando quieras, sin permanencia.</div>
-                    ${regalo ? '' : renderCanjeRegalo()}
-                    <div class="paywall-datos">
-                        <button onclick="descargarDatosCuenta(this)">descargar mis datos.</button>
-                        <span>Por si cambias de idea o quieres llevarlos a otra cuenta (Ajustes → tus datos → importar).</span>
-                    </div>
-                    <div class="paywall-legal"><a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones.</a> <a href="legal.html#privacidad" target="_blank" rel="noopener">privacidad.</a></div>
-                    <a class="login-back" onclick="handleLogout()">Cerrar sesión</a>
-                </div>
-            `; })();
-        }
-
-        // Planes de la pantalla de pago y de la landing. "socio fundador"
-        // enseña las plazas que quedan (plazas_fundador) y desaparece al
-        // llegar a 100.
-        function renderPlanesPago(elegido, enLanding) {
-            const accion = plan => enLanding ? `goToSignup('${plan}')` : `startStripeCheckout('${plan}')`;
-            return `
-                <div class="paywall-plans">
-                    <button class="paywall-plan ${elegido === 'mensual' ? 'paywall-plan-highlight' : ''}" onclick="${accion('mensual')}">
-                        <span class="paywall-plan-name">Mensual</span>
-                        <span class="paywall-plan-price">1,99€<span class="paywall-plan-period">/mes</span></span>
-                        ${elegido === 'mensual' ? '<span class="paywall-plan-badge">tu elección.</span>' : ''}
-                    </button>
-                    <button class="paywall-plan ${elegido === 'anual' || !elegido ? 'paywall-plan-highlight' : ''}" onclick="${accion('anual')}">
-                        <span class="paywall-plan-name">Anual</span>
-                        <span class="paywall-plan-price">18,99€<span class="paywall-plan-period">/año</span></span>
-                        <span class="paywall-plan-badge">${elegido === 'anual' ? 'tu elección.' : 'sale a 1,58 € al mes.'}</span>
-                    </button>
-                </div>
-                <button class="paywall-fundador" data-plazas-fundador onclick="${accion('fundador')}">
-                    <span class="paywall-fundador-texto"><b>socio fundador.</b><small>Bitácora de por vida con un único pago, tu número de socio y un tema exclusivo. <span class="paywall-fundador-plazas">Solo 100 plazas.</span></small></span>
-                    <span class="paywall-fundador-precio">29,99€<small>una vez</small></span>
-                </button>
-                <button class="paywall-condiciones" onclick="openCondicionesFundador()">qué significa «de por vida».</button>`;
-        }
 
         // Lo que promete "socio fundador", por escrito y sin letra pequeña.
         // Se enlaza bajo cada tarjeta de socio (landing, pago y Ajustes).
@@ -455,120 +320,10 @@
                         <li><b>Tus tres regalos</b>: cada código da 6 meses de Bitácora a una persona con cuenta nueva (no a cuentas que ya tienen Bitácora activa) y solo se puede usar una vez.</li>
                         <li><b>Mismas normas que cualquier cuenta.</b> Ser socio no cambia cómo se tratan tus datos: no se venden, no hay anuncios y puedes exportarlos o borrar tu cuenta cuando quieras.</li>
                     </ol>
-                    <p class="condiciones-pie">El pago lo gestiona Stripe; Bitácora nunca ve los datos de tu tarjeta. Todas las condiciones, en <a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones de uso y contratación</a>.</p>
+                    <p class="condiciones-pie">Todas las condiciones, en <a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones de uso y contratación</a>.</p>
                 </div>
                 <button class="btn-modal-primary" onclick="closeModal()">entendido.</button>
             `);
-        }
-
-        // Códigos de regalo de los socios fundadores (6 meses), ver
-        // supabase/sql/codigos_regalo.sql.
-        function renderCanjeRegalo() {
-            return `
-                <div class="regalo-canje">
-                    <div class="regalo-canje-titulo">¿tienes un código de regalo?</div>
-                    <div class="regalo-canje-fila">
-                        <input id="regalo-codigo" placeholder="BITA-XXXX-XXXX" autocapitalize="characters" autocomplete="off" onkeydown="if(event.key==='Enter')canjearCodigoRegalo(this.nextElementSibling)">
-                        <button onclick="canjearCodigoRegalo(this)">canjear.</button>
-                    </div>
-                </div>`;
-        }
-
-        async function canjearCodigoRegalo(boton) {
-            const codigo = document.getElementById('regalo-codigo')?.value.trim();
-            if (!codigo) { showToast('Escribe el código', true); return; }
-            if (boton) boton.disabled = true;
-            try {
-                const { data, error } = await sb.rpc('canjear_codigo_regalo', { p_codigo: codigo });
-                if (error) throw error;
-                showToast(`6 meses de regalo: Bitácora hasta el ${new Date(data).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}`);
-                if (document.getElementById('paywall-screen')?.style.display === 'flex') { startApp(); return; }
-                const { data: { user } } = await sb.auth.getUser();
-                suscripcionActual = await getSubscriptionStatus(user);
-                loadSettingsSubscriptionInfo();
-            } catch (e) {
-                console.error(e);
-                showToast(e.message || 'No se pudo canjear el código', true);
-            } finally {
-                if (boton) boton.disabled = false;
-            }
-        }
-
-        async function openRegalosSocio() {
-            const { data, error } = await sb.rpc('mis_codigos_regalo');
-            if (error) { console.error(error); showToast('No se pudieron cargar tus códigos', true); return; }
-            const libres = (data || []).filter(c => !c.canjeado_por).length;
-            showModal(`
-                <div class="modal-title">tus regalos.</div>
-                <p class="regalo-intro">Como socio fundador, tienes tres códigos que regalan <b>6 meses de Bitácora</b> a quien tú quieras. Lo canjea en Ajustes → suscripción o al terminar su prueba gratuita.</p>
-                <div class="regalo-lista">${(data || []).map(c => `
-                    <div class="regalo-codigo ${c.canjeado_por ? 'usado' : ''}">
-                        <code>${escapeHtml(c.codigo)}</code>
-                        ${c.canjeado_por
-                            ? `<span>regalado el ${new Date(c.canjeado_en).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}.</span>`
-                            : `<button onclick="navigator.clipboard.writeText('${jsAttr(c.codigo)}').then(() => showToast('Código copiado'))">copiar.</button>`}
-                    </div>`).join('')}</div>
-                <div class="regalo-pie">${libres === 1 ? 'Te queda 1 regalo.' : `Te quedan ${libres} regalos.`}</div>
-            `);
-        }
-
-        async function cargarPlazasFundador() {
-            try {
-                const { data, error } = await sb.rpc('plazas_fundador');
-                if (error || typeof data !== 'number') return;
-                document.querySelectorAll('[data-plazas-fundador]').forEach(el => {
-                    if (data <= 0) { el.remove(); return; }
-                    const t = el.querySelector('.paywall-fundador-plazas');
-                    if (t) t.textContent = data < 20 ? 'Quedan pocas plazas.' : 'Aún quedan plazas.';
-                });
-            } catch (e) { console.error(e); }
-        }
-
-        // Los datos tal cual están en la nube (todas las claves), en el mismo
-        // formato que exportar: se pueden importar en esta u otra cuenta.
-        async function descargarDatosCuenta(boton) {
-            if (boton) { boton.disabled = true; boton.textContent = 'preparando...'; }
-            try {
-                const { data: { user } } = await sb.auth.getUser();
-                const { data, error } = await sb.from('bitacora').select('data').eq('user_id', user.id).maybeSingle();
-                if (error) throw error;
-                const blob = new Blob([JSON.stringify({ ...(data?.data || {}), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `bitacora_${todayISO()}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-            } catch (e) {
-                console.error(e);
-                showToast('No se pudieron descargar tus datos', true);
-            } finally {
-                if (boton) { boton.disabled = false; boton.textContent = 'descargar mis datos.'; }
-            }
-        }
-
-        async function startStripeCheckout(plan) {
-            if (plan === 'fundador' && !confirm('Socio fundador: un único pago de 29,99 € (IVA incluido) y Bitácora mientras exista, sin pagar nada más. Si ya tienes una suscripción, se cancela sola y no se te vuelve a cobrar. ¿Continuar?')) return;
-            // Hasta que Stripe responde pasan unos segundos: el botón lo dice y no se puede pulsar dos veces.
-            const boton = document.activeElement?.closest?.('button');
-            const textoAntes = boton?.innerHTML;
-            if (boton) { if (boton.disabled) return; boton.disabled = true; boton.textContent = 'abriendo el pago...'; }
-            try {
-                const { data: { session } } = await sb.auth.getSession();
-                if (!session) { if (boton) { boton.disabled = false; boton.innerHTML = textoAntes; } return; }
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/crear-pago`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ plan }),
-                });
-                const r = await res.json();
-                if (!res.ok || !r.url) throw new Error(r.error || 'No se pudo iniciar el pago');
-                window.location.href = r.url;
-            } catch (e) {
-                console.error(e);
-                if (boton) { boton.disabled = false; boton.innerHTML = textoAntes; }
-                showToast(e.message || 'No se pudo iniciar el pago', true);
-            }
         }
 
         // Pop-up informativo de la pantalla de login: qué es Bitácora, su
@@ -1357,7 +1112,7 @@
             const grupo = vistaPorCargar(view);
             if (grupo) { cargarVistaYPintar(grupo); return mobileZonas.pagina || '<main class="m-pagina"></main>'; }
             try {
-                return `<main class="m-pagina">${view === 'calendar' ? renderAvisoPrueba(true) + renderMobileInicio(entra) : renderMobileSeccion(view)}</main>`;
+                return `<main class="m-pagina">${view === 'calendar' ? renderMobileInicio(entra) : renderMobileSeccion(view)}</main>`;
             } catch (e) {
                 console.error(e);
                 try { contarFallo(e, e?.stack); } catch (_) { /* sin contador */ }
@@ -1560,7 +1315,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             mobileMes = { y: d.getFullYear(), m: d.getMonth() };
             const pagina = document.querySelector('#mobile-shell .m-pagina');
             if (!pagina || currentView !== 'calendar') { render(); return; }
-            pagina.innerHTML = renderAvisoPrueba(true) + renderMobileInicio();
+            pagina.innerHTML = renderMobileInicio();
             mobileCentrarCarrusel();
             if (date === antes) return;
             pagina.style.setProperty('--m-dx', date > antes ? '18px' : '-18px');
@@ -1576,7 +1331,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             try { localStorage.setItem('bitacora_m_ver_mes', mobileVerMes ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
             if (mobileVerMes && mobileDiaSel) { const d = new Date(mobileDiaSel + 'T12:00:00'); mobileMes = { y: d.getFullYear(), m: d.getMonth() }; }
             const pagina = document.querySelector('#mobile-shell .m-pagina');
-            if (pagina) pagina.innerHTML = renderAvisoPrueba(true) + renderMobileInicio(mobileVerMes);
+            if (pagina) pagina.innerHTML = renderMobileInicio(mobileVerMes);
             mobileCentrarCarrusel();
         }
 
@@ -1620,7 +1375,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const d = new Date(base.y, base.m + delta, 1);
             mobileMes = { y: d.getFullYear(), m: d.getMonth() };
             const pagina = document.querySelector('#mobile-shell .m-pagina');
-            if (pagina) pagina.innerHTML = renderAvisoPrueba(true) + renderMobileInicio();
+            if (pagina) pagina.innerHTML = renderMobileInicio();
         }
 
         // Deslizar el mes en bolitas lo lleva entero al mes de al lado (la

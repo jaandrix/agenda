@@ -24,14 +24,6 @@ function openBienvenida() {
     showModal(`<div class="bienvenida" id="bienvenida">${renderBienvenidaPaso()}</div>`);
     document.querySelector('#modal-container .modal-sheet')?.classList.add('bienvenida-sheet');
 }
-
-function diasPrueba() {
-    if (!PAGOS_ACTIVOS) return null;
-    const s = suscripcionActual;
-    const fin = s?.estado === 'prueba' ? s.trial_fin : s?.estado === 'regalo' ? s.periodo_fin : null;
-    return fin ? Math.max(0, Math.ceil((new Date(fin) - new Date()) / 86400000)) : null;
-}
-
 function esDispositivo() {
     const ua = navigator.userAgent;
     if (/iphone|ipad|ipod/i.test(ua)) return 'ios';
@@ -97,10 +89,9 @@ function renderBienvenidaPaso() {
                 ${disp === 'ios' && !instalada ? '' : '<button class="btn-secondary" style="width:auto;margin-top:10px" onclick="enablePushNotifications().then(ok => { if (ok) showToast(\'Avisos activados\'); })">activar avisos.</button>'}
             </div>`;
     } else {
-        const dias = diasPrueba();
         cuerpo = `
             <h2>todo listo.</h2>
-            <p>${dias !== null ? `Tienes <b>${dias} días de prueba gratis</b>, sin tarjeta. Si te convence, la suscripción cuesta 1,99 € al mes; si no, tus datos se quedan guardados.` : 'Ya puedes empezar.'}</p>
+            <p>Ya puedes empezar.</p>
             <div class="bienvenida-bloque">
                 <b>¿quieres verla con una semana de ejemplo?</b>
                 <span>Una cena, un viaje, unos gastos y un examen inventados, para ver desde ya cómo se conecta todo. Se quita cuando quieras con «empezar con lo mío.» y solo se borra el ejemplo.</span>
@@ -182,101 +173,6 @@ async function terminarBienvenida(abrirGuia) {
     }
 }
 
-// ---------- aviso de prueba en Home ----------
-function renderAvisoPrueba(movil) {
-    const dias = diasPrueba();
-    if (dias === null) return '';
-    const regalo = suscripcionActual.estado === 'regalo';
-    const total = regalo ? 183 : (suscripcionActual.diasTotal || DIAS_PRUEBA);
-    const pocos = dias <= 3;
-    const texto = regalo
-        ? (dias === 1 ? 'Queda 1 día de tu regalo.' : `Quedan ${dias} días de tu regalo.`)
-        : dias === 0 ? 'Tu prueba gratuita termina hoy.' : dias === 1 ? 'Queda 1 día de prueba gratuita.' : `Quedan ${dias} días de prueba gratuita.`;
-    return `
-        <div class="aviso-prueba ${pocos ? 'pocos' : ''} ${movil ? 'movil' : ''}">
-            <div class="aviso-prueba-cifra">${dias}</div>
-            <div class="aviso-prueba-texto">
-                <b>${texto}</b>
-                <span>${regalo ? 'Regalo de un socio fundador.' : 'Sin tarjeta. Tus datos no se pierden al terminar.'}</span>
-                <i class="aviso-prueba-barra"><i style="width:${Math.round((1 - dias / total) * 100)}%"></i></i>
-            </div>
-            <button class="aviso-prueba-btn" onclick="openPlanesPago()">${pocos ? 'suscribirme.' : 'ver planes.'}</button>
-        </div>`;
-}
-
-function openPlanesPago() {
-    showModal(`
-        <div class="modal-title">sigue con bitácora.</div>
-        <p class="regalo-intro">Elige cómo quieres seguir. Lo que llevas apuntado se queda tal cual.</p>
-        <div class="settings-subscription-card settings-subscription-card-neutral" style="border:0;padding:0;background:none">
-            ${renderPlanesPago()}
-            ${suscripcionActual?.estado === 'prueba' ? renderCanjeRegalo() : ''}
-        </div>
-        <div class="paywall-legal"><a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones.</a> <a href="legal.html#privacidad" target="_blank" rel="noopener">privacidad.</a></div>
-    `);
-    cargarPlazasFundador();
-}
-
-// ---------- fin de la prueba con la app abierta ----------
-function revisarFinAcceso() {
-    if (!PAGOS_ACTIVOS) return;
-    const s = suscripcionActual;
-    const fin = s?.estado === 'prueba' ? s.trial_fin : s?.estado === 'regalo' ? s.periodo_fin : null;
-    if (fin && new Date() >= new Date(fin)) startApp();
-}
-setInterval(revisarFinAcceso, 10 * 60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revisarFinAcceso(); });
-
-// ---------- lo que llevas en Bitácora (fin de la prueba) ----------
-// Tres días antes de que acabe la prueba y el último día, una pantalla con lo que la persona ya ha apuntado y
-// conseguido, y cómo seguir. Sale una vez por cada uno de esos dos momentos (también con el aviso /?finprueba).
-function loQueLlevas() {
-    const propio = x => !(typeof esEjemplo === 'function' && esEjemplo(x));
-    const eventos = entries.filter(e => e.type === 'event' && propio(e) && !isCalendarLogEntry(e) && !e.linkedItemId).length;
-    const hechas = entries.filter(e => propio(e) && /^(planner_done_|recurring_done_|weekly_task_done_)/.test(e.id || '')).length;
-    const movs = (financePro?.transactions || []).filter(t => propio(t) && t.category).length;
-    const notas = (notes || []).filter(n => propio(n) && (n.content || '').trim()).length;
-    const dias = new Set(); habits.filter(propio).forEach(h => Object.keys(h.completadas || {}).forEach(d => h.completadas[d] && dias.add(d)));
-    const viajes = entries.filter(e => e.type === 'travel' && propio(e)).length;
-    const ocio = entries.filter(e => ['book', 'movie', 'series', 'game'].includes(e.type) && propio(e)).length;
-    const examenes = (studies?.subjects || []).filter(propio).reduce((n, s) => n + (s.exams || []).length + (s.assignments || []).length, 0);
-    return [
-        [eventos, 'planes en tu calendario.', 'plan en tu calendario.'],
-        [hechas, 'tareas hechas.', 'tarea hecha.'],
-        [movs, 'gastos e ingresos ordenados.', 'gasto ordenado.'],
-        [dias.size, 'días cumpliendo tus rutinas.', 'día cumpliendo tus rutinas.'],
-        [notas, 'días escritos en tus notas.', 'día escrito en tus notas.'],
-        [examenes, 'exámenes y entregas al día.', 'examen o entrega al día.'],
-        [viajes, 'viajes guardados.', 'viaje guardado.'],
-        [ocio, 'libros, pelis y series.', 'libro, peli o serie.'],
-    ].filter(([n]) => n > 0).map(([n, varias, una]) => ({ n, texto: n === 1 ? una : varias }));
-}
-
-function openFinPrueba() {
-    const dias = diasPrueba();
-    if (dias === null || suscripcionActual?.estado !== 'prueba') return;
-    const lista = loQueLlevas().slice(0, 6);
-    showModal(`
-        <div class="modal-title">${dias === 0 ? 'tu prueba termina hoy.' : dias === 1 ? 'tu prueba termina mañana.' : `tu prueba termina en ${dias} días.`}<button class="modal-close" onclick="closeModal()" aria-label="Cerrar"><i class='ico ico-x' aria-hidden=true></i></button></div>
-        ${lista.length ? `
-        <p class="regalo-intro">Esto es lo que ya has construido en Bitácora:</p>
-        <div class="fin-prueba-cifras">${lista.map(x => `<div><b>${x.n}</b><span>${x.texto}</span></div>`).join('')}</div>` : '<p class="regalo-intro">Aún estás a tiempo de probar lo que más te interese: apunta tus planes de la semana y mira cómo se conectan.</p>'}
-        <p class="fin-prueba-nota">Si no te suscribes, nada se borra: tus datos se quedan guardados y los puedes descargar cuando quieras.</p>
-        <div class="settings-subscription-card settings-subscription-card-neutral" style="border:0;padding:0;background:none">${renderPlanesPago()}</div>
-        <button class="btn-secondary" style="margin-top:10px" onclick="closeModal()">ahora no.</button>`);
-    cargarPlazasFundador();
-}
-
-function comprobarFinPrueba() {
-    const dias = diasPrueba();
-    if (dias === null || suscripcionActual?.estado !== 'prueba' || dias > 3) return false;
-    const momento = dias <= 1 ? 'ultimo' : 'tres';
-    const clave = 'bitacora-fin-prueba-' + momento;
-    try { if (localStorage.getItem(clave)) return false; localStorage.setItem(clave, '1'); } catch (e) { return false; }
-    openFinPrueba();
-    return true;
-}
-
 // ---------- ¿qué echas en falta? (a los 7 días) ----------
 // Una sola pregunta, una vez, entre los 7 y los 60 días de la cuenta. La respuesta va a Sugerencias con la marca
 // «[7 días]» para distinguirla.
@@ -340,7 +236,6 @@ function cerrarInstalarIphone() {
 async function comprobarAvisosDeArranque() {
     avisoInstalarIphone();
     if (modalEnPantalla()) return;
-    if (comprobarFinPrueba()) return;
     await comprobarPreguntaFalta();
 }
 

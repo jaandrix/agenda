@@ -8,7 +8,7 @@
 // dispara cada aviso y cuándo) todavía no existen — esta función es solo
 // el "enviar", el primer paso.
 //
-// Despliegue (sin verificación de JWT, como stripe-webhook, porque el
+// Despliegue (sin verificación de JWT, porque el
 // llamante no es una sesión de usuario sino algo interno):
 //   supabase functions deploy send-push --no-verify-jwt
 //

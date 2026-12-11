@@ -67,7 +67,7 @@
                     },
                 })[currentView]?.();
             }
-            else if (currentView === 'calendar') content.innerHTML = renderAvisoPrueba() + renderCalendar();
+            else if (currentView === 'calendar') content.innerHTML = renderCalendar();
             else if (currentView === 'home') content.innerHTML = renderHome();
             else if (currentView === 'culture') content.innerHTML = renderCulture();
             else if (currentView === 'travels') { content.innerHTML = renderTravels();

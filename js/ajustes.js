@@ -563,7 +563,7 @@
 
         // Palabras con las que se encuentra cada ajuste en el buscador, además de su título y su texto.
         const AJUSTES_CLAVES = {
-            'suscripción.': 'pago plan precio stripe factura tarjeta fundador regalo código prueba gratis',
+            'tu cuenta.': 'gratis socio fundador beta tester código app iphone android tienda',
             'invita a un amigo.': 'invitar amigo código enlace recomendar regalo prueba 30 días tema amigos',
             'tus datos.': 'exportar importar copia seguridad json backup ics calendario',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
@@ -645,8 +645,8 @@
 
                     <div class="ajustes-seccion" data-grupo="cuenta"><div class="ajustes-grupo" id="ajg-cuenta">cuenta.</div>
                     <div class="ajustes-rejilla">
-                        ${bloqueAjuste('settings-subscription-section', 'suscripcion', PAGOS_ACTIVOS ? 'suscripción.' : 'beta abierta.', PAGOS_ACTIVOS ? 'Tu plan y su renovación.' : 'Gratis y con todas las funciones.', `<div id="settings-subscription-body" class="ajuste-cargando">Cargando...</div>`)}
-                        ${bloqueAjuste('settings-invitar-section', 'amigos', 'invita a un amigo.', PAGOS_ACTIVOS ? `Con tu enlace, tu amigo tiene ${DIAS_PRUEBA_AMIGO} días de prueba en vez de 14 y, cuando entre, los dos desbloqueáis el tema «oliva.».` : 'Pásale tu enlace a quien quieras que pruebe la beta. Cuando entre, los dos desbloqueáis el tema «oliva.».', `<div id="settings-invitar-body" class="ajuste-cargando">Cargando...</div>`)}
+                        ${bloqueAjuste('settings-subscription-section', 'suscripcion', 'tu cuenta.', 'Gratis en la web, con todas las funciones.', `<div id="settings-subscription-body" class="ajuste-cargando">Cargando...</div>`)}
+                        ${bloqueAjuste('settings-invitar-section', 'amigos', 'invita a un amigo.', 'Pásale tu enlace a quien quieras que pruebe la beta. Cuando entre, los dos desbloqueáis el tema «oliva.».', `<div id="settings-invitar-body" class="ajuste-cargando">Cargando...</div>`)}
                         ${bloqueAjuste('settings-account-section', 'datos', 'tus datos.', 'Todo lo que hay en Bitácora (entradas, notas, finanzas...) en un archivo JSON: para guardarlo aparte o traerlo de vuelta.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="exportData()">exportar.</button>
@@ -793,141 +793,31 @@
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        // Rellena la sección "Suscripción" de Ajustes aparte, porque
-        // necesita una consulta a Supabase (renderSettings() es síncrono,
-        // igual que ya hacen loadDocuments()/loadFriendsViewData() con
-        // sus propias secciones).
+        // La sección «tu cuenta.» de Ajustes: socio fundador, o la web gratis y el código de beta tester.
         async function loadSettingsSubscriptionInfo() {
             loadInvitarAjustes().catch(e => console.error(e));
             loadCorreoSemanalAjustes().catch(e => console.error(e));
             const body = cuerpoAjustes('settings-subscription-body');
             if (!body) return;
-            if (!PAGOS_ACTIVOS) {
-                body.innerHTML = `<div class="settings-subscription-card settings-subscription-card-legado">
-                    <div class="settings-subscription-status">Beta abierta</div>
-                    <div class="settings-subscription-note">Bitácora es gratis y completa mientras dura la beta. Si eres beta tester (tenías cuenta al abrir la beta o entraste con un código), tendrás acceso ilimitado a todas las funciones, sin coste, mientras la app exista.</div>
-                    <div class="ajuste-botones" style="margin-top:12px"><input id="codigo-beta" class="modal-input" style="max-width:220px;margin:0" placeholder="código de beta tester" aria-label="código de beta tester" autocomplete="off"><button class="btn-secondary" style="width:auto" onclick="canjearCodigoBeta()">canjear.</button></div>
-                </div>`;
-                return;
-            }
-            const { data: { user } } = await sb.auth.getUser();
-            if (!user) return;
-            const sub = await getSubscriptionStatus(user, { allowRetry: false });
-
-            if (sub.estado === 'fundador') {
+            const sub = suscripcionActual;
+            if (sub?.estado === 'fundador') {
                 body.innerHTML = `
                     <div class="settings-subscription-card settings-subscription-card-legado">
                         <div class="settings-subscription-status socio-texto">Socio fundador nº ${String(sub.socio_numero).padStart(2, '0')}</div>
-                        <div class="settings-subscription-note">Bitácora de por vida. Gracias por creer en esto desde el principio. Tu tema exclusivo, «fundador.», está en Apariencia.</div>
-                        <div class="ajuste-botones" style="margin-top:10px">
-                            <button class="btn-secondary" style="width:auto" onclick="openRegalosSocio()">tus 3 regalos.</button>
-                            <button class="btn-secondary" style="width:auto" onclick="openCondicionesFundador()">condiciones.</button>
-                        </div>
+                        <div class="settings-subscription-note">Gracias por creer en esto desde el principio. Tu tema exclusivo, «fundador.», está en Apariencia.</div>
+                        <div class="ajuste-botones" style="margin-top:10px"><button class="btn-secondary" style="width:auto" onclick="openCondicionesFundador()">condiciones.</button></div>
                     </div>`;
                 return;
             }
-            if (sub.estado === 'prueba') {
-                const dias = Math.max(0, Math.ceil((new Date(sub.trial_fin) - new Date()) / 86400000));
-                body.innerHTML = `
-                    <div class="settings-subscription-card settings-subscription-card-neutral">
-                        <div class="settings-subscription-status">Prueba gratuita, ${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}</div>
-                        <div class="settings-subscription-note">Sin tarjeta. Si te convence, suscríbete cuando quieras; si no, tus datos se quedan guardados.</div>
-                        ${renderPlanesPago()}
-                        ${renderCanjeRegalo()}
-                    </div>`;
-                cargarPlazasFundador();
-                return;
-            }
-            if (sub.estado === 'regalo') {
-                body.innerHTML = `
-                    <div class="settings-subscription-card settings-subscription-card-neutral">
-                        <div class="settings-subscription-status">Regalo de un socio fundador, hasta el ${new Date(sub.periodo_fin).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                        <div class="settings-subscription-note">Seis meses de Bitácora sin pagar nada. Si quieres seguir después, suscríbete cuando quieras.</div>
-                        ${renderPlanesPago()}
-                    </div>`;
-                cargarPlazasFundador();
-                return;
-            }
-            if (sub.estado === 'legado') {
-                body.innerHTML = `
-                    <div class="settings-subscription-card settings-subscription-card-legado">
-                        <div class="settings-subscription-status">Acceso gratuito permanente</div>
-                        <div class="settings-subscription-note">Cuenta anterior al lanzamiento de pago.</div>
-                    </div>`;
-                return;
-            }
-            if (sub.estado === 'sin_suscripcion' || sub.estado === 'canceled') {
-                body.innerHTML = `
-                    <div class="settings-subscription-card settings-subscription-card-neutral">
-                        <div class="settings-subscription-status">${sub.estado === 'canceled' ? 'Suscripción terminada' : 'Sin suscripción activa'}</div>
-                        <div class="settings-subscription-note">${sub.estado === 'canceled' ? 'Ya no tienes acceso a Bitácora.' : ''}</div>
-                    </div>`;
-                return;
-            }
-
-            const planLabel = sub.plan === 'anual' ? 'anual' : 'mensual';
-            const fecha = sub.periodo_fin
-                ? new Date(sub.periodo_fin).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
-                : null;
-
-            const botonPortal = `<button class="btn-secondary" style="width:auto;margin-top:10px" onclick="abrirPortalPago(this)">pagos y facturas.</button>`;
-            if (sub.estado === 'past_due') {
-                body.innerHTML = `
-                    <div class="settings-subscription-card">
-                        <div class="settings-subscription-status">No se ha podido cobrar tu suscripción</div>
-                        <div class="settings-subscription-note">Actualiza tu tarjeta en los próximos días para no perder el acceso. Tus datos siguen intactos.</div>
-                        ${botonPortal}
-                    </div>`;
-                return;
-            }
-
-            if (sub.cancela_al_final_periodo) {
-                body.innerHTML = `
-                    <div class="settings-subscription-card">
-                        <div class="settings-subscription-status">Suscripción ${planLabel}, se cancela${fecha ? ' el ' + fecha : ''}</div>
-                        <div class="settings-subscription-note">Mantienes el acceso hasta esa fecha. No se te volverá a cobrar.</div>
-                        ${botonPortal}
-                    </div>`;
-                return;
-            }
-
-            body.innerHTML = `
-                <div class="settings-subscription-card">
-                    <div class="settings-subscription-status">Suscripción ${planLabel}${sub.estado === 'trialing' ? ' (en prueba)' : ''}, se renueva${fecha ? ' el ' + fecha : ''}</div>
-                    <div class="ajuste-botones">
-                        ${botonPortal}
-                        <button class="btn-secondary" style="width:auto;margin-top:10px;color:var(--c-7f1d1d)" onclick="confirmCancelSubscription()">cancelar suscripción.</button>
-                    </div>
-                </div>
-                <button class="paywall-fundador" data-plazas-fundador onclick="startStripeCheckout('fundador')">
-                    <span class="paywall-fundador-texto"><b>hazte socio fundador.</b><small>Un único pago y Bitácora de por vida; tu suscripción se cancela sola. <span class="paywall-fundador-plazas">Solo 100 plazas.</span></small></span>
-                    <span class="paywall-fundador-precio">29,99€<small>una vez</small></span>
-                </button>
-                <button class="paywall-condiciones" onclick="openCondicionesFundador()">qué significa «de por vida».</button>`;
-            cargarPlazasFundador();
-        }
-
-        // Portal de cliente de Stripe (Edge Function portal-pago): tarjeta,
-        // facturas, cambio de plan y cancelación.
-        async function abrirPortalPago(boton) {
-            if (boton) boton.disabled = true;
-            try {
-                const { data: { session } } = await sb.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/portal-pago`, { method: 'POST', headers: { 'Authorization': `Bearer ${session.access_token}` } });
-                const r = await res.json();
-                if (!res.ok || !r.url) throw new Error(r.error || 'No se pudo abrir');
-                window.location.href = r.url;
-            } catch (e) {
-                console.error(e);
-                showToast(e.message || 'No se pudo abrir el portal de pagos', true);
-            } finally {
-                if (boton) boton.disabled = false;
-            }
+            body.innerHTML = `<div class="settings-subscription-card settings-subscription-card-legado">
+                <div class="settings-subscription-status">Gratis, con todo</div>
+                <div class="settings-subscription-note">La web de Bitácora es gratis y con todas las funciones. Las apps de iPhone y Android se compran una vez en su tienda.</div>
+                <div class="ajuste-botones" style="margin-top:12px"><input id="codigo-beta" class="modal-input" style="max-width:220px;margin:0" placeholder="código de beta tester" aria-label="código de beta tester" autocomplete="off"><button class="btn-secondary" style="width:auto" onclick="canjearCodigoBeta()">canjear.</button></div>
+            </div>`;
         }
 
         function openEliminarCuenta() {
             const socio = suscripcionActual?.estado === 'fundador';
-            const pagando = ['active', 'trialing', 'past_due'].includes(suscripcionActual?.estado);
             showModal(`
                 <div class="modal-title">eliminar mi cuenta.</div>
                 <div class="condiciones">
@@ -937,8 +827,7 @@
                         <li>tus copias de seguridad, tus amistades, tu código de amigo y tus conectores con Claude o ChatGPT;</li>
                         <li>en los grupos de gastos compartidos sigues apareciendo con tu nombre, sin cuenta, para que a tus amigos les cuadren las cuentas.</li>
                     </ul>
-                    ${pagando ? '<p><b>Tu suscripción se cancela ahora mismo</b> y no se te volverá a cobrar.</p>' : ''}
-                    ${socio ? '<p><b>Eres socio fundador:</b> pierdes tu número de socio y tu acceso de por vida, y no se puede recuperar.</p>' : ''}
+                    ${socio ? '<p><b>Eres socio fundador:</b> pierdes tu número de socio y no se puede recuperar.</p>' : ''}
                     <p>Antes de nada, puedes llevarte una copia de todo:</p>
                     <button class="btn-secondary" style="width:auto;margin-bottom:14px" onclick="exportData()">descargar mis datos.</button>
                     <p>Para confirmar, escribe <b>eliminar</b>:</p>
@@ -973,37 +862,6 @@
                 boton.textContent = 'eliminar mi cuenta para siempre.';
             }
         }
-
-        function confirmCancelSubscription() {
-            showModal(`
-                <div class="modal-title">Cancelar suscripción<button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
-                <p style="font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:22px">
-                    Mantendrás el acceso hasta el final del periodo ya pagado. No se te volverá a cobrar después.
-                </p>
-                <div style="display:flex;gap:8px">
-                    <button class="btn-secondary" style="width:auto;flex:1" onclick="closeModal()">seguir suscrito.</button>
-                    <button class="btn-secondary" style="width:auto;flex:1;background:var(--c-7f1d1d);color:var(--c-ffffff);border-color:var(--c-7f1d1d)" onclick="closeModal();executeCancelSubscription()">Sí, cancelar</button>
-                </div>
-            `);
-        }
-
-        async function executeCancelSubscription() {
-            try {
-                const { data: { session } } = await sb.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/cancelar-suscripcion`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${session.access_token}` }
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Error desconocido');
-                showToast('Suscripción cancelada. Conservas el acceso hasta el final del periodo.');
-                loadSettingsSubscriptionInfo();
-            } catch (e) {
-                console.error('Error cancelando suscripción:', e);
-                showToast('No se pudo cancelar: ' + e.message, true);
-            }
-        }
-
 
         // ============================================================
         //  CALENDARIO SUSCRIBIBLE (Edge Function calendario-feed)

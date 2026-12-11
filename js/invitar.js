@@ -2,13 +2,13 @@
 //  INVITAR A UN AMIGO
 //  Cada cuenta tiene su código (Ajustes → cuenta → «invita a un amigo.»)
 //  y un enlace appbitacora.es/?amigo=CODIGO. Quien se da de alta con él
-//  tiene 30 días de prueba en vez de 14, y los dos desbloquean el tema
-//  «oliva.». El código viaja en los datos del alta (user_metadata), así
+//  y quien lo invita desbloquean el tema «oliva.». El código viaja en los datos del alta (user_metadata), así
 //  vale aunque se confirme el correo en otro dispositivo, y se aplica al
 //  entrar por primera vez (usar_codigo_invitacion). Ver
 //  supabase/sql/invitaciones.sql.
 // ============================================================
-const DIAS_PRUEBA_AMIGO = 30;
+// El código de un amigo se puede usar durante los primeros días de la cuenta.
+const DIAS_CODIGO_AMIGO = 30;
 let invitacion = { invitado: false, amigos: 0 };
 
 function codigoAmigoGuardado() {
@@ -22,7 +22,7 @@ function codigoAmigoGuardado() {
     const codigo = c || codigoAmigoGuardado();
     if (!codigo) return;
     const nota = document.querySelector('#landing-screen .lp-hero-nota');
-    if (nota) nota.textContent = `Te invita un amigo: ${DIAS_PRUEBA_AMIGO} días gratis, sin tarjeta. Después, 1,99 € al mes.`;
+    if (nota) nota.textContent = 'Te invita un amigo: al entrar, los dos tenéis el tema «oliva.».';
     const campo = document.getElementById('signup-amigo');
     if (campo && !campo.value) campo.value = codigo.toUpperCase();
 })();
@@ -31,7 +31,7 @@ async function aplicarCodigoAmigoPendiente(user) {
     const hecho = 'bitacora-amigo-usado-' + user.id;
     try { if (localStorage.getItem(hecho)) return; } catch (e) { /* sin almacenamiento */ }
     const codigo = String(user.user_metadata?.codigo_amigo || codigoAmigoGuardado() || '').trim();
-    if (!codigo || Date.now() - new Date(user.created_at) > DIAS_PRUEBA * 86400000) return;
+    if (!codigo || Date.now() - new Date(user.created_at) > DIAS_CODIGO_AMIGO * 86400000) return;
     const { error } = await consultaConRed(() => sb.rpc('usar_codigo_invitacion', { p_codigo: codigo }));
     if (error && esErrorDeRed(error)) return;
     try { localStorage.setItem(hecho, '1'); localStorage.removeItem('bitacora-amigo'); } catch (e) { /* sin almacenamiento */ }
@@ -56,8 +56,8 @@ async function loadInvitarAjustes() {
     const fila = Array.isArray(data) ? data[0] : data;
     if (error || !fila?.codigo) { body.innerHTML = '<div class="ajuste-texto">No se ha podido cargar tu código ahora mismo.</div>'; return; }
     const enlace = `${location.origin}/?amigo=${encodeURIComponent(fila.codigo)}`;
-    const s = suscripcionActual;
-    const puedeUsar = s?.estado === 'prueba' && !invitacion.invitado;
+    const { data: { user } } = await sb.auth.getUser();
+    const puedeUsar = !invitacion.invitado && user && Date.now() - new Date(user.created_at) < DIAS_CODIGO_AMIGO * 86400000;
     body.innerHTML = `
         <div class="invitar-codigo"><b>${escapeHtml(fila.codigo)}</b><span>${fila.amigos ? `${fila.amigos} ${fila.amigos === 1 ? 'amigo ha entrado' : 'amigos han entrado'} con tu código.` : 'Nadie ha entrado aún con tu código.'}${temaAmigosDesbloqueado() ? ' El tema «oliva.» ya es tuyo: lo tienes en Apariencia.' : ''}</span></div>
         <div class="ajuste-botones">
@@ -69,7 +69,7 @@ async function loadInvitarAjustes() {
 }
 
 async function compartirEnlaceAmigo(enlace) {
-    const texto = `Yo organizo mi vida con Bitácora. Con mi enlace tienes ${DIAS_PRUEBA_AMIGO} días gratis:`;
+    const texto = 'Yo organizo mi vida con Bitácora. Pruébala con mi enlace:';
     if (navigator.share) {
         try { await navigator.share({ title: 'Bitácora', text: texto, url: enlace }); return; } catch (e) { if (e?.name === 'AbortError') return; }
     }
@@ -79,13 +79,10 @@ async function compartirEnlaceAmigo(enlace) {
 async function usarCodigoAmigoAjustes() {
     const codigo = document.getElementById('invitar-usar-codigo')?.value.trim();
     if (!codigo) return;
-    const { data, error } = await consultaConRed(() => sb.rpc('usar_codigo_invitacion', { p_codigo: codigo }));
+    const { error } = await consultaConRed(() => sb.rpc('usar_codigo_invitacion', { p_codigo: codigo }));
     if (error) { showToast(error.message || 'No se pudo usar el código', true); return; }
     const { data: { user } } = await sb.auth.getUser();
-    if (user) {
-        await cargarInvitacion(user);
-        suscripcionActual = await getSubscriptionStatus(user);
-    }
-    showToast(`Listo: te quedan ${data} días de prueba`);
+    if (user) await cargarInvitacion(user);
+    showToast('Listo: el tema «oliva.» ya es tuyo');
     render();
 }

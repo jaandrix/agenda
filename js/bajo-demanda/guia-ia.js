@@ -317,7 +317,7 @@ const GUIA_IA_GLOSARIO = [
     ['carrera', 'Tu grado por cuatrimestres, con créditos y notas de acta.'],
     ['envíos', 'Seguimiento de pedidos por internet.'],
     ['conexiones', 'Lo que se relaciona entre sí en tus datos (un viaje y lo que pasó en él, una persona, una etiqueta…).'],
-    ['socio fundador', 'Pago único con Bitácora para siempre, solo para 100 personas.'],
+    ['socio fundador', 'Las 100 primeras personas que apoyaron Bitácora: tienen su número de socio y un tema exclusivo.'],
 ];
 
 function guiaIaTexto(html) {
