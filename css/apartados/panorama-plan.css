@@ -1,1 +1,164 @@
 /* Rediseño del escritorio (11-12): panorama-plan. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+@media (min-width: 769px) {
+
+    /* ============ PANORAMA ============
+       Tarjetas blancas sin borde, sin subtítulos ni cifras de adorno, y una rejilla
+       que crece con la ventana. La cabecera ya pone «panorama.». */
+    .pano.pano-res { max-width: none; }
+    .home-cabecera { justify-content: flex-end; margin-bottom: 14px; }
+    .home-cabecera .pano-editar { border: 0; background: none; color: var(--text-secondary); }
+    .home-cabecera .pano-editar:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    .pano.pano-res .pano-grid {
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 16px; margin-top: 16px;
+    }
+    .pano.pano-res .pano-card {
+        border: 0; border-radius: 16px; padding: 26px 28px; gap: 16px;
+        background: var(--bg-card); box-shadow: none;
+        transition: background-color .2s ease;
+    }
+    .pano.pano-res .pano-card:hover { border: 0; background: var(--bg-card); }
+    .pano.pano-res .pano-card:hover .pano-card-tit b { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+    .pano.pano-res .pano-card.ancha, .pano.pano-res .pano-card.doble { grid-column: 1 / -1; }
+    .pano.pano-res > .pano-card.pano-hoy-estable { margin-top: 0; }
+
+    .pano.pano-res .pano-card-tit small { display: none; }
+    .pano.pano-res .pano-card-tit b { font-size: 17px; font-weight: 800; letter-spacing: -.3px; }
+    .pano.pano-res .pano-card-cuerpo { gap: 4px; }
+
+    .pano.pano-res .pano-hoy-estable .pano-card-cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 64px; align-items: start; }
+    .pano.pano-res .pano-hoy-estable .pano-manana { margin-top: 0; }
+
+    /* Filas: aire en vez de rayas. */
+    .pano.pano-res .pano-linea, .pano.pano-res .pano-dia-fila, .pano.pano-res .pano-tl-fila,
+    .pano.pano-res .pano-tarea, .pano.pano-res .pano-lt-fila, .pano.pano-res .pano-prox {
+        padding: 8px 0; border-bottom: 0; font-size: 14px;
+    }
+    .pano.pano-res .pano-hora { font-size: 12px; color: var(--text-muted); }
+    .pano.pano-res .pano-vacio, .pano.pano-res .pano-resto { font-size: 13.5px; color: var(--text-muted); }
+    .pano.pano-res .pano-dia-fila { background: none; border-radius: 0; }
+    .pano.pano-res .pano-tl-fila i, .pano.pano-res .pano-dia-fila i, .pano.pano-res .pano-dia-fila i.ev, .pano.pano-res .pano-lt-fila i { opacity: .3; }
+    .pano.pano-res .pano-tl-fila:first-child i, .pano.pano-res .pano-lt-fila.siguiente i { background: var(--text-primary); opacity: 1; }
+    .pano.pano-res .pano-linea.tarde .pano-hora { color: var(--text-primary); font-weight: 600; }
+    .pano.pano-res .pano-manana { margin-top: 10px; padding-top: 0; border-top: 0; }
+    .pano.pano-res .pano-manana > b { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 0; }
+    .pano.pano-res .pano-tipo { border: 0; padding: 0; color: var(--text-muted); }
+    .pano.pano-res .pano-fecha small { color: var(--text-muted); }
+
+    /* Cifras: solo donde la cifra es el contenido (dinero, rutinas, viaje, revisión). */
+    .pano.pano-res .pano-cifras { gap: 6px 28px; padding-top: 6px; border-top: 0; }
+    .pano.pano-res .pano-cifra { border: 0; padding: 0; }
+    .pano.pano-res .pano-cifra b { font-size: 26px; font-weight: 800; letter-spacing: -.8px; }
+    .pano.pano-res .pano-cifra:first-child b { font-size: 26px; }
+    .pano.pano-res .pano-cifra small { font-size: 12.5px; color: var(--text-secondary); }
+    .pano.pano-res .pano-hoy-estable .pano-cifras,
+    .pano.pano-res .pano-card.hoy .pano-cifras,
+    .pano.pano-res .pano-card.tareas .pano-cifras,
+    .pano.pano-res .pano-card.semana .pano-cifras,
+    .pano.pano-res .pano-prioridades { display: none; }
+    .pano.pano-res .pano-semana .pano-sem-dia em { display: none; }
+
+    /* Sin tonos por tarjeta ni cuadraditos de color: tinta, y el azul solo en las gráficas. */
+    .pano.pano-res .pano-card.pano-card { --pano-tono: var(--text-primary); }
+    .pano.pano-res .pano-card-tit b::before, .pano.pano-res .home-pattern-kicker::before { display: none; }
+    .pano.pano-res .pano-sem-barra i.ev { background: var(--azul-stoic); opacity: 1; }
+    .pano.pano-res .pano-sem-barra i.ta { background: var(--azul-stoic); opacity: .45; }
+    .pano.pano-res .pano-sem-dia.hoy small { color: var(--text-primary); }
+    .pano.pano-res .pano-mes-puntos i.algo { background: color-mix(in srgb, var(--azul-stoic) 45%, transparent); }
+    .pano.pano-res .pano-mes-puntos i.mucho { background: var(--azul-stoic); }
+    .pano.pano-res .pano-tl-fila i, .pano.pano-res .pano-dia-fila i, .pano.pano-res .pano-lt-fila i { background: var(--text-primary); }
+    .pano.pano-res .pano-cifra:first-child b { color: var(--text-primary); }
+
+    /* Semana y mes: tinta suave, sin colores sueltos. */
+    .pano.pano-res .pano-semana { height: 96px; gap: 10px; }
+    .pano.pano-res .pano-sem-barra { max-width: 30px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    .pano.pano-res .pano-sem-dia small { font-size: 11px; color: var(--text-muted); }
+    .pano.pano-res .pano-sem-dia.hoy small { color: var(--text-primary); }
+    .pano.pano-res .pano-mes-ley > span { display: none; }
+    .pano.pano-res .pano-mes-ley b { margin: 0; font-weight: 500; color: var(--text-secondary); font-size: 13px; }
+    .pano.pano-res .pano-mes-puntos i.hoy { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--text-primary); }
+    .pano.pano-res .pano-barra { height: 4px; background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+    .pano.pano-res .pano-barra i { background: var(--azul-stoic); }
+
+    /* Avisos y «más.» */
+    .pano.pano-res > .home-aviso-block, .pano.pano-res > .home-pattern-line {
+        border: 0; border-radius: 16px; padding: 22px 28px; margin: 0 0 16px; background: var(--bg-card);
+    }
+    .pano.pano-res > .home-pattern-line:hover { background: var(--bg-card); }
+    .pano.pano-res .home-pattern-kicker { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .pano.pano-res .home-aviso-item { border-bottom: 0; padding: 4px 0; font-size: 14px; color: var(--text-secondary); }
+    .pano.pano-res .pano-mas-panel { margin-top: 16px; }
+    .pano.pano-res .pano-mas-cab { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+    .pano.pano-res .pano-mas-panel { padding: 22px 28px; border: 0; border-radius: 16px; background: var(--bg-card); }
+    .pano.pano-res .pano-mas-panel .pano-mas-cab { margin: 0 0 8px; }
+    .pano.pano-res .home-launcher-row { border-bottom: 0; padding: 8px 0; border-radius: 10px; }
+    .pano.pano-res .home-launcher-icon { width: 24px; height: 24px; border-radius: 0; background: none !important; color: var(--text-secondary) !important; }
+    .pano.pano-res .home-launcher-row:hover .home-launcher-icon { background: none; opacity: 1; color: var(--text-primary) !important; }
+    .pano.pano-res .home-launcher-label { text-decoration: none; font-size: 14px; }
+    .pano.pano-res .home-launcher-badge { border: 0; background: var(--bg-input); }
+    .pano.pano-res .pano-mas { max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+
+    /* ============ PLANIFICADOR ============
+       Agenda en una tarjeta blanca y, a la derecha, una columna de tarjetas. El nombre del
+       apartado y el del día ya están arriba: no se repiten. */
+    .pl-ed { --pl-regla: color-mix(in srgb, var(--text-primary) 6%, transparent); max-width: none; }
+    .pl-cab { margin: 0 0 18px; }
+    .pl-sub { margin-top: 0; font-size: 14px; gap: 4px 18px; justify-content: center; }
+    .pl-sub > span:first-child { opacity: 1; display: inline-block; }
+    .pl-sub > span:first-child::first-letter { text-transform: uppercase; }
+    .pl-marcas { display: none; }
+
+    .pl-cuerpo { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 440px); gap: 20px; }
+    .pl-agenda { padding: 24px 32px 12px; border-radius: 16px; background: var(--bg-card); }
+    .pl-lado { border-left: 0; padding-left: 0; gap: 16px; min-height: 0; align-self: start; }
+    .pl-control { padding-bottom: 14px; border-bottom: 0; }
+    .pl-dias { border: 0; background: var(--bg-input); border-radius: 12px; }
+    .pl-dias button { border-radius: 8px; }
+    .pl-dias button.activa { background: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+    .pl-btn { border: 0; background: none; color: var(--text-secondary); padding: 10px 14px; }
+    .pl-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    .pl-btn-primario { background: var(--text-primary); color: var(--bg-card); padding: 10px 20px; }
+    .pl-btn-primario:hover { background: color-mix(in srgb, var(--text-primary) 88%, var(--bg-card)); color: var(--bg-card); }
+    .pl-ed .planner-item { padding: 16px 0 16px 4px; border-bottom: 0; }
+    .pl-ed .planner-item::before { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+    .pl-punto { box-shadow: 0 0 0 4px var(--bg-card); }
+    .pl-ed .planner-item-check { background: var(--bg-card); }
+    .pl-ed .planner-item-check:checked::after { border-color: var(--bg-card); }
+    .pl-ed .planner-item-time { opacity: .6; }
+    .pl-ed .pl-granate .planner-item-time { opacity: 1; }
+    .pl-ed .luz-dia { border-bottom: 0; }
+    .pl-vacio { padding: 36px 0; text-align: center; }
+
+    .pl-lado .planner-backlog, .pl-lado > div, .pl-lado > section {
+        background: var(--bg-card); border: 0; border-radius: 16px; padding: 22px 24px; margin: 0;
+    }
+    .pl-lado .planner-backlog-title { font-size: 17px; letter-spacing: -.3px; }
+    .pl-lado .planner-backlog-row { padding: 11px 0 11px 0; border-bottom: 0; }
+    .pl-vacio-linea { border-bottom: 0; padding: 4px 0; color: var(--text-muted); }
+    .pl-lado .planner-backlog-add { color: var(--text-secondary); }
+
+    /* ============ RUTINAS ============
+       Una tarjeta por rutina en una rejilla que crece; el título y la cuenta del día
+       son lo único que queda arriba. */
+    .rutinas { max-width: none; }
+    .rutinas-cab { align-items: center; margin-bottom: 20px; }
+    .rutinas-cab .btn-modal-primary { margin-left: auto; }
+    .rutinas-sub { margin: 0; font-size: 14px; color: var(--text-secondary); }
+    .rutinas-sub:empty { display: none; }
+    .rutinas-grupo { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .rutinas-grupo-titulo { grid-column: 1 / -1; margin: 0 0 -4px 4px; padding: 0; border: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+    .rutinas .rutina { padding: 22px 24px; border: 0; border-radius: 16px; background: var(--bg-card); align-content: start; }
+    .rutinas .rutina-check { border-color: var(--border-strong); }
+    .rutinas .rutina-meta b { font-weight: 600; }
+    .rutinas .rutina-semana { gap: 10px; margin-top: 14px; }
+    .rutinas .rutina-dia span { border-color: var(--border-strong); }
+    .rutinas .rutina-dia.on span, .rutinas .rutina.hecha .rutina-check, .rutinas .rutina-check.on { background: var(--text-primary); border-color: var(--text-primary); }
+    .rutinas .rutina-dia.hoy i { color: var(--text-primary); }
+    .rutinas .rutina-paso.on span { background: var(--text-primary); border-color: var(--text-primary); }
+    .rutinas-ideas, .rutinas-pausa { margin-bottom: 20px; }
+    .rutinas-ideas .rutinas-grupo-titulo { display: block; margin: 0 0 10px 4px; padding: 0; border: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+    .rutinas-vacio { border: 0; background: var(--bg-card); border-radius: 16px; }
+    .rutinas-idea { border: 0; background: var(--bg-card); }
+    .rutinas-idea:hover { background: var(--bg-card-hover); }
+}

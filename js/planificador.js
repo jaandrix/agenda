@@ -112,7 +112,6 @@
             const dueToday = recurringTasksDueToday();
             const prog = plannerProgreso(todos, offset === 0 ? dueToday : [], today);
             const fecha = new Date(currentPlannerDayKey(now, offset) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-            const etiquetaDia = PLANNER_DAY_TABS.find(t => t.offset === offset)?.label || 'hoy.';
             const minutos = it => { const [h, m] = String(it.time || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
             // Lo que está en curso (la última cosa con hora que ya empezó y sigue sin hacer) lleva la hora en granate.
             const enCurso = offset === 0 ? [...items].reverse().find(it => !it.done && minutos(it) <= nowMinutes) : null;
@@ -121,10 +120,9 @@
             return `
             <div class="planner-view pl-ed">
                 <header class="pl-cab">
-                    <h2 class="pl-titulo">planificador.</h2>
                     <div class="pl-sub" title="Cada día empieza a las 4:00. Lo que no marques se arrastra a hoy, en granate.">
                         <span>${escapeHtml(fecha)}</span>
-                        ${prog.total ? `<span>${prog.hechas} de ${prog.total} hechas.</span><span class="pl-marcas" aria-hidden="true">${prog.marcas}</span>` : '<span>nada apuntado todavía.</span>'}
+                        ${prog.total ? `<span>${prog.hechas} de ${prog.total} hechas.</span>` : ''}
                     </div>
                 </header>
                 <div class="pl-cuerpo">
@@ -138,7 +136,6 @@
                                 <button class="pl-btn" onclick="openManageRecurringTasks()">recurrentes.</button>
                             </div>
                         </div>
-                        <h3 class="pl-dia">${etiquetaDia}</h3>
                         <div class="planner-timeline pl-linea vt-interior">
                             ${filas.length ? filas.map(it => {
                                 const isPast = offset === 0 && !!it.time && minutos(it) < nowMinutes;
@@ -1034,10 +1031,7 @@
             return `
             <div class="rutinas">
                 <div class="rutinas-cab">
-                    <div>
-                        <div class="rutinas-titulo">rutinas.</div>
-                        <div class="rutinas-sub" id="rutinas-sub">${r.total ? `${r.hechas} de ${r.total} hoy.` : 'Lo que haces para estar bien, sin presión.'}</div>
-                    </div>
+                    <div class="rutinas-sub" id="rutinas-sub">${r.total ? `${r.hechas} de ${r.total} hoy.` : ''}</div>
                     <button class="btn-modal-primary" style="width:auto" onclick="openAddHabit()">+ rutina.</button>
                 </div>
                 ${renderRutinasCuerpo()}
