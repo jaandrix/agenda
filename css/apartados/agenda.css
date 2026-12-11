@@ -1,1 +1,140 @@
-/* Rediseño del escritorio (11-12): agenda. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+/* Rediseño del escritorio (11-12): agenda (eventos, notas, objetivos, documentos, proyectos y enlaces).
+   Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+@media (min-width: 769px) {
+    /* ---------- Común: ancho completo y títulos que ya pone la cabecera ---------- */
+    body:not(.mobile-standalone) #content div[style*="max-width:980px"] { max-width: none !important; }
+    body:not(.mobile-standalone) #content :is(.links-view, .notas-vista, .docs2-vista) { max-width: none; }
+    #content :is(.notas-titulo, .docs2-titulo, .notas-sub, .vista-cab-sub) { display: none; }
+    #content :is(.notas-cabecera, .docs2-cabecera) { justify-content: flex-end; align-items: center; margin-bottom: 20px; }
+    #content .vista-cab { margin-bottom: 20px; }
+    #content .vista-cab-titulo { display: none; }
+    #content .vista-cab-acciones { margin-left: auto; }
+
+    /* Tarjeta blanca sin borde: lo que antes llevaba caja con raya */
+    #content :is(.event-hero, .event-sq-card, .note-card, .docs2-ficha, .docs2-archivo, .enlace-card, .enlaces-favoritos, .proy-bloque, .proy-cifras > div) {
+        border-color: transparent; box-shadow: none;
+    }
+    #content .event-hero-flat { border-radius: 16px; }
+    body:not(.acuarela) #content .event-hero-flat { background: var(--bg-card); }
+    body:not(.acuarela) #content .event-hero-flat .event-hero-kicker { color: var(--text-muted); font-weight: 500; }
+    body:not(.acuarela) #content .event-hero-icon { background: none; padding: 0; width: 40px; height: 40px; }
+    #content .event-hero-multi-col:last-child { border-left: 0; padding-left: 20px; }
+
+    /* ---------- Eventos ---------- */
+    #content .events-toolbar { margin-bottom: 26px; gap: 8px; }
+    #content .events-toolbar .modal-input { background: var(--bg-card); border-color: transparent; }
+    #content .events-toolbar .btn-acento { background: none; color: var(--text-secondary); border: 0; font-weight: 500; }
+    #content .events-toolbar .btn-acento:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    #content .events-filtro-btn { border-color: transparent; background: var(--bg-card); }
+    #content .events-section-label { display: none; }
+    #content .events-month-section { margin-bottom: 30px; }
+    #content .events-month-col-title { margin-bottom: 14px; font-size: 15px; }
+    #content .events-month-col-title-text { text-decoration: none; font-weight: 700; }
+    #content .events-month-col-count { display: none; }
+    #content .events-month-row { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    #content .event-sq-card { margin-bottom: 0; padding: 14px 16px; border-radius: 16px; background: var(--bg-card); }
+    #content .event-sq-card:hover { background: var(--bg-card-hover); }
+    #content .event-sq-icon { background: none; width: 34px; height: 34px; padding: 3px; }
+    #content .event-sq-title { font-size: 14px; }
+    #content .event-sq-day { background: none; border: 0; width: auto; min-width: 28px; height: auto; font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+    #content .event-sq-day:is(.event-sq-day-en-0, .event-sq-day-en-1, .event-sq-day-en-2, .event-sq-day-en-3) { min-width: 32px; height: 32px; border-radius: 10px; }
+    #content .event-sq-day.event-sq-day-en-3 { background: #f6c27a; color: #3d2a10; }
+    #content .event-sq-day.event-sq-day-en-2 { background: #f08c42; color: #2e1606; }
+    #content .event-sq-day.event-sq-day-en-1 { background: #d9452f; color: #fff; }
+    #content .event-sq-day.event-sq-day-en-0 { background: #a3243b; color: #fff; }
+    #content .events-past-toggle { border: 0; background: none; padding: 8px 0; color: var(--text-muted); }
+
+    /* ---------- Notas ---------- */
+    #content .notas-escribir { padding: 11px 22px; }
+    #content .notas-tira { margin-bottom: 26px; gap: 6px; }
+    #content .notas-hoy-vacia { border: 0; background: var(--bg-card); }
+    #content .notas-buscar { max-width: 320px; margin-bottom: 14px; background: var(--bg-card); border-color: transparent; }
+    #content .notas-rejilla { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    #content .notas-mes { margin-top: 24px; font-size: 15px; }
+    #content .note-card { border-radius: 16px; padding: 18px 20px; }
+    #content .note-card-hoy { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+
+    /* ---------- Enlaces ---------- */
+    #content .vista-cab { gap: 8px; }
+    #content .vista-cab-acciones { gap: 8px; }
+    #content .enlaces-favoritos { background: none; padding: 0; margin-bottom: 30px; }
+    #content .enlaces-bloque-sub { display: none; }
+    #content .enlaces-fav-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    #content .enlaces-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    #content .enlace-card { background: var(--bg-card); border-radius: 16px; }
+    #content .enlace-card:hover { background: var(--bg-card-hover); }
+    #content .enlace-anadir { background: none; border: 0; box-shadow: none; color: var(--text-muted); }
+    #content .enlace-anadir:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary); }
+    #content .enlaces-categoria { margin-bottom: 30px; }
+    #content .links-view .vista-btn:not(.principal) { background: none; border-color: transparent; color: var(--text-secondary); }
+    #content .links-view .vista-btn:not(.principal):hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    #content .links-view .vista-contador { display: none; }
+    #content .links-view .enlaces-cat, #content .links-view .vista-buscar .modal-input { background: var(--bg-card); border-color: transparent; }
+
+    /* ---------- Objetivos y Proyectos ---------- */
+    #content .goals-summary { gap: 40px; margin: 8px 0 28px; }
+    #content .goals-summary span { font-size: 12px; }
+    #content div:has(> .goals-summary):has(.entry-item) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 20px; align-items: start; }
+    #content div:has(> .goals-summary):has(.entry-item) > :not([style*="margin-bottom:24px"]) { grid-column: 1 / -1; }
+    #content div:has(> .goals-summary) .modal-label { font-size: 15px; font-weight: 700; color: var(--text-primary); text-transform: none; letter-spacing: 0; margin-bottom: 12px !important; }
+    #content div:has(> .goals-summary) .entry-item { background: var(--bg-card); border: 0; border-radius: 16px; padding: 16px 18px; margin-bottom: 10px; }
+    #content div:has(> .goals-summary) .entry-item:hover { background: var(--bg-card-hover); }
+    #content div:has(> .goals-summary) .entry-actions .delete { color: var(--text-muted); opacity: 0; transition: opacity .15s ease, color .15s ease; }
+    #content div:has(> .goals-summary) .entry-item:hover .entry-actions .delete { opacity: 1; }
+    #content div:has(> .goals-summary) .entry-actions .delete:hover { color: var(--text-primary); }
+    #content :is(#projects-kanban-board, #goals-kanban-board) { gap: 16px; }
+    #content :is(#projects-kanban-board, #goals-kanban-board) .kanban-column { background: none; padding: 0; border-color: transparent; }
+    #content :is(#projects-kanban-board, #goals-kanban-board) .kanban-column-head { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
+    #content :is(#projects-kanban-board, #goals-kanban-board) .kanban-card { background: var(--bg-card); border-radius: 16px; border-color: transparent; }
+    #content .line-row-list:has(.project-priority-dot) { display: flex; flex-direction: column; gap: 8px; }
+    #content .line-row:has(.project-priority-dot) { padding: 16px 20px; border: 0; border-radius: 16px; background: var(--bg-card); }
+    #content .line-row:has(.project-priority-dot):hover { opacity: 1; background: var(--bg-card-hover); }
+    #content .line-row:has(.project-priority-dot) .line-row-icon { display: none; }
+
+    /* ---------- Método (pestaña de Objetivos) ---------- */
+    #content .metodo-intro, #content .metodo-bloque-sub { display: none; }
+    #content .metodo-bloque { border-color: transparent; border-radius: 16px; padding: 22px; }
+    #content .metodo-elegir button { border-color: transparent; background: var(--bg-card); }
+    #content .metodo-elegir button.activo { background: var(--text-primary); }
+    #content .mandala-pilar { border: 0; background: var(--bg-app); }
+    #content .mandala-pilar:hover { background: var(--bg-card-hover); }
+    #content .mandala-pilar.vacio { color: var(--text-muted); }
+    #content .metodo-mini { border-color: transparent; }
+    #content .metodo-mini:hover { background: var(--bg-card-hover); }
+    #content .hansei-pasada { background: var(--bg-app); }
+
+    /* ---------- Documentos ---------- */
+    #content .docs2-seccion-titulo { font-size: 15px; }
+    #content .docs2-cabecera { justify-content: flex-end; }
+    #content .docs2-sub { display: none; }
+    #content .docs2-acciones .btn-secondary { background: none; border-color: transparent; color: var(--text-secondary); font-weight: 500; }
+    #content .docs2-acciones .btn-secondary:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    #content :is(.docs2-vacio, .docs2-fichas-vacio) { background: var(--bg-card); border-color: transparent; border-radius: 16px; }
+    #content .docs2-fichas { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    #content .docs2-ficha { background: var(--bg-card); border-radius: 16px; }
+    #content .docs2-ficha.pronto, #content .docs2-ficha.caducada { border-color: transparent; }
+    #content .docs2-archivos { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    #content .docs2-archivo { background: var(--bg-card); border-radius: 16px; }
+    #content .docs2-buscar { background: var(--bg-card); border-color: transparent; }
+
+    /* ---------- Gestor de proyecto ---------- */
+    #content .proy { max-width: none; }
+    #content .proy:has(.proy-colina-svg) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+    #content .proy:has(.proy-colina-svg) > :is(.est-enlace, .proy-cab, .est-pestanas) { grid-column: 1 / -1; }
+    #content .proy:has(.proy-colina-svg) > .est-enlace { justify-self: start; }
+    #content .proy:has(.proy-colina-svg) > .proy-siguiente { grid-column: 1; grid-row: 4; }
+    #content .proy:has(.proy-colina-svg) > .proy-cifras { grid-column: 1; grid-row: 5; }
+    #content .proy:has(.proy-colina-svg) > .proy-bloque:has(.proy-colina-svg) { grid-column: 2; grid-row: 4 / span 2; }
+    #content .proy-colina-svg { max-width: 520px; }
+    #content .proy-cifras { margin-bottom: 14px; }
+    #content .proy-bloque { border-radius: 16px; padding: 20px 22px; }
+    #content .proy-etiqueta { font-weight: 600; color: var(--text-secondary); }
+    #content .proy-siguiente { border-color: transparent; }
+    #content .proy-siguiente .proy-etiqueta { color: var(--text-secondary); }
+    #content .proy-colina-botones button { border-color: transparent; background: var(--bg-input); }
+    #content .proy-colina-botones button.activa { background: var(--accent); color: var(--accent-contrast); }
+    #content .proy-cifras > div { border-radius: 16px; }
+    #content .proy-grupo-cab { border-bottom-color: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+    #content .proy-tarea, #content .proy-fase { border-bottom-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    #content .proy-apunte { border-top-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+}
