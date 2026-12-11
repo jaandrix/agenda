@@ -3,14 +3,6 @@ import CryptoKit
 
 // Lo que Ajustes pide al servidor, con las mismas tablas, RPC y funciones Edge que la web (js/ajustes.js, invitar.js,
 // conector.js y servicios.js). Nada de esto vive en la fila de `bitacora`; lo que sí vive ahí va por operaciones.
-struct Suscripcion: Sendable, Equatable {
-    var estado: String
-    var plan: String?
-    var periodoFin: String?
-    var trialFin: String?
-    var socioNumero: Int?
-}
-
 struct TokenConector: Sendable, Equatable, Identifiable {
     let hash: String
     let nombre: String
@@ -64,14 +56,6 @@ actor ServidorAjustes {
 
     private func mensaje(_ json: Any?, _ porDefecto: String) -> String {
         ((json as? [String: Any])?["error"] as? String) ?? ((json as? [String: Any])?["message"] as? String) ?? porDefecto
-    }
-
-    func suscripcion(_ uid: String) async -> Suscripcion? {
-        guard let (j, codigo) = try? await pedir("rest/v1/suscripciones", consulta: [URLQueryItem(name: "select", value: "*"), URLQueryItem(name: "user_id", value: "eq.\(uid)")]),
-              codigo == 200, let filas = j as? [[String: Any]] else { return nil }
-        guard let f = filas.first else { return Suscripcion(estado: "sin_fila") }
-        return Suscripcion(estado: f["estado"] as? String ?? "", plan: f["plan"] as? String, periodoFin: f["periodo_fin"] as? String,
-                           trialFin: f["trial_fin"] as? String, socioNumero: (f["socio_numero"] as? NSNumber)?.intValue)
     }
 
     func codigoInvitacion() async -> CodigoInvitacion? {

@@ -1286,8 +1286,16 @@ const HERRAMIENTAS = [
     },
     {
         name: 'cumpleanos',
-        description: 'Apunta el cumpleaños de alguien (aparece en el calendario cada año). Se aplica solo y se puede deshacer desde la bandeja.',
-        inputSchema: { type: 'object', properties: { nombre: { type: 'string' }, apellido: { type: 'string' }, fecha: { type: 'string', description: 'AAAA-MM-DD, o MM-DD si no se sabe el año (no lo inventes ni preguntes por él)' } }, required: ['nombre', 'fecha'] },
+        description: 'Apunta el cumpleaños de alguien (aparece en el calendario cada año), o varios a la vez con lista (por ejemplo, desde una foto, una lista de contactos o un texto pegado: hasta 100 en una llamada). Los que ya estaban no se repiten. Se aplica solo y se puede deshacer desde la bandeja.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                nombre: { type: 'string' }, apellido: { type: 'string' },
+                fecha: { type: 'string', description: 'AAAA-MM-DD, o MM-DD si no se sabe el año (no lo inventes ni preguntes por él)' },
+                notas: { type: 'string', description: 'Opcional: ideas de regalo, de qué lo conoce...' },
+                lista: { type: 'array', maxItems: 100, description: 'Para apuntar varios: cada uno con nombre, fecha y, si hay, apellido y notas. Sin lista, usa nombre y fecha.', items: { type: 'object', properties: { nombre: { type: 'string' }, apellido: { type: 'string' }, fecha: { type: 'string' }, notas: { type: 'string' } }, required: ['nombre', 'fecha'] } },
+            },
+        },
     },
     {
         name: 'horario_clase',
@@ -2456,15 +2464,27 @@ async function llamar(userId: string, nombre: string, a: any) {
         }
         case 'cumpleanos': {
             // Sin año se guarda 2000 con sinAnio, como «apuntar.» y la app de iPhone.
-            const f = String(a.fecha || '').trim().replace(/^-+/, '');
-            const sinAnio = /^\d{2}-\d{2}$/.test(f);
-            const fecha = /^\d{2}-\d{2}$/.test(f) ? '2000-' + f : f;
-            if (!esFecha(fecha) || isNaN(Date.parse(fecha + 'T12:00:00Z'))) throw new Error('Fecha en formato AAAA-MM-DD, o MM-DD si no se sabe el año');
-            const titulo = [a.nombre, a.apellido].filter(Boolean).join(' ').trim();
-            const ya = (data.entries || []).find((e: any) => e?.type === 'birthday' && norm(e.title).trim() === norm(titulo));
-            if (ya) return `Ya estaba el cumpleaños de ${ya.title} (${ya.sinAnio ? String(ya.birthDate || '').slice(5) : ya.birthDate}).`;
-            await encolar(userId, { tipo: 'entrada_crear', entryType: 'birthday', datos: { title: titulo, firstName: String(a.nombre || ''), lastName: String(a.apellido || ''), birthDate: fecha, date: fecha, ...(sinAnio ? { sinAnio: true } : {}), tags: [] } });
-            return `Cumpleaños apuntado: ${titulo}, el ${fecha.slice(8)}/${fecha.slice(5, 7)}${sinAnio ? ' (sin año)' : ''}.${SOLO}`;
+            const personas = Array.isArray(a.lista) && a.lista.length ? a.lista.slice(0, 100) : [a];
+            const vistos = new Set((data.entries || []).filter((e: any) => e?.type === 'birthday').map((e: any) => norm(e.title).trim()));
+            const hechos: string[] = [], yaEstaban: string[] = [], malos: string[] = [];
+            for (const p of personas) {
+                const f = String(p?.fecha || '').trim().replace(/^-+/, '');
+                const sinAnio = /^\d{2}-\d{2}$/.test(f);
+                const fecha = sinAnio ? '2000-' + f : f;
+                const titulo = sinPuntoMedio([p?.nombre, p?.apellido].filter(Boolean).join(' ')).trim();
+                if (!titulo || !esFecha(fecha) || isNaN(Date.parse(fecha + 'T12:00:00Z'))) { malos.push(titulo || '(sin nombre)'); continue; }
+                if (vistos.has(norm(titulo))) { yaEstaban.push(titulo); continue; }
+                vistos.add(norm(titulo));
+                const notas = p?.notas ? { notes: sinPuntoMedio(String(p.notas)) } : {};
+                await encolar(userId, { tipo: 'entrada_crear', entryType: 'birthday', datos: { title: titulo, firstName: String(p.nombre || ''), lastName: String(p.apellido || ''), birthDate: fecha, date: fecha, ...(sinAnio ? { sinAnio: true } : {}), ...notas, tags: [] } });
+                hechos.push(`${titulo}, el ${fecha.slice(8)}/${fecha.slice(5, 7)}${sinAnio ? ' (sin año)' : ''}`);
+            }
+            if (personas.length === 1 && malos.length) throw new Error('Hace falta el nombre y la fecha en formato AAAA-MM-DD, o MM-DD si no se sabe el año');
+            const partes: string[] = [];
+            if (hechos.length) partes.push(`${hechos.length === 1 ? 'Cumpleaños apuntado' : `${hechos.length} cumpleaños apuntados`}: ${hechos.join('; ')}.`);
+            if (yaEstaban.length) partes.push(`Ya estaban: ${yaEstaban.join(', ')}.`);
+            if (malos.length) partes.push(`Sin fecha válida (AAAA-MM-DD o MM-DD), no apuntados: ${malos.join(', ')}.`);
+            return partes.join(' ') + (hechos.length ? SOLO : '');
         }
         case 'horario_clase': {
             const dia = DIAS_CLASE[norm(a.dia)];

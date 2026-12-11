@@ -6,7 +6,6 @@ import SwiftUI
 struct AjustesView: View {
     @Environment(AppCoordinator.self) private var c
     @State private var lectura = OperacionesAjustes.Lectura()
-    @State private var suscripcion: Suscripcion?
     @State private var foto: UIImage?
     @State private var avisosIphone = AvisosLocales.activos
     @State private var confirmarSalida = false
@@ -22,7 +21,7 @@ struct AjustesView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("ajustes.").font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
                     .accessibilityAddTraits(.isHeader)
-                CabeceraPerfil(nombre: lectura.nombre, correo: c.sesion?.email ?? "", foto: foto, resumen: resumenCuenta)
+                CabeceraPerfil(nombre: lectura.nombre, correo: c.sesion?.email ?? "", foto: foto, resumen: nil)
                     .padding(.top, Medida.s)
                     .entradaEscalonada(0)
                 apariencia.entradaEscalonada(1)
@@ -219,12 +218,6 @@ struct AjustesView: View {
 
     // MARK: lógica
 
-    // Solo los socios fundadores ven su número; nada de planes ni pruebas (la app se paga una vez en la tienda).
-    private var resumenCuenta: String? {
-        guard let s = suscripcion, s.estado == "fundador" else { return nil }
-        return "socio fundador nº \(String(format: "%02d", s.socioNumero ?? 0))."
-    }
-
     private var detalleAvisos: String {
         let n = OperacionesAjustes.avisos.count
         let on = n - OperacionesAjustes.avisos.filter { lectura.avisosApagados.contains($0.tipo) }.count
@@ -257,11 +250,7 @@ struct AjustesView: View {
         guard let uid = c.sesion?.userId else { return }
         let perfil = c.entorno.servicios.perfil
         if let d = perfil.guardada(uid) { foto = UIImage(data: d) }
-        let servidor = ServidorAjustes(cliente: c.entorno.cliente, auth: c.entorno.auth)
-        async let s = servidor.suscripcion(uid)
-        async let f = perfil.foto(uid)
-        suscripcion = await s
-        if let d = await f { foto = UIImage(data: d) }
+        if let d = await perfil.foto(uid) { foto = UIImage(data: d) }
     }
 
     private func ponerPerfil(_ p: String) {

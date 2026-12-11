@@ -56,7 +56,7 @@ final class CapturasTemasTests: XCTestCase {
     private func columnaAjustes() -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CabeceraApartado(titulo: "ajustes", contexto: nil) { EmptyView() }
-            CabeceraPerfil(nombre: "alejandro", correo: "tu@correo.es", foto: nil, resumen: "socio fundador nº 07.").padding(.top, Espacio.m)
+            CabeceraPerfil(nombre: "alejandro", correo: "tu@correo.es", foto: nil, resumen: nil).padding(.top, Espacio.m)
             GrupoMenu(titulo: "apariencia.") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10)], spacing: 14) {
                     ForEach(TemaElegido.allCases.filter { $0 != .sistema }) { t in

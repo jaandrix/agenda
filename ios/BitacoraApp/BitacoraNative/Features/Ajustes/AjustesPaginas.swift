@@ -487,7 +487,6 @@ struct AjustesEliminarView: View {
             GrupoMenu(titulo: "antes de seguir.") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("se borran tu cuenta y todos tus datos de bitácora, en la nube y en todos tus dispositivos. no se puede deshacer.")
-                    Text("si eres socio fundador, tu plaza no se recupera.")
                 }
                 .font(Letra.cuerpo).foregroundStyle(Lienzo.tinta).fixedSize(horizontal: false, vertical: true)
                 .padding(Medida.rellenoTarjeta)

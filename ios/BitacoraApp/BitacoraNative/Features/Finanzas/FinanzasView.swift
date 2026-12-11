@@ -48,6 +48,9 @@ struct FinanzasView: View {
     @State private var resumen: ModeloResumen?
     @State private var oculto = false
     @State private var ver = false
+    // 3.7.2 (Alejandro: «ya no está el ojo que tapa la cifra central y las cuentas»): el ojo está siempre; sin
+    // `blurFinances` en la cuenta, tapa las cifras solo en este iPhone.
+    @AppStorage("bitacora-fin-tapar") private var tapar = false
     @State private var hoja: HojaFinanzas?
     @State private var aviso: String?
     @State private var logos = LogosFinanzas.compartido
@@ -59,7 +62,7 @@ struct FinanzasView: View {
         let n = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
         return n[Calendar.current.component(.month, from: Date()) - 1]
     }
-    private var escondido: Bool { oculto && !ver }
+    private var escondido: Bool { oculto ? !ver : tapar }
 
     // En el segmento caben cuatro si «planificación.» se queda en «plan.».
     private static let titulosSegmento: [PestanaFinanzas: String] = [.cuentas: "cuentas.", .planificacion: "plan.", .movimientos: "movimientos.", .resumen: "resumen."]
@@ -126,11 +129,9 @@ struct FinanzasView: View {
     private var cabecera: some View {
         CabeceraPagina(titulo: "finanzas.", subtitulo: mesNombre + ".") {
             HStack(spacing: Medida.xxs) {
-                if oculto {
-                    BotonRedondo(sistema: ver ? "eye.slash" : "eye", tono: .blanco, etiqueta: ver ? "ocultar cifras" : "ver cifras") {
-                        Haptica.ligera()
-                        withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { ver.toggle() }
-                    }
+                BotonRedondo(sistema: escondido ? "eye" : "eye.slash", tono: .blanco, etiqueta: escondido ? "ver cifras" : "ocultar cifras") {
+                    Haptica.ligera()
+                    withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { if oculto { ver.toggle() } else { tapar.toggle() } }
                 }
                 MenuRedondo(etiqueta: "más opciones") {
                     Button("importar extracto.") { hoja = .importar }

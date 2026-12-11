@@ -23,7 +23,7 @@ enum TemaElegido: String, CaseIterable, Identifiable {
         }
     }
 
-    // temasDisponibles: fundador para socios y la cuenta del creador; oliva para quien invitó o entró invitado.
+    // temasDisponibles: fundador solo para la cuenta del creador; oliva para quien invitó o entró invitado.
     func permitido(_ p: PermisosTemas) -> Bool {
         switch self {
         case .fundador: return p.todos
