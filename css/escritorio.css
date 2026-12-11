@@ -6,6 +6,30 @@
    movimiento propio. Lo de cada apartado va en su propio archivo
    de esta carpeta (css/apartados/*.css), así varias sesiones pueden
    trabajar a la vez sin pisarse.
+
+   PAUTAS PARA CADA APARTADO (lo que pidió Alejandro: «menos
+   información visual», inspirado en Stoic, sin perder la casa)
+   - Se quedan Poppins, los tamaños de letra, los espaciados y las
+     etiquetas en minúscula con punto.
+   - Tarjetas sin borde: el blanco de --bg-card sobre el gris de
+     --bg-app ya separa. Radio 16 px en tarjetas; botones, chips y
+     pestañas 10 px (grupos de pestañas 12 px fuera, 8 px dentro).
+   - Fuera rayas y separadores que no hagan falta: entre filas, aire
+     o como mucho una raya de color-mix(in srgb, var(--text-primary) 6%, transparent).
+   - Una sola acción principal por vista (botón en tinta); el resto,
+     botones sin fondo ni borde que solo se tiñen al pasar el ratón.
+   - Sin subtítulos que repiten lo obvio, sin contadores ni cifras
+     de adorno, sin iconos dentro de cuadrados grises.
+   - La cabecera ya nombra el apartado («finanzas.»): no repetir ese
+     título dentro del contenido.
+   - Movimiento: --ease-suave y --ease-muelle (aquí abajo), solo
+     transform y opacity, nada que se eleve al pasar el ratón, y
+     prefers-reduced-motion respetado.
+   - Nada fuera del escritorio: todo dentro de @media (min-width: 769px);
+     el móvil (body.mobile-standalone) no se toca en esta fase.
+   - Probar en papel y en asfalto, y echar un vistazo a teja.
+   - Siguen vigentes las convenciones de CLAUDE.md (sin pastillas, sin
+     rayas de color a un lado, sin velos con blur, sin glifos...).
    ============================================================ */
 
 /* ---------- Papel: blancos y grises de Stoic ----------
