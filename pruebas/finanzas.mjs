@@ -16,7 +16,7 @@ export function cargarApp() {
     ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
     for (const k of ['document', 'navigator', 'localStorage', 'sessionStorage', 'location', 'history', 'supabase', 'matchMedia', 'addEventListener', 'indexedDB', 'requestAnimationFrame', 'visualViewport', 'CSS', 'screen', 'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'Document', 'Element', 'Node', 'HTMLElement', 'Event']) ctx[k] = stub();
     vm.createContext(ctx);
-    const scripts = [...new Set(readFileSync(new URL('index.html', raiz), 'utf8').match(/js\/[\w-]+\.js/g))];
+    const scripts = [...new Set(readFileSync(new URL('app/index.html', raiz), 'utf8').match(/js\/[\w-]+\.js/g))];
     scripts.forEach(f => vm.runInContext(readFileSync(new URL(f, raiz), 'utf8'), ctx, { filename: f }));
     vm.runInContext(`
         globalThis.__vaciar = (saldos = {}) => {

@@ -1,8 +1,10 @@
 // v6 (08-12): la v5 podía tener guardada como página de la app otra página del sitio (la presentación de /p/smed-18gy/);
-// al cambiar el nombre, activate borra esa copia.
-const CACHE_NAME = 'bitacora-shell-v6';
+// al cambiar el nombre, activate borra esa copia. v7 (11-12): la app pasa a /app/ y la raíz es la portada.
+const CACHE_NAME = 'bitacora-shell-v7';
+// La página de la app. La portada (raíz) se guarda solo para abrir sin red la app instalada, que entra por ella.
+const PAGINA_APP = './app/';
 // El logo va aparte: lo pide la pantalla de carga desde styles.css y sin él, sin red, salía vacía.
-const SHELL_URLS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
+const SHELL_URLS = ['./', PAGINA_APP, './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
 
 // Lo que se carga al abrirlo también se guarda al instalar, para que funcione sin conexión aunque no se haya abierto nunca.
 const BAJO_DEMANDA = ['guia', 'guia-ia', 'tumes', 'cv', 'profesorado', 'profesorado-aula', 'estudiar', 'test', 'coleccionables', 'classroom', 'actualizaciones', 'conexiones', 'metodo', 'transporte'];
@@ -19,7 +21,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
         await guardarEnCola(cache, SHELL_URLS);
         try {
-            const html = await (await fetch('./index.html', { cache: 'no-store' })).text();
+            const html = await (await fetch(PAGINA_APP, { cache: 'no-store' })).text();
             const propios = [...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map(m => m[1]).filter(u => !/^https?:/.test(u));
             const version = (html.match(/js\/nucleo\.js\?v=([^"]+)/) || [])[1];
             await guardarEnCola(cache, [...propios, ...BAJO_DEMANDA.map(a => `js/bajo-demanda/${a}.js?v=${version}`)]);
@@ -81,7 +83,7 @@ async function actualizarPagina(response) {
     const html = await response.clone().text();
     if (!VERSION_DE(html)) return;
     const cache = await caches.open(CACHE_NAME);
-    const vieja = await cache.match('./index.html');
+    const vieja = await cache.match(PAGINA_APP);
     const vNueva = VERSION_DE(html), vVieja = vieja ? VERSION_DE(await vieja.text()) : null;
     const cambia = vNueva && vNueva !== vVieja;
     if (cambia) {
@@ -91,7 +93,7 @@ async function actualizarPagina(response) {
             return fetch(dir.href, { cache: 'no-store' }).then(r => r.ok ? guardarCopia(new Request(dir.href), r, dir, true) : null).catch(() => {});
         }));
     }
-    await cache.put('./index.html', response);
+    await cache.put(PAGINA_APP, response);
     if (cambia && vVieja) (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ tipo: 'version-nueva', version: vNueva }));
 }
 
@@ -116,15 +118,24 @@ self.addEventListener('fetch', (event) => {
     // las fases 1-3), con copia guardada se sirve esa al momento y la red la pone al día de fondo (actualizarPagina);
     // antes se esperaban hasta 4 s a la red con la copia ya en el dispositivo.
     const navegacion = event.request.mode === 'navigate';
-    // Solo la raíz es la app. Cualquier otra página del sitio (presentaciones en /p/, /c/, /clase/, legal.html...) va
-    // directa a la red: antes se guardaba como la página de la app y al volver a Bitácora salía esa página.
-    if (navegacion && propio && url.pathname !== '/' && url.pathname !== '/index.html') return;
+    // Solo /app/ es la app. La portada va a la red y, sin ella, a su copia (la app instalada entra por ahí y la portada la
+    // manda a /app/). Cualquier otra página del sitio (presentaciones en /p/, /c/, /clase/, legal.html...) va directa a
+    // la red: antes se guardaba como la página de la app y al volver a Bitácora salía esa página.
+    const esApp = url.pathname === '/app/' || url.pathname === '/app/index.html';
+    if (navegacion && propio && (url.pathname === '/' || url.pathname === '/index.html')) {
+        event.respondWith(fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).then(r => {
+            if (r.ok) { const copia = r.clone(); event.waitUntil(caches.open(CACHE_NAME).then(c => c.put('./', copia))); }
+            return r;
+        }).catch(() => caches.match('./').then(g => g || Response.error())));
+        return;
+    }
+    if (navegacion && propio && !esApp) return;
     const red =fetch(propio ? url.href : event.request, propio ? { cache: 'no-store', credentials: 'same-origin' } : undefined).then((response) => {
         if (response.ok && !navegacion) guardarCopia(event.request, response.clone(), url, propio).catch(() => {});
         return response;
     });
     if (navegacion) event.waitUntil(red.then(r => (r.ok ? actualizarPagina(r.clone()) : null)).catch(() => {}));
-    const copia = () => caches.match(event.request).then(g => g || (navegacion ? caches.match('./index.html', { ignoreSearch: true }) : null));
+    const copia = () => caches.match(event.request).then(g => g || (navegacion ? caches.match(PAGINA_APP, { ignoreSearch: true }) : null));
     event.respondWith((async () => {
         if (navegacion) {
             const guardada = await copia();
@@ -160,7 +171,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const targetUrl = (event.notification.data && event.notification.data.url) || './';
+    const targetUrl = (event.notification.data && event.notification.data.url) || './app/';
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
             for (const client of clientsList) {

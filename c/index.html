@@ -434,7 +434,7 @@ footer a { color: var(--suave); font-weight: 600; }
         return `
             <p class="quien">${esc(S.autor || 'Alguien')} te pasa ${que}.</p>
             <h1>${esc(d.titulo || 'Despensa')}</h1>
-            <a class="btn grande centrado" href="https://appbitacora.es/?despensa=${encodeURIComponent(id)}">añadir a mi bitácora.</a>
+            <a class="btn grande centrado" href="https://appbitacora.es/app/?despensa=${encodeURIComponent(id)}">añadir a mi bitácora.</a>
             <p class="ayuda">Se abre Bitácora: entra con tu cuenta (o créala) y te pregunta qué quieres añadir. Si la usas instalada en el móvil, <button class="enlace" id="copiar">copia este enlace</button> y pégalo en Despensa, compartir.</p>
             <div class="aviso" id="aviso" role="status"></div>
             ${platos.length ? `<div class="seccion"><div class="seccion-tit">lo que se come.<small>${platos.length} ${platos.length === 1 ? 'plato' : 'platos'}</small></div><div class="tarjeta" style="padding:16px">${Object.keys(dias).sort().map(f => `<div class="dia-tit">${esc(fechaLarga(f).replace(/^\w/, c => c.toUpperCase()))}</div>${dias[f].sort((a, b) => MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento)).map(p => `<div class="hora hora-ancha"><span>${esc(p.momento || '')}.</span><div><b>${esc(p.nombre)}</b>${(p.ingredientes || []).length ? `<small>${esc(p.ingredientes.map(x => [x.cantidad, x.texto].filter(Boolean).join(' ')).join(', '))}</small>` : ''}</div></div>`).join('')}`).join('')}</div></div>` : ''}

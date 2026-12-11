@@ -400,7 +400,7 @@
             if (capaEnHistorial || mobileSinHistorial) return;
             capaEnHistorial = true;
             mobileEstadoBajoCapa = history.state;
-            try { history.pushState({ bitacoraCapa: 1 }, ''); } catch (_) { /* sin historial */ }
+            try { history.pushState({ bitacoraCapa: 1 }, '', location.href); } catch (_) { /* sin historial */ }
         }
         // history.back() no es inmediato: si mientras tanto se navega a otra pantalla, esa entrada se anota al llegar el
         // popstate (si no, el back pendiente se comía la pantalla recién anotada).

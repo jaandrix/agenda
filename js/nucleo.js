@@ -154,11 +154,9 @@
         // ============================================================
         //  LANDING PÚBLICA
         // ============================================================
+        // La portada vive aparte (/, index.html); la app está en /app/. ?portada evita que la portada te devuelva aquí.
         function showLandingScreen() {
-            cambiarSuperficieActiva('landing');
-            document.getElementById('app').classList.remove('ready');
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('landing-screen').classList.add('visible');
+            location.href = '/?portada';
         }
 
         // La tarjeta entra desde abajo y la "b." de la derecha se monta
@@ -173,7 +171,6 @@
         }
 
         function goToLogin() {
-            document.getElementById('landing-screen').classList.remove('visible');
             entrarLogin();
             showAuthMode('login');
         }
@@ -183,7 +180,6 @@
         }
 
         function goToSignup() {
-            document.getElementById('landing-screen').classList.remove('visible');
             entrarLogin();
             showAuthMode('signup');
         }
@@ -469,10 +465,10 @@
                 await startApp(session?.user);
             } else {
                 document.body.classList.remove('pwa');
-                // Quien abre la app desde la pantalla de inicio viene a
-                // entrar: la landing sigue a un "← volver." de distancia.
-                if (isMobileStandaloneMode()) goToLogin();
-                else showLandingScreen();
+                // Quien llega a /app/ viene a entrar (o a crear la cuenta, con ?alta desde la portada): la portada
+                // sigue a un "← volver." de distancia.
+                if (new URLSearchParams(location.search).has('alta')) goToSignup();
+                else goToLogin();
             }
         });
 
@@ -920,12 +916,13 @@
                 // pantalla nueva: atrás vuelve a donde estabas y no queda una entrada repetida.
                 if (capaEnHistorial && history.state?.bitacoraCapa) {
                     capaEnHistorial = false;
-                    history.replaceState({ bitacoraVista: view, n: (mobileEstadoBajoCapa?.n || 0) + 1 }, '');
+                    history.replaceState({ bitacoraVista: view, n: (mobileEstadoBajoCapa?.n || 0) + 1 }, '', location.href);
                     return;
                 }
                 const n = history.state?.bitacoraVista ? history.state.n || 0 : 0;
-                if (!history.state?.bitacoraVista) history.replaceState({ bitacoraVista: currentView, n: 0 }, '');
-                history.pushState({ bitacoraVista: view, n: n + 1 }, '');
+                if (!history.state?.bitacoraVista) history.replaceState({ bitacoraVista: currentView, n: 0 }, '', location.href);
+                // Con la dirección explícita: con <base href="/">, '' sería la portada.
+                history.pushState({ bitacoraVista: view, n: n + 1 }, '', location.href);
             } catch (_) { /* sin historial */ }
         }
         function mobileVolverA(estado) {

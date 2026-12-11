@@ -37,7 +37,7 @@ for (const k of ['document', 'localStorage', 'sessionStorage', 'location', 'hist
 ctx.navigator = { onLine: true, userAgent: 'node' };
 ctx.supabase = { createClient: () => clienteProxy };
 vm.createContext(ctx);
-for (const f of [...new Set(readFileSync(new URL('index.html', raiz), 'utf8').match(/js\/[\w-]+\.js/g))]) vm.runInContext(readFileSync(new URL(f, raiz), 'utf8'), ctx, { filename: f });
+for (const f of [...new Set(readFileSync(new URL('app/index.html', raiz), 'utf8').match(/js\/[\w-]+\.js/g))]) vm.runInContext(readFileSync(new URL(f, raiz), 'utf8'), ctx, { filename: f });
 const run = c => vm.runInContext(c, ctx);
 const hoy = run('currentPlannerDayKey()');
 
