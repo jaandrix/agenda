@@ -27,6 +27,13 @@
      max-width fijos de las vistas: rejillas que crecen con la ventana
      (repeat(auto-fill, minmax(...))) o dos columnas cuando sobra sitio,
      hasta el tope de #content.
+   - Una sola escala de letra para todo el escritorio (11-12: el
+     Planificador iba a 46/30/24 px y 16-17 en las filas; Panorama a
+     11-15). Usar estas variables y nada fuera de ellas dentro de
+     #content: --fs-cifra 28 (cifras grandes), --fs-titulo 17 (título de
+     bloque o tarjeta, 800), --fs-cuerpo 14 (filas y texto), --fs-sub
+     12.5 (lo secundario) y --fs-mini 11 (fechas, horas, metadatos). El
+     nombre del apartado (34) solo va en la cabecera.
    - El único color de acento del escritorio es --azul-stoic (aquí
      abajo): para la línea de las gráficas y poco más. Las gráficas, sin
      relleno ni sombra bajo la línea.
@@ -82,6 +89,11 @@
     --ease-suave: cubic-bezier(.16, 1, .3, 1);
     --barra-ancho: 236px;
     --azul-stoic: #7B93C8;
+    --fs-cifra: 28px;
+    --fs-titulo: 17px;
+    --fs-cuerpo: 14px;
+    --fs-sub: 12.5px;
+    --fs-mini: 11px;
 }
 
 @media (min-width: 769px) {
