@@ -61,17 +61,24 @@
     .finance-dashboard .fin-pat-grupo-cab > span { font-size: var(--fs-sub); }
     body:not(.mobile-standalone) .finance-dashboard .fin-patrimonio .fin-cuentas,
     body:not(.mobile-standalone) .finance-dashboard .fin-patrimonio .finance-panel { padding: 0; background: none; border-radius: 0; margin-bottom: 0; }
-    .finance-dashboard .fin-cuenta { border-bottom: 0; min-height: 46px; border-radius: 10px; padding: 0 6px; margin: 0 -6px; transition: background-color .15s ease; }
-    .finance-dashboard .fin-cuenta:hover { background: var(--bg-card-hover); }
+    /* Filas como las del móvil: nombre y cifra, una raya fina entre cada una; el lápiz y el «+» al pasar el ratón */
+    .finance-dashboard .fin-cuenta {
+        grid-template-columns: minmax(0, 1fr) auto 30px 30px; min-height: 54px; padding: 0 4px;
+        border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
+    }
+    .finance-dashboard .fin-cuenta:last-child { border-bottom: 0; }
+    .finance-dashboard .fin-cuenta-icono { display: none; }
     .finance-dashboard .fin-cuenta .vista-icono-btn,
     .finance-dashboard .fin-cuenta .finance-icon-btn { opacity: 0; transition: opacity .15s ease; }
     .finance-dashboard .fin-cuenta:hover .vista-icono-btn,
     .finance-dashboard .fin-cuenta:hover .finance-icon-btn,
     .finance-dashboard .fin-cuenta .vista-icono-btn:focus-visible { opacity: 1; }
-    .finance-dashboard .fin-cuenta-icono { color: var(--text-muted); }
-    .finance-dashboard .fin-cuenta-nombre { font-weight: 500; font-size: var(--fs-cuerpo); }
-    .finance-dashboard .fin-cuenta-saldo { font-size: var(--fs-cuerpo); }
-    .finance-dashboard button.fin-cuenta-inv { border-bottom: 0; }
+    .finance-dashboard .fin-cuenta-nombre { font-weight: 600; font-size: var(--fs-cuerpo); }
+    .finance-dashboard .fin-cuenta-saldo { font-size: var(--fs-cuerpo); font-weight: 700; }
+    .finance-dashboard .fin-pat-grupo:has(.fin-cuenta-icono) .fin-pat-grupo-cab > span { margin-right: 64px; }
+    .finance-dashboard .fin-cuenta-simple { grid-template-columns: minmax(0, 1fr) auto; }
+    .finance-dashboard button.fin-cuenta-inv { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 0 4px; }
+    .finance-dashboard button.fin-cuenta-inv:last-child { border-bottom: 0; }
     .finance-dashboard .fin-pat-grupo-cab .vista-icono-btn { border: 0; background: none; }
 
     /* Avisos y sugerencias debajo: sin caja propia */
@@ -123,7 +130,6 @@
     .finance-dashboard .finance-plan-btn {
         width: auto; min-width: 0; aspect-ratio: auto; min-height: 124px; border: 0; border-radius: 16px; box-shadow: none;
         background: var(--bg-card); color: var(--text-primary); padding: 18px 20px;
-        transition: background-color .15s ease;
     }
     .finance-dashboard .finance-plan-btn-solid,
     .finance-dashboard .finance-plan-btn-outline { background: var(--bg-card); color: var(--text-primary); border: 0; }
@@ -192,6 +198,14 @@
     .finance-dashboard .fin-res-inicial { background: none; color: var(--text-primary); }
     .finance-dashboard .fin-res-panel .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
     .finance-dashboard .fin-res-panel .vista-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    /* La línea de la gráfica se dibuja al entrar (solo opacity y stroke-dashoffset, una vez) */
+    .finance-dashboard .fin-linea.fin-dibuja { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: fin-dibuja .7s var(--ease-suave) forwards; }
+    .finance-dashboard .fin-linea.fin-dibuja ~ .fin-fin,
+    .finance-dashboard .fin-linea.fin-dibuja ~ .fin-fin-halo { opacity: 0; animation: fin-aparece .2s ease .55s forwards; }
+    @keyframes fin-dibuja { to { stroke-dashoffset: 0; } }
+    @keyframes fin-aparece { to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .finance-dashboard .fin-linea.fin-dibuja { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
 
     /* Escala de letra única (--fs-*, css/escritorio.css) */
     .finance-dashboard .fin-graf-delta, .finance-dashboard .fin-pat-cab span, .finance-dashboard .fin-pat-leyenda,

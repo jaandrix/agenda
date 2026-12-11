@@ -811,7 +811,10 @@
 
         function financeDibujarGrafica() {
             const g = window._finGraf;
+            const animar = !!window._finAnimar;
+            window._finAnimar = false;
             if (!g || g.serie.length < 2) return;
+            const dibuja = animar && matchMedia('(min-width: 769px) and (prefers-reduced-motion: no-preference)').matches;
             const MESES = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
             document.querySelectorAll('.fin-graf').forEach(el => {
                 const W = el.clientWidth;
@@ -836,7 +839,7 @@
                 el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true">
                     <line x1="0" x2="${iw}" y1="${y(serie[0].v).toFixed(1)}" y2="${y(serie[0].v).toFixed(1)}" class="fin-base"/>
                     <path d="${area}" fill="currentColor" stroke="none" class="fin-area"/>
-                    <path d="${linea}" fill="none" stroke="currentColor" class="fin-linea"/>
+                    <path d="${linea}" fill="none" stroke="currentColor" class="fin-linea${dibuja ? ' fin-dibuja' : ''}" pathLength="1"/>
                     ${meses}
                     <line class="fin-cursor" x1="0" x2="0" y1="${pT - 8}" y2="${pT + ih}" style="display:none"/>
                     <circle class="fin-fin-halo" cx="${x(n - 1).toFixed(1)}" cy="${y(serie[n - 1].v).toFixed(1)}" r="7"/>
@@ -1911,7 +1914,7 @@
             document.querySelectorAll('.finance-dashboard .fin-pestanas button').forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
             const ahora = document.querySelector('.finance-dashboard .fin-pestanas')?.getBoundingClientRect().top;
             if (antes != null && ahora != null && Math.abs(ahora - antes) > 1) (document.getElementById('content') || document.scrollingElement).scrollBy?.(0, ahora - antes);
-            if (tab === 'cuentas') financeDibujarGrafica();
+            if (tab === 'cuentas') { window._finAnimar = true; financeDibujarGrafica(); }
         }
 
         // Se valida una vez al preparar Finanzas y no en cada cálculo (auditoría F-16): un movimiento sin fecha rompía
@@ -1989,6 +1992,7 @@
         }
 
         function renderFinanceProDashboard() {
+            window._finAnimar = !document.querySelector('#content .finance-dashboard');
             const blurToggleBtn = `<button class="finance-blur-toggle" title="${blurFinances ? 'Mostrar cifras' : 'Ocultar cifras'}" onclick="toggleBlurFinances()">${blurFinances ? FINANCE_EYE_OFF_ICON : FINANCE_EYE_ICON}</button>`;
             return `
             <div class="finance-dashboard ${blurFinances ? 'blurred' : ''} ${financeYaAnimado ? '' : 'entrando'}">
