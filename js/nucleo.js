@@ -2979,7 +2979,12 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function paletteItemsFor(mode) {
             return mode === 'create'
                 ? CREATE_PALETTE_ITEMS.filter(i => apartadoVisible({ work: 'work', project: 'projects' }[i.type] || 'calendar')).map(i => ({ ...i, kind: 'create' }))
-                : navSeccionesVisibles().flatMap(s => s.items).map(i => ({ ...i, kind: 'nav' }));
+                : (() => {
+                    // El mismo orden que la barra lateral: primero lo de arriba, luego «más apartados.» y al final el sistema.
+                    const orden = [...barraPrincipales(), ...barraApartados(), ...BARRA_SISTEMA];
+                    const pos = v => { const i = orden.indexOf(v); return i < 0 ? orden.length : i; };
+                    return navSeccionesVisibles().flatMap(s => s.items).map(i => ({ ...i, kind: 'nav' })).sort((a, b) => pos(a.view) - pos(b.view));
+                })();
         }
 
         // Cuando se escribe algo que no coincide con ningún apartado (solo
@@ -3070,8 +3075,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             overlay.onclick = (e) => { if (e.target === overlay) closeCommandPalette(); };
             overlay.innerHTML = `
                 <div class="command-palette-box">
-                    <div class="command-palette-prompt">${mode === 'create' ? '¿Dónde quieres <span class="cp-accent">crear</span> la entrada?' : '¿Dónde quieres <span class="cp-accent">ir</span>?'}</div>
-                    <input id="command-palette-input" class="command-palette-input" autocomplete="off" placeholder="Escribe para buscar...">
+                    <div class="command-palette-prompt">${mode === 'create' ? '¿dónde quieres <span class="cp-accent">crear</span> la entrada?' : '¿dónde quieres <span class="cp-accent">ir</span>?'}</div>
+                    <label class="cp-campo"><i class="ico ico-buscar" aria-hidden="true"></i><input id="command-palette-input" class="command-palette-input" autocomplete="off" placeholder="escribe para buscar..." aria-label="Buscar"></label>
                     <div class="command-palette-list-wrap">
                         <div id="command-palette-list" class="command-palette-list"></div>
                         <div class="command-palette-fade hidden"></div>
@@ -3149,8 +3154,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (!list) return;
             list.innerHTML = filtered.length ? filtered.map((item, i) => `
                 <div class="command-palette-item ${item.kind === 'respuesta' ? 'command-palette-respuesta' : ''} ${i === cpSelectedIndex ? 'active' : ''}" onmousedown="event.preventDefault();selectCommandPaletteItem(${i})">
-                    <span>${escapeHtml(item.text)}</span>
-                </div>`).join('') : '<div class="command-palette-empty">Sin resultados</div>';
+                    ${(item.kind === 'nav' || item.kind === 'nav-sub') && item.view ? navIcono(item.view) : ''}<span>${escapeHtml(item.kind === 'nav' ? item.text.toLowerCase() : item.text)}</span>
+                </div>`).join('') : '<div class="command-palette-empty">sin resultados.</div>';
             list._filtered = filtered;
             list.querySelector('.command-palette-item.active')?.scrollIntoView({ block: 'nearest' });
             updateCommandPaletteFade();
