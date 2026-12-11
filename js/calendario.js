@@ -39,12 +39,6 @@
             if (grupoPorCargar) { cargarVistaYPintar(grupoPorCargar); return; }
             contarApartado(currentView);
             actualizarFranjaEjemplo();
-            const socio = document.getElementById('socio-badge');
-            if (socio) {
-                const numero = suscripcionActual?.socio_numero;
-                socio.hidden = !(numero && currentView === 'calendar');
-                if (numero) socio.textContent = `socio fundador nº ${String(numero).padStart(2, '0')}`;
-            }
             pintarAvatarCabecera();
             const content = document.getElementById('content');
             // En el móvil #content está oculto y lo pinta renderMobileShell:

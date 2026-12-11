@@ -888,7 +888,7 @@
         // Teja (antes acuarela, de ahí la clave y la clase) es un tema
         // claro: lleva también la clase papel para heredar todos los
         // ajustes de tema claro, y encima los suyos (body.acuarela).
-        // Fundador: oscuro con dorado, solo para socios fundadores.
+        // Fundador: oscuro con dorado, solo para la cuenta del creador.
         const THEME_CLASSES = { asfalto: [], papel: ['papel'], acuarela: ['papel', 'acuarela'], pizarra: ['papel', 'pizarra'], oliva: ['papel', 'oliva'], fundador: ['fundador'] };
         // Los temas antiguos ('dark'/'light'/'beige') que ya hubiera
         // guardados en localStorage de sesiones previas migran al tono más
@@ -969,9 +969,9 @@
         }
 
         function temasDisponibles() {
-            // Los socios fundadores y la cuenta del creador tienen todos. Si no: «fundador.», solo socios; «oliva.», quien
-            // ha invitado a un amigo o ha entrado invitado (js/invitar.js).
-            if (suscripcionActual?.estado === 'fundador' || cuentaDesarrollador) return [...THEMES];
+            // La cuenta del creador tiene todos. Si no: «fundador.» no; «oliva.», quien ha invitado a un amigo o ha
+            // entrado invitado (js/invitar.js).
+            if (cuentaDesarrollador) return [...THEMES];
             return THEMES.filter(t => t !== 'fundador' && (t !== 'oliva' || (typeof temaAmigosDesbloqueado === 'function' && temaAmigosDesbloqueado())));
         }
 

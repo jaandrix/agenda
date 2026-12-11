@@ -38,7 +38,7 @@ Ideas clave para entenderla:
 - **Apartados opcionales.** Algunos apartados se encienden o se apagan en Ajustes → «apartados.»: estudios, repaso, carrera, profesorado, empleo, despensa, envíos, proyectos, enlaces, etiquetas, conexiones y coleccionables. Si alguien echa en falta un apartado, casi siempre es que está apagado.
 - **Ramas.** Los opcionales se agrupan en #school (estudios), #home (casa), #work (trabajo) y #mind (mente).
 - **Perfil.** En la bienvenida se elige si se estudia, se trabaja o las dos cosas, y eso decide qué sale de primeras. Se cambia en Ajustes → «apartados.».
-- **Temas.** asfalto (oscuro), papel (claro), teja (piedra cálida con naranja) y pizarra (gris azulado). Hay dos más: «oliva.», para quien invita a un amigo o entra invitado, y «fundador.», para los socios fundadores.
+- **Temas.** asfalto (oscuro), papel (claro), teja (piedra cálida con naranja) y pizarra (gris azulado). Hay uno más, «oliva.», para quien invita a un amigo o entra invitado.
 - **Privacidad.** Los datos son de cada persona; solo los ve ella (y, en Social, lo que decida compartir con sus amigos).`;
 
 const GUIA_IA_CUENTA = `## Cuenta y beta abierta
@@ -317,7 +317,6 @@ const GUIA_IA_GLOSARIO = [
     ['carrera', 'Tu grado por cuatrimestres, con créditos y notas de acta.'],
     ['envíos', 'Seguimiento de pedidos por internet.'],
     ['conexiones', 'Lo que se relaciona entre sí en tus datos (un viaje y lo que pasó en él, una persona, una etiqueta…).'],
-    ['socio fundador', 'Las 100 primeras personas que apoyaron Bitácora: tienen su número de socio y un tema exclusivo.'],
 ];
 
 function guiaIaTexto(html) {

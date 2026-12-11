@@ -563,8 +563,8 @@
 
         // Palabras con las que se encuentra cada ajuste en el buscador, además de su título y su texto.
         const AJUSTES_CLAVES = {
-            'tu cuenta.': 'gratis socio fundador beta tester código app iphone android tienda',
-            'invita a un amigo.': 'invitar amigo código enlace recomendar regalo prueba 30 días tema amigos',
+            'tu cuenta.': 'gratis beta tester código app iphone android tienda',
+            'invita a un amigo.': 'invitar amigo código enlace recomendar tema amigos oliva',
             'tus datos.': 'exportar importar copia seguridad json backup ics calendario',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
             'claude y chatgpt.': 'ia inteligencia artificial conector mcp token bandeja propuestas',
@@ -793,22 +793,12 @@
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        // La sección «tu cuenta.» de Ajustes: socio fundador, o la web gratis y el código de beta tester.
+        // La sección «tu cuenta.» de Ajustes: la web gratis y el código de beta tester.
         async function loadSettingsSubscriptionInfo() {
             loadInvitarAjustes().catch(e => console.error(e));
             loadCorreoSemanalAjustes().catch(e => console.error(e));
             const body = cuerpoAjustes('settings-subscription-body');
             if (!body) return;
-            const sub = suscripcionActual;
-            if (sub?.estado === 'fundador') {
-                body.innerHTML = `
-                    <div class="settings-subscription-card settings-subscription-card-legado">
-                        <div class="settings-subscription-status socio-texto">Socio fundador nº ${String(sub.socio_numero).padStart(2, '0')}</div>
-                        <div class="settings-subscription-note">Gracias por creer en esto desde el principio. Tu tema exclusivo, «fundador.», está en Apariencia.</div>
-                        <div class="ajuste-botones" style="margin-top:10px"><button class="btn-secondary" style="width:auto" onclick="openCondicionesFundador()">condiciones.</button></div>
-                    </div>`;
-                return;
-            }
             body.innerHTML = `<div class="settings-subscription-card settings-subscription-card-legado">
                 <div class="settings-subscription-status">Gratis, con todo</div>
                 <div class="settings-subscription-note">La web de Bitácora es gratis y con todas las funciones. Las apps de iPhone y Android se compran una vez en su tienda.</div>
@@ -817,7 +807,6 @@
         }
 
         function openEliminarCuenta() {
-            const socio = suscripcionActual?.estado === 'fundador';
             showModal(`
                 <div class="modal-title">eliminar mi cuenta.</div>
                 <div class="condiciones">
@@ -827,7 +816,6 @@
                         <li>tus copias de seguridad, tus amistades, tu código de amigo y tus conectores con Claude o ChatGPT;</li>
                         <li>en los grupos de gastos compartidos sigues apareciendo con tu nombre, sin cuenta, para que a tus amigos les cuadren las cuentas.</li>
                     </ul>
-                    ${socio ? '<p><b>Eres socio fundador:</b> pierdes tu número de socio y no se puede recuperar.</p>' : ''}
                     <p>Antes de nada, puedes llevarte una copia de todo:</p>
                     <button class="btn-secondary" style="width:auto;margin-bottom:14px" onclick="exportData()">descargar mis datos.</button>
                     <p>Para confirmar, escribe <b>eliminar</b>:</p>

@@ -90,12 +90,10 @@
         // ============================================================
         //  CUENTA
         // ============================================================
-        // La web es gratis y con todo; las apps de iPhone y Android se compran una vez en su tienda. La fila de
-        // `suscripciones` solo dice si alguien es socio fundador (número, insignia y tema dorado).
+        // La web es gratis y con todo; las apps de iPhone y Android se compran una vez en su tienda.
         // Las cuentas anteriores a esta fecha no ven la bienvenida ni la pregunta de los 7 días (estado «legado»).
         const CUENTAS_ANTERIORES = '2026-09-15T00:00:00Z';
-        // Lo que lee startApp: lo usan el número de socio de Home y el tema de fundador.
-        let suscripcionActual = null;
+        let cuentaActual = null;
 
         // ============================================================
         //  AUTH FUNCTIONS
@@ -245,17 +243,9 @@
             }
             if (!user) { document.body.classList.remove('pwa'); goToLogin(); return; }
             usuarioArranque = user;
-            // La cuenta no decide el acceso: se usa la última leída y se consulta de fondo (para la insignia de socio y
-            // el tema dorado), sin hacer esperar a la primera pantalla.
-            let sub;
-            try { sub = JSON.parse(localStorage.getItem('bitacora-sub-' + user.id) || 'null'); } catch (_) { sub = null; }
-            sub ||= { estado: 'active' };
-            getSubscriptionStatus(user).then(s => {
-                suscripcionActual = s;
-                if (!temasDisponibles().includes('fundador') && temaActual() === 'fundador') aplicarClasesTema('asfalto');
-                if (appInitialized && s.socio_numero) repintarTrasModal();
-            }).catch(e => console.error(e));
-            suscripcionActual = sub;
+            cuentaActual = estadoCuenta(user);
+            if (cuentaActual.estado !== 'legado') aplicarCodigoAmigoPendiente(user).catch(e => console.error(e));
+            try { localStorage.removeItem('bitacora-sub-' + user.id); } catch (_) { /* sin almacenamiento */ }
             const insignia = document.getElementById('beta-insignia');
             if (insignia) insignia.hidden = !(user.created_at && new Date(user.created_at) <= new Date(BETA_FIN));
             // Quien canjeó el código de la beta también es tester, aunque se registrara después.
@@ -284,47 +274,13 @@
             await init();
         }
 
-        // La fila de `suscripciones` (socios fundadores). Sin fila: «legado» para las cuentas antiguas y «active» para
-        // las demás. Sin red vale la última que se leyó.
-        async function getSubscriptionStatus(user) {
-            const claveGuardada = 'bitacora-sub-' + user.id;
-            const guardar = v => { try { localStorage.setItem(claveGuardada, JSON.stringify(v)); } catch (_) { /* sin almacenamiento */ } return v; };
-            const { data, error } = await consultaConRed(() => sb.from('suscripciones').select('*').eq('user_id', user.id).maybeSingle());
-            if (data) return guardar(data);
-            if (error && esErrorDeRed(error)) {
-                try { const g = JSON.parse(localStorage.getItem(claveGuardada) || 'null'); if (g) return g; } catch (_) { /* sin almacenamiento */ }
-                return { estado: 'active', sinRed: true };
-            }
-            if (user.created_at && new Date(user.created_at) < new Date(CUENTAS_ANTERIORES)) return guardar({ estado: 'legado' });
-            try { await aplicarCodigoAmigoPendiente(user); } catch (e) { console.error(e); }
-            return guardar({ estado: 'active' });
+        // «legado» para las cuentas antiguas (sin bienvenida) y «active» para las demás.
+        function estadoCuenta(user) {
+            const antigua = user.created_at && new Date(user.created_at) < new Date(CUENTAS_ANTERIORES);
+            return { estado: antigua ? 'legado' : 'active', sinRed: !user.created_at };
         }
-
         // Beta testers: las cuentas que ya existían al abrir la beta y quien entra con el código promocional.
         const BETA_FIN = '2026-10-27T23:59:59+01:00';
-
-        // Lo que promete "socio fundador", por escrito y sin letra pequeña.
-        // Se enlaza bajo cada tarjeta de socio (landing, pago y Ajustes).
-        function openCondicionesFundador() {
-            showModal(`
-                <div class="modal-title">socio fundador: condiciones.</div>
-                <div class="condiciones">
-                    <p>Lo que significa, sin letra pequeña:</p>
-                    <ol>
-                        <li><b>Un único pago de 29,99 €, IVA incluido.</b> No hay cuotas, renovaciones ni pagos dentro de la app, ni ahora ni después.</li>
-                        <li><b>«De por vida» quiere decir mientras Bitácora exista.</b> Tienes acceso completo durante toda la vida de Bitácora, con todo lo que incluye hoy y todo lo que se añada en el futuro, sin pagar nada más.</li>
-                        <li><b>Si algún día Bitácora cerrara</b>, te avisaríamos con al menos 6 meses de antelación y podrías descargar todos tus datos en un archivo, como puedes hacer siempre desde Ajustes → tus datos.</li>
-                        <li><b>Solo hay 100 plazas.</b> Tu número de socio se asigna por orden de pago y es personal: va unido a tu cuenta y no se puede transferir.</li>
-                        <li><b>Si ya pagabas una suscripción</b>, se cancela en ese momento y no se te vuelve a cobrar. Lo que ya habías pagado de esa suscripción no se devuelve.</li>
-                        <li><b>Garantía de 14 días:</b> si no te convence, te devolvemos los 29,99 € íntegros si lo pides en los 14 días siguientes al pago, sin preguntas.</li>
-                        <li><b>Tus tres regalos</b>: cada código da 6 meses de Bitácora a una persona con cuenta nueva (no a cuentas que ya tienen Bitácora activa) y solo se puede usar una vez.</li>
-                        <li><b>Mismas normas que cualquier cuenta.</b> Ser socio no cambia cómo se tratan tus datos: no se venden, no hay anuncios y puedes exportarlos o borrar tu cuenta cuando quieras.</li>
-                    </ol>
-                    <p class="condiciones-pie">Todas las condiciones, en <a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones de uso y contratación</a>.</p>
-                </div>
-                <button class="btn-modal-primary" onclick="closeModal()">entendido.</button>
-            `);
-        }
 
         // Pop-up informativo de la pantalla de login: qué es Bitácora, su
         // filosofía y un resumen de lo que ofrece. Contenido estático, sin

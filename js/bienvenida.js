@@ -1,19 +1,16 @@
 // ============================================================
-//  BIENVENIDA, PRUEBA GRATUITA Y FIN DE LA PRUEBA
+//  BIENVENIDA Y PREGUNTA DE LOS 7 DÍAS
 //  - Bienvenida: seis pasos la primera vez que entra una cuenta nueva
 //    (nombre, perfil, apartados, primera tarea, llevarla contigo, listo).
 //    Se marca en `bienvenida` (sincronizado) para no repetirla en otro
 //    dispositivo. Las cuentas legado no la ven: ya conocen la app.
-//  - Aviso de prueba en Home (escritorio y móvil) con los días que quedan.
-//  - Si la prueba o el regalo caducan con la app abierta, se vuelve a
-//    startApp(), que enseña la pantalla de pago.
 // ============================================================
 const BIENVENIDA_PASOS = ['hola', 'perfil', 'apartados', 'primero', 'contigo', 'listo'];
 let bienvenidaPaso = 0;
 let bienvenidaBorrador = null;
 
 function comprobarBienvenida() {
-    if (bienvenida || !suscripcionActual || suscripcionActual.estado === 'legado' || modoSinConexion || suscripcionActual.sinRed) return;
+    if (bienvenida || !cuentaActual || cuentaActual.estado === 'legado' || modoSinConexion || cuentaActual.sinRed) return;
     openBienvenida();
 }
 
@@ -177,7 +174,7 @@ async function terminarBienvenida(abrirGuia) {
 // Una sola pregunta, una vez, entre los 7 y los 60 días de la cuenta. La respuesta va a Sugerencias con la marca
 // «[7 días]» para distinguirla.
 async function comprobarPreguntaFalta() {
-    const s = suscripcionActual;
+    const s = cuentaActual;
     if (!s || s.estado === 'legado' || modoSinConexion) return false;
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return false;
