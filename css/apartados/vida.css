@@ -21,7 +21,10 @@
     .culture-raiz .media-card-section-title, .culture-raiz .media-month-label {
         margin: 28px 0 14px; padding: 0; border: 0; text-decoration: none; font-size: 14px; font-weight: 700; color: var(--text-primary);
     }
-    .culture-raiz .media-card-grid:has(.media-card-portada) { grid-template-columns: repeat(auto-fill, minmax(124px, 156px)); gap: 26px 20px; }
+    .culture-raiz .media-card-grid:has(.media-card-portada) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 24px 18px; }
+    @media (max-width: 1100px) { .culture-raiz .media-card-grid:has(.media-card-portada) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    /* Las portadas, en color: la regla de papel y asfalto que pasa las imágenes a gris las apagaba (11-12). */
+    body .culture-raiz .media-portada img { filter: none !important; }
     .culture-raiz .media-portada { border: 0; border-radius: 14px; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .35); }
     .culture-raiz .media-portada::after { box-shadow: none; }
     .culture-raiz .media-card:not(.media-card-portada) { border: 0; border-radius: 16px; box-shadow: none; }

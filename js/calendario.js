@@ -729,6 +729,18 @@
         // pinta como una casilla corta, sin inventar cuánto dura. El móvil sigue con la semana en tarjetas.
         const CAL_SEMANA_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
         const CAL_SEMANA_HORA = 52;
+        // Un pastel por tipo de cosa (11-12, Alejandro): se distingue de un vistazo qué es cada bloque. Las tareas y lo
+        // que no tiene tipo van en gris. En los temas oscuros el pastel se mezcla con la tarjeta (ver comun.css).
+        const CAL_PASTEL = {
+            social: '#F6D3DE', teatro: '#E9D9F6', cine: '#E2DAF7', concierto: '#DCD5F5',
+            futbol: '#CFEBD6', baloncesto: '#F8DFC6', motogp: '#F6D4CC', deportes: '#D3EDDC',
+            estudios: '#D4E3F8', exam: '#D4E3F8', hogar: '#F1E8CF', trabajo: '#F8E2C4', work: '#F8E2C4',
+            salud: '#F7D7D2', viajes: '#CBEAE8', travel: '#CBEAE8', birthday: '#FAEDB8',
+        };
+        function calSemanaColor(e) {
+            if (e.type === 'event') return CAL_PASTEL[e.eventType] || '#E3E7EE';
+            return CAL_PASTEL[e.type] || '#E7E7E7';
+        }
         function calMinutos(h) {
             const m = /^(\d{1,2}):(\d{2})/.exec(h || '');
             return m ? Math.min(24 * 60, (+m[1]) * 60 + (+m[2])) : null;
@@ -768,7 +780,6 @@
             }
             ultima = Math.min(24 * 60, ultima);
             const alto = m => ((m - primera) / 60) * CAL_SEMANA_HORA;
-            const colorDe = e => colorTema(tintaCategoria(categories.find(c => c.id === e.categoryId)?.color) || 'var(--text-secondary)');
             const abrir = e => e.id ? `event.stopPropagation();openEntryDetail('${jsAttr(e.id)}')` : '';
             const horas = [];
             for (let m = primera; m < ultima; m += 60) horas.push(m);
@@ -791,13 +802,13 @@
                 </div>
                 ${haySinHora ? `<div class="cal-sem-todo">
                     <span class="cal-sem-etq">todo el día</span>
-                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => `<button class="cal-sem-chip" onclick="${abrir(e)}"><i style="background:${colorDe(e)}"></i>${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
+                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => `<button class="cal-sem-chip" style="--c:${calSemanaColor(e)}" onclick="${abrir(e)}">${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
                 </div>` : ''}
                 <div class="cal-sem-cuerpo">
                     <div class="cal-sem-rejilla" style="height:${alto(ultima)}px">
                         <div class="cal-sem-horas">${horas.map(m => `<span style="top:${alto(m)}px">${String(m / 60).padStart(2, '0')}:00</span>`).join('')}</div>
                         ${dias.map(x => `<div class="cal-sem-col ${x.hoy ? 'hoy' : ''}" onclick="selectCalDate('${x.fecha}');setCalView('day')">
-                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${colorDe(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
+                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${calSemanaColor(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
                             ${x.hoy && minAhora >= primera && minAhora <= ultima ? `<div class="cal-sem-ahora" style="top:${alto(minAhora)}px"></div>` : ''}
                         </div>`).join('')}
                     </div>
