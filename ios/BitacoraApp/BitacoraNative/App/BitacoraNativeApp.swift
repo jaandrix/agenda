@@ -114,6 +114,11 @@ struct PrincipalView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var masUsados: [Apartado]?
+    // 3.8: la primera vez que se nota que «menú.» se usa a toques (tres), un aviso explica la pulsación larga. Sale una
+    // sola vez: al cerrarlo, o en cuanto se mantiene pulsado «menú.», queda visto para siempre.
+    @AppStorage("bitacora.pistaMasUsadosVista") private var pistaVista = false
+    @AppStorage("bitacora.toquesMenu") private var toquesMenu = 0
+    @State private var verPista = false
     @Environment(\.scenePhase) private var fase
     @State private var teclado = false
     // 3.1: el borde de abajo sin teclado. Con el teclado fuera, el GeometryReader lo cuenta como zona segura y la barra
@@ -172,6 +177,23 @@ struct PrincipalView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in teclado = false }
         .overlayPreferenceValue(AnclaMenuKey.self) { ancla in
             GeometryReader { g in
+                if verPista && masUsados == nil {
+                    let rect = ancla.map { g[$0] }
+                    ZStack(alignment: .bottom) {
+                        Lienzo.velo.ignoresSafeArea().onTapGesture { cerrarPista() }
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                        let ancho: CGFloat = min(264, g.size.width - 32)
+                        let centroX = rect?.midX ?? (g.size.width - 46)
+                        let x = min(max(16 + ancho / 2, centroX), g.size.width - 16 - ancho / 2)
+                        let abajo = g.size.height - (rect?.minY ?? (g.size.height - BarraBitacora.altoHuecoLateral)) + 12
+                        PistaMasUsados(picoCentroX: centroX - (x - ancho / 2), entendido: cerrarPista)
+                            .frame(width: ancho)
+                            .offset(x: x - g.size.width / 2)
+                            .padding(.bottom, abajo)
+                            .transition(sinMovimiento ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                    }
+                }
                 if let lista = masUsados {
                     let rect = ancla.map { g[$0] }
                     ZStack(alignment: .bottom) {
@@ -197,7 +219,7 @@ struct PrincipalView: View {
         }
         .animation(sinMovimiento ? .easeOut(duration: 0.16) : .spring(response: 0.27, dampingFraction: 0.8), value: masUsados?.map(\.vista).joined())
         .sensoryFeedback(.success, trigger: masUsados != nil) { _, abierto in abierto }
-        .onChange(of: c.modal) { _, m in if m != nil { masUsados = nil } }
+        .onChange(of: c.modal) { _, m in if m != nil { masUsados = nil; if verPista { cerrarPista() } } }
         .onChange(of: fase) { _, f in if f != .active { masUsados = nil } }
         .onChange(of: c.pestana) { masUsados = nil }
         .onChange(of: c.rutaMas) { masUsados = nil }
@@ -245,14 +267,32 @@ struct PrincipalView: View {
                       elegir: { id in
                           masUsados = nil
                           if let p = Self.porId[id] { c.tocarPestana(p) }
+                          if id == "mas" { contarToqueMenu() }
                       },
                       apuntar: {
                           masUsados = nil
                           c.abrirApuntar()
                       },
                       mantener: { id in
-                          if id == "mas" { Task { await abrirMasUsados() } }
+                          if id == "mas" { cerrarPista(); Task { await abrirMasUsados() } }
                       })
+    }
+
+    private func contarToqueMenu() {
+        guard !pistaVista, !verPista else { return }
+        toquesMenu += 1
+        guard toquesMenu >= 3 else { return }
+        // Tras el cambio de pestaña, para que el aviso no nazca a la vez que la pantalla del menú.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard !pistaVista, c.modal == nil, !teclado else { return }
+            withAnimation(Muelle.o(.easeOut(duration: 0.22), reducido: sinMovimiento)) { verPista = true }
+        }
+    }
+
+    private func cerrarPista() {
+        pistaVista = true
+        guard verPista else { return }
+        withAnimation(Muelle.o(.easeOut(duration: 0.16), reducido: sinMovimiento)) { verPista = false }
     }
 
     private var apuntarActual: ApuntarInicial? {
@@ -376,4 +416,54 @@ private struct HuecoDeBarra: ViewModifier {
 struct PaginaWeb: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
+}
+
+// 3.8: el aviso de una vez que enseña la pulsación larga de «menú.» (aprobado por Alejandro entre cuatro maquetas).
+// Tarjeta del tema con un pico hacia «menú.» y el botón negro «entendido.».
+struct PistaMasUsados: View {
+    let picoCentroX: CGFloat
+    let entendido: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Lienzo.sutil).frame(width: 28, height: 28)
+                    Circle().fill(Lienzo.tinta).frame(width: 11, height: 11)
+                        .background(Circle().fill(Lienzo.azulApuntar.opacity(0.35)).frame(width: 21, height: 21))
+                }
+                .accessibilityHidden(true)
+                Text("mantén pulsado menú.").font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta)
+            }
+            Text("y salen tus apartados más usados, desde cualquier pantalla.")
+                .font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: entendido) {
+                Text("entendido.").font(Letra.boton).foregroundStyle(.white)
+                    .padding(.horizontal, 16).frame(height: 38)
+                    .background {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(LinearGradient(colors: [Lienzo.botonModalArriba, Lienzo.botonModalAbajo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+                    }
+            }
+            .buttonStyle(.pulsable(0.94))
+            .padding(.top, 6)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Lienzo.tarjeta)
+                .overlay(alignment: .bottomLeading) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Lienzo.tarjeta)
+                        .frame(width: 16, height: 16).rotationEffect(.degrees(45))
+                        .offset(x: picoCentroX - 8, y: 7)
+                }
+                .shadow(color: .black.opacity(0.22), radius: 22, x: 0, y: 12)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Lienzo.filo))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: "consejo: mantén pulsado menú y salen tus apartados más usados.") }
+    }
 }

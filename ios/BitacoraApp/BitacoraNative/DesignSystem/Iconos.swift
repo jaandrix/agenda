@@ -134,9 +134,17 @@ struct Icono: View {
     }
 
     var body: some View {
-        ZStack { dibujo }
-            .frame(width: 24, height: 24)
-            .accessibilityHidden(true)
+        // 3.8: los apartados que tienen icono nuevo (macizo, de Alejandro) lo usan en todas partes: menú, «más usados.»,
+        // Inicio y la barra. Los demás siguen con el de trazo hasta que tengan el suyo.
+        Group {
+            if let nuevo = IconoSolido.delCatalogo[id] {
+                IconoSolido(nombre: nuevo).padding(2.5)
+            } else {
+                ZStack { dibujo }
+            }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private var dibujo: some View {
