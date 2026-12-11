@@ -137,4 +137,11 @@
     #content .proy-grupo-cab { border-bottom-color: color-mix(in srgb, var(--text-primary) 8%, transparent); }
     #content .proy-tarea, #content .proy-fase { border-bottom-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
     #content .proy-apunte { border-top-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+
+    /* ---------- Escala de letra del escritorio (variables de escritorio.css) ---------- */
+    #content :is(.goals-summary strong, .docs2-ficha-cifra, .proy-cifras b, .proy-titulo) { font-size: var(--fs-cifra); }
+    #content :is(.events-month-col-title, .notas-mes, .enlaces-bloque-titulo, .docs2-seccion-titulo, .metodo-bloque-titulo, .kanban-column-head, .goals-summary + * .modal-label, div:has(> .goals-summary) .modal-label, .event-hero-title, .event-hero-multi-title, .proy-siguiente-txt, .mandala-centro) { font-size: var(--fs-titulo); font-weight: 800; }
+    #content :is(.event-sq-title, .event-sq-day, .note-card-title, .line-row-title, .entry-title, .enlace-cuerpo b, .proy-tarea-txt b, .proy-fase-txt b, .proy-desc, .docs2-archivo-nombre, .docs2-ficha-titulo, .kanban-card-title, .metodo-kaizen-texto) { font-size: var(--fs-cuerpo); }
+    #content :is(.note-card-extracto, .enlace-cuerpo small, .enlace-desc, .event-hero-meta, .event-hero-multi-meta, .event-hero-kicker, .line-row-meta, .entry-meta, .proy-etiqueta, .docs2-ficha-estado, .goals-summary span, .notas-hoy-vacia, .proy-cifras span, .mandala-pilar-texto, .events-toolbar .modal-input, .proy-fase-mini, .docs2-archivo-meta) { font-size: var(--fs-sub); }
+    #content :is(.event-sq-meta, .note-card-fecha, .line-row-date-month, .docs2-ficha-tipo, .proy-tarea-txt span, .kanban-card-foot, .mandala-pilar-n, .proy-fase-txt span, .proy-fase-mini small) { font-size: var(--fs-mini); }
 }
