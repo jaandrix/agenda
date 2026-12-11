@@ -108,7 +108,41 @@
     .viaje-gestor > .btn-secondary { border: 0; background: none; box-shadow: none; color: var(--text-secondary); padding-left: 0; }
     .viaje-gestor > .btn-secondary:hover { color: var(--text-primary); background: none; }
 
+    /* ---------- Escala de letra (--fs-*, css/escritorio.css) ---------- */
+    .compra-item-txt b, .compra-hist-cuerpo b, .compra-hist-total, .compra-hist-linea, .compra-frec-fila b, .compra-lista-fila b { font-size: var(--fs-cuerpo); }
+    .compra-item-txt span, .compra-item i, .compra-sub, .compra-seccion-titulo, .compra-nota, .compra-precio-fila, .compra-cenido-cifras, .compra-chips span, .compra-hist-fecha { font-size: var(--fs-sub); }
+    .compra-hist-cuerpo small, .compra-hist-linea small, .compra-frec-fila small, .compra-lista-fila span { font-size: var(--fs-mini); }
+    .compra-vacio b, .compra-panel-titulo { font-size: var(--fs-titulo); font-weight: 800; }
+    .compra-vacio { font-size: var(--fs-cuerpo); }
+    .pedido-titulo { font-size: var(--fs-titulo); font-weight: 800; }
+    .pedido-precio { font-size: var(--fs-cuerpo); }
+    .pedido-tienda, .pedido-llegada, .pedido-nota, .pedido-btn, .pedido-movimientos summary, .pedido-movimientos li, .pedidos-entregados-btn { font-size: var(--fs-sub); }
+    .pedido-paso small, .pedido-codigo { font-size: var(--fs-mini); }
+    .pedidos-vacio-titulo { font-size: var(--fs-titulo); }
+    .pedidos-vacio-sub { font-size: var(--fs-sub); }
+    .coll-categoria-nombre { font-size: var(--fs-titulo); font-weight: 800; }
+    .coll-categoria-nombre span, .coll-categoria-cifras, .coll-chip, .coll-ver-mas { font-size: var(--fs-sub); }
+    .culture-raiz .media-card-section-title, .culture-raiz .media-month-label { font-size: var(--fs-titulo); font-weight: 800; }
+    .culture-raiz .media-card-title { font-size: var(--fs-sub); }
+    .culture-raiz .media-card-meta { font-size: var(--fs-mini); }
+    .tr-pie { font-size: var(--fs-mini); }
+    .etiqueta-tarjeta-nombre { font-size: var(--fs-titulo); font-weight: 800; }
+    .etiqueta-tarjeta-n { font-size: var(--fs-cifra); }
+    .etiqueta-tarjeta-tipos { font-size: var(--fs-sub); }
+    .viaje-gestor .trip-manager-title { font-size: var(--fs-cifra); }
+    .viaje-gestor .trip-manager-sub { font-size: var(--fs-sub); }
+    .viaje-gestor .card-value { font-size: var(--fs-cifra); }
+    .viaje-gestor .card-title { font-size: var(--fs-sub); }
+    .viaje-dest h2 { font-size: var(--fs-cifra); }
+    .viaje-dest p, .viaje-dest-datos span, .viaje-card-cuerpo small { font-size: var(--fs-sub); }
+    .viaje-dest-datos b { font-size: var(--fs-cifra); }
+    .viaje-card-cuerpo b { font-size: var(--fs-cuerpo); font-weight: 800; }
+    .viaje-card-pie { font-size: var(--fs-mini); border-top: 0; }
+
     /* ---------- Social ---------- */
+    .social .ajuste-titulo { font-size: var(--fs-titulo); font-weight: 800; }
+    .social .ajuste-texto { font-size: var(--fs-sub); }
+    .social .ajustes-grupo > .ajustes-titulo, .social .ajustes-grupo-titulo { font-size: var(--fs-cuerpo); }
     .social .ajuste, .social .social-grupo { border: 0; border-radius: 16px; box-shadow: none; }
     .social .ajuste-icono { background: none; padding: 0; }
     .social .cmpt-nuevo { border: 0; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
