@@ -161,7 +161,7 @@
     .nav-fila { position: relative; z-index: 1; display: flex; align-items: center; }
     .sidebar-nav .nav-fila .nav-item {
         gap: 11px; padding: 8px 34px 8px 10px; border-radius: 10px;
-        font-size: 14.5px; font-weight: 500; letter-spacing: -.1px; text-transform: none;
+        font-size: 13.5px; font-weight: 500; letter-spacing: -.1px; text-transform: none;
         color: var(--text-primary); background: none;
     }
     .sidebar-nav .nav-fila .nav-item::before { display: none; }
@@ -230,7 +230,7 @@
 
     /* ---------- Sistema, al pie ---------- */
     .nav-sistema { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 1px; }
-    .sidebar-nav .nav-sistema .nav-fila .nav-item { padding: 6px 10px; font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+    .sidebar-nav .nav-sistema .nav-fila .nav-item { padding: 6px 10px; font-size: 12.5px; font-weight: 400; color: var(--text-secondary); }
     .sidebar-nav .nav-sistema .nav-fila .nav-item:hover { color: var(--text-primary); }
     .sidebar-nav .nav-sistema .nav-fila .nav-item.active { color: var(--text-primary); background: var(--nav-activo, var(--bg-card-hover)); }
     .nav-sistema .nav-ico { width: 14px; height: 14px; opacity: .8; }
@@ -332,33 +332,39 @@
 }
 
 /* ---------- Logo «b.» en la barra (11-12) ----------
-   Sustituye a la insignia «BT» y al porcentaje del día. Con beta, la misma
-   b en azules con un destello que brilla de vez en cuando; al pasar el
-   ratón sale el bocadillo de siempre. */
+   Delante del nombre, en lugar de la insignia «BT» y del porcentaje del
+   día. Con beta, la misma b en azules con un destello fijo; al pasar el
+   ratón sale el bocadillo de siempre. Quieto: animado se veía borroso. */
 @media (min-width: 769px) {
-    .sidebar-brand { align-items: center; }
-    .sidebar-brand .marca-logo { width: 28px; height: 28px; margin-left: auto; flex: none; display: block; }
+    .sidebar-brand { align-items: center; justify-content: flex-start; gap: 10px; }
+    .sidebar-brand .marca-logo { width: 26px; height: 26px; flex: none; display: block; shape-rendering: geometricPrecision; }
     .marca-logo .ml-fondo { fill: #32302C; }
     .marca-logo .ml-b { fill: #EEEBE3; }
     .marca-logo .ml-punto { fill: #E8552E; }
     .marca-beta .ml-b { fill: #fff; }
-    .marca-beta .ml-punto { fill: #A9C2F2; }
-    .marca-beta .ml-destello { fill: #fff; transform-box: fill-box; transform-origin: center; animation: mlDestello 5s var(--ease-suave) infinite; }
-    @keyframes mlDestello {
-        0%, 70%, 100% { opacity: .55; transform: scale(.7) rotate(0deg); }
-        80% { opacity: 1; transform: scale(1.15) rotate(45deg); }
-        90% { opacity: .8; transform: scale(.85) rotate(90deg); }
-    }
+    .marca-beta .ml-punto { fill: #B9CDF5; }
+    .marca-beta .ml-destello { fill: #fff; opacity: .9; }
     .sidebar-brand:has(#beta-insignia:not([hidden])) > .marca-logo { display: none; }
     .sidebar-brand .beta-insignia, body:not(.papel) .sidebar-brand .beta-insignia {
-        display: block; width: auto; height: auto; margin: 0 0 0 auto; top: 0;
+        display: block; order: -1; width: auto; height: auto; margin: 0; top: 0;
         border-radius: 0; background: none; cursor: default;
     }
     .sidebar-brand .beta-insignia[hidden] { display: none; }
-    .sidebar-brand .beta-insignia .marca-logo { margin: 0; transition: transform .3s var(--ease-muelle); }
-    .sidebar-brand .beta-insignia:hover .marca-logo { transform: rotate(-6deg) scale(1.06); }
-    .sidebar-brand .beta-bocadillo { left: auto; right: -6px; width: 230px; border: 0; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 20px 50px -18px rgba(0,0,0,.3); }
-    .sidebar-brand .beta-bocadillo::before { left: auto; right: 14px; border: 0; }
+    .sidebar-brand .beta-bocadillo { left: -4px; right: auto; width: 230px; border: 0; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 20px 50px -18px rgba(0,0,0,.3); }
+    .sidebar-brand .beta-bocadillo::before { left: 12px; right: auto; border: 0; }
     #sidebar-progress-row { display: none; }
+
+    /* Categorías de la barra: como antes, solo con lo que tienes arriba. */
+    .nav-grupo { position: relative; z-index: 1; padding: 14px 10px 4px; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+    #sidebar-nav-top .nav-grupo:first-of-type { padding-top: 12px; }
+
+    /* Cerrar sesión, centrado sobre un gris suave. */
+    .sidebar-actions { justify-content: center; padding: 10px 0 2px; }
+    .sidebar-actions button {
+        width: 40px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px;
+        background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary);
+        transition: background-color .15s ease, transform .15s var(--ease-out);
+    }
+    .sidebar-actions button:hover { background: color-mix(in srgb, var(--text-primary) 12%, transparent); color: var(--text-primary); }
+    .sidebar-actions button:active { transform: scale(.95); }
 }
-@media (prefers-reduced-motion: reduce) { .marca-beta .ml-destello { animation: none; } }

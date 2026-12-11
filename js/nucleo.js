@@ -2503,16 +2503,24 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function barraApartados() {
             return [...new Set(NAV_SECTIONS.flatMap(s => s.items).map(i => i.view))].filter(v => !BARRA_SISTEMA.includes(v) && enMenu(v));
         }
+        // Siempre en el orden de serie (el de NAV_SECTIONS): lo que se baja y se vuelve a subir regresa a su sitio,
+        // no al final (11-12, a petición de Alejandro). apartadosConfig.barra solo dice cuáles van arriba.
         function barraPrincipales() {
-            const disponibles = new Set(barraApartados());
-            return [...new Set(['calendar', ...(configApartados().barra || barraPrincipalesPorDefecto())])].filter(v => disponibles.has(v));
+            const arriba = new Set(['calendar', ...(configApartados().barra || barraPrincipalesPorDefecto())]);
+            return barraApartados().filter(v => arriba.has(v));
+        }
+        function barraGrupos(vistas) {
+            const dentro = new Set(vistas);
+            return NAV_SECTIONS.filter(s => s.label !== 'Sistema')
+                .map(s => ({ nombre: s.label.toLowerCase(), vistas: [...new Set(s.items.map(i => i.view))].filter(v => dentro.has(v)) }))
+                .filter(g => g.vistas.length);
         }
 
         // Al subir o bajar uno, la fila sale de donde estaba y vuela a su sitio nuevo (FLIP), así se ve adónde ha ido.
         function barraMover(view, subir) {
             const antes = document.querySelector(`#sidebar .nav-fila[data-fila="${view}"]`)?.getBoundingClientRect();
             const actuales = barraPrincipales();
-            const barra = subir ? [...actuales.filter(v => v !== view), view] : actuales.filter(v => v !== view);
+            const barra = subir ? [...actuales, view] : actuales.filter(v => v !== view);
             apartadosConfig = { ...configApartados(), barra };
             renderAllNavs();
             const fila = document.querySelector(`#sidebar .nav-fila[data-fila="${view}"]`);
@@ -2586,7 +2594,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (!top || !bottom) return;
             const principales = barraPrincipales();
             const resto = barraApartados().filter(v => !principales.includes(v));
-            top.innerHTML = `<span class="nav-indicador" aria-hidden="true"></span>` + principales.map(v => barraFila(v, v === 'calendar' ? null : 'bajar')).join('');
+            top.innerHTML = `<span class="nav-indicador" aria-hidden="true"></span>` + barraGrupos(principales)
+                .map(g => `<div class="nav-grupo">${g.nombre}.</div>` + g.vistas.map(v => barraFila(v, v === 'calendar' ? null : 'bajar')).join('')).join('');
             bottom.innerHTML = (resto.length ? `
                 <div class="nav-mas ${barraMasAbierto ? 'abierto' : ''}">
                     <button class="nav-mas-toggle" onclick="barraAlternarMas()" aria-expanded="${barraMasAbierto}">
