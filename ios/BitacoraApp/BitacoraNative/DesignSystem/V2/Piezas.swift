@@ -137,6 +137,7 @@ struct IconoCuadrado: View {
         case naranja    // naranja + negro (activo, acción)
         case suave      // tinte naranja + naranja profundo (seleccionado)
         case translucido // blanco al 10 % + blanco (dentro de lo oscuro: modal, tarjetas negras)
+        case modal      // 3.8: blanco al 10 % + blanco fijo, sin detalle azul (modal de apuntar, grafito en los dos modos)
     }
     let id: String
     var tono: Tono = .claro
@@ -157,7 +158,7 @@ struct IconoCuadrado: View {
                     Image(imagen).resizable().scaledToFit().frame(width: tamano * 0.52, height: tamano * 0.52)
                         .foregroundStyle(tinta)
                 } else {
-                    Icono(id: Icono.deVista(id), activo: tono == .oscuro, detalle: Lienzo.naranja)
+                    Icono(id: Icono.deVista(id), activo: tono == .oscuro, detalle: tono == .modal ? Lienzo.sobreModal : Lienzo.naranja)
                         .scaleEffect(tamano * 0.56 / 24)
                         .foregroundStyle(tinta)
                 }
@@ -173,12 +174,13 @@ struct IconoCuadrado: View {
         case .oscuro: Lienzo.oscuro
         case .naranja: Lienzo.naranja
         case .suave: Lienzo.naranjaSuave
-        case .translucido: Color.white.opacity(0.1)
+        case .translucido, .modal: Color.white.opacity(0.1)
         }
     }
     private var tinta: Color {
         switch tono {
         case .oscuro, .translucido: Lienzo.sobreOscuro
+        case .modal: Lienzo.sobreModal
         case .naranja: Lienzo.sobreNaranja
         case .suave: Lienzo.naranjaProfundo
         case .claro, .blanco: Lienzo.tinta

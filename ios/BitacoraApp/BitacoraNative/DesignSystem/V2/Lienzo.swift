@@ -101,6 +101,20 @@ enum Lienzo {
     static let naranjaSuave = par(Hex.naranja, HexOscuro.naranja, 0.12, 0.18)  // tinte de fondo (seleccionado, chip de acento)
     static let naranjaBrillo = par(Hex.naranja, HexOscuro.naranja, 0.35, 0.3)  // sombra luminosa de la banda de acento
 
+    // 3.8 (STOIC): el modal de apuntar es grafito en los dos modos y no lleva acento; su botón, negro. Colores fijos: en
+    // oscuro no se invierte (antes el modal pasaba a claro).
+    static let modal = c(0x2C2C2E)
+    static let modalElevado = c(0x3A3A3D)                                       // filas, ejemplos y chips dentro del modal
+    static let sobreModal = c(0xF2F2F0)
+    static let sobreModalSuave = c(0xF2F2F0, 0.62)
+    static let sobreModalTenue = c(0xF2F2F0, 0.36)
+    static let filoModal = c(0xFFFFFF, 0.1)
+    static let botonModalArriba = c(0x1C1C1E), botonModalAbajo = c(0x0B0B0C)    // el negro del botón «apuntar» del modal
+    static let rojoModal = c(0xF07A6A)                                           // error dentro del modal (5,4:1 sobre el grafito)
+    // El + de la barra, azul de STOIC con el + blanco. En oscuro, un punto más hondo: con #8CA3D1 el blanco no llegaba a 3:1.
+    static let azulApuntar = c(0x7A94C7, oscuro: 0x6F89BD)
+    static let azulApuntarArriba = c(0x869FCF, oscuro: 0x7A94C7)
+
     // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, teñida de cobalto.
     static let placaElegido = oscuro
     static let hoySobreOscuro = par(Hex.hoySobreOscuro, HexOscuro.hoySobreOscuro) // número de hoy sobre la placa

@@ -50,7 +50,7 @@ struct ApuntarView: View {
     private var hoy: LocalDay { CalendarioBitacora.madrid.dia(de: Date()) }
     private var vacio: Bool { texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    // 2.0: el modal flotante oscuro (foto 1). Banda naranja con «apuntar.» y el estado vivo; debajo, el campo, lo que se
+    // 2.0: el modal flotante (foto 1; 3.8, grafito y sin azul). Banda con «apuntar.» y el estado vivo; debajo, el campo, lo que se
     // va a apuntar y la acción. Sube con el teclado y se cierra arrastrando la banda hacia abajo.
     var body: some View {
         ModalFlotante(titulo: tituloBanda, cerrar: { c.modal = nil }) {
@@ -60,16 +60,16 @@ struct ApuntarView: View {
                 campo
                 if deBorrador && !vacio {
                     HStack(spacing: 6) {
-                        Text("lo que dejaste a medias.").font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave)
+                        Text("lo que dejaste a medias.").font(Letra.pie).foregroundStyle(Lienzo.sobreModalSuave)
                         Button("descartar.") { withAnimation(Muelle.rapido) { descartar() } }
-                            .font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuro)
+                            .font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreModal)
                             .buttonStyle(.pulsable(0.92))
                     }
                     .transition(.opacity)
                 }
                 vistaPrevia
                 if let error {
-                    Text(error).font(Letra.pie).foregroundStyle(Lienzo.naranja)
+                    Text(error).font(Letra.pie).foregroundStyle(Lienzo.rojoModal)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.opacity)
                 }
@@ -148,11 +148,11 @@ struct ApuntarView: View {
     }
 
     private var campo: some View {
-        TextField("", text: $texto, prompt: Text("¿qué quieres apuntar?").foregroundColor(Lienzo.sobreOscuroTenue), axis: .vertical)
+        TextField("", text: $texto, prompt: Text("¿qué quieres apuntar?").foregroundColor(Lienzo.sobreModalTenue), axis: .vertical)
             .lineLimit(1...5)
             .font(Tipo.poppins(15, .regular, estilo: .body))
-            .foregroundStyle(Lienzo.sobreOscuro)
-            .tint(Lienzo.naranja)
+            .foregroundStyle(Lienzo.sobreModal)
+            .tint(Lienzo.sobreModal)
             .focused($escribiendo)
             .submitLabel(.done)
             .padding(.vertical, Medida.s)
@@ -174,11 +174,11 @@ struct ApuntarView: View {
                                 escribiendo = true
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(q + ".").font(Letra.etiqueta).foregroundStyle(Lienzo.sobreOscuroSuave)
-                                    Text(t).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuro).lineLimit(1)
+                                    Text(q + ".").font(Letra.etiqueta).foregroundStyle(Lienzo.sobreModalSuave)
+                                    Text(t).font(Letra.pie).foregroundStyle(Lienzo.sobreModal).lineLimit(1)
                                 }
                                 .padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(Lienzo.oscuroElevado, in: RoundedRectangle(cornerRadius: Medida.radioControl, style: .continuous))
+                                .background(Lienzo.modalElevado, in: RoundedRectangle(cornerRadius: Medida.radioControl, style: .continuous))
                             }
                             .buttonStyle(.pulsable(0.95))
                             .accessibilityLabel("ejemplo, \(q): \(t)")
@@ -206,12 +206,12 @@ struct ApuntarView: View {
         let falta = !(d?.falta ?? "").isEmpty
         let nota = falta ? (d?.falta ?? "") + "." : (elegidos[k] == nil && it.nada ? "sin fecha ni hora: irá como tarea para hoy." : "")
         return HStack(alignment: .center, spacing: Medida.s) {
-            IconoCuadrado(id: Self.iconoCatalogo(tipo), tono: falta ? .naranja : .translucido, tamano: 32)
+            IconoCuadrado(id: Self.iconoCatalogo(tipo), tono: .modal, tamano: 32)
             VStack(alignment: .leading, spacing: 1) {
-                Text(d?.texto ?? it.texto).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.sobreOscuro)
+                Text(d?.texto ?? it.texto).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.sobreModal)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(((TipoApunte.nombre[tipo] ?? tipo) + ".") + (nota.isEmpty ? "" : " " + nota))
-                    .font(Letra.pie).foregroundStyle(falta ? Lienzo.naranja : Lienzo.sobreOscuroSuave)
+                    .font(falta ? Letra.pieFuerte : Letra.pie).foregroundStyle(falta ? Lienzo.sobreModal : Lienzo.sobreModalSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -227,26 +227,26 @@ struct ApuntarView: View {
                     Button("quitar de lo que se apunta.", role: .destructive) { quitarTrozo(it.texto) }
                 }
             } label: {
-                Text("cambiar").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuro)
+                Text("cambiar").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreModal)
                     .padding(.horizontal, 12).frame(height: 30)
-                    .background(Color.white.opacity(0.1), in: Capsule())
+                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .frame(minHeight: Medida.toque)
             }
             .accessibilityLabel("cambiar el tipo: \(TipoApunte.nombre[tipo] ?? tipo)")
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Lienzo.oscuroElevado, in: RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
+        .background(Lienzo.modalElevado, in: RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    // Abajo: «lo último.» a la izquierda y la acción naranja a la derecha.
+    // Abajo: «lo último.» a la izquierda y la acción a la derecha (3.8: negra, cuadrada de bordes redondeados, sin azul).
     private var acciones: some View {
         HStack(spacing: Medida.xs) {
             if hayRecientes {
                 Button { verRecientes = true } label: {
-                    Text("lo último").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
+                    Text("lo último").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreModalSuave)
                         .padding(.horizontal, 14).frame(height: 36)
-                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 .buttonStyle(.pulsable(0.93))
             }
@@ -258,10 +258,15 @@ struct ApuntarView: View {
                 }
                 .font(Letra.boton)
                 // 3.0.1: vacío, gris translúcido en vez de un naranja apagado (se veía turbio sobre el negro).
-                .foregroundStyle(vacio ? Lienzo.sobreOscuroTenue : Lienzo.sobreNaranja)
-                .padding(.horizontal, 18).frame(height: 40)
-                .background(vacio ? Color.white.opacity(0.08) : Lienzo.naranja, in: Capsule())
-                .shadow(color: Lienzo.naranjaBrillo, radius: vacio ? 0 : 10, x: 0, y: 4)
+                .foregroundStyle(vacio ? Lienzo.sobreModalTenue : Color.white)
+                .padding(.horizontal, 20).frame(height: 46)
+                .background {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(vacio ? AnyShapeStyle(Color.white.opacity(0.08))
+                                    : AnyShapeStyle(LinearGradient(colors: [Lienzo.botonModalArriba, Lienzo.botonModalAbajo], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(vacio ? 0 : 0.08)))
+                }
+                .shadow(color: .black.opacity(vacio ? 0 : 0.4), radius: 9, x: 0, y: 5)
             }
             .buttonStyle(.pulsable(0.92))
             .disabled(guardando || vacio)
