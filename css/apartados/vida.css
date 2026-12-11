@@ -1,1 +1,116 @@
 /* Rediseño del escritorio (11-12): vida. Pautas al principio de css/escritorio.css. Todo dentro de @media (min-width: 769px). */
+@media (min-width: 769px) {
+    /* ---------- Lo común del grupo ----------
+       La cabecera ya nombra el apartado: fuera el título repetido dentro del contenido,
+       fuera los anchos fijos y tarjetas blancas sin borde. */
+    .viajes-vista .vista-cab-titulo, .tr-vista .vista-cab-titulo,
+    .compra-titulo, .pedidos-titulo, .coll-titulo, .etiquetas-titulo, .conexiones-titulo,
+    .social .ajustes-titulo,
+    .viajes-vista .vista-cab-sub, .tr-vista .vista-cab-sub,
+    .pedidos-sub, .coll-total-sub, .etiquetas-sub, .conexiones-sub, .social .ajustes-sub { display: none; }
+
+    .culture-raiz, .viajes-vista, .compra, .pedidos-vista, .tr-vista, .coll-vista, .etiquetas-vista,
+    .conexiones-vista, .social, .viaje-gestor { max-width: none; width: 100%; }
+
+    /* ---------- Ocio ---------- */
+    .culture-raiz .culture-barra { gap: 8px; margin-bottom: 24px; }
+    .culture-raiz .culture-barra > .btn-secondary { border: 0; background: none; color: var(--text-secondary); box-shadow: none; }
+    .culture-raiz .culture-barra > .btn-secondary:hover { background: var(--bg-card); color: var(--text-primary); }
+    .culture-raiz .culture-barra > .culture-shared-toggle { margin-left: auto; }
+    .culture-raiz .culture-cifras { display: none !important; }
+    .culture-raiz .media-card-section-title, .culture-raiz .media-month-label {
+        margin: 28px 0 14px; padding: 0; border: 0; text-decoration: none; font-size: 14px; font-weight: 700; color: var(--text-primary);
+    }
+    .culture-raiz .media-card-grid:has(.media-card-portada) { grid-template-columns: repeat(auto-fill, minmax(124px, 156px)); gap: 26px 20px; }
+    .culture-raiz .media-portada { border: 0; border-radius: 14px; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .35); }
+    .culture-raiz .media-portada::after { box-shadow: none; }
+    .culture-raiz .media-card:not(.media-card-portada) { border: 0; border-radius: 16px; box-shadow: none; }
+    .culture-raiz .media-card-grid:not(:has(.media-card-portada)) { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+    /* ---------- Despensa ---------- */
+    .compra { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+    .compra > *:not(.compra-seccion) { grid-column: 1 / -1; }
+    .compra > .compra-seccion { padding: 18px 22px 12px; border-radius: 16px; background: var(--bg-card); }
+    .compra > .compra-seccion.compra-carro { padding-top: 18px; }
+    .compra .compra-terminar { justify-self: start; width: auto; }
+    .compra:has(.compra-terminar-arriba) .compra-carro .compra-terminar { display: none; }
+    .compra-cab { margin: 0 0 18px; align-items: center; }
+    .compra-sub { margin: 0; font-size: 13px; color: var(--text-secondary); }
+    .compra-cab-botones .btn-secondary, .compra-cab-botones .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .compra-cab-botones .btn-secondary:hover, .compra-cab-botones .vista-btn:hover { background: var(--bg-card); color: var(--text-primary); }
+    .compra-anadir { margin-bottom: 22px; }
+    .compra-anadir .modal-input { border: 0; background: var(--bg-card); border-radius: 12px; padding: 13px 16px; }
+    .compra-vacio { border: 0; background: var(--bg-card); border-radius: 16px; padding: 28px 32px; }
+    .compra-seccion { margin-bottom: 0; }
+    .compra-seccion-titulo { border-bottom: 0; padding: 0 2px 8px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+    .compra-item { border-bottom: 0; padding: 8px 2px; }
+    .compra-carro { opacity: 1; padding-top: 6px; }
+    .compra-carro .compra-seccion-titulo { color: var(--text-secondary); }
+    .compra-panel { border: 0; border-radius: 16px; }
+    .compra-hist-fila, .compra-hist-linea, .compra-precio-fila { border-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+    .compra-frecuentes button { border: 0; background: var(--bg-card); }
+    .compra-lista-fila { border-top-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+
+    /* ---------- Envíos ---------- */
+    .pedidos-cabecera { margin-bottom: 22px; justify-content: flex-end; }
+    .pedidos-lista { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .pedido { border: 0; border-radius: 16px; padding: 22px; box-shadow: none; }
+    .pedido.retraso { box-shadow: inset 0 0 0 1.5px #a3243b; }
+    .pedido-nota { background: var(--bg-app); }
+    .pedidos-vacio { border: 0 !important; background: var(--bg-card); border-radius: 16px; }
+    .pedidos-entregados-btn { border: 0; background: none; color: var(--text-secondary); margin-top: 22px; }
+    .pedidos-entregados-btn:hover { color: var(--text-primary); }
+    .pedidos-lista { align-items: start; }
+    .pedido-btn { border: 0; background: none; color: var(--text-secondary); border-radius: 10px; opacity: 1; }
+    .pedido-btn:hover { background: var(--bg-app); color: var(--text-primary); }
+    .pedido-btn-principal { background: var(--bg-app); color: var(--text-primary); font-weight: 700; }
+    .pedido-btn-principal:hover { background: var(--bg-card-hover); }
+
+    /* ---------- Transporte ---------- */
+    .tr-vista .vista-cab { justify-content: flex-end; margin-bottom: 18px; }
+    .tr-vista .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .tr-vista .vista-btn:hover, .tr-vista .vista-btn.activo { background: var(--bg-card); color: var(--text-primary); }
+    .tr-buscar { border: 0; border-radius: 16px; background: var(--bg-card); box-shadow: none; }
+    .tr-buscar .modal-input { border: 0; background: var(--bg-input); }
+    .tr-pie { margin-top: 20px; }
+
+    /* ---------- Coleccionables ---------- */
+    .coll-cabecera { justify-content: flex-end; margin-bottom: 20px; }
+    .coll-acciones .finance-oneoff-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .coll-acciones .finance-oneoff-btn:hover { background: var(--bg-card); color: var(--text-primary); }
+    .coll-chip { border: 0; background: none; }
+    .coll-chip:hover { background: var(--bg-card); }
+    .coll-chip.active { background: var(--text-primary); }
+    .coll-busqueda .modal-input { border: 0; background: var(--bg-card); }
+    .coll-categoria-nombre { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+    .coll-categoria-peso { display: none; }
+
+    /* ---------- Etiquetas ---------- */
+    .etiquetas-cabecera { margin-bottom: 20px; }
+    .etiquetas-buscar { border: 0; background: var(--bg-card); }
+    .etiquetas-rejilla { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .etiqueta-tarjeta { border: 0; border-radius: 16px; box-shadow: none; }
+    .etiqueta-tarjeta-barra { display: none; }
+
+    /* ---------- Conexiones ---------- */
+    .conexiones-cuerpo { gap: 20px; }
+
+    /* ---------- Viajes ---------- */
+    .viajes-vista .vista-cab { justify-content: flex-end; margin-bottom: 22px; }
+    .viajes-vista .vista-buscar .modal-input { border: 0; background: var(--bg-card); }
+    .viajes-vista .vista-btn:not(.principal) { border: 0; background: none; box-shadow: none; }
+    .viaje-dest, .viaje-card { border: 0; border-radius: 16px; box-shadow: none; }
+    .viajes-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+    .viaje-gestor .card, .viaje-gestor .trip-tab-card { border: 0; border-radius: 16px; box-shadow: none; }
+    .viaje-gestor .trip-manager-botones .btn-secondary { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
+    .viaje-gestor .trip-manager-botones .btn-secondary:hover { background: var(--bg-card); color: var(--text-primary); }
+    .viaje-gestor > .btn-secondary { border: 0; background: none; box-shadow: none; color: var(--text-secondary); padding-left: 0; }
+    .viaje-gestor > .btn-secondary:hover { color: var(--text-primary); background: none; }
+
+    /* ---------- Social ---------- */
+    .social .ajuste, .social .social-grupo { border: 0; border-radius: 16px; box-shadow: none; }
+    .social .ajuste-icono { background: none; padding: 0; }
+    .social .cmpt-nuevo { border: 0; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+    .social .ajustes-rejilla { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+}
