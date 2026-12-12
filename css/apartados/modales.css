@@ -146,8 +146,89 @@
     body:not(.mobile-standalone) .modal-sheet > .btn-modal-primary + :is(.btn-secondary, .btn-modal-danger) { margin-top: 8px !important; }
 }
 
+@media (min-width: 769px) {
+    /* ---------- Ficha de una entrada (evento, ocio, viaje, objetivo...) ----------
+       12-12 (captura de Alejandro): antes cada dato iba en su caja con borde y la
+       acción era una barra negra a todo el ancho. Ahora es una hoja de lectura:
+       el título grande, el tipo debajo en gris, los datos como renglones con
+       una línea finísima entre ellos y, abajo, las acciones en una fila: lo
+       secundario como texto y «editar.» compacto a la derecha. */
+    body:not(.mobile-standalone) .modal-sheet.entry-detail-card {
+        max-width: 600px; padding: 30px 30px 22px; border: 0; border-radius: 22px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 30px 80px -30px rgba(0, 0, 0, .35);
+        animation: edEntra .22s var(--ease-suave) both;
+    }
+    body:not(.mobile-standalone) .entry-detail-card > .modal-title:first-child {
+        top: -30px; margin: -30px -30px 2px; padding: 28px 30px 6px;
+        font-size: 24px; font-weight: 800; letter-spacing: -.6px; line-height: 1.15;
+    }
+    body:not(.mobile-standalone) .entry-detail-card > .modal-title + div {
+        font-size: var(--fs-sub) !important; font-weight: 500; color: var(--text-secondary) !important; text-transform: lowercase;
+    }
+    body:not(.mobile-standalone) .entry-detail-card > .modal-title + div::after { content: '.'; }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-grid {
+        gap: 0 32px; margin-top: 20px;
+        border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-field {
+        padding: 13px 0 12px; border: 0; border-radius: 0; background: none;
+        border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-label {
+        margin-bottom: 3px; font-size: var(--fs-mini); font-weight: 500; color: var(--text-secondary);
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-value { font-size: var(--fs-cuerpo); font-weight: 500; line-height: 1.45; }
+    body:not(.mobile-standalone) .entry-detail-card .evento-aviso-fila { display: inline-flex; align-items: center; gap: 8px; }
+    body:not(.mobile-standalone) .entry-detail-card .evento-aviso-btn {
+        padding: 3px 9px; border: 0; border-radius: 8px;
+        background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-secondary);
+        font-size: var(--fs-mini); font-weight: 600; transition: background-color .12s ease, color .12s ease;
+    }
+    body:not(.mobile-standalone) .entry-detail-card .evento-aviso-btn:hover { background: var(--azul-suave); color: var(--azul-texto); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-docs-section { margin-top: 0; }
+    body:not(.mobile-standalone) .entry-detail-card .entry-docs-subir { color: var(--azul-texto); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-docs-vacio { color: var(--text-muted); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-external { top: 30px; right: 30px; color: var(--azul-texto); }
+
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions { align-items: center; gap: 2px; margin-top: 22px; }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-modal-primary {
+        order: 9; width: auto; min-height: 40px; margin: 0 0 0 auto; padding: 0 24px; border-radius: 10px;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 86%, var(--bg-card)), var(--text-primary));
+        color: var(--bg-card); font-size: var(--fs-cuerpo); font-weight: 600;
+        transition: opacity .12s ease, transform .2s var(--ease-out);
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-modal-primary:hover { opacity: .9; }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-modal-primary:active { transform: scale(.97); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary {
+        padding: 9px 12px; border: 0; border-radius: 10px; background: none;
+        color: var(--text-secondary); font-size: var(--fs-sub); font-weight: 500;
+        transition: background-color .12s ease, color .12s ease;
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary:hover {
+        background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary);
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary[onclick^="deleteEntry"]:hover { color: var(--rojo-stoic); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions > :not(.btn-modal-primary) { margin: 0 !important; width: auto !important; }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-external {
+        border: 0; outline: 0; background: none; padding: 4px 8px; border-radius: 8px;
+        font-size: var(--fs-sub); font-weight: 600; text-decoration: none;
+    }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-external:hover { background: var(--azul-suave); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-external:focus-visible { box-shadow: 0 0 0 2px var(--azul-stoic); }
+
+    /* Editores (12-12): el foco de un campo, en el azul de la paleta y suave, en vez del doble reborde negro. */
+    body:not(.mobile-standalone) .modal-sheet .modal-input:focus,
+    body:not(.mobile-standalone) .modal-sheet .modal-input:focus-visible {
+        outline: 0; border-color: var(--azul-stoic); background: var(--bg-card);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul-stoic) 22%, transparent);
+        transition: box-shadow .15s ease, border-color .15s ease, background-color .15s ease;
+    }
+    body:not(.mobile-standalone) .modal-sheet .modal-input::selection { background: var(--azul-suave); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     body:not(.mobile-standalone) .modal-sheet.hoja-dia,
     body:not(.mobile-standalone) .hoja-dia .dia-fila,
-    body:not(.mobile-standalone) .modal-m-editor > .modal-sheet { animation: none !important; }
+    body:not(.mobile-standalone) .modal-m-editor > .modal-sheet,
+    body:not(.mobile-standalone) .modal-sheet.entry-detail-card { animation: none !important; }
 }
