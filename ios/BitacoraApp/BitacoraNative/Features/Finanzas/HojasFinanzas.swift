@@ -39,8 +39,22 @@ final class LogosFinanzas {
     @ObservationIgnored private var buscando = false
     @ObservationIgnored private var intentados = Set<String>()
 
-    func cargar(motor: MotorFinanzas, coordinador c: AppCoordinator) async {
-        if let d = try? await motor.crudo("logos"), let mapa = try? JSONDecoder().decode([String: String].self, from: d) {
+    // 3.9.0: el mapa de logos se guarda en la copia para pintarlos sin arrancar el motor JS.
+    func desdeCopia(uid: String?) async {
+        guard imagenes.isEmpty, let d = CopiaFinanzas.crudo("logos", uid: uid) else { return }
+        await aplicar(d)
+    }
+
+    func cargar(motor: MotorFinanzas, coordinador c: AppCoordinator, uid: String?) async {
+        if let d = try? await motor.crudo("logos") {
+            CopiaFinanzas.guardar(d, "logos", uid: uid)
+            await aplicar(d)
+        }
+        await buscar(motor: motor, c: c)
+    }
+
+    private func aplicar(_ d: Data) async {
+        if let mapa = try? JSONDecoder().decode([String: String].self, from: d) {
             let nuevos = mapa.filter { firmas[$0.key] != $0.value.hashValue }
             if !nuevos.isEmpty || mapa.count != imagenes.count {
                 let decodificadas = await Task.detached(priority: .utility) { () -> [String: UIImage] in
@@ -58,7 +72,6 @@ final class LogosFinanzas {
                 imagenes = todas
             }
         }
-        await buscar(motor: motor, c: c)
     }
 
     private struct Pendiente: Decodable { let id, q, dominio: String; let adivinar: Bool }

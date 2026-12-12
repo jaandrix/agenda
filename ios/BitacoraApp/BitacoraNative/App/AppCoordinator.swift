@@ -203,6 +203,9 @@ final class AppCoordinator {
         Task(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .seconds(2.5))
             guard let self, self.sesion != nil, let doc = await self.documentoVisible(), Apartados.visible("finances", doc) else { return }
+            // 3.9.0: con Finanzas en Swift y este estado ya preparado otra vez, no hace falta arrancar JavaScriptCore.
+            let uid = self.sesion?.userId
+            if CalculoFinanzas.todasActivas, VigenciaFinanzas.preparado(doc, uid: uid), VigenciaFinanzas.extrasVigentes(doc, uid: uid) { return }
             await MotorFinanzas.compartido.precalentar(doc)
         }
     }

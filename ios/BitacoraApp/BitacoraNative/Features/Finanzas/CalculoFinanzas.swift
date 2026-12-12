@@ -15,6 +15,8 @@ final class CalculoFinanzas {
     static let portadas: Set<String> = ["resumen", "movimientos", "planificacion", "cuentas"]
 
     /// Interruptor por pestaña (Ajustes, medidas): «finanzas-js-<pestaña>» la devuelve al motor JS.
+    static var todasActivas: Bool { portadas.allSatisfy { activa($0) } }
+
     static func activa(_ tab: String) -> Bool {
         portadas.contains(tab) && !UserDefaults.standard.bool(forKey: "finanzas-js-" + tab)
     }

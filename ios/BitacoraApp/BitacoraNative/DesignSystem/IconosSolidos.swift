@@ -1,6 +1,7 @@
 import SwiftUI
 
-// 3.8: los iconos de los apartados que dibujó Alejandro (hoja «Bitácora, iconos», lienzo 96 × 96). Macizos, de trazo
+// 3.8: los iconos de los apartados que dibujó Alejandro (calendario, plan, finanzas, estudios, rutinas, notas, viajes y empleo
+// pasaron el 12-12 al estilo del reloj de arena, ver `concavo`) (hoja «Bitácora, iconos», lienzo 96 × 96). Macizos, de trazo
 // redondo; los huecos se recortan con .destinationOut. Pintan con el color de primer plano, así que valen en claro y en
 // oscuro. Generados desde su definición (generar_iconos.py): si cambia un icono, se vuelve a generar, no se retoca a mano.
 struct IconoSolido: View {
@@ -29,57 +30,32 @@ struct IconoSolido: View {
         CGAffineTransform(translationX: cx, y: cy).rotated(by: grados * .pi / 180).translatedBy(x: -cx, y: -cy)
     }
 
+    // 12-12: iconos «estilo reloj de arena» (lados curvados hacia dentro, puntas suaves), los mismos que la barra de la web
+    // (NAV_ICONOS en js/nucleo.js, rejilla 100 pasada a 96). Relleno par-impar para los huecos y trazo redondo que redondea las puntas.
+    private static func concavo(_ forma: Path, en c: inout GraphicsContext) {
+        c.fill(forma, with: tinta, style: FillStyle(eoFill: true))
+        c.stroke(forma, with: tinta, style: trazo(6.72))
+    }
+
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     private static func dibujar(_ nombre: String, en c: inout GraphicsContext) {
         switch nombre {
         case "calendario":
-            c.fill(Path(ellipseIn: CGRect(x: 12, y: 14, width: 20, height: 20)), with: tinta)
-            c.fill(Path(ellipseIn: CGRect(x: 38, y: 14, width: 20, height: 20)), with: tinta)
-            c.fill(Path(ellipseIn: CGRect(x: 64, y: 14, width: 20, height: 20)), with: tinta)
-            c.stroke(Path { p in p.move(to: CGPoint(x: 22, y: 50)); p.addLine(to: CGPoint(x: 48, y: 50)) }, with: tinta, style: trazo(20))
-            c.fill(Path(ellipseIn: CGRect(x: 64, y: 40, width: 20, height: 20)), with: tinta)
-            c.fill(Path(ellipseIn: CGRect(x: 12, y: 66, width: 20, height: 20)), with: tinta)
-            c.fill(Path(ellipseIn: CGRect(x: 38, y: 66, width: 20, height: 20)), with: tinta)
+            concavo(Path { p in p.move(to: CGPoint(x: 9.6, y: 17.28)); p.addQuadCurve(to: CGPoint(x: 24.96, y: 17.28), control: CGPoint(x: 20.16, y: 18.34)); p.addQuadCurve(to: CGPoint(x: 28.8, y: 3.84), control: CGPoint(x: 28.9, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 34.56, y: 17.28), control: CGPoint(x: 33.22, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 59.52, y: 17.28), control: CGPoint(x: 47.04, y: 18.34)); p.addQuadCurve(to: CGPoint(x: 65.28, y: 3.84), control: CGPoint(x: 60.96, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 69.12, y: 17.28), control: CGPoint(x: 65.28, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 15.36), control: CGPoint(x: 74.88, y: 17.47)); p.addQuadCurve(to: CGPoint(x: 84.48, y: 86.4), control: CGPoint(x: 81.79, y: 48.67)); p.addQuadCurve(to: CGPoint(x: 11.52, y: 84.48), control: CGPoint(x: 47.9, y: 79.97)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 17.28), control: CGPoint(x: 14.11, y: 48.67)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 51.84, y: 51.84, width: 19.2, height: 19.2)) }, en: &c)
         case "planificador":
-            c.fill(Path(ellipseIn: CGRect(x: 57, y: 10, width: 28, height: 28)), with: tinta)
-            c.stroke(Path { p in p.move(to: CGPoint(x: 19, y: 24)); p.addLine(to: CGPoint(x: 41, y: 24)) }, with: tinta, style: trazo(18))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 19, y: 49)); p.addLine(to: CGPoint(x: 77, y: 49)) }, with: tinta, style: trazo(18))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 19, y: 74)); p.addLine(to: CGPoint(x: 55, y: 74)) }, with: tinta, style: trazo(18))
+            concavo(Path { p in p.move(to: CGPoint(x: 5.76, y: 17.28)); p.addQuadCurve(to: CGPoint(x: 48, y: 9.6), control: CGPoint(x: 21.6, y: 12.48)); p.addQuadCurve(to: CGPoint(x: 90.24, y: 17.28), control: CGPoint(x: 74.4, y: 12.48)); p.addQuadCurve(to: CGPoint(x: 48, y: 24.96), control: CGPoint(x: 74.4, y: 22.08)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 17.28), control: CGPoint(x: 21.6, y: 22.08)); p.closeSubpath(); p.move(to: CGPoint(x: 5.76, y: 48)); p.addQuadCurve(to: CGPoint(x: 34.56, y: 40.32), control: CGPoint(x: 16.42, y: 43.2)); p.addQuadCurve(to: CGPoint(x: 65.28, y: 48), control: CGPoint(x: 53.66, y: 43.2)); p.addQuadCurve(to: CGPoint(x: 34.56, y: 55.68), control: CGPoint(x: 53.66, y: 52.8)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 48), control: CGPoint(x: 16.42, y: 52.8)); p.closeSubpath(); p.move(to: CGPoint(x: 5.76, y: 78.72)); p.addQuadCurve(to: CGPoint(x: 40.32, y: 71.04), control: CGPoint(x: 18.62, y: 73.92)); p.addQuadCurve(to: CGPoint(x: 76.8, y: 78.72), control: CGPoint(x: 62.98, y: 73.92)); p.addQuadCurve(to: CGPoint(x: 40.32, y: 86.4), control: CGPoint(x: 62.98, y: 83.52)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 78.72), control: CGPoint(x: 18.62, y: 83.52)); p.closeSubpath() }, en: &c)
         case "finanzas":
-            c.stroke(Path { p in p.move(to: CGPoint(x: 22, y: 64)); p.addLine(to: CGPoint(x: 22, y: 79)) }, with: tinta, style: trazo(18))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 48, y: 45)); p.addLine(to: CGPoint(x: 48, y: 79)) }, with: tinta, style: trazo(18))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 74, y: 24)); p.addLine(to: CGPoint(x: 74, y: 79)) }, with: tinta, style: trazo(18))
+            concavo(Path { p in p.move(to: CGPoint(x: 5.76, y: 88.32)); p.addQuadCurve(to: CGPoint(x: 17.28, y: 88.32), control: CGPoint(x: 14.4, y: 86.98)); p.addQuadCurve(to: CGPoint(x: 24.96, y: 55.68), control: CGPoint(x: 23.23, y: 71.9)); p.addQuadCurve(to: CGPoint(x: 32.64, y: 88.32), control: CGPoint(x: 30.34, y: 71.9)); p.addQuadCurve(to: CGPoint(x: 40.32, y: 88.32), control: CGPoint(x: 37.34, y: 86.98)); p.addQuadCurve(to: CGPoint(x: 51.84, y: 30.72), control: CGPoint(x: 46.18, y: 60.48)); p.addQuadCurve(to: CGPoint(x: 61.44, y: 88.32), control: CGPoint(x: 55.87, y: 60.48)); p.addQuadCurve(to: CGPoint(x: 69.12, y: 88.32), control: CGPoint(x: 63.84, y: 86.98)); p.addQuadCurve(to: CGPoint(x: 80.64, y: 5.76), control: CGPoint(x: 72.67, y: 48.96)); p.addQuadCurve(to: CGPoint(x: 90.24, y: 88.32), control: CGPoint(x: 82.37, y: 48.96)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 88.32), control: CGPoint(x: 48, y: 86.98)); p.closeSubpath() }, en: &c)
         case "estudios":
-            c.stroke(Path { p in p.move(to: CGPoint(x: 12, y: 52)); p.addLine(to: CGPoint(x: 36, y: 72)) }, with: tinta, style: trazo(19))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 60, y: 72)); p.addLine(to: CGPoint(x: 84, y: 52)) }, with: tinta, style: trazo(19))
-            c.fill(Path(ellipseIn: CGRect(x: 33, y: 17, width: 30, height: 30)), with: tinta)
+            concavo(Path { p in p.move(to: CGPoint(x: 5.76, y: 19.2)); p.addQuadCurve(to: CGPoint(x: 43.2, y: 28.8), control: CGPoint(x: 24.48, y: 27.26)); p.addQuadCurve(to: CGPoint(x: 43.2, y: 88.32), control: CGPoint(x: 41.09, y: 57.98)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 76.8), control: CGPoint(x: 24.48, y: 79.3)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 19.2), control: CGPoint(x: 7.87, y: 48.58)); p.closeSubpath(); p.move(to: CGPoint(x: 52.8, y: 28.8)); p.addQuadCurve(to: CGPoint(x: 90.24, y: 17.28), control: CGPoint(x: 71.52, y: 26.4)); p.addQuadCurve(to: CGPoint(x: 90.24, y: 76.8), control: CGPoint(x: 88.13, y: 47.71)); p.addQuadCurve(to: CGPoint(x: 52.8, y: 88.32), control: CGPoint(x: 71.52, y: 79.2)); p.addQuadCurve(to: CGPoint(x: 52.8, y: 28.8), control: CGPoint(x: 54.91, y: 57.89)); p.closeSubpath() }, en: &c)
         case "habitos":
-            c.drawLayer { l in
-                l.stroke(Path(roundedRect: CGRect(x: 8, y: 34, width: 50, height: 28), cornerRadius: 14).applying(rot(-30, 48, 48)), with: tinta, style: trazo(11))
-                l.blendMode = .destinationOut
-                l.fill(Path(ellipseIn: CGRect(x: 38, y: 51.4, width: 20, height: 20)).applying(rot(-30, 48, 48)), with: tinta)
-            }
-            c.drawLayer { l in
-                l.stroke(Path(roundedRect: CGRect(x: 38, y: 34, width: 50, height: 28), cornerRadius: 14).applying(rot(-30, 48, 48)), with: tinta, style: trazo(11))
-                l.blendMode = .destinationOut
-                l.fill(Path(ellipseIn: CGRect(x: 38, y: 24.6, width: 20, height: 20)).applying(rot(-30, 48, 48)), with: tinta)
-            }
+            concavo(Path { p in p.move(to: CGPoint(x: 55.68, y: 4.51)); p.addQuadCurve(to: CGPoint(x: 62.4, y: 42.72), control: CGPoint(x: 57.98, y: 25.92)); p.addQuadCurve(to: CGPoint(x: 81.79, y: 76.42), control: CGPoint(x: 69.79, y: 58.46)); p.addQuadCurve(to: CGPoint(x: 45.31, y: 63.17), control: CGPoint(x: 62.02, y: 67.68)); p.addQuadCurve(to: CGPoint(x: 6.53, y: 63.07), control: CGPoint(x: 28.03, y: 61.63)); p.addQuadCurve(to: CGPoint(x: 36.19, y: 38.11), control: CGPoint(x: 23.9, y: 50.3)); p.addQuadCurve(to: CGPoint(x: 55.68, y: 4.51), control: CGPoint(x: 46.18, y: 23.9)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 39.36, y: 41.28, width: 17.28, height: 17.28)) }, en: &c)
         case "esfuerzo-diario":
             c.stroke(Path { p in p.move(to: CGPoint(x: 60, y: 14)); p.addLine(to: CGPoint(x: 34, y: 46)); p.addLine(to: CGPoint(x: 62, y: 50)); p.addLine(to: CGPoint(x: 36, y: 82)) }, with: tinta, style: trazo(18))
         case "notas":
-            c.stroke(Path { p in p.move(to: CGPoint(x: 14, y: 64)); p.addCurve(to: CGPoint(x: 40, y: 54), control1: CGPoint(x: 22, y: 34), control2: CGPoint(x: 40, y: 32)); p.addCurve(to: CGPoint(x: 62, y: 52), control1: CGPoint(x: 40, y: 76), control2: CGPoint(x: 56, y: 76)); p.addCurve(to: CGPoint(x: 84, y: 46), control1: CGPoint(x: 68, y: 28), control2: CGPoint(x: 76, y: 30)) }, with: tinta, style: trazo(15))
-            c.fill(Path(ellipseIn: CGRect(x: 65, y: 13, width: 14, height: 14)), with: tinta)
+            concavo(Path { p in p.move(to: CGPoint(x: 9.6, y: 88.32)); p.addQuadCurve(to: CGPoint(x: 24.96, y: 48), control: CGPoint(x: 14.11, y: 70.08)); p.addQuadCurve(to: CGPoint(x: 88.32, y: 5.76), control: CGPoint(x: 58.18, y: 23.81)); p.addQuadCurve(to: CGPoint(x: 51.84, y: 67.2), control: CGPoint(x: 73.25, y: 34.56)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 88.32), control: CGPoint(x: 29.18, y: 80.83)); p.closeSubpath(); p.move(to: CGPoint(x: 7.68, y: 90.24)); p.addQuadCurve(to: CGPoint(x: 28.8, y: 82.56), control: CGPoint(x: 18.14, y: 85.92)); p.addQuadCurve(to: CGPoint(x: 13.44, y: 69.12), control: CGPoint(x: 20.74, y: 76.22)); p.addQuadCurve(to: CGPoint(x: 7.68, y: 90.24), control: CGPoint(x: 11.04, y: 79.78)); p.closeSubpath() }, en: &c)
         case "viajes":
-            c.drawLayer { l in
-                l.fill(Path { p in p.move(to: CGPoint(x: 13, y: 22)); p.addLine(to: CGPoint(x: 28, y: 14)); p.addLine(to: CGPoint(x: 28, y: 74)); p.addLine(to: CGPoint(x: 13, y: 82)); p.closeSubpath() }, with: tinta)
-                l.stroke(Path { p in p.move(to: CGPoint(x: 13, y: 22)); p.addLine(to: CGPoint(x: 28, y: 14)); p.addLine(to: CGPoint(x: 28, y: 74)); p.addLine(to: CGPoint(x: 13, y: 82)); p.closeSubpath() }, with: tinta, style: trazo(6))
-                l.fill(Path { p in p.move(to: CGPoint(x: 40, y: 14)); p.addLine(to: CGPoint(x: 56, y: 22)); p.addLine(to: CGPoint(x: 56, y: 82)); p.addLine(to: CGPoint(x: 40, y: 74)); p.closeSubpath() }, with: tinta)
-                l.stroke(Path { p in p.move(to: CGPoint(x: 40, y: 14)); p.addLine(to: CGPoint(x: 56, y: 22)); p.addLine(to: CGPoint(x: 56, y: 82)); p.addLine(to: CGPoint(x: 40, y: 74)); p.closeSubpath() }, with: tinta, style: trazo(6))
-                l.fill(Path { p in p.move(to: CGPoint(x: 68, y: 22)); p.addLine(to: CGPoint(x: 83, y: 14)); p.addLine(to: CGPoint(x: 83, y: 74)); p.addLine(to: CGPoint(x: 68, y: 82)); p.closeSubpath() }, with: tinta)
-                l.stroke(Path { p in p.move(to: CGPoint(x: 68, y: 22)); p.addLine(to: CGPoint(x: 83, y: 14)); p.addLine(to: CGPoint(x: 83, y: 74)); p.addLine(to: CGPoint(x: 68, y: 82)); p.closeSubpath() }, with: tinta, style: trazo(6))
-                l.blendMode = .destinationOut
-                l.fill(Path(ellipseIn: CGRect(x: 42, y: 40, width: 12, height: 12)), with: tinta)
-            }
+            concavo(Path { p in p.move(to: CGPoint(x: 7.68, y: 21.12)); p.addQuadCurve(to: CGPoint(x: 26.88, y: 12.48), control: CGPoint(x: 17.28, y: 19.78)); p.addQuadCurve(to: CGPoint(x: 26.88, y: 74.88), control: CGPoint(x: 25.92, y: 44.16)); p.addQuadCurve(to: CGPoint(x: 7.68, y: 84.48), control: CGPoint(x: 17.28, y: 76.7)); p.addQuadCurve(to: CGPoint(x: 7.68, y: 21.12), control: CGPoint(x: 8.64, y: 52.32)); p.closeSubpath(); p.move(to: CGPoint(x: 37.44, y: 12.48)); p.addQuadCurve(to: CGPoint(x: 58.56, y: 21.12), control: CGPoint(x: 48, y: 19.78)); p.addQuadCurve(to: CGPoint(x: 58.56, y: 84.48), control: CGPoint(x: 57.5, y: 52.32)); p.addQuadCurve(to: CGPoint(x: 37.44, y: 74.88), control: CGPoint(x: 48, y: 76.7)); p.addQuadCurve(to: CGPoint(x: 37.44, y: 12.48), control: CGPoint(x: 38.5, y: 44.16)); p.closeSubpath(); p.move(to: CGPoint(x: 69.12, y: 21.12)); p.addQuadCurve(to: CGPoint(x: 88.32, y: 12.48), control: CGPoint(x: 78.72, y: 19.78)); p.addQuadCurve(to: CGPoint(x: 88.32, y: 74.88), control: CGPoint(x: 87.36, y: 44.16)); p.addQuadCurve(to: CGPoint(x: 69.12, y: 84.48), control: CGPoint(x: 78.72, y: 76.7)); p.addQuadCurve(to: CGPoint(x: 69.12, y: 21.12), control: CGPoint(x: 70.08, y: 52.32)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 39.36, y: 38.4, width: 17.28, height: 17.28)) }, en: &c)
         case "coleccionables":
             c.fill(Path { p in p.move(to: CGPoint(x: 33, y: 26)); p.addLine(to: CGPoint(x: 63, y: 26)); p.addLine(to: CGPoint(x: 78, y: 41)); p.addLine(to: CGPoint(x: 48, y: 74)); p.addLine(to: CGPoint(x: 18, y: 41)); p.closeSubpath() }, with: tinta)
             c.stroke(Path { p in p.move(to: CGPoint(x: 33, y: 26)); p.addLine(to: CGPoint(x: 63, y: 26)); p.addLine(to: CGPoint(x: 78, y: 41)); p.addLine(to: CGPoint(x: 48, y: 74)); p.addLine(to: CGPoint(x: 18, y: 41)); p.closeSubpath() }, with: tinta, style: trazo(18))
@@ -106,12 +82,7 @@ struct IconoSolido: View {
                 l.fill(Path(ellipseIn: CGRect(x: 41, y: 31, width: 14, height: 14)).applying(rot(45, 48, 50)), with: tinta)
             }
         case "agenda-laboral":
-            c.drawLayer { l in
-                l.fill(Path(roundedRect: CGRect(x: 10, y: 38, width: 76, height: 48), cornerRadius: 20), with: tinta)
-                l.stroke(Path { p in p.move(to: CGPoint(x: 34, y: 29)); p.addLine(to: CGPoint(x: 34, y: 18)); p.addLine(to: CGPoint(x: 62, y: 18)); p.addLine(to: CGPoint(x: 62, y: 29)) }, with: tinta, style: trazo(11))
-                l.blendMode = .destinationOut
-                l.stroke(Path { p in p.move(to: CGPoint(x: 0, y: 58)); p.addLine(to: CGPoint(x: 96, y: 58)) }, with: tinta, style: trazo(6))
-            }
+            concavo(Path { p in p.move(to: CGPoint(x: 5.76, y: 30.72)); p.addQuadCurve(to: CGPoint(x: 32.64, y: 30.72), control: CGPoint(x: 21.5, y: 31.49)); p.addQuadCurve(to: CGPoint(x: 36.48, y: 11.52), control: CGPoint(x: 35.62, y: 22.66)); p.addQuadCurve(to: CGPoint(x: 59.52, y: 11.52), control: CGPoint(x: 48, y: 13.82)); p.addQuadCurve(to: CGPoint(x: 63.36, y: 30.72), control: CGPoint(x: 60.38, y: 22.66)); p.addQuadCurve(to: CGPoint(x: 90.24, y: 30.72), control: CGPoint(x: 74.5, y: 31.49)); p.addQuadCurve(to: CGPoint(x: 88.32, y: 86.4), control: CGPoint(x: 86.02, y: 57.02)); p.addQuadCurve(to: CGPoint(x: 7.68, y: 86.4), control: CGPoint(x: 48, y: 82.66)); p.addQuadCurve(to: CGPoint(x: 5.76, y: 30.72), control: CGPoint(x: 9.98, y: 57.02)); p.closeSubpath(); p.move(to: CGPoint(x: 40.32, y: 19.2)); p.addQuadCurve(to: CGPoint(x: 55.68, y: 19.2), control: CGPoint(x: 48, y: 19.2)); p.addQuadCurve(to: CGPoint(x: 55.68, y: 30.72), control: CGPoint(x: 55.68, y: 24.96)); p.addQuadCurve(to: CGPoint(x: 40.32, y: 30.72), control: CGPoint(x: 48, y: 30.72)); p.addQuadCurve(to: CGPoint(x: 40.32, y: 19.2), control: CGPoint(x: 40.32, y: 24.96)); p.closeSubpath() }, en: &c)
         case "agente-de-carrera":
             c.stroke(Path { p in p.move(to: CGPoint(x: 16, y: 80)); p.addLine(to: CGPoint(x: 34, y: 80)); p.addLine(to: CGPoint(x: 34, y: 61)); p.addLine(to: CGPoint(x: 53, y: 61)); p.addLine(to: CGPoint(x: 53, y: 42)); p.addLine(to: CGPoint(x: 72, y: 42)) }, with: tinta, style: trazo(16))
             c.fill(Path(ellipseIn: CGRect(x: 66, y: 8, width: 20, height: 20)), with: tinta)

@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import CryptoKit
 
 // Finanzas como la PWA del móvil (renderMobileFinances en js/nucleo.js): las mismas cuatro pestañas, en el mismo orden,
 // con los mismos bloques y las cifras del mismo código (MotorFinanzas). Solo se calcula la pestaña que se ve; las otras
@@ -240,18 +241,37 @@ struct FinanzasView: View {
             if !CalculoFinanzas.activa(tab.rawValue) { try await motor.cargar(doc) }
             try await pintar(tab, motor, opciones)
             if !Task.isCancelled { Medidas.anotar("pestaña finanzas (cargar)", desde: t0) }
-            try await motor.cargar(doc)
         } catch {
             aviso = (error as? LocalizedError)?.errorDescription ?? "no se pudo calcular finanzas."
             return
         }
-        // prepararFinanzas, como la web al abrir Finanzas: cargos de suscripciones, programados, historial... Si cambia
-        // algo, va a la cola y se vuelve a pintar lo que se ve. Una vez por estado (el motor lo lleva).
-        if let d = try? await motor.preparar(), (try? LectorJSON.valor(d))?["cambios"].map({ $0 != .null }) == true {
-            await guardar(d)
-            try? await pintar(tab, motor, opciones)
+        // 3.9.0: con todo calculado en Swift, el motor JS (sin JIT, uno o dos segundos de procesador en el iPhone) solo
+        // arranca si este estado de los datos no se ha preparado ya, en esta sesión o en otra (VigenciaFinanzas), y tras
+        // una pausa para no competir con la pantalla recién pintada. Si no, los logos salen de la copia.
+        let uid = c.sesion?.userId
+        let todoSwift = CalculoFinanzas.todasActivas
+        if todoSwift && VigenciaFinanzas.preparado(doc, uid: uid) {
+            await logos.desdeCopia(uid: uid)
+        } else {
+            if todoSwift {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !Task.isCancelled else { return }
+            }
+            do { try await motor.cargar(doc) } catch {
+                aviso = (error as? LocalizedError)?.errorDescription ?? "no se pudo calcular finanzas."
+                return
+            }
+            // prepararFinanzas, como la web al abrir Finanzas: cargos de suscripciones, programados, historial... Si cambia
+            // algo, va a la cola y se vuelve a pintar lo que se ve. Una vez por estado (el motor lo lleva).
+            if let d = try? await motor.preparar(), (try? LectorJSON.valor(d))?["cambios"].map({ $0 != .null }) == true {
+                await guardar(d)
+                try? await pintar(tab, motor, opciones)
+                if let nuevo = await c.documentoVisible() { VigenciaFinanzas.marcarPreparado(nuevo, uid: uid) }
+            } else {
+                VigenciaFinanzas.marcarPreparado(doc, uid: uid)
+            }
+            await logos.cargar(motor: motor, coordinador: c, uid: uid)
         }
-        await logos.cargar(motor: motor, coordinador: c)
         // Las otras pestañas, ya calculadas para cuando se toquen. 3.2: tras una pausa. El motor es un actor (una cosa a
         // la vez): tras editar un movimiento, la pestaña que se ve esperaba detrás del cálculo de las otras tres (sin JIT,
         // resumen y salud son lo más caro). Con la pausa, si llega otra escritura se cancela antes de empezar.
@@ -281,11 +301,13 @@ struct FinanzasView: View {
             // del motor JS (lo único de esta pestaña que no está portado) y se vuelve a pintar si cambian.
             let previo = CopiaFinanzas.extrasCuentas[uid ?? ""] ?? CopiaFinanzas.crudo("cuentasextra", uid: uid)
             if let d = await nativo("cuentas", op, doc, extra: previo, motor) { try poner(d) }
+            if previo != nil, VigenciaFinanzas.extrasVigentes(doc, uid: uid) { return }
             try await motor.cargar(doc)
             let extra = try await motor.crudo("cuentasExtra")
             guard !Task.isCancelled, extra != previo || cuentas == nil else { return }
             CopiaFinanzas.extrasCuentas[uid ?? ""] = extra
             CopiaFinanzas.guardar(extra, "cuentasextra", uid: uid)
+            VigenciaFinanzas.marcarExtras(doc, uid: uid)
             if let d = await nativo("cuentas", op, doc, extra: extra, motor) { try poner(d) }
         case .movimientos:
             let op = "{\"n\":\(o.n)}"
@@ -1280,4 +1302,26 @@ extension Color {
         let h = hexWeb.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         self = Color.deUsuario(UInt32(h, radix: 16) ?? 0x78716c)
     }
+}
+
+// 3.9.0: qué estado de los datos de Finanzas ya pasó por el motor JS (prepararFinanzas y la salud y suscripciones
+// detectadas de cuentas), guardado entre arranques: la huella son los bytes de las claves de Finanzas y el día (las
+// cifras dependen de «hoy»). Si coincide, no hace falta arrancar JavaScriptCore.
+enum VigenciaFinanzas {
+    private static let formato: DateFormatter = {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f
+    }()
+
+    static func huella(_ doc: DocumentoBitacora) -> String {
+        var h = SHA256()
+        for k in MotorFinanzas.claves { h.update(data: doc.bytes(de: k) ?? Data()); h.update(data: Data([0])) }
+        h.update(data: Data(formato.string(from: Date()).utf8))
+        return h.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func clave(_ que: String, _ uid: String?) -> String { "bitacora-fin-\(que)-\(uid ?? "")" }
+    static func preparado(_ doc: DocumentoBitacora, uid: String?) -> Bool { UserDefaults.standard.string(forKey: clave("preparado", uid)) == huella(doc) }
+    static func marcarPreparado(_ doc: DocumentoBitacora, uid: String?) { UserDefaults.standard.set(huella(doc), forKey: clave("preparado", uid)) }
+    static func extrasVigentes(_ doc: DocumentoBitacora, uid: String?) -> Bool { UserDefaults.standard.string(forKey: clave("extras", uid)) == huella(doc) }
+    static func marcarExtras(_ doc: DocumentoBitacora, uid: String?) { UserDefaults.standard.set(huella(doc), forKey: clave("extras", uid)) }
 }
