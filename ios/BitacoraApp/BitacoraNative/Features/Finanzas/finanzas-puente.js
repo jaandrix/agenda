@@ -593,6 +593,8 @@
         cambio: function () { var c = cambio; cambio = false; return c; },
         preparar: function () { return JSON.stringify(enCopia(function () { var r = prepararFinanzas(); asegurarRegalos(); return r; })); },
         pestana: function (tab, opciones) { return JSON.stringify(pestanas[tab](JSON.parse(opciones || '{}'))); },
+        // 3.9: lo de la pestaña cuentas que no está portado a Swift (CalculoFinanzas): salud y suscripciones detectadas.
+        cuentasExtra: function () { return JSON.stringify({ salud: saludResumen(), detectadas: detectadas() }); },
         serie: function (rango, extras) { return JSON.stringify(grafica(rango, !!extras)); },
         buscar: function (f) { return JSON.stringify(buscar(JSON.parse(f))); },
         gestor: function () { return JSON.stringify(gestorSuscripciones()); },

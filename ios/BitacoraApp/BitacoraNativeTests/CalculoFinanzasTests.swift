@@ -7,7 +7,8 @@ import XCTest
 // presupuestos, suscripciones dadas de baja, varios meses hasta hoy) y los extractos anonimizados de pruebas/extractos
 // importados con el motor (CasosFinanzas.json, de node pruebas/finanzas-swift-casos.mjs), con y sin prepararFinanzas.
 final class CalculoFinanzasTests: XCTestCase {
-    private static let opciones: [(String, String)] = [("resumen", "{}"), ("planificacion", "{}"), ("movimientos", #"{"n":30}"#), ("movimientos", #"{"n":5000}"#)]
+    private static let opciones: [(String, String)] = [("resumen", "{}"), ("planificacion", "{}"), ("movimientos", #"{"n":30}"#), ("movimientos", #"{"n":5000}"#),
+                                                        ("cuentas", #"{"rango":"6m","extras":false}"#), ("cuentas", #"{"rango":"all","extras":true}"#), ("cuentas", #"{"rango":"1m","extras":true}"#)]
 
     private func comparar(_ doc: DocumentoBitacora, _ caso: String, motor: MotorFinanzas? = nil, file: StaticString = #filePath, line: UInt = #line) async throws {
         let m: MotorFinanzas
@@ -15,7 +16,18 @@ final class CalculoFinanzasTests: XCTestCase {
         for (tab, op) in Self.opciones {
             let js = try await m.pestanaDatos(tab, opciones: op)
             let o = (try JSONSerialization.jsonObject(with: Data(op.utf8))) as? ObjJS ?? [:]
-            let sw = try XCTUnwrap(CalculoFinanzas.pestana(tab, doc: doc, opciones: o, precios: [:]), "\(caso) \(tab)", file: file, line: line)
+            // Salud y detectadas siguen en el motor JS (cuentasExtra): se le pasan las suyas y tienen que ser las mismas.
+            let jsObj = try JSONSerialization.jsonObject(with: js) as? ObjJS ?? [:]
+            var extra: ObjJS?
+            if tab == "cuentas" {
+                let e = try JSONSerialization.jsonObject(with: try await m.crudo("cuentasExtra")) as? ObjJS ?? [:]
+                var d: [String] = []
+                Self.diferencias(e["salud"] ?? NSNull(), jsObj["salud"] ?? NSNull(), "salud", &d)
+                Self.diferencias(e["detectadas"] ?? NSNull(), jsObj["detectadas"] ?? NSNull(), "detectadas", &d)
+                XCTAssert(d.isEmpty, "cuentasExtra: " + d.joined(separator: "\n"), file: file, line: line)
+                extra = e
+            }
+            let sw = try XCTUnwrap(CalculoFinanzas.pestana(tab, doc: doc, opciones: o, precios: [:], extra: extra), "\(caso) \(tab)", file: file, line: line)
             var dif: [String] = []
             Self.diferencias(try JSONSerialization.jsonObject(with: js), try JSONSerialization.jsonObject(with: sw), "\(tab)", &dif)
             XCTAssert(dif.isEmpty, "\(caso), \(tab) \(op): \(dif.count) diferencias\n" + dif.prefix(25).joined(separator: "\n"), file: file, line: line)
@@ -23,6 +35,7 @@ final class CalculoFinanzasTests: XCTestCase {
             switch tab {
             case "resumen": XCTAssertNoThrow(try JSONDecoder().decode(ModeloResumen.self, from: sw), caso, file: file, line: line)
             case "planificacion": XCTAssertNoThrow(try JSONDecoder().decode(ModeloPlanificacion.self, from: sw), caso, file: file, line: line)
+            case "cuentas": XCTAssertNoThrow(try JSONDecoder().decode(ModeloCuentas.self, from: sw), caso, file: file, line: line)
             default: XCTAssertNoThrow(try JSONDecoder().decode(ModeloMovimientos.self, from: sw), caso, file: file, line: line)
             }
         }
@@ -137,7 +150,7 @@ final class CalculoFinanzasTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "CasosFinanzas", withExtension: "json"))
         let casos = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let d = try doc(try XCTUnwrap(casos["extractos preparados"]))
-        for (tab, op) in Self.opciones.prefix(3) {
+        for (tab, op) in Self.opciones.prefix(5) where !op.contains("5000") {
             let o = (try JSONSerialization.jsonObject(with: Data(op.utf8))) as? ObjJS ?? [:]
             var sw: [Double] = [], js: [Double] = []
             for _ in 0..<5 {

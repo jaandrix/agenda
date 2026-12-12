@@ -36,7 +36,7 @@ actor MotorFinanzas {
     static let archivos = ["nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion", "finanzas-salud", "asistente"]
     static let claves = ["financePro", "entries", "financeProfile", "investmentData"]
     // Lecturas puras: su resultado vale mientras no cambie el estado.
-    private static let lecturas: Set<String> = ["logos", "logoPendientes", "gestor", "gestion", "revisar", "buscar", "movimientoDatos",
+    private static let lecturas: Set<String> = ["cuentasExtra", "logos", "logoPendientes", "gestor", "gestion", "revisar", "buscar", "movimientoDatos",
                                                 "suscripcionDatos", "esInversion", "permitir", "serie", "gastosMes", "presupuestoDatos",
                                                 "inversionDatos", "dividirCandidatos", "salud", "saludCompras", "fondoDatos"]
     static let senales = OSSignposter(subsystem: "es.appbitacora.nativa", category: "finanzas")
@@ -97,7 +97,9 @@ actor MotorFinanzas {
         let t0 = Date()
         try? cargar(doc)
         // 3.8.5: también la pestaña con la que se abre Finanzas (cuentas, 6 meses), para que entrar no espere al cálculo.
-        _ = try? pestanaDatos("cuentas", opciones: "{\"rango\":\"6m\",\"extras\":\(UserDefaults.standard.bool(forKey: "bitacora-fin-extras"))}")
+        // 3.9: con cuentas en Swift, del motor solo hace falta lo que no está portado.
+        if CalculoFinanzas.activa("cuentas") { _ = try? crudo("cuentasExtra") }
+        else { _ = try? pestanaDatos("cuentas", opciones: "{\"rango\":\"6m\",\"extras\":\(UserDefaults.standard.bool(forKey: "bitacora-fin-extras"))}") }
         anotar("precalentar", desde: t0)
     }
 

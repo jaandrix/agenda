@@ -269,9 +269,24 @@ struct FinanzasView: View {
         switch tab {
         case .cuentas:
             let op = "{\"rango\":\"\(o.rango)\",\"extras\":\(o.extras)}"
-            let d = try await motor.pestanaDatos("cuentas", opciones: op)
-            let m = try JSONDecoder().decode(ModeloCuentas.self, from: d)
-            if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
+            let poner = { (d: Data) throws in
+                let m = try JSONDecoder().decode(ModeloCuentas.self, from: d)
+                if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
+            }
+            guard CalculoFinanzas.activa("cuentas"), let doc = await c.documentoVisible() else {
+                try poner(try await motor.pestanaDatos("cuentas", opciones: op))
+                return
+            }
+            // 3.9: las cifras en Swift ya, con la salud y las suscripciones detectadas de la última vez; después esas dos
+            // del motor JS (lo único de esta pestaña que no está portado) y se vuelve a pintar si cambian.
+            let previo = CopiaFinanzas.extrasCuentas[uid ?? ""] ?? CopiaFinanzas.crudo("cuentasextra", uid: uid)
+            if let d = await nativo("cuentas", op, doc, extra: previo, motor) { try poner(d) }
+            try await motor.cargar(doc)
+            let extra = try await motor.crudo("cuentasExtra")
+            guard !Task.isCancelled, extra != previo || cuentas == nil else { return }
+            CopiaFinanzas.extrasCuentas[uid ?? ""] = extra
+            CopiaFinanzas.guardar(extra, "cuentasextra", uid: uid)
+            if let d = await nativo("cuentas", op, doc, extra: extra, motor) { try poner(d) }
         case .movimientos:
             let op = "{\"n\":\(o.n)}"
             let d = try await datos("movimientos", op, motor)
@@ -291,18 +306,19 @@ struct FinanzasView: View {
     // 3.9: las pestañas portadas salen de CalculoFinanzas (en Swift, fuera del hilo principal) sobre el documento visible,
     // que ya lleva lo que prepararFinanzas haya puesto en la cola; las demás, del motor JS.
     private func datos(_ tab: String, _ op: String, _ motor: MotorFinanzas) async throws -> Data {
-        if CalculoFinanzas.activa(tab), let doc = await c.documentoVisible() {
-            let t0 = Medidas.ahora
-            let d = await Task.detached(priority: .userInitiated) { () -> Data? in
-                let o = (try? JSONSerialization.jsonObject(with: Data(op.utf8))) as? [String: Any] ?? [:]
-                return CalculoFinanzas.pestana(tab, doc: doc, opciones: o)
-            }.value
-            if let d {
-                await motor.anotar(tab + " (swift)", ms: Medidas.ms(desde: t0))
-                return d
-            }
-        }
+        if CalculoFinanzas.activa(tab), let doc = await c.documentoVisible(), let d = await nativo(tab, op, doc, extra: nil, motor) { return d }
         return try await motor.pestanaDatos(tab, opciones: op)
+    }
+
+    private func nativo(_ tab: String, _ op: String, _ doc: DocumentoBitacora, extra: Data?, _ motor: MotorFinanzas) async -> Data? {
+        let t0 = Medidas.ahora
+        let d = await Task.detached(priority: .userInitiated) { () -> Data? in
+            let o = (try? JSONSerialization.jsonObject(with: Data(op.utf8))) as? [String: Any] ?? [:]
+            let e = extra.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            return CalculoFinanzas.pestana(tab, doc: doc, opciones: o, extra: e)
+        }.value
+        if d != nil { await motor.anotar(tab + " (swift)", ms: Medidas.ms(desde: t0)) }
+        return d
     }
 
     // 3.8.4 (Finanzas tardaba en salir): lo último calculado de cada pestaña se pinta nada más entrar, sin la rueda; el
@@ -334,6 +350,14 @@ enum CopiaFinanzas {
     static func guardar(_ d: Data, _ clave: String, uid: String?) {
         guard let u = archivo(clave, uid) else { return }
         DispatchQueue.global(qos: .utility).async { try? d.write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    }
+
+    // 3.9: la salud y las suscripciones detectadas (motor JS) que acompañan a la pestaña cuentas calculada en Swift.
+    @MainActor static var extrasCuentas: [String: Data] = [:]
+
+    static func crudo(_ clave: String, uid: String?) -> Data? {
+        guard let u = archivo(clave, uid) else { return nil }
+        return try? Data(contentsOf: u)
     }
 
     static func leer<T: Decodable>(_ tipo: T.Type, _ clave: String, uid: String?) -> T? {

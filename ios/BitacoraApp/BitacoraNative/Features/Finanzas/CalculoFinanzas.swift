@@ -12,7 +12,7 @@ import Foundation
 typealias ObjJS = [String: Any]
 
 final class CalculoFinanzas {
-    static let portadas: Set<String> = ["resumen", "movimientos", "planificacion"]
+    static let portadas: Set<String> = ["resumen", "movimientos", "planificacion", "cuentas"]
 
     /// Interruptor por pestaña (Ajustes, medidas): «finanzas-js-<pestaña>» la devuelve al motor JS.
     static func activa(_ tab: String) -> Bool {
@@ -21,7 +21,7 @@ final class CalculoFinanzas {
 
     /// El JSON de la pestaña, o nil si no está portada.
     static func pestana(_ tab: String, doc: DocumentoBitacora, opciones: ObjJS = [:], ahora: Date = Date(),
-                        precios: [String: Double]? = nil) -> Data? {
+                        precios: [String: Double]? = nil, extra: ObjJS? = nil) -> Data? {
         guard portadas.contains(tab) else { return nil }
         let c = CalculoFinanzas(doc, ahora: ahora, precios: precios ?? preciosGuardados())
         let r: ObjJS
@@ -29,6 +29,7 @@ final class CalculoFinanzas {
         case "resumen": r = c.resumen()
         case "movimientos": r = c.movimientos(opciones)
         case "planificacion": r = c.planificacion()
+        case "cuentas": r = c.cuentasTab(opciones, extra: extra)
         default: return nil
         }
         return try? JSONSerialization.data(withJSONObject: JS.limpio(r))
@@ -105,7 +106,7 @@ final class CalculoFinanzas {
     static let meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
     // financeProDefaultCategories() (finanzas.js). CalculoFinanzasTests lo compara con el de la web.
-    static let categoriasBaseJSON = #"[{"id":"cat_comida","name":"Comida y bebida","icon":"food","type":"expense","color":"#ef4444"},{"id":"cat_vivienda","name":"Vivienda","icon":"home","type":"expense","color":"#f97316"},{"id":"cat_transporte","name":"Transporte","icon":"car","type":"expense","color":"#f59e0b"},{"id":"cat_compras","name":"Compras","icon":"bag","type":"expense","color":"#84cc16"},{"id":"cat_ocio","name":"Ocio","icon":"ticket","type":"expense","color":"#22c55e"},{"id":"cat_salud","name":"Salud","icon":"heart","type":"expense","color":"#10b981"},{"id":"cat_comunicacion","name":"Comunicación","icon":"phone","type":"expense","color":"#14b8a6"},{"id":"cat_finanzas_gasto","name":"Comisiones e impuestos","icon":"bank","type":"expense","color":"#06b6d4"},{"id":"cat_educacion","name":"Educación","icon":"book","type":"expense","color":"#3b82f6"},{"id":"cat_familia","name":"Familia y mascotas","icon":"family","type":"expense","color":"#6366f1"},{"id":"cat_otros_gasto","name":"Otros gastos","icon":"other","type":"expense","color":"#78716c"},{"id":"cat_sueldo","name":"Sueldo","icon":"briefcase","type":"income","color":"#8b5cf6"},{"id":"cat_extra","name":"Trabajo extra","icon":"coin","type":"income","color":"#a855f7"},{"id":"cat_inversion_ing","name":"Inversiones","icon":"trend","type":"income","color":"#d946ef"},{"id":"cat_regalo","name":"Aportaciones","icon":"gift","type":"income","color":"#ec4899"},{"id":"cat_reembolso","name":"Reembolsos","icon":"repeat","type":"income","color":"#f43f5e"},{"id":"cat_otros_ingreso","name":"Otros ingresos","icon":"other","type":"income","color":"#78716c"},{"id":"cat_viajes","name":"Viajes y vacaciones","icon":"plane","type":"expense","color":"#3b82f6"},{"id":"cat_mascotas","name":"Mascotas","icon":"paw","type":"expense","color":"#6366f1"},{"id":"cat_deporte","name":"Deporte","icon":"dumbbell","type":"expense","color":"#f59e0b"},{"id":"cat_tecnologia","name":"Tecnología","icon":"laptop","type":"expense","color":"#14b8a6"},{"id":"cat_bienestar","name":"Bienestar y belleza","icon":"sparkle","type":"expense","color":"#ec4899"},{"id":"cat_alquileres","name":"Alquileres","icon":"key","type":"income","color":"#06b6d4"},{"id":"cat_inversion_gasto","name":"Inversiones","icon":"trend","type":"expense","color":"#d946ef"},{"id":"cat_coleccionables","name":"Coleccionables","icon":"star","type":"expense","color":"#f43f5e"},{"id":"cat_gasolina","name":"Gasolina","icon":"fuel","type":"expense","color":"#f59e0b"},{"id":"cat_comida_ing","name":"Comida y bebida","icon":"food","type":"income","color":"#ef4444"},{"id":"cat_coleccionables_ing","name":"Coleccionables","icon":"star","type":"income","color":"#f43f5e"}]"#
+    static let categoriasBaseJSON = ##"[{"id":"cat_comida","name":"Comida y bebida","icon":"food","type":"expense","color":"#ef4444"},{"id":"cat_vivienda","name":"Vivienda","icon":"home","type":"expense","color":"#f97316"},{"id":"cat_transporte","name":"Transporte","icon":"car","type":"expense","color":"#f59e0b"},{"id":"cat_compras","name":"Compras","icon":"bag","type":"expense","color":"#84cc16"},{"id":"cat_ocio","name":"Ocio","icon":"ticket","type":"expense","color":"#22c55e"},{"id":"cat_salud","name":"Salud","icon":"heart","type":"expense","color":"#10b981"},{"id":"cat_comunicacion","name":"Comunicación","icon":"phone","type":"expense","color":"#14b8a6"},{"id":"cat_finanzas_gasto","name":"Comisiones e impuestos","icon":"bank","type":"expense","color":"#06b6d4"},{"id":"cat_educacion","name":"Educación","icon":"book","type":"expense","color":"#3b82f6"},{"id":"cat_familia","name":"Familia y mascotas","icon":"family","type":"expense","color":"#6366f1"},{"id":"cat_otros_gasto","name":"Otros gastos","icon":"other","type":"expense","color":"#78716c"},{"id":"cat_sueldo","name":"Sueldo","icon":"briefcase","type":"income","color":"#8b5cf6"},{"id":"cat_extra","name":"Trabajo extra","icon":"coin","type":"income","color":"#a855f7"},{"id":"cat_inversion_ing","name":"Inversiones","icon":"trend","type":"income","color":"#d946ef"},{"id":"cat_regalo","name":"Aportaciones","icon":"gift","type":"income","color":"#ec4899"},{"id":"cat_reembolso","name":"Reembolsos","icon":"repeat","type":"income","color":"#f43f5e"},{"id":"cat_otros_ingreso","name":"Otros ingresos","icon":"other","type":"income","color":"#78716c"},{"id":"cat_viajes","name":"Viajes y vacaciones","icon":"plane","type":"expense","color":"#3b82f6"},{"id":"cat_mascotas","name":"Mascotas","icon":"paw","type":"expense","color":"#6366f1"},{"id":"cat_deporte","name":"Deporte","icon":"dumbbell","type":"expense","color":"#f59e0b"},{"id":"cat_tecnologia","name":"Tecnología","icon":"laptop","type":"expense","color":"#14b8a6"},{"id":"cat_bienestar","name":"Bienestar y belleza","icon":"sparkle","type":"expense","color":"#ec4899"},{"id":"cat_alquileres","name":"Alquileres","icon":"key","type":"income","color":"#06b6d4"},{"id":"cat_inversion_gasto","name":"Inversiones","icon":"trend","type":"expense","color":"#d946ef"},{"id":"cat_coleccionables","name":"Coleccionables","icon":"star","type":"expense","color":"#f43f5e"},{"id":"cat_gasolina","name":"Gasolina","icon":"fuel","type":"expense","color":"#f59e0b"},{"id":"cat_comida_ing","name":"Comida y bebida","icon":"food","type":"income","color":"#ef4444"},{"id":"cat_coleccionables_ing","name":"Coleccionables","icon":"star","type":"income","color":"#f43f5e"}]"##
     static let categoriasBase: [ObjJS] = (try? JSONSerialization.jsonObject(with: Data(categoriasBaseJSON.utf8))) as? [ObjJS] ?? []
 
     // MARK: - reglas básicas (finanzas-pro.js)
@@ -673,6 +674,163 @@ final class CalculoFinanzas {
         let pedido = JS.n(o["n"])
         let n = Int(max(30, pedido != 0 ? pedido : 30))
         return ["total": todos.count, "porAjustar": porAjustar(), "filas": todos.prefix(n).map(fila), "anioActual": hoy.y]
+    }
+
+    // MARK: - pestaña cuentas (pestanas.cuentas del puente)
+
+    static let rangos: [(key: String, label: String, corto: String, months: Int?)] = [
+        ("1m", "1 mes.", "mes.", 1), ("3m", "3 meses.", "3 m.", 3), ("6m", "6 meses.", "6 m.", 6), ("1y", "1 año.", "año.", 12), ("all", "todo.", "todo.", nil)
+    ]
+
+    func grafica(_ rangoKey: Any?, _ extras: Bool) -> ObjJS {
+        let rango = Self.rangos.first { $0.key == rangoKey as? String } ?? Self.rangos[2]
+        let serie = serieDiaria(rango.months, extras)
+        let total = serie.last?.v ?? saldoLiquido()
+        let cambio = serie.count > 1 ? total - serie[0].v : 0
+        let tieneExtras = JS.n0(perfil["invested"]) + JS.n0(perfil["emergency"]) > 0
+            || lista(perfil["history"]).contains { JS.n0($0["invested"]) + JS.n0($0["emergency"]) > 0 }
+        let periodo = rango.months == 1 ? "en el último mes" : rango.months == 12 ? "en el último año" : rango.months.map { "en los últimos \($0) meses" } ?? "desde el primer movimiento"
+        return [
+            "rango": rango.key, "rangos": Self.rangos.map { ["key": $0.key, "corto": $0.corto, "largo": $0.label] },
+            "extras": extras, "tieneExtras": tieneExtras, "inversionDesde": JS.o(perfil["inversionDesde"], ""),
+            "titulo": extras ? "patrimonio." : "tus cuentas.", "sub": extras ? "tus cuentas, la inversión y la emergencia." : "lo que tienes hoy entre todas.",
+            "total": total, "cambio": cambio, "periodo": periodo, "serie": serie.map { [$0.f, JS.r2($0.v)] as [Any] }
+        ]
+    }
+
+    func avisosPresupuesto() -> [ObjJS] {
+        let mes = hoy.mes
+        let quedanDias = FechaJS.diasMes(hoy.y, hoy.m) - hoy.d + 1
+        let plan = (perfil["budgetPlans"] as? ObjJS)?[mes] as? ObjJS
+        let casillas = lista(plan?["allocations"]).filter { JS.verdad($0["categoryId"]) && !JS.verdad($0["auto"]) && JS.numero($0["amount"]) > 0 }
+        var porCat: [(String, [ObjJS])] = []
+        var indice: [String: Int] = [:]
+        for a in casillas {
+            let k = JS.cadena(a["categoryId"])
+            if let i = indice[k] { porCat[i].1.append(a) } else { indice[k] = porCat.count; porCat.append((k, [a])) }
+        }
+        let filas = JS.ordenClavesObjeto(porCat).compactMap { par -> (nombre: String, pct: Double, gastado: Double, limite: Double)? in
+            let (id, l) = par
+            guard let cat = categoria(texto: id) else { return nil }
+            let limite0 = l.reduce(0) { $0 + JS.numero($1["amount"]) }
+            let nombre = l.count == 1 ? JS.trim(JS.tx(l[0]["label"])) : ""
+            let cuenta = cuentaDeCasillas(id, l).flatMap { c in cuentasInversion().first { JS.clave($0["id"]) == JS.clave(c["id"]) } }
+            let devuelto = JS.redondo(devolucionesCategoria(id, mes) * 100) / 100
+            let gastado = JS.redondo((cuenta.map { gastoDeCuenta($0, mes) } ?? gastoCategoria(id, mes)) * 100) / 100
+            let limite = (limite0.isNaN ? 0 : limite0) + devuelto
+            let pct = limite != 0 && !limite.isNaN ? gastado / limite : 0
+            return ((nombre.isEmpty ? JS.cadena(cat["name"]) : nombre).lowercased(), pct, gastado, limite)
+        }.filter { $0.pct >= 0.8 }
+        return JS.ordenEstable(filas) { JS.signo($1.pct - $0.pct) }.prefix(3).map {
+            ["nombre": $0.nombre, "pct": JS.redondo($0.pct * 100), "queda": $0.limite - $0.gastado, "dias": quedanDias]
+        }
+    }
+
+    func ritmoMes() -> Any {
+        let mes = hoy.mes
+        let (py, pm) = FechaJS.normalizar(hoy.y, hoy.m - 1)
+        let mesPasado = FechaJS.mesClave(py, pm)
+        let dia = hoy.d, diasMes = FechaJS.diasMes(hoy.y, hoy.m)
+        var g1 = 0.0, antes = 0.0
+        for x in txs where x["type"] as? String == "expense" && !neutro(x) && !JS.verdad(x["viaje"]) {
+            let clave = JS.slice(JS.tx(x["date"]), 0, 7)
+            if clave == mes { g1 += JS.n(x["amount"]) }
+            else if clave == mesPasado && JS.numero(JS.slice(JS.cadena(x["date"]), 8, 1000)) <= Double(dia) { antes += JS.n(x["amount"]) }
+        }
+        if g1 == 0 && antes == 0 { return NSNull() }
+        return ["gasto": g1, "antes": antes, "dif": g1 - antes, "dia": dia, "mesPasado": Self.meses[pm - 1],
+                "previsto": dia >= 5 ? JS.redondo(g1 / Double(dia) * Double(diasMes)) as Any : NSNull()] as ObjJS
+    }
+
+    func listaCuentas() -> [ObjJS] {
+        let desde = FechaJS(ahora.addingTimeInterval(-60 * 86400)).iso
+        var r: [String: Double] = [:]
+        for t in txs {
+            guard JS.verdad(t["date"]), !JS.menorIgual(t["date"], desde), enSaldo(t) else { continue }
+            let v = JS.n(t["amount"]), cuenta = JS.claveObjeto(t["account"])
+            if t["type"] as? String == "transfer" {
+                r[cuenta, default: 0] -= v
+                if JS.verdad(t["transferTo"]) { r[JS.claveObjeto(t["transferTo"]), default: 0] += v }
+            } else { r[cuenta, default: 0] += t["type"] as? String == "income" ? v : -v }
+        }
+        return cuentas.map { k in
+            let s = saldo(k), d = JS.r2(r[k] ?? 0)
+            let dir = abs(d) >= max(10, abs(s - d) * 0.02) ? (d > 0 ? 1 : -1) : 0
+            let nombre = JS.o((accounts[k] as? ObjJS)?["name"], k.isEmpty ? "" : k)
+            return ["id": k, "nombre": JS.cadena(nombre).lowercased(), "saldo": s, "cambio60": d, "tendencia": dir]
+        }
+    }
+
+    func cargos(_ maximo: Int) -> ObjJS {
+        let cal = hoy.cal
+        guard let hoy0 = cal.date(from: DateComponents(year: hoy.y, month: hoy.m, day: hoy.d)) else { return ["total": 0, "lista": [Any]()] }
+        let mes = hoy.mes
+        let l = JS.ordenEstable(entries.filter { e in
+            let tipo = e["type"] as? String
+            return (tipo == "subscription" || tipo == "fixed_expense") && activa(e) && JS.numero(e["amount"]) > 0
+        }.compactMap { e -> (e: ObjJS, fecha: FechaJS, faltan: Int)? in
+            let diaCobro = JS.verdad(JS.numero(e["renewalDay"])) ? JS.numero(e["renewalDay"]) : 1
+            func enMes(_ m: Int) -> Date? {
+                let (y, mm) = FechaJS.normalizar(hoy.y, hoy.m + m)
+                let dd = min(diaCobro, Double(FechaJS.diasMes(y, mm)))
+                guard dd.isFinite else { return nil }
+                return cal.date(from: DateComponents(year: y, month: mm, day: Int(dd.rounded(.towardZero))))
+            }
+            guard let f = enMes(cargoDelCiclo(e, mes) ? 1 : 0), let faltan = cal.dateComponents([.day], from: hoy0, to: f).day else { return nil }
+            return (e, FechaJS(f), faltan)
+        }.filter { $0.faltan <= 14 && ($0.e["type"] as? String != "subscription" || vigente($0.e, $0.fecha.iso)) }) { JS.signo(Double($0.faltan - $1.faltan)) }
+        return [
+            "total": l.reduce(0) { $0 + JS.numero($1.e["amount"]) },
+            "lista": l.prefix(maximo).map { x -> ObjJS in
+                let cuando = x.faltan < 0 ? "por cobrar" : x.faltan == 0 ? "hoy" : x.faltan == 1 ? "mañana" : "\(x.fecha.d) " + String(Self.meses[x.fecha.m - 1].prefix(3))
+                return ["id": JS.cadena(x.e["id"]), "titulo": JS.tx(x.e["title"]), "importe": JS.numero(x.e["amount"]), "cuando": cuando]
+            }
+        ]
+    }
+
+    func patrimonio() -> ObjJS {
+        var crudo: [(String, Any?)] = [("fondo de emergencia", perfil["emergency"]), ("reserva de vacaciones", perfil["vacation"])]
+        if let e = perfil["estabilizacion"] as? ObjJS, JS.numero(e["saldo"]) > 0 { crudo.append(("reserva de estabilización", e["saldo"])) }
+        for a in lista(perfil["customAccounts"]) { crudo.append((JS.cadena(JS.o(a["name"], "cuenta")).lowercased(), a["balance"])) }
+        let ahorro = crudo.filter { JS.numero($0.1) > 0 }.map { (nombre: $0.0, valor: JS.r2($0.1)) }
+        let horizonte = ["corto": "corto plazo", "medio": "medio plazo", "largo": "largo plazo"]
+        let riesgo = ["bajo": "riesgo bajo", "medio": "riesgo medio", "alto": "riesgo alto"]
+        let inversiones = cuentasInversion().map { acc -> (acc: ObjJS, valor: Double, aportado: Double, ganancia: Double, vivo: Bool) in
+            let valor = JS.r2(valorCuenta(acc)), aportado = JS.r2(invertido(acc))
+            return (acc, valor, aportado, JS.r2(valor - aportado), valorConPosiciones(acc) != nil)
+        }
+        func fuera(_ a: ObjJS) -> Bool { JS.esBool(a["enPatrimonio"]) && (a["enPatrimonio"] as? Bool) == false }
+        let liquido = saldoLiquido()
+        let sumaAhorro = JS.r2(ahorro.reduce(0) { $0 + $1.valor })
+        let dentro = JS.r2(inversiones.filter { !fuera($0.acc) }.reduce(0) { $0 + $1.valor })
+        let fueraV = JS.r2(inversiones.filter { fuera($0.acc) }.reduce(0) { $0 + $1.valor })
+        return [
+            "total": JS.r2(liquido + sumaAhorro + dentro + fueraV), "patrimonio": fueraV != 0 ? JS.r2(patrimonioOperativo()) as Any : NSNull(),
+            "liquido": JS.r2(liquido), "apartado": JS.r2(sumaAhorro), "dentro": JS.r2(dentro), "fuera": JS.r2(fueraV),
+            "ahorro": ahorro.map { ["nombre": $0.nombre, "valor": JS.r2($0.valor)] },
+            "inversiones": inversiones.map { x -> ObjJS in
+                let etiquetas = [horizonte[JS.tx(x.acc["horizonte"])], riesgo[JS.tx(x.acc["riesgo"])], fuera(x.acc) ? "fuera del patrimonio" : nil]
+                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+                return ["id": JS.cadena(x.acc["id"]), "nombre": JS.cadena(JS.o(x.acc["name"], "inversión")).lowercased(), "valor": JS.r2(x.valor),
+                        "aportado": JS.r2(x.aportado), "ganancia": JS.r2(x.ganancia), "pct": x.aportado > 0 ? x.ganancia / x.aportado * 100 as Any : NSNull(),
+                        "etiquetas": etiquetas, "vivo": x.vivo, "fuera": fuera(x.acc)]
+            }
+        ]
+    }
+
+    /// `extra`: salud y suscripciones detectadas, que siguen saliendo del motor JS (`cuentasExtra`).
+    func cuentasTab(_ o: ObjJS, extra: ObjJS?) -> ObjJS {
+        let t = totalesMes(hoy.mes)
+        return [
+            "grafica": grafica(o["rango"], JS.verdad(o["extras"])),
+            "porAjustar": porAjustar(), "avisosPresupuesto": avisosPresupuesto(),
+            "detectadas": extra?["detectadas"] ?? ["siguenCobrando": [Any](), "propuestas": [Any]()] as ObjJS,
+            "ingresos": t.income, "gastos": t.expense,
+            "ratio": t.income > 0 ? t.expense / t.income : (t.expense > 0 ? 1 : 0),
+            "ritmo": ritmoMes(), "cuentas": listaCuentas(), "cargos": cargos(3),
+            "ultimos": ordenados().prefix(5).map(fila),
+            "salud": extra?["salud"] ?? NSNull(), "patrimonio": patrimonio()
+        ]
     }
 
     // MARK: - pestaña planificación (financeBudgetUnifiedModel)
