@@ -25,12 +25,12 @@ enum Lienzo {
 
     // Valores crudos del modo claro: los comparten Lienzo y TemaTokens.bitacora (Tema.swift). Nadie más debe leerlos.
     enum Hex {
-        static let fondo: UInt32 = 0xF1F2F3         // 3.8 (paleta STOIC): gris frío
+        static let fondo: UInt32 = 0xF0F2F5         // 3.8.3: gris frío con un punto del azul de la paleta
         static let tarjeta: UInt32 = 0xFFFFFF
         static let oscuro: UInt32 = 0x111213
         static let oscuroElevado: UInt32 = 0x2E2E31
-        static let sutil: UInt32 = 0xEEEFF1
-        static let negroArriba: UInt32 = 0x2B2B2B, negroAbajo: UInt32 = 0x121212  // degradado de la tarjeta destacada
+        static let sutil: UInt32 = 0xEBEEF3
+        static let negroArriba: UInt32 = 0x2A2E37, negroAbajo: UInt32 = 0x12141A  // degradado de la tarjeta destacada
         static let naranja: UInt32 = 0x7A94C7          // azul STOIC (relleno, puntos, indicadores)
         static let naranjaClaro: UInt32 = 0xA9BCE0
         static let naranjaProfundo: UInt32 = 0x4A6496  // azul texto: cifras y enlaces sobre blanco (5,9:1)
@@ -52,7 +52,7 @@ enum Lienzo {
         static let rellenoCumple: UInt32 = 0xFBF0D6, tintaCumple: UInt32 = 0x7A5508
         static let rellenoViaje: UInt32 = 0xF7E3EC, tintaViaje: UInt32 = 0x8C2F5B
         static let rellenoDinero: UInt32 = 0xE0F1E6, tintaDinero: UInt32 = 0x1F6B41
-        static let pildoraActiva: UInt32 = 0xEEEFF1, tintaPildora: UInt32 = 0x111213   // 3.8: la pestaña activa, en sutil
+        static let pildoraActiva: UInt32 = 0xE9EEF7, tintaPildora: UInt32 = 0x4A6496   // 3.8.3: la pestaña activa, en azul suave
         static let hoySobreOscuro: UInt32 = 0xA9BCE0
         static let blanco: UInt32 = 0xFFFFFF, negro: UInt32 = 0x000000
     }
@@ -60,10 +60,10 @@ enum Lienzo {
     // Pareja de cada valor en el modo oscuro.
     enum HexOscuro {
         static let fondo: UInt32 = 0x000000          // 3.7 (STOIC): negro puro y tarjetas grafito
-        static let tarjeta: UInt32 = 0x1C1C1E
+        static let tarjeta: UInt32 = 0x1B1D22
         static let oscuro: UInt32 = 0xF2F2F0            // invertido: botón de apuntar, placa del día, modal
         static let oscuroElevado: UInt32 = 0xDEDEDB
-        static let sutil: UInt32 = 0x2A2A2D
+        static let sutil: UInt32 = 0x282B32
         static let negroArriba: UInt32 = 0xF2F2F0, negroAbajo: UInt32 = 0xE2E2DF   // invertido, como `oscuro`
         static let naranja: UInt32 = 0x8CA3D1
         static let naranjaClaro: UInt32 = 0xA9BCE0
@@ -85,7 +85,7 @@ enum Lienzo {
         static let rellenoCumple: UInt32 = 0x2A2414, tintaCumple: UInt32 = 0xF0CB78
         static let rellenoViaje: UInt32 = 0x2D1A24, tintaViaje: UInt32 = 0xEFA6C8
         static let rellenoDinero: UInt32 = 0x142619, tintaDinero: UInt32 = 0x8FDBAE
-        static let pildoraActiva: UInt32 = 0x2A2A2D, tintaPildora: UInt32 = 0xF2F2F0
+        static let pildoraActiva: UInt32 = 0x1E2533, tintaPildora: UInt32 = 0xA9BCE0
         static let hoySobreOscuro: UInt32 = 0x4A6496    // número de hoy sobre la placa clara
         static let blanco: UInt32 = 0x000000, negro: UInt32 = 0x000000
     }
@@ -110,8 +110,8 @@ enum Lienzo {
 
     // 3.8 (STOIC): el modal de apuntar es grafito en los dos modos y no lleva acento; su botón, negro. Colores fijos: en
     // oscuro no se invierte (antes el modal pasaba a claro).
-    static let modal = c(0x2C2C2E)
-    static let modalElevado = c(0x3A3A3D)                                       // filas, ejemplos y chips dentro del modal
+    static let modal = c(0x2B2E35)                                              // 3.8.3: grafito con un punto de azul
+    static let modalElevado = c(0x393D46)                                       // filas, ejemplos y chips dentro del modal
     static let sobreModal = c(0xF2F2F0)
     static let sobreModalSuave = c(0xF2F2F0, 0.62)
     static let sobreModalTenue = c(0xF2F2F0, 0.36)

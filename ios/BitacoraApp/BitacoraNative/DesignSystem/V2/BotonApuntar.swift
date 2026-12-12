@@ -59,27 +59,25 @@ struct BotonApuntar: View {
         .compositingGroup()
         .scaleEffect(x: presionado && !sinMovimiento ? 0.95 : 1, y: presionado && !sinMovimiento ? 0.9 : 1)
         .rotation3DEffect(.degrees(inclinacion.angulo), axis: (x: inclinacion.x, y: inclinacion.y, z: 0), perspective: 0.6)
-        .shadow(color: Sombra.oscura.color.opacity(presionado ? 0.6 : 1), radius: presionado ? 6 : Sombra.oscura.radio,
-                x: 0, y: presionado ? 3 : Sombra.oscura.y)
+        .shadow(color: Sombra.oscura.color, radius: Sombra.oscura.radio, x: 0, y: Sombra.oscura.y)
         .animation(presionado ? Muelle.toque : Muelle.soltar, value: presionado)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: dedo)
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                // 3.8.3 (lag al pulsar): abre al apoyar el dedo, como las pestañas, y no sigue al dedo en cada movimiento
+                // (cada uno repintaba el brillo, la inclinación y la sombra).
                 .onChanged { g in
-                    let dentro = Self.dentro(g.location, tamano, holgura: 14)
-                    if !presionado && dentro && dedo == nil { Haptica.media() }
-                    if dentro != presionado { presionado = dentro }
+                    guard dedo == nil else { return }
                     dedo = g.location
-                }
-                .onEnded { g in
-                    let dentro = Self.dentro(g.location, tamano, holgura: 14)
-                    presionado = false
-                    dedo = nil
-                    guard dentro else { return }
-                    Haptica.suave()
+                    presionado = true
+                    Haptica.media()
                     soltar(en: g.location)
                     accion()
+                }
+                .onEnded { _ in
+                    presionado = false
+                    dedo = nil
                 }
         )
         .accessibilityElement()

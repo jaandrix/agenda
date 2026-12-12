@@ -105,7 +105,6 @@ struct ApuntarView: View {
         }
         .task(id: "\(texto)|\(contexto.ocultos.count)|\(contexto.asignaturas.count)") {
             guard cargado else { return }
-            elegidos = [:]
             // Espera breve: al escribir rápido no se interpreta ni se guarda el borrador en cada letra.
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
@@ -114,12 +113,14 @@ struct ApuntarView: View {
             guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { items = []; return }
             let base = inicial.fechaBase.flatMap { $0 == hoy ? nil : $0.iso }
             let t0 = Medidas.ahora
-            leyendo = true
-            defer { leyendo = false }
+            // 3.8.3: «leyendo» solo si tarda; antes la banda pasaba a «leyendo» y volvía en cada pausa al escribir (parpadeo).
+            let aviso = Task { try? await Task.sleep(for: .milliseconds(350)); if !Task.isCancelled { leyendo = true } }
+            defer { aviso.cancel(); leyendo = false }
             let r = (try? await InterpreteApuntar.compartido.interpretar(t, fechaBase: base, contexto: contexto)) ?? []
             guard !Task.isCancelled else { return }
             await Medidas.anotar("apuntar: interpretar", desde: t0)
-            items = r
+            if r.map(\.texto) != items.map(\.texto) { elegidos = [:] }
+            if r != items { items = r }
         }
     }
 

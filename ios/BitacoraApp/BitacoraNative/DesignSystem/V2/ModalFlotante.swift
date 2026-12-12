@@ -26,8 +26,6 @@ struct ModalFlotante<Estado: View, Contenido: View>: View {
         .background(Lienzo.modal, in: RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).strokeBorder(Lienzo.filoModal))
-        // 3.2: la sombra en la forma (sobre el contenido recortado se recalculaba en cada fotograma del arrastre).
-        .background { RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).fill(Lienzo.modal).sombra(.oscura) }
         .padding(.horizontal, Medida.s - 2)
         .padding(.bottom, Medida.xs)
         .offset(y: arrastre)
@@ -121,25 +119,32 @@ private struct CapaFlotante<C: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // 3.8.3: cada capa lleva su propia animación. Antes la animación iba sobre toda la app y, al abrir o cerrar,
+            // el muelle recorría también las cinco pestañas de detrás (el lag al pulsar y al cerrar).
             .overlay {
-                if presentado {
-                    Lienzo.velo
-                        .ignoresSafeArea()
-                        .onTapGesture { Haptica.suave(); MainActor.assumeIsolated { TecladoGlobal.cerrar() }; cerrar() }
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
+                ZStack {
+                    if presentado {
+                        Lienzo.velo
+                            .ignoresSafeArea()
+                            .onTapGesture { Haptica.suave(); MainActor.assumeIsolated { TecladoGlobal.cerrar() }; cerrar() }
+                            .transition(.opacity)
+                            .accessibilityHidden(true)
+                    }
                 }
+                .animation(.easeOut(duration: presentado ? 0.22 : 0.16), value: presentado)
             }
             .overlay(alignment: .bottom) {
-                if presentado {
-                    contenido()
-                        .transition(sinMovimiento ? .opacity : .asymmetric(
-                            // 3.1: sin fundido al entrar (se veía lo de detrás a través de la tarjeta mientras subía).
-                            insertion: .move(edge: .bottom).combined(with: .scale(scale: 0.94, anchor: .bottom)),
-                            removal: .move(edge: .bottom).combined(with: .opacity)))
+                ZStack(alignment: .bottom) {
+                    if presentado {
+                        contenido()
+                            .transition(sinMovimiento ? .opacity : .asymmetric(
+                                // 3.1: sin fundido al entrar (se veía lo de detrás a través de la tarjeta mientras subía).
+                                insertion: .move(edge: .bottom).combined(with: .scale(scale: 0.97, anchor: .bottom)),
+                                removal: .move(edge: .bottom).combined(with: .opacity)))
+                    }
                 }
+                .animation(Muelle.o(Muelle.modal, reducido: sinMovimiento), value: presentado)
             }
-            .animation(Muelle.o(Muelle.modal, reducido: sinMovimiento), value: presentado)
             // Cualquier cierre (arrastre, velo, guardar): el teclado se va ya, no al quitar el campo del árbol.
             .onChange(of: presentado) { _, abierto in if !abierto { TecladoGlobal.cerrar() } }
     }

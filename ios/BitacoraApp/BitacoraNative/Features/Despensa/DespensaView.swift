@@ -278,11 +278,11 @@ struct DespensaView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             if !item.cantidad.isEmpty {
                                 Text(item.cantidad).font(Letra.pieFuerte).monospacedDigit()
-                                    .foregroundStyle(hecho ? Lienzo.tintaTerciaria : Lienzo.tinta)
+                                    .foregroundStyle(hecho ? Lienzo.tintaTerciaria : Lienzo.naranjaProfundo)
                                     .lineLimit(1)
                                     .padding(.horizontal, 7).padding(.vertical, 2)
                                     .frame(minWidth: 24)
-                                    .background(Lienzo.sutil, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .background(hecho ? Lienzo.sutil : Lienzo.naranjaSuave, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                                     .accessibilityLabel("cantidad \(item.cantidad)")
                             }
                             Text(item.texto).font(Letra.cuerpo)

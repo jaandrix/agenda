@@ -121,6 +121,9 @@ struct PrincipalView: View {
     @State private var verPista = false
     @Environment(\.scenePhase) private var fase
     @State private var teclado = false
+    // 3.8.3 (vídeo de Alejandro, parpadeos de «apuntar.»): lo de detrás no sigue al teclado mientras el modal está abierto
+    // ni mientras su teclado baja al cerrarlo (antes la pantalla subía y bajaba detrás del modal).
+    @State private var fondoFijo = false
     // 3.1: el borde de abajo sin teclado. Con el teclado fuera, el GeometryReader lo cuenta como zona segura y la barra
     // daba un salto al cerrarse «apuntar.».
     @State private var abajoReposo: CGFloat = 0
@@ -146,13 +149,13 @@ struct PrincipalView: View {
             ZStack(alignment: .bottom) {
                 // 3.1 (vídeo de Alejandro, «no nace bien»): con «apuntar.» abierto, lo de detrás no reacciona al teclado.
                 // Antes, al salir el teclado, todas las pestañas se recolocaban a mitad de la animación del modal.
-                pantallas(reserva: reserva)
-                    .ignoresSafeArea(.keyboard, edges: apuntarActual != nil ? .bottom : [])
+                pantallas(reserva: reserva, fijo: apuntarActual != nil || fondoFijo)
                 if !teclado {
                     barra
                         // Se funde al tocar el +: si no, se veía a través del modal mientras nacía.
                         .opacity(apuntarActual != nil ? 0 : 1)
                         .scaleEffect(apuntarActual != nil && !sinMovimiento ? 0.96 : 1, anchor: .bottom)
+                        .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: apuntarActual != nil)
                         .padding(.bottom, margen)
                         .ignoresSafeArea(.container, edges: .bottom)
                         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -160,7 +163,6 @@ struct PrincipalView: View {
                 }
             }
             .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: teclado)
-            .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: apuntarActual != nil)
             .onAppear { if g.safeAreaInsets.bottom < 120 { abajoReposo = g.safeAreaInsets.bottom } }
             .onChange(of: g.safeAreaInsets.bottom) { _, nuevo in if nuevo < 120 { abajoReposo = nuevo } }
         }
@@ -172,9 +174,16 @@ struct PrincipalView: View {
         // Con «apuntar.» abierto la barra ya está fundida y el teclado es del modal: no se toca nada más.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             masUsados = nil
-            if apuntarActual == nil { teclado = true }
+            if apuntarActual == nil { teclado = true } else { fondoFijo = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in teclado = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            if apuntarActual == nil { fondoFijo = false }
+        }
+        .onChange(of: apuntarActual != nil) { _, abierto in
+            if abierto { fondoFijo = true }
+            else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { if apuntarActual == nil { fondoFijo = false } } }
+        }
         .overlayPreferenceValue(AnclaMenuKey.self) { ancla in
             GeometryReader { g in
                 if verPista && masUsados == nil {
@@ -248,8 +257,8 @@ struct PrincipalView: View {
         }
     }
 
-    private func pantallas(reserva: CGFloat) -> some View {
-        PantallasPestanas(reserva: reserva)
+    private func pantallas(reserva: CGFloat, fijo: Bool) -> some View {
+        PantallasPestanas(reserva: reserva, fijo: fijo)
     }
 
     private var barra: some View {
@@ -311,6 +320,7 @@ struct PrincipalView: View {
 private struct PantallasPestanas: View {
     @Environment(AppCoordinator.self) private var c
     let reserva: CGFloat
+    let fijo: Bool
 
     var body: some View {
         @Bindable var c = c
@@ -322,6 +332,9 @@ private struct PantallasPestanas: View {
             NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .finanzas).environment(\.pestanaDeLaPila, .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas)
             NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .mas).environment(\.pestanaDeLaPila, .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas)
         }
+        // Va en el entorno y lo aplica cada página (HuecoDeBarra): cada pila del TabView tiene su propio hosting, y
+        // `ignoresSafeArea` puesto por fuera no les llegaba.
+        .environment(\.fondoSinTeclado, fijo)
     }
 }
 
@@ -414,11 +427,24 @@ extension EnvironmentValues {
 
 private struct HuecoDeBarra: ViewModifier {
     @Environment(\.reservaBarra) private var alto
+    @Environment(\.fondoSinTeclado) private var sinTeclado
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: alto).allowsHitTesting(false).accessibilityHidden(true)
         }
+        .ignoresSafeArea(.keyboard, edges: sinTeclado ? .bottom : [])
+    }
+}
+
+private struct FondoSinTecladoClave: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var fondoSinTeclado: Bool {
+        get { self[FondoSinTecladoClave.self] }
+        set { self[FondoSinTecladoClave.self] = newValue }
     }
 }
 
