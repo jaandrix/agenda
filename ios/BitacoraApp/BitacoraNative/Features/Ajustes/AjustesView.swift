@@ -97,7 +97,7 @@ struct AjustesView: View {
                     IconoFila(id: "tema")
                     VStack(alignment: .leading, spacing: 2) {
                         Text("tema.").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
-                        Text("grafito, blanco y azul cobalto. claro, oscuro o como el iphone.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                        Text("grafito, blanco y un azul suave. claro, oscuro o como el iphone.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                     }
                 }
                 OpcionesAjuste(opciones: Apariencia.allCases.map { ($0, $0.nombre) },

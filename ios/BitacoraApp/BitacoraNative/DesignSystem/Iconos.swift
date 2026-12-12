@@ -203,13 +203,10 @@ struct Icono: View {
             }
             punto(9, 16.8, 3)
         case "eventos":
-            t { p in
-                p.move(to: .init(x: 3.5, y: 6.5)); p.addLine(to: .init(x: 20.5, y: 6.5)); p.addLine(to: .init(x: 20.5, y: 9.8))
-                p.addQuadCurve(to: .init(x: 20.5, y: 14.2), control: .init(x: 17.6, y: 12)); p.addLine(to: .init(x: 20.5, y: 17.5))
-                p.addLine(to: .init(x: 3.5, y: 17.5)); p.addLine(to: .init(x: 3.5, y: 14.2))
-                p.addQuadCurve(to: .init(x: 3.5, y: 9.8), control: .init(x: 6.4, y: 12)); p.closeSubpath()
-            }
-            punto(12, 12)
+            // 3.8: la estrella de la marca (img/marca/estrella-eventos.svg), rellena y sin hueco.
+            EstrellaEventos().fill(.foreground)
+                .overlay { EstrellaEventos().stroke(.foreground, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round)) }
+                .frame(width: 22, height: 22)
         case "empleo":
             t { p in
                 p.addRoundedRect(in: CGRect(x: 3.5, y: 8, width: 17, height: 12), cornerSize: CGSize(width: 3, height: 3), style: .continuous)
@@ -435,4 +432,25 @@ struct IconoBarra: View {
     var detalle: Color = Paleta.progreso
 
     var body: some View { Icono(id: id, activo: activo, detalle: detalle) }
+}
+
+/// La estrella de Eventos (img/marca/estrella-eventos.svg, viewBox 0 0 100 100): cuatro puntas desiguales, la larga
+/// hacia arriba a la derecha.
+struct EstrellaEventos: Shape {
+    func path(in r: CGRect) -> Path {
+        let s = min(r.width, r.height) / 100
+        let ox = r.minX + (r.width - 100 * s) / 2, oy = r.minY + (r.height - 100 * s) / 2
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
+        let tramos: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (45.0, 4.5, 48.5, 25.5, 53.5, 25.9), (58.5, 26.3, 92.3, 6.0, 93.1, 9.1), (93.9, 12.2, 64.3, 49.0, 61.9, 56.5),
+            (59.5, 64.0, 71.1, 83.0, 69.1, 84.4), (67.1, 85.8, 47.9, 69.6, 41.5, 70.6), (35.1, 71.6, 7.0, 95.9, 5.5, 94.6),
+            (4.0, 93.2, 25.7, 62.0, 26.5, 57.1), (27.3, 52.2, 13.2, 47.5, 13.9, 45.4), (14.6, 43.3, 30.2, 40.4, 33.1, 36.4),
+            (36.0, 32.4, 41.0, 6.5, 43, 5.5),
+        ]
+        var p = Path()
+        p.move(to: q(43, 5.5))
+        for t in tramos { p.addCurve(to: q(t.4, t.5), control1: q(t.0, t.1), control2: q(t.2, t.3)) }
+        p.closeSubpath()
+        return p
+    }
 }

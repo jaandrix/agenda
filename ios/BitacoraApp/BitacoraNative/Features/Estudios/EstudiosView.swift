@@ -274,9 +274,9 @@ struct EstudiosView: View {
                             Haptica.exito()
                             marcar(i, asignatura: x.asignaturaId)
                         }
-                        .buttonStyle(.capsula(.naranja))
+                        .buttonStyle(.capsula(.blanco))
                     }
-                    Button("abrir.") { abrir(x) }.buttonStyle(.capsula(.blanco))
+                    Button("abrir.") { abrir(x) }.buttonStyle(.capsula(.claro))
                 }
                 .padding(.top, Medida.xxs)
             }

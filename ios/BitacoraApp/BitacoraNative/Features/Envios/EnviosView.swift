@@ -226,7 +226,7 @@ struct EnviosView: View {
                 if siguiente.0 == "entregado" { Haptica.exito() } else { Haptica.media() }
                 Task { await c.guardar(.estadoPedido(id: p.id, estado: siguiente.0, hoy: hoy.iso)) }
             }
-            .buttonStyle(.capsula(oscuro ? .naranja : .oscuro))
+            .buttonStyle(.capsula(oscuro ? .blanco : .oscuro))
             if !p.seguimiento.isEmpty {
                 Button(consultando == p.id ? "consultando..." : "actualizar.") { Task { await actualizar(p) } }
                     .buttonStyle(.capsula(oscuro ? .blanco : .claro))

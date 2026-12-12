@@ -258,10 +258,9 @@ struct ApuntarView: View {
                 }
                 .font(Letra.boton)
                 // 3.0.1: vacío, gris translúcido en vez de un naranja apagado (se veía turbio sobre el negro).
-                .foregroundStyle(vacio ? Lienzo.sobreOscuroTenue : Lienzo.sobreNaranja)
+                .foregroundStyle(vacio ? Lienzo.sobreOscuroTenue : Lienzo.oscuro)
                 .padding(.horizontal, 18).frame(height: 40)
-                .background(vacio ? Color.white.opacity(0.08) : Lienzo.naranja, in: Capsule())
-                .shadow(color: Lienzo.naranjaBrillo, radius: vacio ? 0 : 10, x: 0, y: 4)
+                .background(vacio ? Color.white.opacity(0.08) : Lienzo.sobreOscuro, in: Capsule())   // 3.8: botón claro sobre el negro
             }
             .buttonStyle(.pulsable(0.92))
             .disabled(guardando || vacio)

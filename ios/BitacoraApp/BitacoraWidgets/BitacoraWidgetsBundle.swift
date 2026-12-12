@@ -65,10 +65,10 @@ extension Font {
 // Bitácora), no el azul/verde por defecto de iOS.
 enum BitacoraColor {
     static let cardBackground = Color(red: 0.055, green: 0.059, blue: 0.075)
-    static let accent = Color(red: 0.373, green: 0.553, blue: 0.984)
+    static let accent = Color(red: 0.549, green: 0.639, blue: 0.820)   // #8CA3D1, azul de la paleta 3.8 (fondo oscuro)
     static let garnet = Color(red: 0.557, green: 0.204, blue: 0.275)
-    static let good = Color(red: 0.310, green: 0.808, blue: 0.561)
-    static let bad = Color(red: 0.863, green: 0.353, blue: 0.353)
+    static let good = Color(red: 0.486, green: 0.749, blue: 0.596)
+    static let bad = Color(red: 0.898, green: 0.549, blue: 0.502)
     static let labelMuted = Color(white: 0.55)
     static let labelFaint = Color(white: 0.38)
 }

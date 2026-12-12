@@ -9870,7 +9870,7 @@ body.mobile-standalone .pres-guardar, body.pwa .pres-guardar { bottom:calc(112px
    tinte muy suave del acento (hora, lo siguiente y el bus); «hoy.» con la cuenta y una rayita; la agenda en lista
    continua con separadores; las pendientes sin día reducidas. Sin sombras ni degradados: tinte y filete de 1 px. */
 #mobile-shell .m-home-editorial .m-dia-pill.sel b { background:var(--m-acento); color:var(--m-sobre-acento); }
-#mobile-shell .m-home-editorial .m-ahora.m-ahora-bloque { margin:22px 0 6px; padding:18px 18px 16px; border-radius:20px; background:color-mix(in srgb, var(--m-acento) 7%, var(--bg-app)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--m-acento) 16%, transparent); }
+#mobile-shell .m-home-editorial .m-ahora.m-ahora-bloque { margin:22px 0 6px; padding:18px 18px 16px; border-radius:20px; background:color-mix(in srgb, var(--m-acento) 7%, var(--bg-app)); box-shadow:none; }
 #mobile-shell .m-home-editorial .m-ahora-bloque .m-ahora-hora { margin:4px 0 10px; }
 #mobile-shell .m-home-editorial .m-ahora-sig { font-size:17px; line-height:1.35; font-weight:500; color:var(--text-primary); }
 #mobile-shell .m-home-editorial .m-ahora-sig span { font-weight:600; color:var(--text-secondary); }
@@ -10797,3 +10797,14 @@ body:not(.papel) .lst-caja-titulo.tinta, body:not(.papel) .lst-color-muestra { -
 .avisos-cumple-fecha { grid-area:fecha; font-size:13px; color:var(--text-secondary); }
 .avisos-cumple-cuando { grid-area:cuando; align-self:center; font-size:12.5px; font-weight:600; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
 .avisos-cumple.pronto .avisos-cumple-cuando { color:var(--accent); }
+
+/* Móvil, paleta «de cobalto a stoic» (12-12): fuera el azul eléctrico. El bloque «ahora.» va sin filo ni sombra (arriba);
+   aquí, los azules fijos que quedaban en lo que el móvil reutiliza del escritorio pasan al azul de STOIC, y verde, rojo y
+   ámbar bajan de saturación. Los temas en blanco y negro siguen en su gris (sus reglas pesan más). */
+:is(body.mobile-standalone, body.pwa) { --c-2563eb:#4A6496; --c-3b82f6:#7A94C7; --c-5b8def:#7A94C7; --c-10b981:#4E8A68; --c-16a34a:#4E8A68; --c-b3261e:#B5483D; --c-c2455c:#B5483D; --c-dc2626:#B5483D; --c-d97706:#BE8E3A; }
+:is(body.mobile-standalone, body.pwa) .finance-metric-icon.fin-blue { background:#E9EEF7; color:#4A6496; }
+:is(body.mobile-standalone, body.pwa) .year-dot.year-dot-travel, :is(body.mobile-standalone, body.pwa) .year-dot.year-dot-square.year-dot-effort-4 { background:#7A94C7; border-color:#7A94C7; }
+:is(body.mobile-standalone, body.pwa) .year-dot.year-dot-square.year-dot-effort-3 { background:#A9BCE0; border-color:#A9BCE0; }
+:is(body.mobile-standalone, body.pwa) .effort-picker-btn.year-dot-effort-3 { background:#A9BCE0; color:#111213; }
+:is(body.mobile-standalone, body.pwa) .effort-picker-btn.year-dot-effort-4 { background:#7A94C7; color:#111213; }
+:is(body.mobile-standalone, body.pwa) .coll-estado.sellado::before { background:#7A94C7; }

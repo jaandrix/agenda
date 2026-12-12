@@ -1,10 +1,10 @@
 import SwiftUI
 
-// El botón de apuntar: un óvalo tumbado negro con un «+» gordo de puntas redondas. Es la pieza más tocada de la app, así
+// El botón de apuntar: un óvalo tumbado azul (3.8; antes negro) con un «+» gordo de puntas redondas. Es la pieza más tocada de la app, así
 // que tiene que sentirse física:
 //  · Detecta el dedo: al apoyar se hunde (aplasta un poco más en vertical que en horizontal), se inclina hacia donde
 //    está el dedo (rotación 3D de hasta 9°) y un brillo radial sigue la yema mientras se mueve.
-//  · Al apoyar da un golpe medio; al soltar, uno suave, una onda naranja sale desde el punto exacto del toque y el «+»
+//  · Al apoyar da un golpe medio; al soltar, uno suave, una onda blanca sale desde el punto exacto del toque y el «+»
 //    gira un cuarto de vuelta con rebote.
 //  · Si el dedo sale del botón antes de soltar, se cancela (como un botón de iOS) y vuelve sin abrir nada.
 //  · Interrumpible: todo son muelles, se puede tocar otra vez a mitad de la animación.
@@ -28,7 +28,7 @@ struct BotonApuntar: View {
     var body: some View {
         let tamano = CGSize(width: ancho, height: alto)
         ZStack {
-            Capsule().fill(Lienzo.oscuro)
+            Capsule().fill(Lienzo.naranja)   // 3.8: el + de la barra va en el azul de la paleta
             // El brillo que sigue la yema.
             if let dedo, presionado {
                 RadialGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0)], center: .init(x: dedo.x / ancho, y: dedo.y / alto),
@@ -36,11 +36,11 @@ struct BotonApuntar: View {
                     .clipShape(Capsule())
                     .transition(.opacity)
             }
-            // Las ondas naranjas desde el punto del toque.
+            // Las ondas desde el punto del toque (3.8: blancas, sin azul).
             ZStack {
                 ForEach(ondas) { o in
                     Circle()
-                        .fill(Lienzo.naranja.opacity(o.abierta ? 0 : 0.55))
+                        .fill(Color.white.opacity(o.abierta ? 0 : 0.35))
                         .frame(width: ancho * 2.2, height: ancho * 2.2)
                         .scaleEffect(o.abierta ? 1 : 0.05)
                         .position(o.centro)
@@ -51,7 +51,7 @@ struct BotonApuntar: View {
             .allowsHitTesting(false)
             // Filo superior de luz: da volumen al óvalo.
             Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
-            MasGordo(tamano: alto * 0.38)
+            MasGordo(tamano: alto * 0.38, color: Color(claro: 0xFFFFFF, oscuro: 0x0E0E0F))   // un icono gordo: blanco basta (3:1)
                 .rotationEffect(.degrees(giro))
                 .scaleEffect(presionado ? 0.86 : 1)
         }

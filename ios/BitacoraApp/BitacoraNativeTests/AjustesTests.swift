@@ -96,6 +96,11 @@ final class AjustesTests: XCTestCase {
                        (O.rellenoViaje, O.tintaViaje), (O.rellenoDinero, O.tintaDinero), (O.pildoraActiva, O.tintaPildora)] {
             XCTAssertGreaterThanOrEqual(cr(t, r), 4.5, String(format: "pastel %06X", r))
         }
+        // 3.8: los pasteles por categoría de evento (CAL_PASTEL del escritorio) con su tinta, en claro y en oscuro.
+        for (cat, p) in TonoEventos.pasteles {
+            XCTAssertGreaterThanOrEqual(cr(p.tinta, p.relleno), 4.5, cat)
+            XCTAssertGreaterThanOrEqual(cr(p.tintaOscura, p.rellenoOscuro), 4.5, cat + " (oscuro)")
+        }
     }
 
     func testTodosLosTemasCumplenContraste() {

@@ -180,7 +180,7 @@ struct InicioView: View {
             guard (vista?.postes.count ?? 0) > 1 else { return }
             let todas = await c.entorno.servicios.transporte.paradas()
             var n: [String: String] = [:]
-            for p in todas where p.tipo == "bus" { n[p.clave] = p.nombre.lowercased() }
+            for p in todas where p.tipo == "bus" { n[p.clave] = p.titulo }
             nombresPostes = n
         }
         .task(id: vista?.poste) {
@@ -791,8 +791,7 @@ struct SelectorPoste: View {
     let abrirTransporte: () -> Void
 
     private func nombre(_ clave: String) -> String {
-        let n = "poste " + String(clave.dropFirst(4))
-        return nombres[clave].map { n + ", " + $0 } ?? n
+        nombres[clave] ?? "poste " + String(clave.dropFirst(4))   // «532 – Jorge Cocci, 7» (Parada.titulo)
     }
 
     private var etiqueta: some View {

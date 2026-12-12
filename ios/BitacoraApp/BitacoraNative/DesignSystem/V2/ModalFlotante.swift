@@ -22,7 +22,7 @@ struct ModalFlotante<Estado: View, Contenido: View>: View {
             contenido()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Lienzo.oscuro, in: RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
+        .background(Lienzo.degradadoOscuro, in: RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).strokeBorder(Lienzo.filoOscuro))
         // 3.2: la sombra en la forma (sobre el contenido recortado se recalculaba en cada fotograma del arrastre).
@@ -37,30 +37,20 @@ struct ModalFlotante<Estado: View, Contenido: View>: View {
 
     private var banda: some View {
         HStack(spacing: Medida.xs) {
-            Text(titulo).font(Tipo.poppins(13, .semibold, estilo: .footnote)).foregroundStyle(Lienzo.sobreNaranja)
+            Text(titulo).font(Tipo.poppins(13, .semibold, estilo: .footnote)).foregroundStyle(Lienzo.sobreOscuro)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Medida.xs)
             estado()
                 .font(Tipo.poppins(13, .semibold, estilo: .footnote).monospacedDigit())
-                .foregroundStyle(Lienzo.sobreNaranja)
+                .foregroundStyle(Lienzo.sobreOscuroSuave)
         }
         .padding(.horizontal, 18)
         .frame(height: 48)
         .frame(maxWidth: .infinity)
-        .background {
-            // 3.0.1: la banda es un tramo de la propia tarjeta (recta por abajo). Con esquinas inferiores redondeadas
-            // asomaba el negro por los lados y parecía una pieza pegada encima. Debajo, el naranja se funde con lo oscuro.
-            Lienzo.naranja
-                .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [Lienzo.naranja, Lienzo.naranja.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 16)
-                        .offset(y: 16)
-                        .opacity(0.55)
-                }
-        }
+        // 3.8: la banda ya no es azul; es el propio negro del modal (paleta «de cobalto a stoic»).
         .overlay(alignment: .top) {
-            Capsule().fill(Lienzo.sobreNaranja.opacity(0.22)).frame(width: 34, height: 4).padding(.top, 6)
+            Capsule().fill(Lienzo.sobreOscuroTenue).frame(width: 34, height: 4).padding(.top, 6)
                 .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
