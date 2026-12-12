@@ -326,16 +326,21 @@ struct Icono: View {
             solido(8.5, 19, 4)
             punto(12, 4.5, 4.4)
         case "propuestas":
-            t { p in
-                p.move(to: .init(x: 3.5, y: 13)); p.addLine(to: .init(x: 8, y: 13)); p.addLine(to: .init(x: 9.5, y: 15.5))
-                p.addLine(to: .init(x: 14.5, y: 15.5)); p.addLine(to: .init(x: 16, y: 13)); p.addLine(to: .init(x: 20.5, y: 13))
-                p.addLine(to: .init(x: 20.5, y: 18)); p.addQuadCurve(to: .init(x: 18.5, y: 20), control: .init(x: 20.5, y: 20))
-                p.addLine(to: .init(x: 5.5, y: 20)); p.addQuadCurve(to: .init(x: 3.5, y: 18), control: .init(x: 3.5, y: 20)); p.closeSubpath()
+            // 3.8.5 (Alejandro): la bandeja más redonda y rellena; la chispa de arriba, como estaba.
+            lleno { p in
+                p.move(to: .init(x: 3, y: 13.2)); p.addQuadCurve(to: .init(x: 4.2, y: 12), control: .init(x: 3, y: 12))
+                p.addLine(to: .init(x: 7.6, y: 12)); p.addQuadCurve(to: .init(x: 8.8, y: 12.7), control: .init(x: 8.4, y: 12))
+                p.addLine(to: .init(x: 9.5, y: 14)); p.addQuadCurve(to: .init(x: 10.7, y: 14.7), control: .init(x: 9.9, y: 14.7))
+                p.addLine(to: .init(x: 13.3, y: 14.7)); p.addQuadCurve(to: .init(x: 14.5, y: 14), control: .init(x: 14.1, y: 14.7))
+                p.addLine(to: .init(x: 15.2, y: 12.7)); p.addQuadCurve(to: .init(x: 16.4, y: 12), control: .init(x: 15.6, y: 12))
+                p.addLine(to: .init(x: 19.8, y: 12)); p.addQuadCurve(to: .init(x: 21, y: 13.2), control: .init(x: 21, y: 12))
+                p.addLine(to: .init(x: 21, y: 17)); p.addQuadCurve(to: .init(x: 17, y: 21), control: .init(x: 21, y: 21))
+                p.addLine(to: .init(x: 7, y: 21)); p.addQuadCurve(to: .init(x: 3, y: 17), control: .init(x: 3, y: 21)); p.closeSubpath()
             }
             lleno { p in
-                p.move(to: .init(x: 12, y: 2.5)); p.addQuadCurve(to: .init(x: 15.5, y: 6.5), control: .init(x: 12.6, y: 5.9))
-                p.addQuadCurve(to: .init(x: 12, y: 10.5), control: .init(x: 12.6, y: 7.1)); p.addQuadCurve(to: .init(x: 8.5, y: 6.5), control: .init(x: 11.4, y: 7.1))
-                p.addQuadCurve(to: .init(x: 12, y: 2.5), control: .init(x: 11.4, y: 5.9)); p.closeSubpath()
+                p.move(to: .init(x: 12, y: 1.8)); p.addQuadCurve(to: .init(x: 16, y: 6.3), control: .init(x: 12.7, y: 5.6))
+                p.addQuadCurve(to: .init(x: 12, y: 10.8), control: .init(x: 12.7, y: 7)); p.addQuadCurve(to: .init(x: 8, y: 6.3), control: .init(x: 11.3, y: 7))
+                p.addQuadCurve(to: .init(x: 12, y: 1.8), control: .init(x: 11.3, y: 5.6)); p.closeSubpath()
             }
         case "sugerencias":
             t { p in

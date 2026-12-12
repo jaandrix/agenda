@@ -96,6 +96,8 @@ actor MotorFinanzas {
     func precalentar(_ doc: DocumentoBitacora) {
         let t0 = Date()
         try? cargar(doc)
+        // 3.8.5: también la pestaña con la que se abre Finanzas (cuentas, 6 meses), para que entrar no espere al cálculo.
+        _ = try? pestanaDatos("cuentas", opciones: "{\"rango\":\"6m\",\"extras\":\(UserDefaults.standard.bool(forKey: "bitacora-fin-extras"))}")
         anotar("precalentar", desde: t0)
     }
 

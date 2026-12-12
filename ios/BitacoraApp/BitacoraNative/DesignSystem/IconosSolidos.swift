@@ -84,12 +84,10 @@ struct IconoSolido: View {
             c.fill(Path { p in p.move(to: CGPoint(x: 33, y: 26)); p.addLine(to: CGPoint(x: 63, y: 26)); p.addLine(to: CGPoint(x: 78, y: 41)); p.addLine(to: CGPoint(x: 48, y: 74)); p.addLine(to: CGPoint(x: 18, y: 41)); p.closeSubpath() }, with: tinta)
             c.stroke(Path { p in p.move(to: CGPoint(x: 33, y: 26)); p.addLine(to: CGPoint(x: 63, y: 26)); p.addLine(to: CGPoint(x: 78, y: 41)); p.addLine(to: CGPoint(x: 48, y: 74)); p.addLine(to: CGPoint(x: 18, y: 41)); p.closeSubpath() }, with: tinta, style: trazo(18))
         case "ocio":
-            c.stroke(Path { p in p.move(to: CGPoint(x: 24, y: 11)); p.addLine(to: CGPoint(x: 72, y: 11)) }, with: tinta, style: trazo(12))
-            c.fill(Path { p in p.move(to: CGPoint(x: 29, y: 28)); p.addLine(to: CGPoint(x: 67, y: 28)); p.addLine(to: CGPoint(x: 48, y: 42)); p.closeSubpath() }, with: tinta)
-            c.stroke(Path { p in p.move(to: CGPoint(x: 29, y: 28)); p.addLine(to: CGPoint(x: 67, y: 28)); p.addLine(to: CGPoint(x: 48, y: 42)); p.closeSubpath() }, with: tinta, style: trazo(12))
-            c.fill(Path { p in p.move(to: CGPoint(x: 48, y: 58)); p.addLine(to: CGPoint(x: 67, y: 71)); p.addLine(to: CGPoint(x: 29, y: 71)); p.closeSubpath() }, with: tinta)
-            c.stroke(Path { p in p.move(to: CGPoint(x: 48, y: 58)); p.addLine(to: CGPoint(x: 67, y: 71)); p.addLine(to: CGPoint(x: 29, y: 71)); p.closeSubpath() }, with: tinta, style: trazo(12))
-            c.stroke(Path { p in p.move(to: CGPoint(x: 24, y: 87)); p.addLine(to: CGPoint(x: 72, y: 87)) }, with: tinta, style: trazo(12))
+            // 3.8.5: el reloj de arena con la silueta estirada de la estrella de Eventos (las puntas tiradas en diagonal).
+            let reloj = Path { p in p.move(to: CGPoint(x: 19.2, y: 12.48)); p.addCurve(to: CGPoint(x: 88.32, y: 4.8), control1: CGPoint(x: 38.4, y: 13.44), control2: CGPoint(x: 67.2, y: 9.6)); p.addCurve(to: CGPoint(x: 72, y: 24), control1: CGPoint(x: 90.24, y: 6.72), control2: CGPoint(x: 78.72, y: 17.28)); p.addCurve(to: CGPoint(x: 52.8, y: 48), control1: CGPoint(x: 63.36, y: 32.64), control2: CGPoint(x: 52.8, y: 41.28)); p.addCurve(to: CGPoint(x: 71.04, y: 72), control1: CGPoint(x: 52.8, y: 54.72), control2: CGPoint(x: 63.36, y: 63.36)); p.addCurve(to: CGPoint(x: 76.8, y: 85.44), control1: CGPoint(x: 76.8, y: 78.72), control2: CGPoint(x: 78.72, y: 83.52)); p.addCurve(to: CGPoint(x: 7.68, y: 92.16), control1: CGPoint(x: 57.6, y: 86.4), control2: CGPoint(x: 28.8, y: 88.32)); p.addCurve(to: CGPoint(x: 24.96, y: 72.96), control1: CGPoint(x: 5.76, y: 90.24), control2: CGPoint(x: 19.2, y: 80.64)); p.addCurve(to: CGPoint(x: 43.2, y: 48), control1: CGPoint(x: 32.64, y: 63.36), control2: CGPoint(x: 43.2, y: 54.72)); p.addCurve(to: CGPoint(x: 24.96, y: 24), control1: CGPoint(x: 43.2, y: 41.28), control2: CGPoint(x: 32.64, y: 32.64)); p.addCurve(to: CGPoint(x: 19.2, y: 12.48), control1: CGPoint(x: 19.2, y: 18.24), control2: CGPoint(x: 15.36, y: 13.44)); p.closeSubpath() }
+            c.fill(reloj, with: tinta)
+            c.stroke(reloj, with: tinta, style: trazo(4.8))
         case "objetivos":
             c.drawLayer { l in
                 l.stroke(Path(ellipseIn: CGRect(x: 16, y: 24, width: 56, height: 56)), with: tinta, style: trazo(14))
