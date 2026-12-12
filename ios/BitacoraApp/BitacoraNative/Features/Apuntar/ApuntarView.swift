@@ -67,7 +67,10 @@ struct ApuntarView: View {
                     }
                     .transition(.opacity)
                 }
+                // 3.8.4: el hueco de lo que se apunta tiene un alto mínimo: entre los ejemplos y el resultado (y mientras se
+                // lee) el modal ya no cambia de altura con cada letra ni se recoloca sobre el teclado.
                 vistaPrevia
+                    .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
                 if let error {
                     Text(error).font(Letra.pie).foregroundStyle(Lienzo.rojoModal)
                         .fixedSize(horizontal: false, vertical: true)

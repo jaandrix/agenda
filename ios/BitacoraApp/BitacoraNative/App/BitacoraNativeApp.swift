@@ -29,7 +29,8 @@ struct BitacoraNativeApp: App {
         let conFondo = UINavigationBarAppearance()
         conFondo.configureWithOpaqueBackground()
         conFondo.backgroundColor = delTema { UIColor(rgb: $0.fondo) }
-        conFondo.shadowColor = delTema { UIColor(rgb: $0.filo ?? $0.texto, alfa: ($0.bordeAlfa ?? 0.08) + 0.03) }
+        // 3.8.4: sin filete bajo la barra (separaba el botón de volver del título).
+        conFondo.shadowColor = .clear
         conFondo.largeTitleTextAttributes = barra.largeTitleTextAttributes
         conFondo.titleTextAttributes = barra.titleTextAttributes
         let boton = UIBarButtonItemAppearance()

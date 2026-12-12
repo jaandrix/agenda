@@ -110,7 +110,11 @@ actor MotorFinanzas {
     }
 
     func pestana<T: Decodable>(_ tab: String, opciones op: String = "{}", como: T.Type) throws -> T {
-        try JSONDecoder().decode(T.self, from: try calculado(tab + op, medida: tab) { try self.texto("pestana", [tab, op]) })
+        try JSONDecoder().decode(T.self, from: try pestanaDatos(tab, opciones: op))
+    }
+
+    func pestanaDatos(_ tab: String, opciones op: String = "{}") throws -> Data {
+        try calculado(tab + op, medida: tab) { try self.texto("pestana", [tab, op]) }
     }
 
     func llamar<T: Decodable>(_ funcion: String, _ args: [String] = [], como: T.Type) throws -> T {

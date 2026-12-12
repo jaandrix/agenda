@@ -119,6 +119,7 @@ struct FinanzasView: View {
             segmento = nil
             if pestanaGuardada != PestanaFinanzas.cuentas.rawValue { pestanaGuardada = PestanaFinanzas.cuentas.rawValue; nMov = 30 }
         }
+        .onAppear { restaurarCopia() }
         .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(extras)|\(nMov)|\(precios)") { await cargar() } }
         .hoja(item: $hoja) { h in hojaVista(h) }
         .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
@@ -235,6 +236,7 @@ struct FinanzasView: View {
             try await motor.cargar(doc)
             let ocultar = ((try? doc.valor(de: "blurFinances")) ?? nil)?.booleano == true
             if oculto != ocultar { oculto = ocultar }
+            CopiaFinanzas.guardarOculto(ocultar, uid: c.sesion?.userId)
             try await pintar(tab, motor, opciones)
             if !Task.isCancelled { Medidas.anotar("pestaña finanzas (cargar)", desde: t0) }
         } catch {
@@ -261,20 +263,73 @@ struct FinanzasView: View {
     struct Opciones { let rango: String; let extras: Bool; let n: Int }
 
     private func pintar(_ tab: PestanaFinanzas, _ motor: MotorFinanzas, _ o: Opciones) async throws {
+        let uid = c.sesion?.userId
         switch tab {
         case .cuentas:
-            let m = try await motor.pestana("cuentas", opciones: "{\"rango\":\"\(o.rango)\",\"extras\":\(o.extras)}", como: ModeloCuentas.self)
-            if cuentas != m { cuentas = m }
+            let op = "{\"rango\":\"\(o.rango)\",\"extras\":\(o.extras)}"
+            let d = try await motor.pestanaDatos("cuentas", opciones: op)
+            let m = try JSONDecoder().decode(ModeloCuentas.self, from: d)
+            if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
         case .movimientos:
-            let m = try await motor.pestana("movimientos", opciones: "{\"n\":\(o.n)}", como: ModeloMovimientos.self)
-            if movs != m { movs = m }
+            let op = "{\"n\":\(o.n)}"
+            let d = try await motor.pestanaDatos("movimientos", opciones: op)
+            let m = try JSONDecoder().decode(ModeloMovimientos.self, from: d)
+            if movs != m { movs = m; CopiaFinanzas.guardar(d, "movimientos" + op, uid: uid) }
         case .planificacion:
-            let m = try await motor.pestana("planificacion", como: ModeloPlanificacion.self)
-            if plan != m { plan = m }
+            let d = try await motor.pestanaDatos("planificacion")
+            let m = try JSONDecoder().decode(ModeloPlanificacion.self, from: d)
+            if plan != m { plan = m; CopiaFinanzas.guardar(d, "planificacion", uid: uid) }
         case .resumen:
-            let m = try await motor.pestana("resumen", como: ModeloResumen.self)
-            if resumen != m { resumen = m }
+            let d = try await motor.pestanaDatos("resumen")
+            let m = try JSONDecoder().decode(ModeloResumen.self, from: d)
+            if resumen != m { resumen = m; CopiaFinanzas.guardar(d, "resumen", uid: uid) }
         }
+    }
+
+    // 3.8.4 (Finanzas tardaba en salir): lo último calculado de cada pestaña se pinta nada más entrar, sin la rueda; el
+    // motor recalcula detrás y solo cambia lo que haya cambiado. Solo con las opciones de partida (6 meses, 30 movimientos).
+    private func restaurarCopia() {
+        let uid = c.sesion?.userId
+        if CopiaFinanzas.leerOculto(uid: uid) == true, !oculto { oculto = true }
+        if cuentas == nil, let m = CopiaFinanzas.leer(ModeloCuentas.self, "cuentas{\"rango\":\"\(rango)\",\"extras\":\(extras)}", uid: uid) { cuentas = m }
+        if movs == nil, let m = CopiaFinanzas.leer(ModeloMovimientos.self, "movimientos{\"n\":\(nMov)}", uid: uid) { movs = m }
+        if plan == nil, let m = CopiaFinanzas.leer(ModeloPlanificacion.self, "planificacion", uid: uid) { plan = m }
+        if resumen == nil, let m = CopiaFinanzas.leer(ModeloResumen.self, "resumen", uid: uid) { resumen = m }
+    }
+}
+
+// La copia de lo último que enseñó cada pestaña, por usuario, en Caches (se puede borrar: el motor la rehace).
+enum CopiaFinanzas {
+    private static func carpeta(_ uid: String) -> URL? {
+        guard !uid.isEmpty, let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let u = base.appendingPathComponent("finanzas-\(uid)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+
+    private static func archivo(_ clave: String, _ uid: String?) -> URL? {
+        let limpio = clave.filter { $0.isLetter || $0.isNumber }
+        return carpeta(uid ?? "")?.appendingPathComponent(limpio + ".json")
+    }
+
+    static func guardar(_ d: Data, _ clave: String, uid: String?) {
+        guard let u = archivo(clave, uid) else { return }
+        DispatchQueue.global(qos: .utility).async { try? d.write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    }
+
+    static func leer<T: Decodable>(_ tipo: T.Type, _ clave: String, uid: String?) -> T? {
+        guard let u = archivo(clave, uid), let d = try? Data(contentsOf: u) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: d)
+    }
+
+    static func guardarOculto(_ v: Bool, uid: String?) {
+        guard let uid, !uid.isEmpty else { return }
+        UserDefaults.standard.set(v, forKey: "bitacora-fin-oculto-\(uid)")
+    }
+
+    static func leerOculto(uid: String?) -> Bool? {
+        guard let uid, !uid.isEmpty else { return nil }
+        return UserDefaults.standard.object(forKey: "bitacora-fin-oculto-\(uid)") as? Bool
     }
 }
 

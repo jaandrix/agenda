@@ -43,10 +43,10 @@ extension View {
 
     // `.sheet` con la piel de Bitácora: usar siempre estas en vez de `.sheet`.
     func hoja<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View {
-        sheet(item: item, onDismiss: onDismiss) { content($0).hojaBitacora() }
+        sheet(item: item, onDismiss: onDismiss) { content($0).hojaBitacora().environment(\.paginaDelMenu, false) }
     }
 
     func hoja<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View {
-        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().hojaBitacora() }
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().hojaBitacora().environment(\.paginaDelMenu, false) }
     }
 }

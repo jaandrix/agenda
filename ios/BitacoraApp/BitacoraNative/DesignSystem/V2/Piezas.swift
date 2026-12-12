@@ -235,6 +235,7 @@ struct CabeceraPagina<Derecha: View>: View {
     var subtitulo: String?
     var volver: (() -> Void)?
     @ViewBuilder var derecha: () -> Derecha
+    @Environment(\.paginaDelMenu) private var delMenu
 
     // 3.7 (STOIC): el título grande y centrado con su línea gris debajo; las acciones, en círculos centrados bajo el
     // título (sin volver) o arriba a la derecha junto a «volver».
@@ -256,7 +257,10 @@ struct CabeceraPagina<Derecha: View>: View {
                         .multilineTextAlignment(.center).lineLimit(2)
                 }
             }
-            .padding(.top, volver == nil ? Medida.xs : 0)
+            // 3.8.4 (Despensa, captura de Alejandro): en las páginas del menú el título sube a la altura del botón de volver
+            // de la barra del sistema (antes quedaba debajo, en su propia franja), con margen a los lados para no pisarlo.
+            .padding(.horizontal, delMenu && volver == nil ? 52 : 0)
+            .padding(.top, volver == nil ? (delMenu ? -42 : Medida.xs) : 0)
             if volver == nil, Derecha.self != EmptyView.self {
                 HStack(spacing: Medida.xs) { derecha() }.padding(.top, Medida.xxs)
             }
@@ -264,6 +268,15 @@ struct CabeceraPagina<Derecha: View>: View {
         .frame(maxWidth: .infinity)
         .padding(.bottom, Medida.xxs)
         .subirConPestana()
+    }
+}
+
+private struct PaginaDelMenuClave: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var paginaDelMenu: Bool {
+        get { self[PaginaDelMenuClave.self] }
+        set { self[PaginaDelMenuClave.self] = newValue }
     }
 }
 
