@@ -829,7 +829,7 @@
 
         // Las clases de un día en carriles: si dos se montan en el tiempo van una junto a otra. Sin hora de fin
         // la casilla es pequeña (HORARIO_CASILLA_PX de alto) y no se inventa duración.
-        const HORARIO_HORA_PX = 44;
+        const HORARIO_HORA_PX = 54;
         const HORARIO_CASILLA_PX = 26;
         function horarioColocar(dia, rango) {
             const items = (studies.schedule[dia] || []).map((b, i) => ({ b, i, a: horarioMin(b.time) })).filter(x => x.a != null).sort((x, y) => x.a - y.a);
@@ -863,11 +863,10 @@
                 </div>`;
             if (!rango && !sinHora.length) return `<div id="studies-schedule-grid">${cab}<div class="horario-vacio">sin horario todavía.</div></div>`;
             const p = m => (m - rango.ini) / (rango.fin - rango.ini) * 100;
-            const paso = rango.fin - rango.ini > 600 ? 120 : 60;
             const horas = [];
             for (let h = rango.ini; h <= rango.fin; h += 60) horas.push(h);
             const guias = horas.slice(1, -1).map(h => `<i class="hz-guia" style="top:${p(h).toFixed(3)}%"></i>`).join('');
-            const eje = horas.filter(h => (h - rango.ini) % paso === 0).map(h => `<span style="top:${p(h).toFixed(3)}%">${horarioHHMM(h)}</span>`).join('');
+            const eje = horas.map(h => `<span style="top:${p(h).toFixed(3)}%">${horarioHHMM(h)}</span>`).join('');
             const alto = `--hz-alto:${((rango.fin - rango.ini) / 60 * HORARIO_HORA_PX).toFixed(0)}px`;
             const columnas = dias.map(d => {
                 const { items, carriles } = horarioColocar(d.key, rango);
@@ -882,7 +881,9 @@
                             const curso = esHoy && x.a <= ahora && ahora < x.hasta ? 'en-curso' : '';
                             const pos = `left:calc(${(x.carril / carriles * 100).toFixed(3)}% + 2px);width:calc(${(100 / carriles).toFixed(3)}% - 4px);top:${p(x.a).toFixed(3)}%`;
                             const alt = x.z != null ? `height:calc(${(p(x.z) - p(x.a)).toFixed(3)}% - 2px)` : '';
-                            return `<button class="hz-clase ${x.z != null ? 'con-fin' : 'sin-fin'} ${curso}" style="${pos};${alt}" data-ini="${x.a}" data-hasta="${x.hasta}" onclick="event.stopPropagation();openClase('${d.key}',${x.i})" aria-label="${nombre}" title="${nombre}"><b>${escapeHtml(x.b.subject || 'clase')}</b>${x.z != null ? `<small>${escapeHtml(x.b.time)} a ${escapeHtml(x.b.endTime)}</small>` : `<small>${escapeHtml(x.b.time)}</small>`}</button>`;
+                            // En los temas en blanco y gris el color de la asignatura no se usa: un gris claro no se distinguiría.
+                            const color = temaEnGrises() ? '' : studies.subjects.find(s => s.name && String(x.b.subject || '').startsWith(s.name))?.color;
+                            return `<button class="hz-clase ${x.z != null ? 'con-fin' : 'sin-fin'} ${carriles > 1 ? 'estrecha' : ''} ${curso}" style="${pos};${alt}${color ? `;--hz-c:${escapeHtml(color)}` : ''}" data-ini="${x.a}" data-hasta="${x.hasta}" onclick="event.stopPropagation();openClase('${d.key}',${x.i})" aria-label="${nombre}" title="${nombre}"><b>${escapeHtml(x.b.subject || 'clase')}</b>${x.z != null ? `<small>${escapeHtml(x.b.time)} a ${escapeHtml(x.b.endTime)}</small>` : `<small>${escapeHtml(x.b.time)}</small>`}</button>`;
                         }).join('')}
                     </div>`;
             }).join('');
