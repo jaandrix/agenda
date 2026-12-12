@@ -10820,10 +10820,13 @@ body:not(.papel) .lst-caja-titulo.tinta, body:not(.papel) .lst-color-muestra { -
 body.portada #landing-screen { background: #07080B; --bg-card: #111318; --border: rgba(255, 255, 255, .07); }
 body.portada #landing-screen::before { display: none; }
 body.portada .landing-topbar { background: rgba(7, 8, 11, .92); }
-body.portada .lp-bloque .lp-captura { --tono: #7A94C7; background: linear-gradient(155deg, color-mix(in srgb, var(--tono) 46%, #07080B), color-mix(in srgb, var(--tono) 16%, #07080B)); border-color: color-mix(in srgb, var(--tono) 34%, transparent); }
+/* 12-12, segunda vuelta: sin degradado. Cada panel es una ficha lisa de un color de la paleta que flota sobre el
+   negro (sombra larga teñida de su color) y la captura flota a su vez encima, con su propia sombra. */
+body.portada .lp-bloque .lp-captura { --tono: #7A94C7; background: var(--tono); border: 0; border-radius: 28px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .14) inset, 0 50px 90px -46px color-mix(in srgb, var(--tono) 70%, transparent), 0 24px 40px -30px rgba(0, 0, 0, .9); }
 body.portada .lp-bloque:nth-of-type(2) .lp-captura { --tono: #4E8A68; }
 body.portada .lp-bloque:nth-of-type(3) .lp-captura { --tono: #BE8E3A; }
 body.portada .lp-bloque:nth-of-type(4) .lp-captura { --tono: #8A2233; }
 body.portada .lp-bloque:nth-of-type(5) .lp-captura { --tono: #4A6496; }
-body.portada .lp-bloque:nth-of-type(6) .lp-captura { --tono: #B8467C; }
-body.portada .lp-captura img { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8); }
+body.portada .lp-bloque:nth-of-type(6) .lp-captura { --tono: #B5483D; }
+body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 34px 60px -24px rgba(0, 0, 0, .55); }

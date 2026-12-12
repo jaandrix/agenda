@@ -179,3 +179,29 @@
 @media (min-width: 769px) and (max-width: 1100px) {
     .pl-cuerpo { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Color de la paleta en Panorama (12-12, «queda demasiado soso»): cada tarjeta tiene su color (--pc para
+   rellenos, --pc-t para texto) y lo lleva en un punto junto al título, en las cifras grandes y en las fechas.
+   «hoy.» lleva además un fondo con un tinte del azul. El color sigue sin pintar tarjetas enteras de golpe. */
+@media (min-width: 769px) {
+    .pano.pano-res .pano-card { --pc: var(--azul-stoic); --pc-t: var(--azul-texto); }
+    .pano.pano-res .pano-card:is(.tareas, .rutinas) { --pc: var(--verde-stoic); --pc-t: var(--verde-stoic); }
+    .pano.pano-res .pano-card:is(.entregas, .revision) { --pc: var(--granate); --pc-t: var(--granate); }
+    .pano.pano-res .pano-card:is(.prox, .viaje) { --pc: var(--ambar-stoic); --pc-t: color-mix(in srgb, var(--ambar-stoic) 78%, var(--text-primary)); }
+
+    .pano.pano-res .pano-card .pano-card-tit b { display: inline-flex; align-items: center; gap: 8px; }
+    .pano.pano-res .pano-card .pano-card-tit b::before {
+        content: ''; display: block; width: 9px; height: 9px; border-radius: 3px; background: var(--pc);
+    }
+    .pano.pano-res .pano-card .pano-cifra b { color: var(--pc-t); }
+    .pano.pano-res .pano-card .pano-barra i { background: var(--pc); }
+    .pano.pano-res .pano-card .pano-fecha b,
+    .pano.pano-res .pano-card.entregas .pano-hora { color: var(--pc-t); font-weight: 600; }
+    .pano.pano-res .pano-card .pano-revision-accion { color: var(--pc-t); text-decoration-color: color-mix(in srgb, var(--pc) 45%, transparent); }
+    .pano.pano-res .pano-card.rutinas .pano-prio { border-color: var(--pc); }
+
+    .pano.pano-res .pano-card.pano-hoy-estable { background: color-mix(in srgb, var(--azul-stoic) 9%, var(--bg-card)); }
+    .pano.pano-res .pano-card.pano-hoy-estable:hover { background: color-mix(in srgb, var(--azul-stoic) 12%, var(--bg-card)); }
+    .pano.pano-res .pano-hoy-estable :is(.pano-dia-fila, .pano-lt-fila) i { background: var(--azul-stoic); opacity: 1; }
+    .pano.pano-res .pano-hoy-estable .pano-manana b { color: var(--azul-texto); }
+}
