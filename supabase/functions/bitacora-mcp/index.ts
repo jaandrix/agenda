@@ -57,7 +57,7 @@ const PROTOCOLO = '2025-06-18';
 const EVENTO_TIPOS = ['social', 'teatro', 'cine', 'concierto', 'deportes', 'futbol', 'baloncesto', 'f1', 'motogp', 'estudios', 'trabajo', 'salud', 'hogar', 'viajes', 'otro'];
 const CUENTAS = ['efectivo', 'bancos', 'online'];
 
-const INSTRUCCIONES = `Bitácora es la agenda personal del usuario: calendario, planificador del día, finanzas, estudios, hábitos, esfuerzo diario, notas, viajes, coleccionables, ocio, objetivos, proyectos, agenda laboral, agente de carrera y, si da clase, profesorado. Las fechas van en formato AAAA-MM-DD y la zona horaria es Europe/Madrid; usa "hoy" y "ahora" de la herramienta agenda si dudas del día o de la hora. En los campos de fecha también puedes escribir "hoy", "mañana" o "pasado mañana", y la hora como 7:30. Responde en el idioma del usuario. Antes de apuntar algo con datos ambiguos (fecha, importe, cuenta), pregunta. Para editar, completar, mover o borrar algo, busca primero su id con agenda, movimientos o buscar; antes de borrar, confirma siempre con el usuario. Casi todo se aplica solo en Bitácora, con deshacer en la bandeja: eventos, tareas, exámenes y trabajos, Estudios, horario, notas, hábitos, el registro del día, tareas recurrentes, viajes, suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, proyectos, agenda laboral y profesorado; antes de mover o quitar algo, lee el apartado correspondiente para usar el nombre exacto. Con la foto de un ticket de la compra, usa ticket_compra (lee antes apartado("compra") para emparejar cada producto con la lista); así Bitácora guarda los precios, la tienda y lo que fue un extra. Los exámenes y trabajos van SIEMPRE con estudios_crear dentro de su asignatura (Bitácora crea solo su evento en el calendario y, para trabajos, su tarea en el planificador); no los crees como eventos sueltos. Solo el dinero (registrar o corregir movimientos, importar extractos) y cualquier borrado quedan en la bandeja de Bitácora hasta que el usuario lo valide: en esos casos díselo así, sin dar el cambio por hecho. Todo queda en un historial donde el usuario puede deshacerlo. En los textos que guardes (títulos, notas, personas) separa con comas o «y», nunca con el punto medio (·).`;
+const INSTRUCCIONES = `Bitácora es la agenda personal del usuario: calendario, planificador del día, finanzas, estudios, hábitos, esfuerzo diario, notas, viajes, coleccionables, ocio, objetivos, proyectos, agenda laboral, agente de carrera y, si da clase, profesorado. Las fechas van en formato AAAA-MM-DD y la zona horaria es Europe/Madrid; usa "hoy" y "ahora" de la herramienta agenda si dudas del día o de la hora. En los campos de fecha también puedes escribir "hoy", "mañana" o "pasado mañana", y la hora como 7:30. Responde en el idioma del usuario. Antes de apuntar algo con datos ambiguos (fecha, importe, cuenta), pregunta. Para editar, completar, mover o borrar algo, busca primero su id con agenda, movimientos o buscar; antes de borrar, confirma siempre con el usuario. Casi todo se aplica solo en Bitácora, con deshacer en la bandeja: eventos, tareas, exámenes y trabajos, Estudios, horario, notas, hábitos, el registro del día, tareas recurrentes, viajes (y todo lo de dentro: reservas, itinerario, lugares, listas y gastos a mano, con la herramienta viaje), suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, proyectos, agenda laboral y profesorado; antes de mover o quitar algo, lee el apartado correspondiente para usar el nombre exacto. Con la foto de un ticket de la compra, usa ticket_compra (lee antes apartado("compra") para emparejar cada producto con la lista); así Bitácora guarda los precios, la tienda y lo que fue un extra. Los exámenes y trabajos van SIEMPRE con estudios_crear dentro de su asignatura (Bitácora crea solo su evento en el calendario y, para trabajos, su tarea en el planificador); no los crees como eventos sueltos. Solo el dinero (registrar o corregir movimientos, importar extractos) y cualquier borrado quedan en la bandeja de Bitácora hasta que el usuario lo valide: en esos casos díselo así, sin dar el cambio por hecho. Todo queda en un historial donde el usuario puede deshacerlo. En los textos que guardes (títulos, notas, personas) separa con comas o «y», nunca con el punto medio (·).`;
 const PENDIENTE = ' Queda en la bandeja de Bitácora hasta que el usuario lo valide.';
 const SOLO = ' Bitácora lo aplica sola en cuanto el usuario la tiene abierta (y se puede deshacer desde la bandeja); hasta entonces, las herramientas de lectura aún no lo ven.';
 const OCIO_TIPOS: Record<string, string> = { libro: 'book', pelicula: 'movie', serie: 'series', videojuego: 'game' };
@@ -199,6 +199,7 @@ function aplicarOp(data: any, op: any, id: string) {
         if (op.coleccion === 'evento') data.entries = (data.entries || []).filter((e: any) => e?.id !== op.id);
         if (op.coleccion === 'movimiento' && data.financePro) data.financePro.transactions = (data.financePro.transactions || []).filter((t: any) => t?.id !== op.id);
         if (op.coleccion === 'tarea') { const loc = buscarTarea(data.dayPlanner, op.id); if (loc) loc.lista.splice(loc.i, 1); }
+        if (op.coleccion === 'viaje') quitarDeViaje((data.entries || []).find((e: any) => e?.id === op.viajeId && e.type === 'travel'), op.id);
         if (LISTAS_BORRAR[op.coleccion]) { const l = LISTAS_BORRAR[op.coleccion][0](data); const i = Array.isArray(l) ? l.findIndex((x: any) => x?.id === op.id) : -1; if (i >= 0) l!.splice(i, 1); }
     } else if (op.tipo === 'listas') {
         listasAplicarOp(data.listasPanorama = Array.isArray(data.listasPanorama) ? data.listasPanorama : [], op);
@@ -733,6 +734,34 @@ function unirListaViaje(actual: any[], nuevos: any[], prefijo: string, clave: (x
     });
     return lista;
 }
+// Los gastos a mano antiguos no tienen id: se les da uno por su posición
+// (gasto_0, gasto_1...) al leerlos y se guarda en cuanto se cambia la lista.
+const gastosConId = (l: unknown) => (Array.isArray(l) ? l : []).map((g: any, i: number) => (g?.id ? g : { ...g, id: `gasto_${i}` }));
+// Igual que localizarEnViaje en js/conector.js: si cambia una, cambiar la otra.
+function quitarDeViaje(v: any, id: string) {
+    if (!v) return;
+    (v.expenses || []).forEach((g: any, i: number) => { if (g && !g.id) g.id = `gasto_${i}`; });
+    for (const k of ['transportes', 'alojamientos', 'itinerario', 'places', 'expenses', 'listas']) {
+        const i = (v[k] || []).findIndex((x: any) => x?.id === id);
+        if (i >= 0) { v[k].splice(i, 1); return; }
+    }
+    for (const l of v.listas || []) {
+        const i = (l.items || []).findIndex((x: any) => x?.id === id);
+        if (i >= 0) { l.items.splice(i, 1); return; }
+    }
+}
+function parteDeViaje(v: any, id: string): { resumen?: string } {
+    const de = (k: string) => (v?.[k] || []).find((x: any) => x?.id === id);
+    let x;
+    if ((x = de('transportes'))) return { resumen: `transporte ${x.origen || '?'} → ${x.destino || '?'}${x.salida ? ' ' + x.salida : ''}` };
+    if ((x = de('alojamientos'))) return { resumen: `alojamiento ${x.nombre || ''}`.trim() };
+    if ((x = de('itinerario'))) return { resumen: `itinerario «${x.titulo || ''}»${x.dia ? ' el ' + x.dia : ''}` };
+    if ((x = de('places'))) return { resumen: `lugar «${x.nombre || ''}»` };
+    if ((x = gastosConId(v?.expenses).find((g: any) => g.id === id))) return { resumen: `gasto «${x.description || x.concept || 'gasto'}» (${euros(Number(x.amount) || 0)})` };
+    if ((x = de('listas'))) return { resumen: `lista «${x.nombre || ''}» entera` };
+    for (const l of v?.listas || []) { const it = (l.items || []).find((y: any) => y?.id === id); if (it) return { resumen: `«${it.texto || ''}» de la lista ${l.nombre || ''}` }; }
+    return {};
+}
 const fechaHora = (v: unknown) => {
     const m = String(v ?? '').trim().match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?/);
     return m ? m[1] + (m[2] ? `T${m[2].padStart(2, '0')}:${m[3]}` : '') : '';
@@ -829,7 +858,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
     habitos: d => d.habits,
     estudios: d => d.studies,
     notas: d => ({ notas_del_dia: (d.notes || []).slice(-60).map((n: any) => ({ fecha: n.date, titulo: n.title || undefined, texto: n.content })), inbox_antiguo: d.inbox }),
-    viajes: d => ({ viajes: (d.entries || []).filter((e: any) => e?.type === 'travel' || e?.type === 'place'), planeados: d.plannedTrips }),
+    viajes: d => ({ viajes: (d.entries || []).filter((e: any) => e?.type === 'travel' || e?.type === 'place').map((e: any) => (e.type === 'travel' && e.expenses?.length ? { ...e, expenses: gastosConId(e.expenses) } : e)), planeados: d.plannedTrips }),
     coleccionables: d => ({ categorias: d.collectibleCategories, objetos: (d.collectibles || []).map((c: any) => ({ id: c.id, nombre: c.name, categoria: c.category, valor: c.value, carta: c.carta })) }),
     // Agrupado por tipo y con los nombres de la herramienta ocio, que busca
     // por título: los ids, el tipo repetido en cada registro y la categoría
@@ -1112,13 +1141,27 @@ const HERRAMIENTAS = [
     },
     {
         name: 'viaje',
-        description: 'Crea o completa un viaje del apartado Viajes: destino, fechas, acompañantes, notas, gastos, transportes (vuelos, trenes, buses... con compañía, número, horarios, localizador y asiento), alojamientos (con dirección, entrada/salida y nº de reserva) y puntos del itinerario. Ideal a partir de correos de reservas: mete todos los datos que tengas. Si ya existe un viaje con ese título o destino (y fechas compatibles) se completa ese en vez de crear otro; con id se cambia exactamente ese. Los transportes, alojamientos, itinerario y gastos se añaden a los que ya tenga; para corregir uno, pásalo con su id (lo ves en apartado viajes), y para quitarlo, su id en quitar. Se aplica solo y se puede deshacer desde la bandeja.',
+        description: 'Crea, completa o edita un viaje del apartado Viajes: el viaje en sí (título, destino, fechas, acompañantes, notas) y todo lo de dentro: reservas (transportes: vuelos, trenes, buses... con compañía, número, horarios, localizador y asiento; alojamientos con dirección, entrada/salida y nº de reserva), itinerario por día (actividades con hora y lugar), lugares que ver (marcables como visitados), listas (maleta, papeles... con cosas que se marcan como hechas) y gastos apuntados a mano. Ideal a partir de correos de reservas: mete todos los datos que tengas. Si ya existe un viaje con ese título o destino (y fechas compatibles) se completa ese en vez de crear otro; con id se cambia exactamente ese. Cada cosa de dentro tiene id (míralo con apartado viajes): sin id se añade (o completa la que coincide); con id se corrige esa, pasando solo lo que cambia. Para quitar cosas de dentro, sus ids en quitar (con el id del viaje): eso queda en la bandeja hasta que el usuario lo valide, confírmalo antes con él. Para borrar el viaje entero, borrar con tipo entrada; para cambiar otro campo del viaje, editar_entrada. Los pagos con tarjeta del viaje son movimientos de Finanzas (registrar_movimiento); marcarlos como gasto del viaje se hace en la app. Los documentos del viaje (PDF de billetes) son archivos que sube el usuario: no se pueden subir desde aquí. Lo demás se aplica solo y se puede deshacer desde la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
-                id: { type: 'string', description: 'Id de un viaje existente, para cambiar exactamente ese' }, destino: { type: 'string' }, titulo: { type: 'string' },
+                id: { type: 'string', description: 'Id de un viaje existente, para cambiar exactamente ese' }, destino: { type: 'string' }, titulo: { type: 'string', description: 'Nombre del viaje' },
                 fecha_inicio: { type: 'string' }, fecha_fin: { type: 'string' }, acompanantes: { type: 'string' }, notas: { type: 'string', description: 'Sustituye las notas generales del viaje' },
-                gastos: { type: 'array', items: { type: 'object', properties: { concepto: { type: 'string' }, importe: { type: 'number' } } } },
+                gastos: { type: 'array', description: 'Gastos apuntados a mano en el viaje', items: { type: 'object', properties: { id: { type: 'string', description: 'Solo para corregir uno existente' }, concepto: { type: 'string' }, importe: { type: 'number' } } } },
+                lugares: {
+                    type: 'array', description: 'Lugares que ver (pestaña Lugares)',
+                    items: { type: 'object', properties: { id: { type: 'string', description: 'Solo para corregir uno existente' }, nombre: { type: 'string' }, visitado: { type: 'boolean' }, notas: { type: 'string' } } },
+                },
+                listas: {
+                    type: 'array', description: 'Listas del viaje (maleta, papeles, antes de salir...). Una lista existente se busca por id o por nombre; sus cosas se añaden, y con id se corrigen o se marcan.',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string' }, nombre: { type: 'string' },
+                            items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string', description: 'Solo para corregir o marcar una existente' }, texto: { type: 'string' }, hecho: { type: 'boolean' } } } },
+                        },
+                    },
+                },
                 transportes: {
                     type: 'array',
                     items: {
@@ -1152,7 +1195,7 @@ const HERRAMIENTAS = [
                         },
                     },
                 },
-                quitar: { type: 'array', items: { type: 'string' }, description: 'Ids de transportes, alojamientos o puntos del itinerario que hay que quitar' },
+                quitar: { type: 'array', items: { type: 'string' }, description: 'Ids de lo que hay que quitar del viaje: transportes, alojamientos, puntos del itinerario, lugares, gastos, listas enteras o cosas de una lista. Queda en la bandeja hasta que el usuario lo valide.' },
             },
         },
     },
@@ -1556,7 +1599,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     documento: soloAnadir, tarjetas: soloAnadir, compra: soloAnadir, receta: soloAnadir, test: soloAnadir, anotar: soloAnadir, registrar_dia: soloAnadir, avisar: soloAnadir,
     ticket_compra: a => a.gasto ? ['anadir', 'dinero'] : ['anadir'],
     ocio: a => a.titulo_nuevo ? ['anadir', 'editar'] : ['anadir'],
-    viaje: a => a.id || (Array.isArray(a.quitar) && a.quitar.length) ? ['editar'] : ['anadir'],
+    viaje: a => a.id || (Array.isArray(a.quitar) && a.quitar.length) || ['transportes', 'alojamientos', 'itinerario', 'gastos', 'lugares', 'listas'].some(k => Array.isArray(a[k]) && a[k].some((x: any) => x?.id)) ? ['editar'] : ['anadir'],
     horario_clase: a => [a.accion === 'quitar' ? 'editar' : 'anadir'],
     envio: soloAnadir, coleccionable: soloAnadir, comidas: a => [a.accion === 'quitar' ? 'editar' : 'anadir'],
     editar_evento: () => ['editar'], editar_entrada: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
@@ -1845,13 +1888,14 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (datos.startDate || datos.endDate) datos.date = datos.startDate || datos.endDate;
             if (a.acompanantes !== undefined) datos.companions = String(a.acompanantes || '');
             if (a.notas !== undefined) datos.notes = String(a.notas || '');
-            if (Array.isArray(a.gastos)) datos.expenses = [...(existente?.expenses || []), ...a.gastos.filter((g: any) => g && g.concepto).map((g: any) => ({ description: String(g.concepto), amount: Math.abs(Number(g.importe) || 0) }))];
-            const quitar = new Set((Array.isArray(a.quitar) ? a.quitar : []).map(String));
+            const quitar = [...new Set((Array.isArray(a.quitar) ? a.quitar : []).map(String).filter(Boolean))];
             const lista = (k: string, nuevos: unknown, prefijo: string, normal: (x: any) => any, clave: (x: any) => string) => {
-                const actual = existente?.[k] || [];
+                const actual = k === 'expenses' ? gastosConId(existente?.expenses) : existente?.[k] || [];
                 const items = Array.isArray(nuevos) ? nuevos.filter((x: any) => x && typeof x === 'object').map((x: any) => ({ id: txt(x.id), ...normal(x) })) : [];
-                if (!items.length && !actual.some((x: any) => quitar.has(x.id))) return;
-                datos[k] = unirListaViaje(actual, items, prefijo, clave).filter((x: any) => !quitar.has(x.id));
+                if (!items.length) return;
+                const sinId = items.find((x: any) => x.id && !actual.some((y: any) => y.id === x.id));
+                if (sinId) throw new Error(`No encuentro «${sinId.id}» en ese viaje; mira los ids con apartado viajes`);
+                datos[k] = unirListaViaje(actual, items, prefijo, clave);
             };
             lista('transportes', a.transportes, 'tr', x => ({
                 tipo: ['avion', 'tren', 'bus', 'coche', 'barco', 'otro'].includes(x.tipo) ? x.tipo : (x.tipo ? 'otro' : undefined),
@@ -1865,16 +1909,52 @@ async function llamar(userId: string, nombre: string, a: any) {
                 dia: esFecha(x.dia) ? x.dia : undefined, hora: /^\d{1,2}:\d{2}$/.test(String(x.hora || '')) ? String(x.hora).padStart(5, '0') : undefined,
                 titulo: txt(x.titulo), lugar: txt(x.lugar), notas: txt(x.notas),
             }), x => x.titulo ? norm(x.titulo).trim() + '|' + (x.dia || '') : '');
+            lista('expenses', a.gastos, 'gx', x => ({
+                description: txt(x.concepto), amount: x.importe === undefined || x.importe === null || x.importe === '' ? undefined : Math.abs(Number(x.importe) || 0),
+            }), x => x.description && x.amount !== undefined ? norm(x.description).trim() + '|' + x.amount : '');
+            lista('places', a.lugares, 'place', x => ({
+                nombre: txt(x.nombre), visitado: typeof x.visitado === 'boolean' ? x.visitado : undefined, notas: txt(x.notas),
+            }), x => x.nombre ? norm(x.nombre).trim() : '');
+            if (Array.isArray(a.listas) && a.listas.length) {
+                const actuales = (existente?.listas || []).map((l: any) => ({ ...l, items: [...(l.items || [])] }));
+                a.listas.filter((l: any) => l && typeof l === 'object').forEach((l: any, i: number) => {
+                    let ya = actuales.find((x: any) => (l.id && x.id === l.id) || (!l.id && l.nombre && norm(x.nombre).trim() === norm(l.nombre).trim()));
+                    if (l.id && !ya) throw new Error(`No encuentro la lista «${l.id}» en ese viaje; mira los ids con apartado viajes`);
+                    if (!ya) {
+                        if (!txt(l.nombre)) throw new Error('Cada lista nueva necesita nombre');
+                        ya = { id: `lista_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`, nombre: txt(l.nombre), items: [] };
+                        actuales.push(ya);
+                    } else if (txt(l.nombre)) ya.nombre = txt(l.nombre);
+                    const items = (Array.isArray(l.items) ? l.items : []).filter((x: any) => x && typeof x === 'object').map((x: any) => ({ id: txt(x.id), texto: txt(x.texto), hecho: typeof x.hecho === 'boolean' ? x.hecho : undefined }));
+                    const sinId = items.find((x: any) => x.id && !ya.items.some((y: any) => y.id === x.id));
+                    if (sinId) throw new Error(`No encuentro «${sinId.id}» en la lista «${ya.nombre}»`);
+                    ya.items = unirListaViaje(ya.items, items, 'item', x => x.texto ? norm(x.texto).trim() : '').map((x: any) => ({ ...x, hecho: !!x.hecho }));
+                    if (ya.items.some((x: any) => !x.texto)) throw new Error('Cada cosa nueva de una lista necesita texto');
+                });
+                datos.listas = actuales;
+            }
             if (datos.transportes?.some((x: any) => !x.origen && !x.destino)) throw new Error('Cada transporte nuevo necesita al menos origen o destino');
             if (datos.alojamientos?.some((x: any) => !x.nombre)) throw new Error('Cada alojamiento nuevo necesita nombre');
             if (datos.itinerario?.some((x: any) => !x.titulo)) throw new Error('Cada punto del itinerario necesita título');
+            if (datos.places?.some((x: any) => !x.nombre)) throw new Error('Cada lugar nuevo necesita nombre');
+            if (datos.expenses?.some((x: any) => !x.description)) throw new Error('Cada gasto nuevo necesita concepto');
             if (existente) {
-                if (!Object.keys(datos).length) throw new Error('No hay nada que cambiar');
-                await encolar(userId, { tipo: 'entrada_editar', entryType: 'travel', id: existente.id, datos, resumen: existente.title });
-                return `Cambiado el viaje «${existente.title}» (${existente.id})${a.id ? '' : ', que ya existía'}.${SOLO}`;
+                // Lo que se quita no se aplica solo: cada cosa va a la bandeja
+                // como borrado, igual que el resto de borrados del conector.
+                const borrar = quitar.map(id => ({ id, ...parteDeViaje(existente, id) }));
+                const falta = borrar.find(x => !x.resumen);
+                if (falta) throw new Error(`No encuentro «${falta.id}» en ese viaje; mira los ids con apartado viajes`);
+                if (!Object.keys(datos).length && !borrar.length) throw new Error('No hay nada que cambiar');
+                if (Object.keys(datos).length) await encolar(userId, { tipo: 'entrada_editar', entryType: 'travel', id: existente.id, datos, resumen: existente.title });
+                for (const b of borrar) await encolar(userId, { tipo: 'borrar', coleccion: 'viaje', viajeId: existente.id, id: b.id, resumen: `${b.resumen} (viaje «${existente.title}»)` });
+                return [
+                    Object.keys(datos).length ? `Cambiado el viaje «${existente.title}» (${existente.id})${a.id ? '' : ', que ya existía'}.${SOLO}` : '',
+                    borrar.length ? `Para quitar: ${borrar.map(b => b.resumen).join(', ')}.${PENDIENTE}` : '',
+                ].filter(Boolean).join(' ');
             }
+            if (quitar.length) throw new Error('Para quitar algo, pasa el id del viaje');
             if (!datos.title) throw new Error('Falta el destino');
-            await encolar(userId, { tipo: 'entrada_crear', entryType: 'travel', datos: { destination: '', startDate: '', endDate: '', date: '', companions: '', notes: '', expenses: [], transportes: [], alojamientos: [], itinerario: [], ...datos } });
+            await encolar(userId, { tipo: 'entrada_crear', entryType: 'travel', datos: { destination: '', startDate: '', endDate: '', date: '', companions: '', notes: '', expenses: [], transportes: [], alojamientos: [], itinerario: [], places: [], listas: [], ...datos } });
             return `Viaje apuntado: «${datos.title}»${datos.startDate ? ` del ${datos.startDate}` : ''}${datos.endDate ? ` al ${datos.endDate}` : ''}.${SOLO}`;
         }
         case 'suscripcion': {
