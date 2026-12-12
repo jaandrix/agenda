@@ -93,6 +93,12 @@
             sheet.querySelectorAll('.modal-close').forEach(b => b.setAttribute('aria-label', 'cerrar'));
         }
 
+        // Secciones de los editores (12-12): en el escritorio, un bloque con su etiqueta (css/apartados/modales.css);
+        // en el móvil la envoltura no cuenta (display: contents) y la etiqueta no sale.
+        function edSec(titulo, html) {
+            return html && html.trim() ? `<div class="ed-sec"><div class="ed-sec-titulo">${titulo}</div>${html}</div>` : '';
+        }
+
         // Hojas (fase 3 del plan de sensación nativa, 05-11): una sola entrada para abrir una capa con su modo y saber
         // cuándo se ha cerrado del todo. Por debajo siguen showModal / ponerModal / modoCapa, con su historial (atrás
         // cierra), su teclado y su arrastre. mode: 'compacta' | 'detalle' | 'editor' (en el móvil) o 'apuntar'.

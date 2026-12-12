@@ -484,18 +484,21 @@
             const b = window._plannerBorrador;
             showModal(`
                 <div class="modal-title">${it ? 'tarea.' : `+ tarea ${titleSuffix}`}</div>
+                ${edSec('lo principal.', `
                 <div class="modal-label">Título</div>
                 <input id="planner-item-title" class="modal-input" type="text" placeholder="¿Qué vas a hacer?" value="${escapeHtml(it?.title || '')}">
+                <div class="modal-label">Prioridad</div>
+                <div class="profe-dias-elegir planner-prioridades">${[['', 'ninguna.'], ['alta', 'alta.'], ['media', 'media.'], ['baja', 'baja.']].map(([k, t]) => `<button type="button" class="profe-chip ${k ? `prioridad-chip-${k}` : ''} ${b.prioridad === k ? 'activa' : ''}" onclick="window._plannerBorrador.prioridad='${k}';this.parentNode.querySelectorAll('.profe-chip').forEach(x=>x.classList.toggle('activa',x===this))">${t}</button>`).join('')}</div>`)}
+                ${edSec('cuándo.', `
                 <div class="modal-label">Hora</div>
                 <div class="planner-hora-fila">
                     <input id="planner-item-time" class="modal-input" type="time" value="${it?.time || defaultTime}" ${b.sinHora ? 'disabled' : ''}>
                     <button type="button" class="profe-chip ${b.sinHora ? 'activa' : ''}" onclick="plannerSinHora(this)">sin hora.</button>
                 </div>
-                <div class="modal-label">Prioridad</div>
-                <div class="profe-dias-elegir planner-prioridades">${[['', 'ninguna.'], ['alta', 'alta.'], ['media', 'media.'], ['baja', 'baja.']].map(([k, t]) => `<button type="button" class="profe-chip ${k ? `prioridad-chip-${k}` : ''} ${b.prioridad === k ? 'activa' : ''}" onclick="window._plannerBorrador.prioridad='${k}';this.parentNode.querySelectorAll('.profe-chip').forEach(x=>x.classList.toggle('activa',x===this))">${t}</button>`).join('')}</div>
-                ${it?.linkedAssignmentId ? '' : plazoCampos(it)}
+                ${it?.linkedAssignmentId ? '' : plazoCampos(it)}`)}
+                ${edSec('notas.', `
                 <div class="modal-label">Notas (opcional)</div>
-                <textarea id="planner-item-notes" class="modal-input" rows="2" placeholder="Detalles adicionales...">${escapeHtml(it?.notes || '')}</textarea>
+                <textarea id="planner-item-notes" class="modal-input" rows="2" placeholder="Detalles adicionales...">${escapeHtml(it?.notes || '')}</textarea>`)}
                 <button class="btn-modal-primary" onclick="savePlannerItem(${offset}, '${it?.id || ''}')">${it ? 'guardar.' : 'añadir.'}</button>
                 ${it ? `<button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="closeModal();deletePlannerItem('${it.id}', ${offset})">eliminar tarea.</button>` : ''}
             `);
@@ -1168,14 +1171,19 @@
             const chip = (grupo, valor, texto, activo) => `<button type="button" class="profe-chip ${activo ? 'activa' : ''}" onclick="rutinaElegir('${grupo}','${valor}',this)">${texto}</button>`;
             showModal(`
                 <div class="modal-title">${h ? 'rutina.' : 'nueva rutina.'}</div>
+                ${edSec('lo principal.', `
                 <div class="modal-label">qué</div>
                 <input id="rutina-texto" class="modal-input" value="${escapeHtml(h?.texto || '')}" placeholder="Leer 10 minutos, rutina de mañana...">
+                `)}
+                ${edSec('cuándo.', `
                 <div class="modal-label">cuándo, más o menos</div>
                 <div class="profe-dias-elegir" data-grupo="momento">${RUTINA_MOMENTOS.map(([k, t]) => chip('momento', k, t.replace('por la ', '').replace('cuando sea.', 'cuando sea.'), b.momento === k)).join('')}</div>
                 <div class="modal-label">cada cuánto</div>
                 <div class="profe-dias-elegir" data-grupo="tipo">${[['diaria', 'todos los días.'], ['dias', 'algunos días.'], ['semana', 'x veces por semana.']].map(([k, t]) => chip('tipo', k, t, b.tipo === k)).join('')}</div>
                 <div id="rutina-dias" class="profe-dias-elegir" ${b.tipo === 'dias' ? '' : 'hidden'}>${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="profe-chip ${b.dias.includes(d) ? 'activa' : ''}" onclick="rutinaDia(${d},this)">${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d]}</button>`).join('')}</div>
                 <div id="rutina-veces" ${b.tipo === 'semana' ? '' : 'hidden'}><input id="rutina-veces-n" class="modal-input" type="number" min="1" max="7" value="${b.veces}" style="max-width:120px"></div>
+                `)}
+                ${edSec('cómo.', `
                 <div class="modal-label">cómo se marca</div>
                 <div class="profe-dias-elegir" data-grupo="contador">${chip('contador', '', 'hecha o no.', !b.contador)}${chip('contador', '1', 'con un número.', b.contador)}</div>
                 <div id="rutina-contador" class="rutina-contador-campos" ${b.contador ? '' : 'hidden'}>
@@ -1184,7 +1192,7 @@
                     <div class="rutina-contador-nota">cada toque suma uno; mantén pulsado para poner el valor. Cuenta como hecha al llegar.</div>
                 </div>
                 <div class="modal-label">pasos (opcional, uno por línea)</div>
-                <textarea id="rutina-pasos" class="modal-input" rows="3" placeholder="Beber agua&#10;Estirar 5 minutos&#10;Hacer la cama">${escapeHtml((h?.pasos || []).join('\n'))}</textarea>
+                <textarea id="rutina-pasos" class="modal-input" rows="3" placeholder="Beber agua&#10;Estirar 5 minutos&#10;Hacer la cama">${escapeHtml((h?.pasos || []).join('\n'))}</textarea>`)}
                 <button class="btn-modal-primary" onclick="guardarRutina('${h?.id || ''}')">guardar.</button>
                 ${h ? `<button class="btn-secondary" style="margin-top:8px" onclick="toggleHabitActiveState('${h.id}')">${h.activo === false ? 'reactivar.' : 'poner en pausa.'}</button>
                 <button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="deleteHabit('${h.id}')">eliminar rutina.</button>` : ''}

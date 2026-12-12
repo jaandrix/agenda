@@ -280,7 +280,7 @@
             const nuevoNueva = TYPE_GENDER[type] === 'a' ? 'Nueva' : 'Nuevo';
             const title = isEdit ? 'Editar ' + label : nuevoNueva + ' ' + label;
 
-            let extraFields = '';
+            let extraFields = '', extraPrincipal = '', extraSecciones = false;
 
             // ===== BOOK =====
             if (type === 'book') {
@@ -472,7 +472,8 @@
 
             // ===== EVENT =====
             else if (type === 'event') {
-                extraFields = `
+                extraSecciones = true;
+                extraPrincipal = `
                     <div class="modal-label">Tipo</div>
                     <select id="modal-event-type" class="modal-input" onchange="document.getElementById('modal-event-deporte-wrap').style.display = this.value === 'deportes' ? '' : 'none'">
                         ${EVENT_CATEGORIAS.map(t => `<option value="${t}" ${isEdit && eventCategoria(entry.eventType) === t ? 'selected' : ''}>${EVENT_TYPE_LABELS[t]}</option>`).join('')}
@@ -483,20 +484,21 @@
                             <option value="deportes" ${isEdit && entry.eventType === 'deportes' ? 'selected' : ''}>Sin especificar</option>
                             ${EVENT_DEPORTES.map(t => `<option value="${t}" ${isEdit && entry.eventType === t ? 'selected' : ''}>${EVENT_TYPE_LABELS[t]}</option>`).join('')}
                         </select>
+                    </div>`;
+                extraFields = edSec('cuándo.', `
+                    <div class="ed-fila">
+                        <div><div class="modal-label">Fecha</div><input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}"></div>
+                        <div><div class="modal-label">Hora</div><input type="time" id="modal-time" class="modal-input" value="${isEdit ? entry.time || '' : ''}"></div>
                     </div>
-                    <div class="modal-label">Fecha</div>
-                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}">
-                    <div class="modal-label">Hora</div>
-                    <input type="time" id="modal-time" class="modal-input" value="${isEdit ? entry.time || '' : ''}">
                     <div class="modal-label">Aviso</div>
                     <select id="modal-event-aviso" class="modal-input">
                         <option value="si" ${isEdit && entry.sinAviso ? '' : 'selected'}>Una hora antes</option>
                         <option value="no" ${isEdit && entry.sinAviso ? 'selected' : ''}>Sin aviso</option>
-                    </select>
+                    </select>`) + edSec('dónde.', `
                     <div class="modal-label">Lugar</div>
                     <input id="modal-place" class="modal-input" value="${isEdit ? entry.place || '' : ''}" placeholder="Ej: Wembley Stadium">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>`) + edSec('gente y entradas.', `
                     <div class="modal-label">¿Cuántas personas vais?</div>
                     <select id="modal-event-personas" class="modal-input" onchange="window._personasEvento = Number(this.value); document.getElementById('entradas-editor').innerHTML = renderEntradasEditor()">
                         ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${(isEdit ? (entry.personas || 1) : 1) === n ? 'selected' : ''}>${n === 1 ? 'Solo yo' : n + ' personas'}</option>`).join('')}
@@ -504,7 +506,7 @@
                     <div class="modal-label">Entradas</div>
                     <div id="entradas-editor">${(window._entradasDraft = isEdit ? JSON.parse(JSON.stringify(entry.entradas || [])) : [], window._personasEvento = isEdit ? (entry.personas || 1) : 1, renderEntradasEditor())}</div>
                     <input type="file" id="entradas-input" accept="image/*" style="display:none" onchange="anadirEntradaDesdeImagen(event)">
-                `;
+                `);
             }
 
             // ===== PLACE =====
@@ -620,16 +622,19 @@
                         <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                     </div>
 
+                    ${edSec('lo principal.', `
                     <div class="modal-label">Título</div>
                     <input id="modal-title" class="modal-input" value="${isEdit ? entry.title : ''}" placeholder="Escribe un título...">
+                    ${extraPrincipal}`)}
 
-                    ${extraFields}
+                    ${extraSecciones ? extraFields : edSec('detalles.', extraFields)}
 
+                    ${edSec('más.', `
                     <div class="modal-label">Etiquetas (separadas por comas)</div>
                     <input id="modal-tags" class="modal-input" value="${isEdit ? (entry.tags || []).join(', ') : ''}" placeholder="p.ej. urgente, 2026, personal">
 
                     <div class="wikilink-hint">Consejo: escribe [[ en las notas y elige de la lista para enlazar otra entrada.</div>
-                    ${isEdit ? renderBacklinksBlock(entry.id) : ''}
+                    ${isEdit ? renderBacklinksBlock(entry.id) : ''}`)}
 
                     <button class="btn-modal-primary" onclick="saveEntry()">guardar.</button>
                     ${isEdit ? `<button class="btn-modal-danger" onclick="deleteEntry('${entry.id}')">eliminar.</button>` : ''}
