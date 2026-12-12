@@ -1202,3 +1202,11 @@ enum JS {
         }
     }
 }
+
+/// Para RendimientoAppTests, que también compila contra versiones sin este archivo: la llama por nombre.
+@objc(CalculoFinanzasMedida) final class CalculoFinanzasMedida: NSObject {
+    @objc static func pestana(_ tab: NSString, _ caja: AnyObject) {
+        guard let doc = caja as? DocumentoBitacora else { return }
+        _ = CalculoFinanzas.pestana(tab as String, doc: doc, opciones: tab == "movimientos" ? ["n": 30] : [:])
+    }
+}

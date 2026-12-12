@@ -191,6 +191,15 @@ final class RendimientoAppTests: XCTestCase {
                     _ = try await motor.pestana("resumen", como: ModeloResumen.self)
                 }.1)
             }
+            // Finanzas calculada en Swift (CalculoFinanzas); en versiones anteriores no existe y no se mide.
+            if let c: AnyClass = NSClassFromString("CalculoFinanzasMedida"), let meta = object_getClass(c),
+               let imp = class_getMethodImplementation(meta, NSSelectorFromString("pestana::")) {
+                typealias Llamada = @convention(c) (AnyClass, Selector, NSString, AnyObject) -> Void
+                let llamar = unsafeBitCast(imp, to: Llamada.self), caja = d as AnyObject
+                for tab in ["resumen", "movimientos", "planificacion", "cuentas"] {
+                    anotar("finanzas \(tab) en swift", reloj0 { llamar(c, NSSelectorFromString("pestana::"), tab as NSString, caja) })
+                }
+            }
             anotar("pestaña finanzas (resumen ya cargado)", try await reloj {
                 try await motor.cargar(d)
                 _ = try await motor.pestana("resumen", como: ModeloResumen.self)
