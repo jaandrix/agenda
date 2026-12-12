@@ -96,7 +96,7 @@ final class CalculoFinanzas {
         var vistas = Set<String>()
         cuentas = (Self.cuentasFijas + orden).filter { vistas.insert($0).inserted }
         entries = (leer("entries") as? [Any])?.map { JS.nativo($0) as? ObjJS ?? [:] } ?? []
-        perfil = leer("financeProfile") as? ObjJS ?? [:]
+        perfil = leer("financeProfile").map(JS.nativo) as? ObjJS ?? [:]
         self.precios = precios
         self.ahora = ahora
         hoy = FechaJS(ahora)
@@ -331,18 +331,23 @@ final class CalculoFinanzas {
         let ultimo = historia.last
         let invertidoHoy = JS.n0(perfil["invested"]), emergenciaHoy = JS.n0(perfil["emergency"])
         let cal = hoy.cal
+        // La serie pide la foto de cada día: se guarda por mes.
+        var fotos: [String: Double?] = [:]
         func foto(_ mes: String, _ campo: String) -> Double? {
+            if let v = fotos[campo + mes] { return v }
             var v: Double?
             for h in historia { if JS.menorIgual(h["month"], mes) { v = JS.n0(h[campo]) } else { break } }
+            fotos[campo + mes] = .some(v)
             return v
         }
         func mediodia(_ iso: String) -> Date? { FechaJS.dia(iso).flatMap { cal.date(from: DateComponents(year: $0.y, month: $0.m, day: $0.d, hour: 12)) } }
+        let iniFijo = desde.flatMap(mediodia), finFijo = primeraInv.flatMap { mediodia(JS.cadena($0["month"]) + "-01") }
         return { f in
             let mes = String(f.prefix(7))
             var inv = 0.0, emer = 0.0
             if let p = primeraInv, JS.mayorIgual(mes, p["month"]) { inv = JS.oCero(foto(mes, "invested")) }
             else if let desde, f >= desde, let p = primeraInv {
-                let ini = mediodia(desde), fin = mediodia(JS.cadena(p["month"]) + "-01")
+                let ini = iniFijo, fin = finFijo
                 if let ini, let fin, let fd = mediodia(f) {
                     let total = max(1, fin.timeIntervalSince(ini) / 86400)
                     inv = JS.numero(p["invested"]) * min(1, max(0, fd.timeIntervalSince(ini) / 86400 / total))
@@ -404,7 +409,14 @@ final class CalculoFinanzas {
 
     func ritmoProyeccion() -> (proyeccion: Double, llevas: Double)? {
         let fuera: Set<String> = ["cat_inversion_gasto", "cat_coleccionables"]
-        func esAjusteCat(_ id: Any?) -> Bool { JS.trim(JS.normalizar(categoria(id)?["name"])) == "ajuste de saldo" }
+        var ajusteCat: [String: Bool] = [:]
+        func esAjusteCat(_ id: Any?) -> Bool {
+            let k = JS.clave(id)
+            if let v = ajusteCat[k] { return v }
+            let v = JS.trim(JS.normalizar(categoria(id)?["name"])) == "ajuste de saldo"
+            ajusteCat[k] = v
+            return v
+        }
         var gastoPorNombre: [String: Any] = [:]
         for c in cats where c["type"] as? String == "expense" {
             guard let n = c["name"] as? String else { return nil }
