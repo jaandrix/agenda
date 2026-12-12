@@ -2577,10 +2577,13 @@
                     <button class="${d.type === 'income' ? 'active' : ''}" onclick="financeProDraftSet('type','income')">ingreso.</button>
                     <button class="${d.type === 'transfer' ? 'active' : ''}" onclick="financeProDraftSet('type','transfer')">transferencia.</button>
                 </div>
-                <div class="modal-label">fecha</div>
-                <input class="modal-input" type="date" value="${d.date}" onchange="financeProDraftSet('date',this.value)">
-                <div class="modal-label">importe en euros</div>
-                <input class="modal-input" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(String(d.amount ?? ''))}" oninput="window._financeProTxDraft.amount=this.value" placeholder="0,00">
+                ${edSec('lo principal.', `<div class="ed-fila">
+                <div><div class="modal-label">fecha</div>
+                <input class="modal-input" type="date" value="${d.date}" onchange="financeProDraftSet('date',this.value)"></div>
+                <div><div class="modal-label">importe en euros</div>
+                <input class="modal-input" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(String(d.amount ?? ''))}" oninput="window._financeProTxDraft.amount=this.value" placeholder="0,00"></div>
+                </div>`)}
+                ${edSec('cuenta y categoría.', `
                 <div class="modal-label">${d.type === 'transfer' ? 'de qué cuenta' : 'cuenta'}</div>
                 <select class="modal-input" onchange="financeProDraftSet('account',this.value)">
                     ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${d.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
@@ -2604,10 +2607,11 @@
                     <option value="">sin elegir.</option>
                     ${financeProfile.investmentAccounts.map(a => `<option value="${escapeHtml(a.id)}" ${d.investmentAccountId === a.id ? 'selected' : ''}>${escapeHtml(a.name || 'inversión')}</option>`).join('')}
                 </select>` : ''}
-                </div>`}
+                </div>`}`)}
+                ${edSec('más.', `
                 ${renderFinanceProMarcasTx(d)}
                 <div class="modal-label">nota, si quieres</div>
-                <input class="modal-input" value="${escapeHtml(d.note || '')}" oninput="window._financeProTxDraft.note=this.value" placeholder="Cena con amigos">
+                <input class="modal-input" value="${escapeHtml(d.note || '')}" oninput="window._financeProTxDraft.note=this.value" placeholder="Cena con amigos">`)}
                 <button class="btn-modal-primary" style="margin-top:6px" onclick="saveFinanceProTransaction(this)">guardar.</button>
                 ${window._financeProTxEditId ? `<button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="deleteFinanceProTransaction('${window._financeProTxEditId}')">eliminar movimiento.</button>` : ''}
             `;
