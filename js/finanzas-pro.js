@@ -585,6 +585,44 @@
             return d;
         }
 
+        // Cúbica monótona (Fritsch-Carlson): entre dos puntos nunca se pasa por encima ni por debajo de ellos.
+        function financeMonotonePath(pts) {
+            const n = pts.length;
+            if (n < 3) return financeSmoothPath(pts);
+            const d = [], m = [];
+            for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+            for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+            for (let i = 0; i < n - 1; i++) {
+                if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+                const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+                if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+            }
+            let path = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+            for (let i = 0; i < n - 1; i++) {
+                const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = (x1 - x0) / 3;
+                path += ` C${(x0 + h).toFixed(1)},${(y0 + m[i] * h).toFixed(1)} ${(x1 - h).toFixed(1)},${(y1 - m[i + 1] * h).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+            }
+            return path;
+        }
+
+        // Con un punto por día la línea salía dentada: en el escritorio se traza con un saldo real cada ~16 px (el primero
+        // y el de hoy siempre). Las cifras al pasar el ratón siguen siendo las de cada día.
+        function financeIndicesLinea(n, ancho) {
+            const paso = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor(ancho / 16))));
+            const indices = [];
+            for (let i = n - 1; i > 0; i -= paso) indices.unshift(i);
+            if (indices.length > 1 && indices[0] < paso / 2) indices.shift();
+            indices.unshift(0);
+            return indices;
+        }
+
+        function financeAlturaLinea(el, x) {
+            const linea = el.querySelector('.fin-linea');
+            let a = 0, b = linea.getTotalLength();
+            for (let k = 0; k < 18; k++) { const c = (a + b) / 2; if (linea.getPointAtLength(c).x < x) a = c; else b = c; }
+            return linea.getPointAtLength(a).y;
+        }
+
         // Líneas guía horizontales de fondo con su valor a la izquierda —
         // igual que el eje Y discreto de Stoic, en vez de solo la línea de
         // referencia en 0€.
@@ -814,7 +852,11 @@
             const animar = !!window._finAnimar;
             window._finAnimar = false;
             if (!g || g.serie.length < 2) return;
-            const dibuja = animar && matchMedia('(min-width: 769px) and (prefers-reduced-motion: no-preference)').matches;
+            const escritorio = matchMedia('(min-width: 769px)').matches && !document.body.classList.contains('mobile-standalone');
+            if (animar && escritorio && matchMedia('(prefers-reduced-motion: no-preference)').matches) window._finDibujoDesde = performance.now();
+            // Un repintado a media animación (precios, sincronizar) rehace el SVG: sigue por donde iba.
+            const llevaba = performance.now() - (window._finDibujoDesde ?? -Infinity);
+            const dibuja = llevaba < 1300;
             const MESES = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
             document.querySelectorAll('.fin-graf').forEach(el => {
                 const W = el.clientWidth;
@@ -828,7 +870,9 @@
                 const lo = min - marg, hi = max + marg;
                 const x = i => (i / (n - 1)) * (iw - 6) + 3;
                 const y = v => pT + ih - ((v - lo) / (hi - lo)) * ih;
-                const linea = financeSmoothPath(serie.map((d, i) => [x(i), y(d.v)]));
+                const linea = escritorio
+                    ? financeMonotonePath(financeIndicesLinea(n, iw - 6).map(i => [x(i), y(serie[i].v)]))
+                    : financeSmoothPath(serie.map((d, i) => [x(i), y(d.v)]));
                 const area = `${linea} L${x(n - 1).toFixed(1)},${pT + ih}L${x(0).toFixed(1)},${pT + ih}Z`;
                 const inicios = serie.map((d, i) => ({ d, i })).filter(({ d, i }) => i === 0 || d.f.endsWith('-01'));
                 const cada = Math.max(1, Math.ceil(inicios.length / (movil ? 5 : 9)));
@@ -836,7 +880,7 @@
                     const cx = x(i) + (i === 0 ? 0 : 0);
                     return cx > 14 && cx < iw - 14 ? `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle">${MESES[Number(d.f.slice(5, 7)) - 1]}</text>` : '';
                 }).join('');
-                el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true">
+                el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true"${dibuja ? ` style="--fin-llevaba:${Math.round(llevaba)}ms"` : ''}>
                     <line x1="0" x2="${iw}" y1="${y(serie[0].v).toFixed(1)}" y2="${y(serie[0].v).toFixed(1)}" class="fin-base"/>
                     <path d="${area}" fill="currentColor" stroke="none" class="fin-area"/>
                     <path d="${linea}" fill="none" stroke="currentColor" class="fin-linea${dibuja ? ' fin-dibuja' : ''}" pathLength="1"/>
@@ -845,7 +889,7 @@
                     <circle class="fin-fin-halo" cx="${x(n - 1).toFixed(1)}" cy="${y(serie[n - 1].v).toFixed(1)}" r="7"/>
                     <circle class="fin-fin" cx="${x(n - 1).toFixed(1)}" cy="${y(serie[n - 1].v).toFixed(1)}" r="4.5"/>
                 </svg>`;
-                el._geo = { x, y, iw, n };
+                el._geo = { x, y, iw, n, escritorio };
             });
         }
 
@@ -858,7 +902,7 @@
             const d = g.serie[i];
             const panel = el.closest('.fin-grafica');
             panel.classList.add('scrub');
-            const cx = geo.x(i).toFixed(1), cy = geo.y(d.v).toFixed(1);
+            const cx = geo.x(i).toFixed(1), cy = (geo.escritorio ? financeAlturaLinea(el, geo.x(i)) : geo.y(d.v)).toFixed(1);
             const cursor = el.querySelector('.fin-cursor');
             cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx); cursor.style.display = '';
             el.querySelectorAll('.fin-fin, .fin-fin-halo').forEach(c => { c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
