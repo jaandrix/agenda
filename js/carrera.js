@@ -251,7 +251,7 @@ async function carreraPdfCarta(ofertaId) {
         doc.text(yo.nombre || nombrePublico || '', M, y);
         y += 18;
         doc.setFont(fuente, 'normal'); doc.setFontSize(9.5); doc.setTextColor(105, 105, 105);
-        const contacto = [yo.email, yo.telefono, yo.ciudad, yo.web].filter(Boolean).join(',  ');
+        const contacto = [yo.email, yo.telefono, yo.ciudad, yo.linkedin, yo.web].filter(Boolean).join(',  ');
         if (contacto) { doc.text(contacto, M, y); y += 14; }
         doc.setDrawColor(215, 215, 215); doc.setLineWidth(.6); doc.line(M, y, W - M, y);
         y += 30;
