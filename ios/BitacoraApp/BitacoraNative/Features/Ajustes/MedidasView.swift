@@ -8,6 +8,7 @@ struct MedidasView: View {
     @State private var motor: [String: Double] = [:]
     @State private var copiado = false
     @State private var confirmarBorrar = false
+    @State private var nativoApagado = Set(CalculoFinanzas.portadas.filter { UserDefaults.standard.bool(forKey: "finanzas-js-" + $0) })
 
     var body: some View {
         ScrollView {
@@ -35,6 +36,17 @@ struct MedidasView: View {
                             }
                             .padding(.horizontal, Medida.rellenoTarjeta).frame(minHeight: 48)
                         }
+                    }
+                }
+                // 3.9: cada pestaña de Finanzas portada a Swift se puede devolver al motor JS (por si una cifra no cuadra).
+                GrupoMenu(titulo: "finanzas en swift.") {
+                    ForEach(Array(PestanaFinanzas.allCases.filter { CalculoFinanzas.portadas.contains($0.rawValue) }.enumerated()), id: \.element) { n, p in
+                        if n > 0 { SeparadorMenu() }
+                        FilaInterruptor(icono: "datos", titulo: p.titulo, detalle: "calculada en swift; apagado, con el motor de la web.",
+                                        activo: Binding(get: { !nativoApagado.contains(p.rawValue) }, set: { on in
+                                            UserDefaults.standard.set(!on, forKey: "finanzas-js-" + p.rawValue)
+                                            if on { nativoApagado.remove(p.rawValue) } else { nativoApagado.insert(p.rawValue) }
+                                        }))
                     }
                 }
                 GrupoMenu(titulo: "enviar.") {

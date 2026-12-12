@@ -233,12 +233,14 @@ struct FinanzasView: View {
         let tab = pestana
         let opciones = Opciones(rango: rango, extras: extras, n: nMov)
         do {
-            try await motor.cargar(doc)
             let ocultar = ((try? doc.valor(de: "blurFinances")) ?? nil)?.booleano == true
             if oculto != ocultar { oculto = ocultar }
             CopiaFinanzas.guardarOculto(ocultar, uid: c.sesion?.userId)
+            // 3.9: una pestaña calculada en Swift se pinta sin esperar a que el motor JS cargue el documento.
+            if !CalculoFinanzas.activa(tab.rawValue) { try await motor.cargar(doc) }
             try await pintar(tab, motor, opciones)
             if !Task.isCancelled { Medidas.anotar("pestaña finanzas (cargar)", desde: t0) }
+            try await motor.cargar(doc)
         } catch {
             aviso = (error as? LocalizedError)?.errorDescription ?? "no se pudo calcular finanzas."
             return
@@ -272,18 +274,35 @@ struct FinanzasView: View {
             if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
         case .movimientos:
             let op = "{\"n\":\(o.n)}"
-            let d = try await motor.pestanaDatos("movimientos", opciones: op)
+            let d = try await datos("movimientos", op, motor)
             let m = try JSONDecoder().decode(ModeloMovimientos.self, from: d)
             if movs != m { movs = m; CopiaFinanzas.guardar(d, "movimientos" + op, uid: uid) }
         case .planificacion:
-            let d = try await motor.pestanaDatos("planificacion")
+            let d = try await datos("planificacion", "{}", motor)
             let m = try JSONDecoder().decode(ModeloPlanificacion.self, from: d)
             if plan != m { plan = m; CopiaFinanzas.guardar(d, "planificacion", uid: uid) }
         case .resumen:
-            let d = try await motor.pestanaDatos("resumen")
+            let d = try await datos("resumen", "{}", motor)
             let m = try JSONDecoder().decode(ModeloResumen.self, from: d)
             if resumen != m { resumen = m; CopiaFinanzas.guardar(d, "resumen", uid: uid) }
         }
+    }
+
+    // 3.9: las pestañas portadas salen de CalculoFinanzas (en Swift, fuera del hilo principal) sobre el documento visible,
+    // que ya lleva lo que prepararFinanzas haya puesto en la cola; las demás, del motor JS.
+    private func datos(_ tab: String, _ op: String, _ motor: MotorFinanzas) async throws -> Data {
+        if CalculoFinanzas.activa(tab), let doc = await c.documentoVisible() {
+            let t0 = Medidas.ahora
+            let d = await Task.detached(priority: .userInitiated) { () -> Data? in
+                let o = (try? JSONSerialization.jsonObject(with: Data(op.utf8))) as? [String: Any] ?? [:]
+                return CalculoFinanzas.pestana(tab, doc: doc, opciones: o)
+            }.value
+            if let d {
+                await motor.anotar(tab + " (swift)", ms: Medidas.ms(desde: t0))
+                return d
+            }
+        }
+        return try await motor.pestanaDatos(tab, opciones: op)
     }
 
     // 3.8.4 (Finanzas tardaba en salir): lo último calculado de cada pestaña se pinta nada más entrar, sin la rueda; el
