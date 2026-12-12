@@ -284,7 +284,7 @@ struct CalendarioView: View {
                     Text(e.titulo).font(Letra.tituloTarjeta).foregroundStyle(e.suave ? Lienzo.tintaSecundaria : Lienzo.tinta)
                         .lineLimit(2).multilineTextAlignment(.leading)
                     if !detalle.isEmpty {
-                        Text(detalle).font(Letra.pie).foregroundStyle(tipo.tintaRelleno).lineLimit(1)
+                        Text(detalle).font(Letra.pie).foregroundStyle(tipo.tintaDe(evento: e.tipoEvento)).lineLimit(1)
                     }
                 }
                 Spacer(minLength: Medida.xs)
@@ -294,7 +294,7 @@ struct CalendarioView: View {
                 if e.hora != nil { IconoCuadrado(id: Self.icono(e.tipo), tono: pastel ? .blanco : .claro, tamano: Medida.iconoPequeno, imagen: CategoriaEvento.imagenFila(e.tipoEvento)) }
             }
             .frame(minHeight: Medida.toque)
-            .tarjetaTipo(tipo, relleno: Medida.s, radio: Medida.radioFila + 4)
+            .tarjetaTipo(tipo, evento: e.tipoEvento, relleno: Medida.s, radio: Medida.radioFila + 4)
             .contentShape(RoundedRectangle(cornerRadius: Medida.radioFila + 4, style: .continuous))
         }
         .buttonStyle(.pulsable(0.97))

@@ -224,6 +224,13 @@ struct Parada: Sendable, Equatable, Codable, Identifiable, Hashable {
     let lat: Double?
     let lon: Double?
     var clave: String { "\(tipo):\(numero)" }
+    /// «532 – Jorge Cocci, 7»: el poste y la calle donde está (trNombre en js/bajo-demanda/transporte.js).
+    var titulo: String {
+        var calle = nombre.replacingOccurrences(of: #"\s*N\.?\s*º\s*"#, with: ", ", options: [.regularExpression, .caseInsensitive])
+        calle = calle.replacingOccurrences(of: #"^,\s*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        if calle.lowercased() == "parada" { calle = "" }
+        return calle.isEmpty ? "\(tipo == "tram" ? "parada" : "poste") \(numero)" : "\(numero) – \(calle)"
+    }
 }
 
 struct Llegada: Sendable, Equatable, Codable {

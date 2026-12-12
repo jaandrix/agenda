@@ -107,7 +107,7 @@ struct FilaEventoInicio: View {
     // 3.2, «pastel.»: el evento va en la tarjeta rellena de su tipo y la segunda línea en el tono oscuro de ese color.
     // Lo suave (pagos) sigue en blanco.
     private var tipoTarjeta: TipoPunto { suave ? .otro : tipo }
-    private var tintaDetalle: Color { tipoTarjeta.tintaRelleno }
+    private var tintaDetalle: Color { tipoTarjeta.tintaDe(evento: evento?.tipoEvento) }
 
     private var contenido: some View {
         HStack(spacing: 0) {
@@ -142,7 +142,7 @@ struct FilaEventoInicio: View {
         }
         .frame(minHeight: Medida.toque)
         .padding(.trailing, Medida.s)
-        .tarjetaTipo(tipoTarjeta, relleno: Medida.xxs, radio: Medida.radioFila)
+        .tarjetaTipo(tipoTarjeta, evento: evento?.tipoEvento, relleno: Medida.xxs, radio: Medida.radioFila)
         .contentShape(RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
         .accessibilityElement(children: .combine)
     }

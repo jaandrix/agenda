@@ -53,26 +53,24 @@ enum TonoEventos {
         return categorias.contains(t) ? t : "otro"
     }
 
-    // 3.2, «pastel.» (la propuesta de color elegida): la tarjeta va rellena del pastel de su tipo y la segunda línea en el
-    // tono oscuro de ese color. Las cinco primeras parejas son las de `Lienzo` en la rama de color (evento, cumple,
-    // viaje, dinero, estudio); las otras cuatro, nuevas y de la misma familia. Todas ≥ 5:1 la tinta sobre su relleno y
-    // ≥ 15:1 el título en carbón. «otro» se queda en blanco con la tinta secundaria de siempre.
-    private static func c(_ v: UInt32) -> Color { Color(uiColor: UIColor(rgb: v)) }
-    static let pasteles: [String: (relleno: UInt32, tinta: UInt32)] = [
-        "social": (0xFFE9E2, 0xA8401F),      // coral (rellenoEvento / tintaEvento)
-        "teatro": (0xFCE4EC, 0x9C2A55),      // rosa
-        "cine": (0xEEE7FF, 0x5B3FA0),        // violeta (rellenoViaje / tintaViaje)
-        "concierto": (0xFFF2D1, 0x80590A),   // ámbar (rellenoCumple / tintaCumple)
-        "deportes": (0xDDF3E7, 0x1C6E4D),    // verde (rellenoDinero / tintaDinero)
-        "estudios": (0xE3EAFF, 0x2F4FA8),    // azul (rellenoEstudio / tintaEstudio)
-        "trabajo": (0xE6ECF2, 0x3E5368),     // pizarra
-        "salud": (0xDDF2F0, 0x1F6B66),       // agua
-        "hogar": (0xF4ECDF, 0x6B5330),       // arena
-        "viajes": (0xEEE7FF, 0x5B3FA0),      // violeta
+    // 3.8: los pasteles son los del calendario semanal del escritorio (`CAL_PASTEL`, js/calendario.js), con el tono hondo
+    // de cada uno para la segunda línea (≥ 4,5:1 sobre su relleno) y su pareja en oscuro. «otro» se queda en blanco.
+    private static func c(_ v: UInt32, _ o: UInt32) -> Color { Color(claro: v, oscuro: o, alfaClaro: 1, alfaOscuro: 1) }
+    static let pasteles: [String: (relleno: UInt32, tinta: UInt32, rellenoOscuro: UInt32, tintaOscura: UInt32)] = [
+        "social": (0xF6D3DE, 0x8A2E4C, 0x33212A, 0xF2B8CB),
+        "teatro": (0xE9D9F6, 0x643A8C, 0x2A2233, 0xD6BFF0),
+        "cine": (0xE2DAF7, 0x56408F, 0x262336, 0xC9BCF2),
+        "concierto": (0xDCD5F5, 0x4B3F8A, 0x232236, 0xBFB6F0),
+        "deportes": (0xD3EDDC, 0x2D6A44, 0x1C2B22, 0xA9DDBA),
+        "estudios": (0xD4E3F8, 0x34558A, 0x1D2634, 0xB4CCEF),
+        "trabajo": (0xF8E2C4, 0x7A4E12, 0x33291B, 0xF0C88F),
+        "salud": (0xF7D7D2, 0x8A3A2E, 0x33221F, 0xF0B4A9),
+        "hogar": (0xF1E8CF, 0x6B5528, 0x2E2A1E, 0xE2D3A6),
+        "viajes": (0xCBEAE8, 0x1F6461, 0x1A2D2C, 0xA2DCD8),
     ]
 
-    static func relleno(_ categoria: String) -> Color? { pasteles[categoria].map { c($0.relleno) } }
-    static func tinta(_ categoria: String) -> Color { pasteles[categoria].map { c($0.tinta) } ?? Lienzo.tintaSecundaria }
+    static func relleno(_ categoria: String) -> Color? { pasteles[categoria].map { c($0.relleno, $0.rellenoOscuro) } }
+    static func tinta(_ categoria: String) -> Color { pasteles[categoria].map { c($0.tinta, $0.tintaOscura) } ?? Lienzo.tintaSecundaria }
 
     // Opacidad del velo rojo (en multiplicar: oscurece fondo y letra a la vez, así el contraste se conserva). Hoy ya va en
     // naranja; tope 0,15 para que el «NOV» del bloque no baje de 4,5:1.

@@ -6,7 +6,7 @@ import UIKit
 // modo del iPhone como «sistema». Se guarda en este iPhone, nunca en la nube, así que la PWA no lo ve (Monocromo.swift).
 // En asfalto y papel la interfaz usa la arcilla del plan de la 0.12
 // (#C96A5A / #A64235) en lugar del naranja de la PWA: el #E5532B queda solo para el punto del logo (`Paleta.marca`).
-// 2.0 (23-11-2026): la app usa un único tema, «bitácora.» (3.6: grafito, blanco y cobalto, con modo oscuro; DesignSystem/V2/Lienzo.swift).
+// 2.0 (23-11-2026): la app usa un único tema, «bitácora.» (3.8: grafito, blanco y el azul de STOIC, con modo oscuro; DesignSystem/V2/Lienzo.swift).
 // Los demás se conservan para las pruebas y para volver a ofrecerlos cuando el nuevo esté pulido; el coordinador fuerza
 // `.bitacora` (`TemaElegido.unico`).
 enum TemaElegido: String, CaseIterable, Identifiable {
@@ -84,7 +84,7 @@ struct TemaTokens {
         // 2.0: el tema único. Mismos valores que Lienzo (Lienzo.Hex) y el lienzo se separa de las tarjetas blancas (1,11).
         // 3.3: el acento de los controles heredados es el naranja de relleno (sobre él, texto carbón: 6:1); el profundo
         // se oscureció para el texto sobre blanco y con carbón encima ya no llegaba a 4,5:1.
-        // 3.6: cobalto con modo oscuro (Lienzo.Hex / Lienzo.HexOscuro). Sobre el acento, blanco en claro y casi negro en oscuro.
+        // 3.8: azul STOIC con modo oscuro (Lienzo.Hex / Lienzo.HexOscuro). Sobre el acento, tinta casi negra en los dos modos.
         case .bitacora:
             let h = sistemaOscuro
             let fondo = h ? Lienzo.HexOscuro.fondo : Lienzo.Hex.fondo, tarjeta = h ? Lienzo.HexOscuro.tarjeta : Lienzo.Hex.tarjeta
@@ -199,7 +199,7 @@ enum Paleta {
     static let tinteBarra = Color.delTema { UIColor(rgb: $0.acentoBarra ?? $0.acento, alfa: $0.barra != nil && $0.sobreBarra != nil ? 0.2 : ($0.oscuro ? 0.12 : 0.08)) }
     static let filoBarra = Color.delTema { UIColor(rgb: $0.sobreBarra ?? $0.filo ?? $0.texto, alfa: $0.sobreBarra != nil ? 0.12 : min(0.32, ($0.bordeAlfa ?? 0.08) * 2)) }
     // El punto oficial del logo «b.»: no cambia con el tema ni se usa en controles. En tinta, tinta (ni un punto de color).
-    static let marca = Color.delTema { UIColor(rgb: $0.mono ? $0.texto : $0.acento) }   // 3.6: el punto del logo, cobalto
+    static let marca = Color.delTema { UIColor(rgb: $0.mono ? $0.texto : $0.acento) }   // 3.8: el punto del logo, en el azul
 }
 
 enum Duracion {

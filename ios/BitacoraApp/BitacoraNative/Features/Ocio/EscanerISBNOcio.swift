@@ -361,7 +361,7 @@ struct HojaEscanerOcio: View {
                 pasoMini("3", "añádelo.")
             }
             Button("empezar.") { Haptica.media(); visto = true }
-                .buttonStyle(.capsula(.naranja, ancho: true))
+                .buttonStyle(.capsula(.blanco, ancho: true))
             Button("ahora no.") { cerrar() }
                 .font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaSecundaria)
                 .frame(minHeight: Medida.toque)
@@ -488,7 +488,7 @@ struct HojaEscanerOcio: View {
                     anadidos += 1
                     seguir()
                 }
-                .buttonStyle(.capsula(.naranja, ancho: true))
+                .buttonStyle(.capsula(.blanco, ancho: true))
             }
         }
     }

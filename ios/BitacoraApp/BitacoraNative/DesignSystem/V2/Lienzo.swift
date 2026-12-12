@@ -7,8 +7,8 @@ import UIKit
 // Reglas (ver ios/BitacoraApp/DISENO-V2.md): ninguna vista usa hex, radios, tamaños de letra o sombras sueltos; si falta
 // algo, se añade aquí primero. `Paleta` (Tema.swift) sigue existiendo y, con el tema «bitácora.», da estos mismos colores,
 // así que lo que aún no se ha rediseñado ya se ve con la paleta nueva.
-// 3.6 (09-12-2026, propuesta 36 «cobalto», elegida por Alejandro: el naranja «se veía muy Claude»): grafito, blanco y un
-// solo azul cobalto; con modo oscuro. Cada color tiene su par claro/oscuro y se resuelve al pintar según el iPhone (o lo
+// 3.6 (09-12-2026): grafito, blanco y un solo azul; con modo oscuro. 3.8 (12-12-2026, paleta «de cobalto a stoic»): fuera el
+// cobalto eléctrico; el azul es el de STOIC (#7A94C7), con una versión más honda para texto, y casi todo es gris, blanco y negro. Cada color tiene su par claro/oscuro y se resuelve al pintar según el iPhone (o lo
 // elegido en Ajustes → apariencia). Los nombres «naranja…» se conservan para no tocar cien vistas: hoy son el acento.
 // En oscuro, las piezas «oscuras» (botón de apuntar, placa del día, modal) se invierten: claras con tinta oscura.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -25,33 +25,35 @@ enum Lienzo {
 
     // Valores crudos del modo claro: los comparten Lienzo y TemaTokens.bitacora (Tema.swift). Nadie más debe leerlos.
     enum Hex {
-        static let fondo: UInt32 = 0xEFF0F2         // 3.7 (STOIC): gris frío
+        static let fondo: UInt32 = 0xF1F2F3         // 3.8 (paleta STOIC): gris frío
         static let tarjeta: UInt32 = 0xFFFFFF
         static let oscuro: UInt32 = 0x111213
-        static let oscuroElevado: UInt32 = 0x26262A
-        static let sutil: UInt32 = 0xE9EAED
-        static let naranja: UInt32 = 0x2B5CE6          // acento cobalto (relleno, puntos, indicadores)
-        static let naranjaClaro: UInt32 = 0x6E93FF
-        static let naranjaProfundo: UInt32 = 0x1F4BC4  // acento para texto e iconos sobre blanco (6,9:1)
-        static let sobreNaranja: UInt32 = 0xFFFFFF     // texto sobre el acento (5,2:1)
+        static let oscuroElevado: UInt32 = 0x2E2E31
+        static let sutil: UInt32 = 0xEEEFF1
+        static let negroArriba: UInt32 = 0x2B2B2B, negroAbajo: UInt32 = 0x121212  // degradado de la tarjeta destacada
+        static let naranja: UInt32 = 0x7A94C7          // azul STOIC (relleno, puntos, indicadores)
+        static let naranjaClaro: UInt32 = 0xA9BCE0
+        static let naranjaProfundo: UInt32 = 0x4A6496  // azul texto: cifras y enlaces sobre blanco (5,9:1)
+        static let naranjaSuave: UInt32 = 0xE9EEF7     // azul suave: chips elegidos, lo reconocido en apuntar
+        static let sobreNaranja: UInt32 = 0x111213     // texto sobre el azul (6,2:1; en blanco no llegaba a 4,5)
         static let tinta: UInt32 = 0x111213
         static let tintaSecundaria: UInt32 = 0x5F6267
         static let tintaTerciaria: UInt32 = 0x9A9DA2
         static let sobreOscuro: UInt32 = 0xF2F2F0
-        static let verde: UInt32 = 0x2F8A57
-        static let rojo: UInt32 = 0xC8372D
-        static let azul: UInt32 = 0x2B5CE6
-        static let ambar: UInt32 = 0xD3920A
+        static let verde: UInt32 = 0x4E8A68
+        static let rojo: UInt32 = 0xB5483D
+        static let azul: UInt32 = 0x7A94C7
+        static let ambar: UInt32 = 0xBE8E3A
         static let violeta: UInt32 = 0xB8467C
         static let estudio: UInt32 = 0x0E8574
         // «pastel.»: relleno de la tarjeta de cada tipo y el tono oscuro de su texto (≥ 4,5:1 sobre su relleno).
-        static let rellenoEvento: UInt32 = 0xE4EBFD, tintaEvento: UInt32 = 0x1E46B8
+        static let rellenoEvento: UInt32 = 0xE3E7EE, tintaEvento: UInt32 = 0x4A5568
         static let rellenoEstudio: UInt32 = 0xDDF2EE, tintaEstudio: UInt32 = 0x0B6458
         static let rellenoCumple: UInt32 = 0xFBF0D6, tintaCumple: UInt32 = 0x7A5508
         static let rellenoViaje: UInt32 = 0xF7E3EC, tintaViaje: UInt32 = 0x8C2F5B
         static let rellenoDinero: UInt32 = 0xE0F1E6, tintaDinero: UInt32 = 0x1F6B41
-        static let pildoraActiva: UInt32 = 0xE3EAFD, tintaPildora: UInt32 = 0x1F4BC4
-        static let hoySobreOscuro: UInt32 = 0x9DB6FF
+        static let pildoraActiva: UInt32 = 0xEEEFF1, tintaPildora: UInt32 = 0x111213   // 3.8: la pestaña activa, en sutil
+        static let hoySobreOscuro: UInt32 = 0xA9BCE0
         static let blanco: UInt32 = 0xFFFFFF, negro: UInt32 = 0x000000
     }
 
@@ -62,27 +64,29 @@ enum Lienzo {
         static let oscuro: UInt32 = 0xF2F2F0            // invertido: botón de apuntar, placa del día, modal
         static let oscuroElevado: UInt32 = 0xDEDEDB
         static let sutil: UInt32 = 0x2A2A2D
-        static let naranja: UInt32 = 0x6E93FF
-        static let naranjaClaro: UInt32 = 0x9DB6FF
-        static let naranjaProfundo: UInt32 = 0x9DB6FF
+        static let negroArriba: UInt32 = 0xF2F2F0, negroAbajo: UInt32 = 0xE2E2DF   // invertido, como `oscuro`
+        static let naranja: UInt32 = 0x8CA3D1
+        static let naranjaClaro: UInt32 = 0xA9BCE0
+        static let naranjaProfundo: UInt32 = 0xA9BCE0
+        static let naranjaSuave: UInt32 = 0x1E2533
         static let sobreNaranja: UInt32 = 0x0E0E0F
         static let tinta: UInt32 = 0xF2F2F0
         static let tintaSecundaria: UInt32 = 0xA9A9A4
-        static let tintaTerciaria: UInt32 = 0x7A7A76
+        static let tintaTerciaria: UInt32 = 0x6E6E6A
         static let sobreOscuro: UInt32 = 0x0E0E0F
-        static let verde: UInt32 = 0x57C285
-        static let rojo: UInt32 = 0xF07A6A
-        static let azul: UInt32 = 0x6E93FF
-        static let ambar: UInt32 = 0xE9B23A
+        static let verde: UInt32 = 0x7CBF98
+        static let rojo: UInt32 = 0xE58C80
+        static let azul: UInt32 = 0x8CA3D1
+        static let ambar: UInt32 = 0xDDB466
         static let violeta: UInt32 = 0xE07AAA
         static let estudio: UInt32 = 0x3CC2AE
-        static let rellenoEvento: UInt32 = 0x18223A, tintaEvento: UInt32 = 0xA9C0FF
+        static let rellenoEvento: UInt32 = 0x23262C, tintaEvento: UInt32 = 0xB9C0CC
         static let rellenoEstudio: UInt32 = 0x11292A, tintaEstudio: UInt32 = 0x7FD9CB
         static let rellenoCumple: UInt32 = 0x2A2414, tintaCumple: UInt32 = 0xF0CB78
         static let rellenoViaje: UInt32 = 0x2D1A24, tintaViaje: UInt32 = 0xEFA6C8
         static let rellenoDinero: UInt32 = 0x142619, tintaDinero: UInt32 = 0x8FDBAE
-        static let pildoraActiva: UInt32 = 0x1E2A4A, tintaPildora: UInt32 = 0xA9C0FF
-        static let hoySobreOscuro: UInt32 = 0x1F4BC4    // número de hoy sobre la placa clara
+        static let pildoraActiva: UInt32 = 0x2A2A2D, tintaPildora: UInt32 = 0xF2F2F0
+        static let hoySobreOscuro: UInt32 = 0x4A6496    // número de hoy sobre la placa clara
         static let blanco: UInt32 = 0x000000, negro: UInt32 = 0x000000
     }
 
@@ -95,11 +99,14 @@ enum Lienzo {
     static let sutilSuave = par(Hex.sutil, HexOscuro.sutil, 0.55, 0.7)         // pulsado sobre blanco, fondos de iconos claros
     static let velo = c(0x000000, 0.28, alfaOscuro: 0.55)            // detrás de un modal flotante
 
-    // Acento (cobalto desde la 3.6; los nombres vienen del naranja de la 2.0)
+    // Acento (azul STOIC desde la 3.8, antes cobalto; los nombres vienen del naranja de la 2.0)
     static let naranja = par(Hex.naranja, HexOscuro.naranja)                   // relleno: banda del modal, indicadores, puntos
     static let naranjaProfundo = par(Hex.naranjaProfundo, HexOscuro.naranjaProfundo) // texto o icono de acento sobre la tarjeta
-    static let naranjaSuave = par(Hex.naranja, HexOscuro.naranja, 0.12, 0.18)  // tinte de fondo (seleccionado, chip de acento)
-    static let naranjaBrillo = par(Hex.naranja, HexOscuro.naranja, 0.35, 0.3)  // sombra luminosa de la banda de acento
+    static let naranjaSuave = par(Hex.naranjaSuave, HexOscuro.naranjaSuave)   // azul suave (seleccionado, chip de acento)
+    static let naranjaBrillo = par(Hex.naranja, HexOscuro.naranja, 0.45, 0.45)  // filo de lo recién añadido (ya no es sombra)
+    /// Negro de la tarjeta destacada y del modal de apuntar: degradado suave, sin sombra (3.8).
+    static let degradadoOscuro = LinearGradient(colors: [par(Hex.negroArriba, HexOscuro.negroArriba), par(Hex.negroAbajo, HexOscuro.negroAbajo)],
+                                                startPoint: .top, endPoint: .bottom)
 
     // 3.8 (STOIC): el modal de apuntar es grafito en los dos modos y no lleva acento; su botón, negro. Colores fijos: en
     // oscuro no se invierte (antes el modal pasaba a claro).
@@ -115,7 +122,7 @@ enum Lienzo {
     static let azulApuntar = c(0x7A94C7, oscuro: 0x6F89BD)
     static let azulApuntarArriba = c(0x869FCF, oscuro: 0x7A94C7)
 
-    // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, teñida de cobalto.
+    // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, en gris sutil (3.8).
     static let placaElegido = oscuro
     static let hoySobreOscuro = par(Hex.hoySobreOscuro, HexOscuro.hoySobreOscuro) // número de hoy sobre la placa
     static let pildoraActiva = par(Hex.pildoraActiva, HexOscuro.pildoraActiva)
@@ -178,6 +185,18 @@ extension TipoPunto {
         case .dinero: Lienzo.par(Lienzo.Hex.tintaDinero, Lienzo.HexOscuro.tintaDinero)
         case .tarea, .otro: Lienzo.tintaSecundaria
         }
+    }
+
+    /// 3.8: un evento con categoría (`eventType`: social, cine, futbol...) toma el pastel de esa categoría, como en el
+    /// calendario semanal del escritorio; sin ella, el de su tipo.
+    func rellenoDe(evento: String?) -> Color? {
+        if self == .evento, let r = TonoEventos.relleno(TonoEventos.categoria(evento)) { return r }
+        return relleno
+    }
+    func tintaDe(evento: String?) -> Color {
+        let cat = TonoEventos.categoria(evento)
+        if self == .evento, TonoEventos.relleno(cat) != nil { return TonoEventos.tinta(cat) }
+        return tintaRelleno
     }
 }
 // Medidas: radios, márgenes y alturas. Radios concéntricos: interior = max(exterior - relleno, 8).
@@ -307,8 +326,8 @@ extension View {
     }
 
     // Tarjeta de un tipo (3.2): rellena de su pastel, sin filete ni sombra; sin pastel, la tarjeta blanca de siempre.
-    @ViewBuilder func tarjetaTipo(_ tipo: TipoPunto, relleno: CGFloat = Medida.rellenoTarjeta, radio: CGFloat = Medida.radioTarjeta) -> some View {
-        if let color = tipo.relleno {
+    @ViewBuilder func tarjetaTipo(_ tipo: TipoPunto, evento: String? = nil, relleno: CGFloat = Medida.rellenoTarjeta, radio: CGFloat = Medida.radioTarjeta) -> some View {
+        if let color = tipo.rellenoDe(evento: evento) {
             padding(relleno)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(color, in: RoundedRectangle(cornerRadius: radio, style: .continuous))

@@ -61,16 +61,14 @@ struct EstiloCapsula: ButtonStyle {
 
     private var fondo: Color {
         switch tono {
-        case .oscuro: Lienzo.oscuro
+        case .oscuro, .naranja: Lienzo.oscuro   // 3.8: los botones primarios pasan a negro
         case .claro: Lienzo.sutil
-        case .naranja: Lienzo.naranja
         case .blanco: Lienzo.tarjeta
         }
     }
     private var tinta: Color {
         switch tono {
-        case .oscuro: Lienzo.sobreOscuro
-        case .naranja: Lienzo.sobreNaranja
+        case .oscuro, .naranja: Lienzo.sobreOscuro
         case .claro, .blanco: Lienzo.tinta
         }
     }

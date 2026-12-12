@@ -326,6 +326,7 @@ struct EstadoVacio: View {
 }
 
 /// Bloque oscuro destacado (para «ahora.», un saldo, el próximo bus): tarjeta negra con texto claro.
+/// 3.8: sin sombra (Alejandro: «que se vea unificado y natural dentro de la app»); el negro va en degradado suave.
 struct TarjetaOscura<Contenido: View>: View {
     @ViewBuilder var contenido: () -> Contenido
     var body: some View {
@@ -333,6 +334,6 @@ struct TarjetaOscura<Contenido: View>: View {
             .padding(Medida.rellenoTarjeta)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(Lienzo.sobreOscuro)
-            .fondoConSombra(Lienzo.oscuro, en: RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous), sombra: .oscura)
+            .background(Lienzo.degradadoOscuro, in: RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous))
     }
 }

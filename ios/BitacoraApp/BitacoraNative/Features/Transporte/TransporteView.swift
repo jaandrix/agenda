@@ -42,11 +42,12 @@ struct TransporteView: View {
                     SegmentoCapsula(opciones: [.init(valor: "todo", titulo: "todo"), .init(valor: "bus", titulo: "bus"), .init(valor: "tram", titulo: "tranvía")],
                                     elegido: $modo, sobreBlanco: false)
                 }
-                guardadas
+                // Rediseño (12-12): el buscador para añadir paradas va antes que la lista.
                 BuscadorCapsula(texto: $busqueda, placeholder: "número, calle o línea")
                     .textInputAutocapitalization(.never)
-                    .padding(.top, Medida.s)
                 busquedaResultados
+                guardadas
+                    .padding(.top, Medida.xs)
                 Text("tiempos de avanza y paradas del ayuntamiento de zaragoza. son estimaciones y pueden cambiar con el tráfico.")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                     .padding(.top, Medida.xs).padding(.horizontal, Medida.xxs)
@@ -107,7 +108,7 @@ struct TransporteView: View {
         let todas = visibles
         if todas.isEmpty {
             if favoritas.isEmpty {
-                EstadoVacio(texto: "aún no tienes paradas guardadas. búscala abajo por su número (está en el poste), por la calle o por la línea, y guárdala con la estrella.",
+                EstadoVacio(texto: "aún no tienes paradas guardadas. búscala arriba por su número (está en el poste), por la calle o por la línea, y guárdala con la estrella.",
                             icono: "transporte")
                     .tarjeta()
             }
@@ -137,7 +138,7 @@ struct TransporteView: View {
                 HStack(spacing: Medida.s) {
                     IconoCuadrado(id: "transporte", tono: .translucido)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(p.nombre.lowercased()).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.sobreOscuro).lineLimit(2)
+                        Text(p.titulo).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.sobreOscuro).lineLimit(2)
                         Text(detalle(p)).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).lineLimit(2)
                     }
                     Spacer(minLength: Medida.xs)
@@ -208,7 +209,7 @@ struct TransporteView: View {
         HStack(spacing: Medida.s) {
             IconoCuadrado(id: "transporte")
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.nombre.lowercased()).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta).lineLimit(2)
+                Text(p.titulo).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta).lineLimit(2)
                 Text(detalle(p)).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,7 +220,9 @@ struct TransporteView: View {
     }
 
     private func detalle(_ p: Parada) -> String {
-        "\(p.tipo == "tram" ? "tranvía" : "poste") \(p.numero)" + (p.lineas.isEmpty ? "" : ", \(p.lineas.count == 1 ? "línea" : "líneas") \(p.lineas.joined(separator: ", "))")
+        // El número ya va en el título («532 – Jorge Cocci, 7»).
+        [p.tipo == "tram" ? "tranvía" : "", p.lineas.isEmpty ? "" : "\(p.lineas.count == 1 ? "línea" : "líneas") \(p.lineas.joined(separator: ", "))"]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     // MARK: - Búsqueda
@@ -231,7 +234,7 @@ struct TransporteView: View {
             EstadoVacio(texto: "no se pudieron cargar las paradas. comprueba la conexión y prueba a recargar.", icono: "transporte")
         } else if busqueda.trimmingCharacters(in: .whitespaces).isEmpty {
             if !favoritas.isEmpty {
-                Text("busca otra parada por su número, la calle o la línea. con la estrella sale arriba con sus tiempos.")
+                Text("busca otra parada por su número, la calle o la línea. con la estrella se guarda en tus paradas con sus tiempos.")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).padding(.horizontal, Medida.xxs)
             }
         } else {
