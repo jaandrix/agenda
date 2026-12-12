@@ -804,7 +804,6 @@
         const STUDIES_DAY_KEYS_BY_JS_DAY = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
         function todayScheduleKey() { return STUDIES_DAY_KEYS_BY_JS_DAY[new Date().getDay()]; }
         let horarioEditando = false;
-        const HORARIO_LINEA_PX = 36;
 
         function horarioMin(hhmm) {
             const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
@@ -828,23 +827,25 @@
             return { ini: Math.max(0, Math.floor(ini / 60) * 60 - 60), fin: Math.min(1440, Math.ceil(fin / 60) * 60 + 60) };
         }
 
-        // Las clases de un día en líneas: la siguiente baja de línea si se monta sobre otra o sobre el rótulo de un
-        // punto (que ocupa más que su hora: unos 7 px por letra, contados sobre una pista de unos 720 px).
+        // Las clases de un día en carriles: si dos se montan en el tiempo van una junto a otra. Sin hora de fin
+        // la casilla es pequeña (HORARIO_CASILLA_PX de alto) y no se inventa duración.
+        const HORARIO_HORA_PX = 44;
+        const HORARIO_CASILLA_PX = 26;
         function horarioColocar(dia, rango) {
-            const span = rango.fin - rango.ini;
-            const lineas = [];
             const items = (studies.schedule[dia] || []).map((b, i) => ({ b, i, a: horarioMin(b.time) })).filter(x => x.a != null).sort((x, y) => x.a - y.a);
-            return items.map((x, k) => {
+            const carriles = [];
+            const colocados = items.map((x, k) => {
                 const z = horarioMin(x.b.endTime);
                 const barra = z != null && z > x.a;
-                const ocupa = barra ? z : x.a + Math.ceil((22 + String(x.b.subject || '').length * 7) / 720 * span);
-                let linea = lineas.findIndex(f => f <= x.a);
-                if (linea < 0) { linea = lineas.length; lineas.push(0); }
-                lineas[linea] = ocupa;
-                // Sin hora de fin, una clase sigue «en curso» hasta que empieza la siguiente (como antes), con un tope de hora y media.
+                const ocupa = barra ? z : x.a + Math.ceil(HORARIO_CASILLA_PX / HORARIO_HORA_PX * 60);
+                let carril = carriles.findIndex(f => f <= x.a);
+                if (carril < 0) { carril = carriles.length; carriles.push(0); }
+                carriles[carril] = ocupa;
+                // Sin hora de fin, una clase sigue «en curso» hasta que empieza la siguiente, con un tope de hora y media.
                 const hasta = barra ? z : Math.min(items[k + 1]?.a ?? Infinity, x.a + 90);
-                return { ...x, z: barra ? z : null, hasta, linea };
+                return { ...x, z: barra ? z : null, hasta, carril };
             });
+            return { items: colocados, carriles: Math.max(1, carriles.length) };
         }
 
         function renderHorarioLinea() {
@@ -865,33 +866,31 @@
             const paso = rango.fin - rango.ini > 600 ? 120 : 60;
             const horas = [];
             for (let h = rango.ini; h <= rango.fin; h += 60) horas.push(h);
-            const guias = horas.map(h => `<i class="horario-guia" style="left:${p(h).toFixed(3)}%"></i>`).join('');
-            const eje = horas.filter(h => (h - rango.ini) % paso === 0).map(h => `<span style="left:${p(h).toFixed(3)}%">${horarioHHMM(h)}</span>`).join('');
-            const filas = rango ? dias.map(d => {
-                const items = horarioColocar(d.key, rango);
+            const guias = horas.slice(1, -1).map(h => `<i class="hz-guia" style="top:${p(h).toFixed(3)}%"></i>`).join('');
+            const eje = horas.filter(h => (h - rango.ini) % paso === 0).map(h => `<span style="top:${p(h).toFixed(3)}%">${horarioHHMM(h)}</span>`).join('');
+            const alto = `--hz-alto:${((rango.fin - rango.ini) / 60 * HORARIO_HORA_PX).toFixed(0)}px`;
+            const columnas = dias.map(d => {
+                const { items, carriles } = horarioColocar(d.key, rango);
                 const esHoy = d.key === hoy;
                 const dia = d.label.toLowerCase();
-                return `<div class="horario-fila ${esHoy ? 'hoy' : ''}" role="listitem">
-                    <div class="horario-dia">${escapeHtml(dia)}.</div>
-                    <div class="horario-pista" data-dia="${d.key}" style="--lineas:${Math.max(1, ...items.map(x => x.linea + 1))}" ${horarioEditando ? `onclick="horarioTocarHueco(event,'${d.key}')"` : ''}>
+                return `<div class="hz-pista ${esHoy ? 'hoy' : ''}" data-dia="${d.key}" ${horarioEditando ? `onclick="horarioTocarHueco(event,'${d.key}')"` : ''}>
                         ${guias}
-                        ${esHoy ? `<i class="horario-ahora" aria-hidden="true" style="left:${p(ahora).toFixed(3)}%" ${ahora < rango.ini || ahora > rango.fin ? 'hidden' : ''}></i>` : ''}
+                        ${esHoy ? `<i class="hz-ahora" aria-hidden="true" style="top:${p(ahora).toFixed(3)}%" ${ahora < rango.ini || ahora > rango.fin ? 'hidden' : ''}></i>` : ''}
                         ${items.map(x => {
                             const cuando = x.z != null ? `de ${x.b.time} a ${x.b.endTime}` : `a las ${x.b.time}`;
                             const nombre = escapeHtml(`${x.b.subject || 'clase'}, ${dia} ${cuando}`);
                             const curso = esHoy && x.a <= ahora && ahora < x.hasta ? 'en-curso' : '';
-                            const comun = `data-ini="${x.a}" data-hasta="${x.hasta}" onclick="event.stopPropagation();openClase('${d.key}',${x.i})" aria-label="${nombre}" title="${nombre}"`;
-                            return x.z != null
-                                ? `<button class="horario-clase ${curso}" style="left:${p(x.a).toFixed(3)}%;width:calc(${(p(x.z) - p(x.a)).toFixed(3)}% - 2px);--linea:${x.linea}" ${comun}>${escapeHtml(x.b.subject || 'clase')}</button>`
-                                : `<button class="horario-punto ${curso}" style="left:${p(x.a).toFixed(3)}%;--linea:${x.linea}" ${comun}><i aria-hidden="true"></i>${escapeHtml(x.b.subject || 'clase')}</button>`;
+                            const pos = `left:calc(${(x.carril / carriles * 100).toFixed(3)}% + 2px);width:calc(${(100 / carriles).toFixed(3)}% - 4px);top:${p(x.a).toFixed(3)}%`;
+                            const alt = x.z != null ? `height:calc(${(p(x.z) - p(x.a)).toFixed(3)}% - 2px)` : '';
+                            return `<button class="hz-clase ${x.z != null ? 'con-fin' : 'sin-fin'} ${curso}" style="${pos};${alt}" data-ini="${x.a}" data-hasta="${x.hasta}" onclick="event.stopPropagation();openClase('${d.key}',${x.i})" aria-label="${nombre}" title="${nombre}"><b>${escapeHtml(x.b.subject || 'clase')}</b>${x.z != null ? `<small>${escapeHtml(x.b.time)} a ${escapeHtml(x.b.endTime)}</small>` : `<small>${escapeHtml(x.b.time)}</small>`}</button>`;
                         }).join('')}
-                    </div>
-                </div>`;
-            }).join('') : '';
+                    </div>`;
+            }).join('');
+            const nombres = dias.map(d => `<div class="hz-dia ${d.key === hoy ? 'hoy' : ''}">${escapeHtml(d.label.toLowerCase())}.</div>`).join('');
             return `<div id="studies-schedule-grid">${cab}
-                ${rango ? `<div class="horario ${horarioEditando ? 'editando' : ''}" role="list" aria-label="horario semanal" data-ini="${rango.ini}" data-fin="${rango.fin}" data-hoy="${hoy}">
-                    <div class="horario-eje" aria-hidden="true"><div></div><div class="horario-eje-pista">${eje}</div></div>
-                    ${filas}
+                ${rango ? `<div class="horario hz ${horarioEditando ? 'editando' : ''}" role="list" aria-label="horario semanal" data-ini="${rango.ini}" data-fin="${rango.fin}" data-hoy="${hoy}" style="--hz-cols:${dias.length};${alto}">
+                    <div class="hz-cabeza"><div></div>${nombres}</div>
+                    <div class="hz-cuerpo"><div class="hz-eje" aria-hidden="true">${eje}</div>${columnas}</div>
                 </div>` : ''}
                 ${horarioEditando ? '<p class="horario-ayuda">Toca el hueco de un día para poner una clase a esa hora, o una clase para cambiarla.</p>' : ''}
                 ${sinHora.length ? `<div class="horario-sinhora"><span>sin hora.</span>${sinHora.map(x => `<button class="horario-btn texto" onclick="openClase('${x.d.key}',${x.i})">${escapeHtml(x.d.label.toLowerCase())}, ${escapeHtml(x.b.subject || 'clase')}</button>`).join('')}</div>` : ''}
@@ -910,11 +909,11 @@
             if (!h) return;
             if (h.dataset.hoy !== todayScheduleKey()) { horarioRepintar(); return; }
             const ini = Number(h.dataset.ini), fin = Number(h.dataset.fin), m = horarioAhoraMin();
-            const fila = h.querySelector('.horario-fila.hoy');
-            const raya = fila?.querySelector('.horario-ahora');
+            const fila = h.querySelector('.hz-pista.hoy');
+            const raya = fila?.querySelector('.hz-ahora');
             if (raya) {
                 raya.hidden = m < ini || m > fin;
-                raya.style.left = ((m - ini) / (fin - ini) * 100).toFixed(3) + '%';
+                raya.style.top = ((m - ini) / (fin - ini) * 100).toFixed(3) + '%';
             }
             fila?.querySelectorAll('[data-ini]').forEach(e => e.classList.toggle('en-curso', Number(e.dataset.ini) <= m && m < Number(e.dataset.hasta)));
         }
@@ -930,7 +929,7 @@
             if (!h || e.target.closest('button')) return;
             const r = e.currentTarget.getBoundingClientRect();
             const ini = Number(h.dataset.ini), fin = Number(h.dataset.fin);
-            const m = Math.round((ini + (e.clientX - r.left) / r.width * (fin - ini)) / 5) * 5;
+            const m = Math.round((ini + (e.clientY - r.top) / r.height * (fin - ini)) / 5) * 5;
             openClase(dia, null, horarioHHMM(Math.max(0, Math.min(1435, m))));
         }
 
