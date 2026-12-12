@@ -30,6 +30,33 @@
             receta: () => listaCompra?.recetas,
         };
 
+        // Algo de dentro de un viaje (reserva, punto del itinerario, lugar,
+        // gasto, lista o cosa de una lista). Los gastos antiguos sin id se
+        // nombran por su posición (gasto_0...), como los lee el conector.
+        // Igual que quitarDeViaje en la función bitacora-mcp.
+        function localizarEnViaje(viajeId, id, ruta) {
+            const v = entries.find(e => e.id === viajeId && e.type === 'travel');
+            if (!v) return null;
+            // El primer borrado fija los ids por posición: así el segundo no se corre.
+            (v.expenses || []).forEach((g, i) => { if (g && !g.id) g.id = 'gasto_' + i; });
+            if (ruta) {
+                const l = ruta.listaId ? (v.listas || []).find(x => x.id === ruta.listaId) : v;
+                if (!l) return null;
+                if (!Array.isArray(l[ruta.clave])) l[ruta.clave] = [];
+                return { lista: l[ruta.clave], i: -1, ruta };
+            }
+            for (const clave of ['transportes', 'alojamientos', 'itinerario', 'places', 'expenses', 'listas']) {
+                const lista = v[clave] || [];
+                const i = lista.findIndex(x => x?.id === id);
+                if (i >= 0) return { lista, i, ruta: { clave } };
+            }
+            for (const l of v.listas || []) {
+                const i = (l.items || []).findIndex(x => x?.id === id);
+                if (i >= 0) return { lista: l.items, i, ruta: { clave: 'items', listaId: l.id } };
+            }
+            return null;
+        }
+
         function localizarConector(coleccion, id) {
             if (coleccion === 'tarea') return localizarTareaConector(id);
             const lista = LISTAS_CONECTOR[coleccion]?.() || null;
@@ -646,6 +673,12 @@
                 if (op.coleccion === 'entrada') { filteredEntries = [...entries]; if (x.type === 'travel' && ('destination' in c || 'itinerary' in c)) geocodificarItinerarioViaje(x); }
                 return linea('cambio', `${corto(op.resumen)}: ${Object.keys(c).length === 1 ? 'un cambio' : Object.keys(c).length + ' cambios'}.`, { accion: 'cambiar', coleccion: op.coleccion, id: op.id, antes });
             }
+            if (op.tipo === 'borrar' && op.coleccion === 'viaje') {
+                const loc = localizarEnViaje(op.viajeId, op.id);
+                if (!loc) return null;
+                const item = loc.lista.splice(loc.i, 1)[0];
+                return linea('borrado', `borrado: ${corto(op.resumen)}.`, { accion: 'viaje_reponer', viajeId: op.viajeId, ruta: loc.ruta, item, i: loc.i });
+            }
             if (op.tipo === 'borrar') {
                 const loc = localizarConector(op.coleccion, op.id);
                 if (!loc) return null;
@@ -744,6 +777,9 @@
                     if (actual.done !== d.antes.item.done && (loc.dia || d.antes.dia)) marcarTareaConector({ ...d.antes.item }, true, !!d.antes.item.done);
                 }
                 insertarConector('tarea', d.antes.item, d.antes.dia, d.antes.i);
+            } else if (d.accion === 'viaje_reponer') {
+                const loc = localizarEnViaje(d.viajeId, null, d.ruta);
+                if (loc && !loc.lista.some(x => x?.id && x.id === d.item?.id)) loc.lista.splice(Math.min(d.i, loc.lista.length), 0, d.item);
             } else if (d.accion === 'reinsertar') {
                 insertarConector(d.coleccion, d.item, d.dia, d.i);
                 if (d.coleccion === 'tarea' && d.item.done && d.dia) marcarTareaConector({ ...d.item }, true, true);
@@ -935,11 +971,13 @@
                 ...nuevos('transportes').map(x => `${TRANSPORTE_TIPOS[x.tipo] || x.tipo || 'transporte'} ${x.origen || '?'} → ${x.destino || '?'}${x.salida ? ', ' + fechaHoraViaje(x.salida) : ''}${x.numero ? ', ' + x.numero : ''}`),
                 ...nuevos('alojamientos').map(x => `${x.nombre}${x.entrada ? ', ' + fechaHoraViaje(x.entrada) : ''}${x.salida ? ' → ' + fechaHoraViaje(x.salida) : ''}`),
                 ...nuevos('itinerario').map(x => `${x.dia || ''}${x.hora ? ' ' + x.hora : ''} ${x.titulo}`.trim()),
+                ...nuevos('places').map(x => `${x.nombre}${x.visitado ? ', visitado' : ''}`),
+                ...nuevos('listas').map(x => `${x.nombre}: ${(x.items || []).map(i => i.texto + (i.hecho ? ' ✓' : '')).join(', ')}`),
             ].join('\n');
         }
         function reservasTexto(d, antes = {}) {
             const n = (k, uno, varios) => { const x = (d[k]?.length || 0) - (antes[k]?.length || 0); return x > 0 ? `${x} ${x === 1 ? uno : varios}` : d[k] ? `${varios} actualizados` : ''; };
-            return [n('transportes', 'transporte', 'transportes'), n('alojamientos', 'alojamiento', 'alojamientos'), n('itinerario', 'punto de itinerario', 'puntos de itinerario')];
+            return [n('transportes', 'transporte', 'transportes'), n('alojamientos', 'alojamiento', 'alojamientos'), n('itinerario', 'punto de itinerario', 'puntos de itinerario'), n('places', 'lugar', 'lugares'), d.listas ? 'listas actualizadas' : ''];
         }
         const ENTRADA_NOMBRE = { travel: 'viaje', subscription: 'suscripción', fixed_expense: 'gasto fijo', goal: 'objetivo', birthday: 'cumpleaños', document: 'documento' };
         const ENTRADA_TIPO_REGISTRO = { travel: 'viaje', subscription: 'suscripción', fixed_expense: 'gasto fijo', goal: 'objetivo', birthday: 'cumpleaños', document: 'documento' };
@@ -961,7 +999,7 @@
             if (op.tipo === 'coleccionable') return 'coleccionables';
             if (op.tipo === 'plato') return 'despensa';
             if (op.tipo === 'cambiar') return op.coleccion === 'entrada' ? 'otros' : apartadoDeOp({ tipo: 'borrar', coleccion: op.coleccion });
-            if (op.tipo === 'borrar') return { evento: 'eventos', tarea: 'planificador', movimiento: 'finanzas', habito: 'rutinas y esfuerzo', recurrente: 'planificador', nota: 'notas', enlace: 'enlaces', deseo: 'finanzas', coleccionable: 'coleccionables', pedido: 'envíos', receta: 'despensa' }[op.coleccion] || 'otros';
+            if (op.tipo === 'borrar') return { evento: 'eventos', tarea: 'planificador', movimiento: 'finanzas', habito: 'rutinas y esfuerzo', recurrente: 'planificador', nota: 'notas', enlace: 'enlaces', deseo: 'finanzas', coleccionable: 'coleccionables', pedido: 'envíos', receta: 'despensa', viaje: 'viajes' }[op.coleccion] || 'otros';
             return { tarea: 'planificador', editar_tarea: 'planificador', movimiento: 'finanzas', editar_movimiento: 'finanzas', importar: 'finanzas', nota: 'notas', dia: 'rutinas y esfuerzo', estudio_crear: 'estudios', estudio_editar: 'estudios' }[op.tipo] || 'otros';
         }
 
