@@ -1,7 +1,8 @@
 import SwiftUI
 
-// Modal flotante (foto 1, abajo): no es una hoja pegada al borde, es una tarjeta carbón separada de los lados y de abajo,
-// con una banda naranja arriba (título a la izquierda, estado a la derecha) y su contenido oscuro debajo.
+// Modal flotante (foto 1, abajo): no es una hoja pegada al borde, es una tarjeta grafito separada de los lados y de abajo,
+// con una banda arriba (título a la izquierda, estado a la derecha) y su contenido debajo. 3.8: sin acento azul y del mismo
+// grafito en claro y en oscuro.
 //  · Entra y sale con Muelle.modal; el velo de detrás funde y cierra al tocarlo.
 //  · Se arrastra hacia abajo desde la banda para cerrarlo; hacia arriba resiste (rubber-banding). Al soltar cuenta la
 //    velocidad: un tirón corto pero rápido también cierra.
@@ -22,11 +23,11 @@ struct ModalFlotante<Estado: View, Contenido: View>: View {
             contenido()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Lienzo.oscuro, in: RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
+        .background(Lienzo.modal, in: RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).strokeBorder(Lienzo.filoOscuro))
+        .overlay(RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).strokeBorder(Lienzo.filoModal))
         // 3.2: la sombra en la forma (sobre el contenido recortado se recalculaba en cada fotograma del arrastre).
-        .background { RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).fill(Lienzo.oscuro).sombra(.oscura) }
+        .background { RoundedRectangle(cornerRadius: Medida.radioModal, style: .continuous).fill(Lienzo.modal).sombra(.oscura) }
         .padding(.horizontal, Medida.s - 2)
         .padding(.bottom, Medida.xs)
         .offset(y: arrastre)
@@ -37,30 +38,19 @@ struct ModalFlotante<Estado: View, Contenido: View>: View {
 
     private var banda: some View {
         HStack(spacing: Medida.xs) {
-            Text(titulo).font(Tipo.poppins(13, .semibold, estilo: .footnote)).foregroundStyle(Lienzo.sobreNaranja)
+            Text(titulo).font(Tipo.poppins(13, .semibold, estilo: .footnote)).foregroundStyle(Lienzo.sobreModalSuave)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Medida.xs)
             estado()
                 .font(Tipo.poppins(13, .semibold, estilo: .footnote).monospacedDigit())
-                .foregroundStyle(Lienzo.sobreNaranja)
+                .foregroundStyle(Lienzo.sobreModalSuave)
         }
         .padding(.horizontal, 18)
         .frame(height: 48)
         .frame(maxWidth: .infinity)
-        .background {
-            // 3.0.1: la banda es un tramo de la propia tarjeta (recta por abajo). Con esquinas inferiores redondeadas
-            // asomaba el negro por los lados y parecía una pieza pegada encima. Debajo, el naranja se funde con lo oscuro.
-            Lienzo.naranja
-                .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [Lienzo.naranja, Lienzo.naranja.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 16)
-                        .offset(y: 16)
-                        .opacity(0.55)
-                }
-        }
         .overlay(alignment: .top) {
-            Capsule().fill(Lienzo.sobreNaranja.opacity(0.22)).frame(width: 34, height: 4).padding(.top, 6)
+            Capsule().fill(Lienzo.sobreModal.opacity(0.22)).frame(width: 34, height: 4).padding(.top, 6)
                 .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
@@ -101,7 +91,7 @@ extension ModalFlotante where Estado == EmptyView {
 
 /// Punto que late (como el «●» de grabando): para estados vivos en la banda (interpretando, sincronizando…).
 struct PuntoVivo: View {
-    var color: Color = Lienzo.sobreNaranja
+    var color: Color = Lienzo.sobreModalSuave
     var activo = true
     @State private var fase = false
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
