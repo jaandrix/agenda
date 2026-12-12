@@ -10814,3 +10814,16 @@ body:not(.papel) .lst-caja-titulo.tinta, body:not(.papel) .lst-color-muestra { -
 :is(body.mobile-standalone, body.pwa) .effort-picker-btn.year-dot-effort-3 { background:#A9BCE0; color:#111213; }
 :is(body.mobile-standalone, body.pwa) .effort-picker-btn.year-dot-effort-4 { background:#7A94C7; color:#111213; }
 :is(body.mobile-standalone, body.pwa) .coll-estado.sellado::before { background:#7A94C7; }
+
+/* ===== LANDING 12-12 (Alejandro): negro espacial, sin cuadrícula, y cada captura sobre un panel con un color de la
+   paleta (azul, verde, ámbar, granate) para que apetezca más. Degradados lineales, nunca resplandores radiales. ===== */
+body.portada #landing-screen { background: #07080B; --bg-card: #111318; --border: rgba(255, 255, 255, .07); }
+body.portada #landing-screen::before { display: none; }
+body.portada .landing-topbar { background: rgba(7, 8, 11, .92); }
+body.portada .lp-bloque .lp-captura { --tono: #7A94C7; background: linear-gradient(155deg, color-mix(in srgb, var(--tono) 46%, #07080B), color-mix(in srgb, var(--tono) 16%, #07080B)); border-color: color-mix(in srgb, var(--tono) 34%, transparent); }
+body.portada .lp-bloque:nth-of-type(2) .lp-captura { --tono: #4E8A68; }
+body.portada .lp-bloque:nth-of-type(3) .lp-captura { --tono: #BE8E3A; }
+body.portada .lp-bloque:nth-of-type(4) .lp-captura { --tono: #8A2233; }
+body.portada .lp-bloque:nth-of-type(5) .lp-captura { --tono: #4A6496; }
+body.portada .lp-bloque:nth-of-type(6) .lp-captura { --tono: #B8467C; }
+body.portada .lp-captura img { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8); }

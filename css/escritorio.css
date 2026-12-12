@@ -390,3 +390,28 @@ body:not(.papel) {
     .sidebar-actions button:hover { background: color-mix(in srgb, var(--text-primary) 12%, transparent); color: var(--text-primary); }
     .sidebar-actions button:active { transform: scale(.95); }
 }
+
+/* ---------- Color de la paleta (12-12, petición de Alejandro) ----------
+   Pocos sitios y elegidos: azul para lo que orienta (dónde estás, tu
+   nombre, el avance del día) y granate para lo que pide atención. En
+   Eventos, cada categoría tiñe su icono en una placa suave; el número del
+   día sigue con sus naranjas y rojos de cercanía, así que el color de la
+   categoría nunca va en la tarjeta entera. */
+:root { --granate: #8A2233; --granate-suave: #F4E6E8; }
+body:not(.papel) { --granate: #D98A97; --granate-suave: #2D1A1F; }
+@media (min-width: 769px) {
+    body:not(.mobile-standalone) #sidebar-nav-top .nav-item.active .nav-ico,
+    body:not(.mobile-standalone) .sidebar-nav .nav-mas .nav-fila .nav-item.active .nav-ico { color: var(--azul-stoic); }
+    body:not(.mobile-standalone) .portada-saludo .username-link { color: var(--azul-texto); }
+    body:not(.mobile-standalone) .pl-marcas i.on { background: var(--azul-stoic); }
+    body:not(.mobile-standalone) .home-pattern-kicker { color: var(--granate); }
+
+    body:not(.mobile-standalone) #content .event-sq-icon { --cat: var(--text-secondary); color: var(--cat); background: color-mix(in srgb, var(--cat) 13%, transparent); border-radius: 10px; width: 38px; height: 38px; padding: 7px; }
+    body:not(.mobile-standalone) #content .event-sq-card[data-categoria="social"] .event-sq-icon,
+    body:not(.mobile-standalone) #content .event-sq-card[data-categoria="estudios"] .event-sq-icon,
+    body:not(.mobile-standalone) #content .event-sq-card[data-categoria="trabajo"] .event-sq-icon { --cat: var(--azul-texto); }
+    body:not(.mobile-standalone) #content .event-sq-card:is([data-categoria="cine"], [data-categoria="teatro"], [data-categoria="concierto"]) .event-sq-icon { --cat: var(--granate); }
+    body:not(.mobile-standalone) #content .event-sq-card:is([data-categoria="deportes"], [data-categoria="salud"]) .event-sq-icon { --cat: var(--verde-stoic); }
+    body:not(.mobile-standalone) #content .event-sq-card[data-categoria="viajes"] .event-sq-icon { --cat: var(--ambar-stoic); }
+    body:not(.mobile-standalone) #content .event-sq-card-past .event-sq-icon { --cat: var(--text-muted); }
+}
