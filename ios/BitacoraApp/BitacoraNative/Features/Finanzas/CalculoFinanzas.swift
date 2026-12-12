@@ -79,7 +79,7 @@ final class CalculoFinanzas {
         }
         for k in acc.keys.sorted() where !orden.contains(k) { orden.append(k) }
         for k in Self.cuentasFijas where acc[k] == nil || !JS.verdad(acc[k]) {
-            acc[k] = ["name": k.prefix(1).uppercased() + k.dropFirst(), "balance0": 0]
+            acc[k] = ["name": k.prefix(1).uppercased() + k.dropFirst(), "balance0": 0] as ObjJS
             if !orden.contains(k) { orden.append(k) }
         }
         p["accounts"] = acc
@@ -484,8 +484,8 @@ final class CalculoFinanzas {
             let ahoraV = saldo(k), antes = saldoHace(k, 30)
             let util = antes >= 50
             let nombre = JS.o((accounts[k] as? ObjJS)?["name"], k)
-            let pct: Any = util ? JS.nulo((ahoraV - antes) / antes * 100) : NSNull()
-            let cambio: Any = util ? NSNull() : ahoraV - antes
+            let pct = JS.nulo(util ? (ahoraV - antes) / antes * 100 : nil)
+            let cambio = JS.nulo(util ? nil : ahoraV - antes)
             return ["nombre": JS.cadena(nombre).lowercased(), "valor": ahoraV, "pct": pct, "cambio": cambio, "ficha": ""]
         }
         for a in cuentasInversion() {
@@ -495,7 +495,7 @@ final class CalculoFinanzas {
             let aportado = cs.reduce(0) { $0 + JS.n($1["amount"]) }
             let prev: Double? = con.count > 1 ? JS.n(con[con.count - 2]["value"]) : nil
             let pct: Double? = aportado > 0 ? (valor - aportado) / aportado * 100 : (prev.map { $0 != 0 } == true ? (valor - prev!) / prev! * 100 : nil)
-            filas.append(["nombre": JS.cadena(JS.verdad(a["name"]) ? a["name"] : "inversión").lowercased(), "valor": valor, "pct": JS.nulo(pct),
+            filas.append(["nombre": JS.cadena(JS.o(a["name"], "inversión")).lowercased(), "valor": valor, "pct": JS.nulo(pct),
                           "cambio": NSNull(), "ficha": JS.o(a["id"], "")])
         }
         if cuentasInversion().isEmpty, JS.verdad(JS.n0(perfil["invested"])) {
@@ -577,13 +577,13 @@ final class CalculoFinanzas {
         let top = JS.ordenEstable(JS.ordenClavesObjeto(catsGasto)) { JS.signo($1.1 - $0.1) }.first
         let topNombre = top.map { k -> String in
             let n = categoria(texto: k.0)?["name"]
-            return JS.cadena(JS.verdad(n) ? n : "sin categoría").lowercased()
+            return JS.cadena(JS.o(n, "sin categoría")).lowercased()
         } ?? ""
         return [
             "esteMes": mesPanel(0, true), "mesAnterior": mesPanel(-1, false),
             "ahorro": [
                 "meses": meses.map { ["nombre": $0.nombre, "anio": $0.anio, "tasa": JS.nulo($0.tasa)] as ObjJS },
-                "media": conTasa.count > 1 ? conTasa.reduce(0, +) / Double(conTasa.count) as Any : NSNull(),
+                "media": JS.nulo(conTasa.count > 1 ? conTasa.reduce(0, +) / Double(conTasa.count) : nil),
                 "enCurso": ["nombre": Self.meses[hoy.m - 1], "anio": hoy.y, "tasa": JS.nulo(tasaAhorro(actual))] as ObjJS,
                 "anioActual": hoy.y
             ] as ObjJS,
@@ -593,12 +593,12 @@ final class CalculoFinanzas {
             ] as ObjJS,
             "activos": activos(),
             "suscripciones": subs.map { x -> ObjJS in
-                ["id": JS.cadena(x.e["id"]), "titulo": JS.cadena(JS.verdad(x.e["title"]) ? x.e["title"] : "sin nombre"), "tipo": JS.cadena(x.e["type"]),
+                ["id": JS.cadena(x.e["id"]), "titulo": JS.cadena(JS.o(x.e["title"], "sin nombre")), "tipo": JS.cadena(x.e["type"]),
                  "importe": JS.numero(x.e["amount"]), "dia": x.d, "faltan": x.faltan]
             },
             "prevision": [
                 "fin": saldoV - fijos - variable + porEntrar, "ultimoDia": FechaJS.diasMes(hoy.y, hoy.m), "fijos": fijos, "variable": variable,
-                "porEntrar": porEntrar, "colchon": medio != 0 ? (saldoV + JS.n0(perfil["emergency"])) / medio as Any : NSNull(), "top": topNombre
+                "porEntrar": porEntrar, "colchon": JS.nulo(medio != 0 ? (saldoV + JS.n0(perfil["emergency"])) / medio : nil), "top": topNombre
             ] as ObjJS
         ]
     }
@@ -613,7 +613,7 @@ final class CalculoFinanzas {
             return "o" + String(repeating: "0", count: max(0, 6 - s.utf16.count)) + s
         }
         return JS.ordenEstable(txs) { b, a in
-            let fa = JS.cadena(JS.verdad(a["date"]) ? a["date"] : ""), fb = JS.cadena(JS.verdad(b["date"]) ? b["date"] : "")
+            let fa = JS.tx(a["date"]), fb = JS.tx(b["date"])
             let c1 = JS.localeCmp(fa, fb)
             if c1 != 0 { return c1 }
             let c2 = JS.localeCmp(claveDia(a), claveDia(b))
@@ -739,7 +739,7 @@ final class CalculoFinanzas {
         }
         if g1 == 0 && antes == 0 { return NSNull() }
         return ["gasto": g1, "antes": antes, "dif": g1 - antes, "dia": dia, "mesPasado": Self.meses[pm - 1],
-                "previsto": dia >= 5 ? JS.redondo(g1 / Double(dia) * Double(diasMes)) as Any : NSNull()] as ObjJS
+                "previsto": JS.nulo(dia >= 5 ? JS.redondo(g1 / Double(dia) * Double(diasMes)) : nil)] as ObjJS
     }
 
     func listaCuentas() -> [ObjJS] {
@@ -805,14 +805,14 @@ final class CalculoFinanzas {
         let dentro = JS.r2(inversiones.filter { !fuera($0.acc) }.reduce(0) { $0 + $1.valor })
         let fueraV = JS.r2(inversiones.filter { fuera($0.acc) }.reduce(0) { $0 + $1.valor })
         return [
-            "total": JS.r2(liquido + sumaAhorro + dentro + fueraV), "patrimonio": fueraV != 0 ? JS.r2(patrimonioOperativo()) as Any : NSNull(),
+            "total": JS.r2(liquido + sumaAhorro + dentro + fueraV), "patrimonio": JS.nulo(fueraV != 0 ? JS.r2(patrimonioOperativo()) : nil),
             "liquido": JS.r2(liquido), "apartado": JS.r2(sumaAhorro), "dentro": JS.r2(dentro), "fuera": JS.r2(fueraV),
-            "ahorro": ahorro.map { ["nombre": $0.nombre, "valor": JS.r2($0.valor)] },
+            "ahorro": ahorro.map { ["nombre": $0.nombre, "valor": JS.r2($0.valor)] as ObjJS },
             "inversiones": inversiones.map { x -> ObjJS in
                 let etiquetas = [horizonte[JS.tx(x.acc["horizonte"])], riesgo[JS.tx(x.acc["riesgo"])], fuera(x.acc) ? "fuera del patrimonio" : nil]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
                 return ["id": JS.cadena(x.acc["id"]), "nombre": JS.cadena(JS.o(x.acc["name"], "inversión")).lowercased(), "valor": JS.r2(x.valor),
-                        "aportado": JS.r2(x.aportado), "ganancia": JS.r2(x.ganancia), "pct": x.aportado > 0 ? x.ganancia / x.aportado * 100 as Any : NSNull(),
+                        "aportado": JS.r2(x.aportado), "ganancia": JS.r2(x.ganancia), "pct": JS.nulo(x.aportado > 0 ? x.ganancia / x.aportado * 100 : nil),
                         "etiquetas": etiquetas, "vivo": x.vivo, "fuera": fuera(x.acc)]
             }
         ]
@@ -905,7 +905,7 @@ final class CalculoFinanzas {
             let planned = JS.r2(l.reduce(0) { $0 + JS.n($1["amount"]) })
             let refunded = JS.r2(devolucionesCategoria(categoryId, mes))
             let deCuenta = cuentaDeCasillas(categoryId, l)
-            let gasto = { (m: String) in deCuenta.map { gastoDeCuenta($0, m) } ?? gastoCategoria(categoryId, m) }
+            let gasto = { (m: String) in deCuenta.map { self.gastoDeCuenta($0, m) } ?? self.gastoCategoria(categoryId, m) }
             let spent = JS.r2(gasto(mes))
             let available = JS.r2(planned + refunded)
             let remaining = JS.r2(available - spent)
