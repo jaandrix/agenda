@@ -7,12 +7,12 @@
 // ============================================================
 const CONEXION_TIPOS = {
     viaje: { titulo: 'viajes.', min: 1 },
-    equipo: { titulo: 'equipos.', min: 2 },
     persona: { titulo: 'personas.', min: 2 },
     etiqueta: { titulo: 'etiquetas.', min: 1 },
     asignatura: { titulo: 'asignaturas.', min: 1 },
     lugar: { titulo: 'lugares.', min: 2 },
     enlace: { titulo: 'enlaces en notas.', min: 1 },
+    equipo: { titulo: 'equipos.', min: 2 },
 };
 let conexionSeleccionada = null;
 let conexionAnimar = true;
@@ -96,6 +96,13 @@ function elegirConexion(id) {
     document.querySelector('.conexiones-mapa')?.scrollIntoView({ block: 'nearest', behavior: vtReducido() ? 'auto' : 'smooth' });
 }
 
+// El viaje empezado más reciente que tenga algo con lo que conectarse.
+function conexionUltimoViaje(centros) {
+    const hoy = todayISO();
+    const inicio = c => entries.find(e => e.id === c.entradaId)?.startDate || '';
+    return centros.filter(c => c.tipo === 'viaje' && inicio(c) && inicio(c) <= hoy).sort((a, b) => inicio(b).localeCompare(inicio(a)))[0];
+}
+
 function renderGraph() {
     const centros = construirConexiones();
     if (!centros.length) {
@@ -106,6 +113,7 @@ function renderGraph() {
     }
     const total = new Set(centros.flatMap(c => c.items.map(i => i.id))).size;
     let actual = centros.find(c => c.id === conexionSeleccionada);
+    if (!actual) actual = conexionUltimoViaje(centros);
     if (!actual) actual = [...centros].sort((a, b) => b.items.length - a.items.length)[0];
     const grupos = Object.keys(CONEXION_TIPOS).map(tipo => ({ tipo, lista: centros.filter(c => c.tipo === tipo).sort((a, b) => b.items.length - a.items.length) })).filter(g => g.lista.length);
     const html = `
@@ -125,7 +133,7 @@ function renderGraph() {
                     </div>`).join('')}
             </aside>
             <section class="conexiones-detalle">
-                ${renderConstelacion(actual)}
+                ${renderConstelacion(actual, centros)}
                 <div class="conexiones-lista">
                     ${actual.items.map(e => `
                         <div class="conexiones-fila" data-open-entry="${e.id}">
@@ -147,15 +155,39 @@ function iconoDeEntrada(e) {
     return `<span class="conexiones-fila-letra">${escapeHtml((TYPE_LABELS[e.type] || e.type || '').slice(0, 1))}</span>`;
 }
 
+// Bolita de escritorio: el icono de la entrada dentro, más grande cuantos más grupos la comparten, y debajo
+// (o encima) su nombre y su fecha.
+function conexionNodo(p, cy, titulo, centros) {
+    const grupos = centros.filter(c => c.items.some(x => x.id === p.e.id)).length;
+    const r = 17 + Math.min(Math.max(grupos - 1, 0), 3) * 3;
+    const x = +p.x.toFixed(1), y = +p.y.toFixed(1), lado = Math.round(r * .95);
+    const icono = iconoDeEntrada(p.e);
+    const dentro = icono.startsWith('<svg')
+        ? icono.replace('<svg', `<svg x="${x - lado / 2}" y="${y - lado / 2}" width="${lado}" height="${lado}"`)
+        : `<text class="conexiones-nodo-letra" x="${x}" y="${y + 4}" text-anchor="middle">${escapeHtml((TYPE_LABELS[p.e.type] || p.e.type || '').slice(0, 1))}</text>`;
+    const f = fechaDeEntrada(p.e);
+    const fecha = f ? new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+    const arriba = y < cy - 4;
+    const yTitulo = arriba ? y - r - (fecha ? 20 : 8) : y + r + 15;
+    return `
+        <g class="conexiones-nodo nueva" style="--i:${p.i}" data-open-entry="${p.e.id}">
+            <title>${escapeHtml(p.e.title || '')}</title>
+            <circle cx="${x}" cy="${y}" r="${r}"/>
+            <g class="conexiones-nodo-icono">${dentro}</g>
+            <text class="conexiones-nodo-titulo" x="${x}" y="${yTitulo}" text-anchor="middle">${escapeHtml(titulo)}</text>
+            ${fecha ? `<text class="conexiones-nodo-fecha" x="${x}" y="${yTitulo + 13}" text-anchor="middle">${fecha}</text>` : ''}
+        </g>`;
+}
+
 // Constelación: el centro y, alrededor, hasta 24 elementos repartidos en
 // una elipse (en dos anillos si son muchos, para que no se pisen los
 // nombres). Cada punto abre su entrada.
-function renderConstelacion(c) {
+function renderConstelacion(c, centros = []) {
     // En la versión móvil se dibuja a su escala (más alta que ancha) para
     // que los nombres se lean sin encoger el dibujo entero.
     const movil = typeof mobileStandaloneActive !== 'undefined' && mobileStandaloneActive;
-    const W = movil ? 360 : 640, H = movil ? 440 : 400, cx = W / 2, cy = H / 2;
-    const rx = movil ? 128 : 255, ry = movil ? 170 : 150, rCentro = movil ? 44 : 56;
+    const W = movil ? 360 : 720, H = movil ? 440 : 500, cx = W / 2, cy = H / 2 - (movil ? 0 : 14);
+    const rx = movil ? 128 : 285, ry = movil ? 170 : 188, rCentro = movil ? 44 : 50;
     const items = c.items.slice(0, movil ? 16 : 24);
     const n = items.length;
     const dosAnillos = n > 12;
@@ -178,11 +210,11 @@ function renderConstelacion(c) {
             ${puntos.map(p => `<line class="conexiones-linea" style="--i:${p.i}" x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`).join('')}
             <circle class="conexiones-centro" cx="${cx}" cy="${cy}" r="${rCentro}"/>
             <text class="conexiones-centro-texto" x="${cx}" y="${cy + 5 - (lineasNombre.length - 1) * 8}" text-anchor="middle">${lineasNombre.map((l, i) => `<tspan x="${cx}" dy="${i ? 17 : 0}">${escapeHtml(l.slice(0, 16))}</tspan>`).join('')}</text>
-            ${puntos.map(p => `
+            ${puntos.map(p => movil ? `
                 <g class="conexiones-nodo" style="--i:${p.i}" data-open-entry="${p.e.id}">
                     <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9"/>
                     <text x="${p.x.toFixed(1)}" y="${(p.y + (p.y >= cy ? 24 : -15)).toFixed(1)}" text-anchor="middle">${escapeHtml(corta(p.e.title))}</text>
-                </g>`).join('')}
+                </g>` : conexionNodo(p, cy, corta(p.e.title), centros)).join('')}
         </svg>
         ${c.items.length > items.length ? `<div class="conexiones-mas">y ${c.items.length - items.length} más en la lista.</div>` : ''}
     </div>`;

@@ -113,6 +113,12 @@ function trDistancia(a, b) {
     return 2 * R * Math.asin(Math.sqrt(h));
 }
 // Andando: la distancia en línea recta por 1,3 (las calles no van rectas) a 75 m por minuto.
+// «532 – Jorge Cocci, 17»: el poste y la calle donde está, tal como la publica el Ayuntamiento.
+function trNombre(p) {
+    const calle = String(p.nombre || '').replace(/\s*N\.?\s*º\s*/i, ', ').replace(/^,\s*/, '').trim();
+    return calle ? `${p.numero} – ${calle}` : `${p.tipo === 'tram' ? 'parada' : 'poste'} ${p.numero}`;
+}
+
 function trMinutosAndando(p) {
     if (!trPosicion || !Number.isFinite(p.lat)) return null;
     return Math.max(1, Math.round(trDistancia(trPosicion, p) * 1.3 / 75));
@@ -165,7 +171,7 @@ function trTiemposHtml(p, compacto) {
 function trCabParada(p, favorita) {
     const andando = trMinutosAndando(p);
     return `<span class="tr-icono ${p.tipo}">${p.tipo === 'tram' ? TR_ICONO_TRAM : TR_ICONO_BUS}</span>
-        <span class="tr-nombre"><b>${escapeHtml(p.nombre || 'parada')}</b><small>${p.tipo === 'tram' ? 'tranvía' : 'poste'} ${escapeHtml(p.numero)}${p.lineas.length ? `, ${p.lineas.length === 1 ? 'línea' : 'líneas'} ${escapeHtml(p.lineas.join(', '))}` : ''}${andando !== null ? `, a ${andando} min andando` : ''}</small></span>
+        <span class="tr-nombre"><b>${escapeHtml(trNombre(p))}</b><small>${[p.tipo === 'tram' ? 'tranvía' : '', p.lineas.length ? `${p.lineas.length === 1 ? 'línea' : 'líneas'} ${escapeHtml(p.lineas.join(', '))}` : '', andando !== null ? `a ${andando} min andando` : ''].filter(Boolean).join(', ')}</small></span>
         <button type="button" class="vista-icono-btn tr-estrella ${favorita ? 'on' : ''}" title="${favorita ? 'Quitar de tus paradas' : 'Guardar en tus paradas'}" aria-pressed="${favorita}" onclick="event.stopPropagation();trAlternarFavorita('${jsAttr(trClave(p))}')"><i class="ico ico-estrella" aria-hidden="true"></i></button>`;
 }
 
@@ -174,7 +180,7 @@ function trFavoritaHtml(p) {
     return `<section class="tr-parada tr-fav ${plegada ? 'plegada' : ''}" data-tr="${escapeHtml(clave)}">
         <div class="tr-fav-cab" role="button" tabindex="0" aria-expanded="${!plegada}" title="${plegada ? 'Ver los tiempos' : 'Plegar'}" onclick="trPlegar('${jsAttr(clave)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
             <span class="tr-icono ${p.tipo}">${p.tipo === 'tram' ? TR_ICONO_TRAM : TR_ICONO_BUS}</span>
-            <span class="tr-nombre"><b>${escapeHtml(p.nombre || 'parada')}</b><small>${p.tipo === 'tram' ? 'tranvía' : 'poste'} ${escapeHtml(p.numero)}${andando !== null ? `, a ${andando} min` : ''}</small></span>
+            <span class="tr-nombre"><b>${escapeHtml(trNombre(p))}</b>${andando !== null ? `<small>a ${andando} min andando</small>` : ''}</span>
             <i class="ico ico-der tr-pliegue" aria-hidden="true"></i>
         </div>
         ${plegada ? '' : `<div class="tr-cuerpo">${trTiemposHtml(p, true)}</div>
@@ -220,7 +226,7 @@ function trListaHtml() {
     if (!trParadas.bus.length && !trParadas.tram.length) return '<div class="tr-tiempos-vacio">No se pudieron cargar las paradas. Prueba a recargar.</div>';
     const res = trResultados();
     if (trCerca && trPosicion) return `<div class="tr-sub">las más cercanas.</div>${res.map(trResultadoHtml).join('')}`;
-    if (!trBusqueda.trim()) return `<p class="tr-ayuda">Busca tu parada por su número (está en el poste), por la calle o por la línea, o pulsa «cerca de ti.». Guárdala con la estrella y saldrá arriba con sus tiempos.${trParadas.tram.length ? '' : ' El tranvía no publica sus tiempos ahora mismo: en cuanto vuelva, sus paradas saldrán aquí.'}</p>`;
+    if (!trBusqueda.trim()) return trDatos().favoritos.length ? '' : `<p class="tr-ayuda">Busca tu parada por su número (está en el poste), por la calle o por la línea, o pulsa «cerca de ti.». Guárdala con la estrella y saldrá arriba con sus tiempos.${trParadas.tram.length ? '' : ' El tranvía no publica sus tiempos ahora mismo: en cuanto vuelva, sus paradas saldrán aquí.'}</p>`;
     return res.length ? res.map(trResultadoHtml).join('') : '<div class="tr-tiempos-vacio">No hay ninguna parada con eso.</div>';
 }
 
@@ -231,7 +237,6 @@ function renderTransporte() {
             <div><div class="vista-cab-titulo">transporte.</div><div class="vista-cab-sub">El bus de Zaragoza, en directo.</div></div>
             <div class="vista-cab-acciones"><button class="vista-btn" onclick="trRecargar()"><i class="ico ico-repetir" aria-hidden="true"></i>recargar.</button></div>
         </div>
-        ${favs.length ? `<div class="tr-favoritas">${favs.map(trFavoritaHtml).join('')}</div>` : ''}
         <section class="tr-buscar">
             <div class="tr-buscar-fila">
                 <input type="search" class="modal-input" id="tr-buscar" placeholder="número, calle o línea" value="${escapeHtml(trBusqueda)}" oninput="trBuscar(this.value)" autocomplete="off" enterkeyhint="search">
@@ -239,6 +244,7 @@ function renderTransporte() {
             </div>
             <div id="tr-lista">${trListaHtml()}</div>
         </section>
+        ${favs.length ? `<div class="tr-favoritas">${favs.map(trFavoritaHtml).join('')}</div>` : ''}
         <p class="tr-pie">Tiempos de Avanza y paradas del Ayuntamiento de Zaragoza. Son estimaciones y pueden cambiar con el tráfico.</p>
     </div>`;
 }
