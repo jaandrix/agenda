@@ -1,0 +1,5371 @@
+{
+ "descripcion": "Banco de frases de «apuntar.» (js/apuntar.js). node --test pruebas/apuntar.mjs pasa cada frase por el intérprete real y compara. Para simularlo sin código, aplica las reglas de «reglas» en orden con el «ahora» y el «contexto» de abajo.",
+ "ahora": [
+  2026,
+  10,
+  5,
+  16
+ ],
+ "ahora_legible": "jueves 5 de noviembre de 2026, 16:00 (hora local). Mañana es viernes 6, pasado mañana sábado 7, el lunes es el 9.",
+ "contexto": {
+  "uid": "u",
+  "categorias": [],
+  "asignaturas": [
+   {
+    "id": "s0",
+    "name": "Estadística"
+   },
+   {
+    "id": "s1",
+    "name": "Física"
+   },
+   {
+    "id": "s2",
+    "name": "Historia del Arte"
+   },
+   {
+    "id": "s3",
+    "name": "Psicología"
+   },
+   {
+    "id": "s4",
+    "name": "Inglés B2"
+   }
+  ],
+  "ocultos": []
+ },
+ "campos": {
+  "cosas": "una por cada cosa que sale al trocear la frase; su número es «trozos». Solo se comprueban los campos que aparecen.",
+  "tipo": "tarea, evento, gasto (también ingresos), compra, nota, cumple, examen, trabajo (entrega), recurrente, clase, viaje, libro, serie, peli, juego.",
+  "titulo": "el título con que se crearía (una tarea de comprar se llama «Comprar …»; en la compra, sin «comprar»).",
+  "fecha": "AAAA-MM-DD. Sin fecha dicha es hoy.",
+  "hora": "HH:MM, o null si no hay hora.",
+  "importe": "número, o null.",
+  "ingreso": "true si el dinero entra.",
+  "nacimiento": "en cumpleaños, fecha de nacimiento si se sabe el año (dicho o por la edad).",
+  "error": "true: la frase no se debe apuntar y avisa (o le falta algo). Un texto: avisa y el aviso contiene ese texto."
+ },
+ "reglas": [
+  "1. Trocear. La frase se parte en cosas por saltos de línea, «;» y puntos seguidos de espacio (no tras «Dr.», «Sra.», «Avda.» ni una inicial como «J.»). Dentro de cada pieza, una coma, «y», «luego», «después» o «también» solo parten si lo que sigue empieza otra cosa (un día como «mañana» o «el viernes», o un verbo de arranque como comprar, llamar, examen, cena, gasté...) o si los dos lados tienen su propia fecha o repetición (con coma basta también hora o importe), y nunca cuando sigue una lista («los lunes y jueves», «el 3 y 5»). «comprar pan, leche y huevos» o «cena con Marta y Pablo el viernes» son una sola cosa.",
+  "2. Un trozo que solo dice cuándo o cuánto, sin nada que apuntar («el viernes», «a las 9», «12 €»), se junta con el de antes, o con el siguiente si va primero: «cena con Marta, el viernes, a las 9» y «dentista mañana. a las 5» son una sola cosa.",
+  "3. Cabeceras. «nota: …» o «idea: …» va entera como nota. «mañana: a, b y c» pone «mañana» a cada cosa. «tareas: a, b», «cumples: Ana el 3 de mayo, Pedro el 8 de junio», «gastos: café 2 €, taxi 12 €», «series: Lost, The Office»: el tipo de la cabecera va delante de cada cosa. «compra: pan, leche» es una sola lista.",
+  "4. Arreglar la frase antes de leerla: «mañ», «mñn» → mañana; «x la tarde» → por la tarde; «q» → que; «tb» → también; «17hs» → 17h; «12e» → 12 €; «el vie», «el sáb», «el jue» → el viernes, sábado, jueves; «3 dic», «15 may» → 3 de diciembre, 15 de mayo; «15 mayo» → 15 de mayo. Faltas de una letra (o dos en palabras de 9 o más letras, con la misma primera letra) en: cumpleaños, examen, reunión, recuperación, miércoles, septiembre (también «setiembre»), octubre, noviembre, diciembre, febrero, dentista, película, vacaciones, entrevista, concierto. Nunca se corrigen palabras de menos de 5 letras ni palabras que existen y se parecen (entrena, entrega, cumplo, trabaja...): «tarta» sigue siendo tarta y «manzanas» manzanas.",
+  "5. La primera palabra manda. Si la frase empieza (tras «nuevo/nueva», «apunta», «añade», «crea», «pon», o «un/una/el/la») por una palabra de tipo, ese es el tipo, sin duda: tarea, evento, cita (evento), gasto, ingreso (gasto que entra), compra, cumple o cumpleaños, examen, parcial o recuperación (examen), trabajo, entrega o entregar (trabajo), clase, viaje, recurrente, libro, serie, peli o película, juego o videojuego. Vale con dos puntos o coma detrás («tarea: …», «Cumple, Marta, …»), en plural («tareas», «gastos») y con faltas («taera», «evnto», «gsto», «viage», «pelicual»). También puede ir segunda tras un día: «mañana tarea llamar a Ana», «el lunes evento …». Las palabras tarea, evento, gasto, ingreso, compra, viaje, recurrente y las de Ocio se quitan del título; las demás las recoge su propia regla («cumple de», «examen de», «clase de»).",
+  "6. Excepciones de la primera palabra: un examen o un trabajo solo lo son si se encuentra la asignatura entre las del contexto (si no, sigue las reglas normales: «trabajo de 9 a 14 el lunes» es un evento); una clase solo si dice los días de la semana (si no, «clase de yoga mañana a las 7» es un evento). «juego», «peli», «serie», «libro» no son Ocio si les sigue «con», «en», «al», «a», «hoy», «mañana», «el viernes»...: «juego al pádel el sábado» y «peli con Marta el viernes» son eventos. Para Ocio el título es todo lo demás, tal cual (en «serie El día de mañana» no hay fecha).",
+  "7. Sin palabra de tipo delante, el tipo sale por este orden: nota (empieza por «nota»/«idea»/«apunte»), viaje con fechas, cumpleaños con fecha, clase con días y hora, lo que se repite («todos los lunes», «cada 15 días», «el día 1 de cada mes») sin importe, examen o entrega con asignatura y fecha, gasto si hay importe, compra («comprar …», «falta …», «se ha acabado …», «… a la compra»), tarea con fecha límite («antes del viernes»), evento si es una cita (médico, dentista, cine, reunión, cena, partido, vuelo...) o un plan con alguien («con Marta») con fecha u hora, evento si hay hora y el título no empieza por un verbo, y si no, tarea si es para hoy, mañana o pasado mañana y evento si es más adelante.",
+  "8. Importe: «12 €», «12,50€», «€12», «12 euros», «25 pavos», «veinticinco euros», «1.500,50 €», «12e»; sin símbolo, si lo dice la palabra de delante (gasté, he pagado, me han pagado, cobré, gasto, ingreso, pagar, nómina). Es ingreso si empieza por «+» o habla de cobrar, ingreso, nómina, me han pagado, me han devuelto. Del título se quitan «gasté», «gasto», «ingreso» y las preposiciones que quedan delante («de», «en»).",
+  "9. Fecha: hoy, mañana, pasado mañana, ayer, anteayer, «en 3 días», «dentro de 2 semanas», «la semana que viene» (el lunes siguiente), «el finde» (sábado), el día de la semana (el próximo, nunca hoy), «el viernes 13», «el 20» (este mes, o el siguiente si ya pasó), «15/10», «15/10/2026», «15 de octubre» (este año, o el siguiente si ya pasó), «del 3 al 7 de noviembre» (fecha y fecha de fin), «antes del viernes» (fecha límite).",
+  "10. Hora: «a las 19», «19:30», «19.30», «19h», «7 pm», «a la una y media», «8 menos cuarto», «de 18 a 20» (hora y hora de fin), «por la mañana» (09:00), «a mediodía» (14:00), «por la tarde» (17:00), «por la noche» (21:00). Una hora de 1 a 7 sin más es de tarde (5 → 17:00). De 8 a 11 es de noche si el plan lo es (cena, copas, fiesta, concierto, teatro, cine): «cena a las 9» → 21:00.",
+  "11. Cumpleaños: «cumple de Marta el 15», «cumpleaños de Marta …», «Marta cumple el 3», «el 8 cumple mi madre», «el cumple de mi madre es el 8», «Marta cumple años el 15», «mañana es el cumple de Pablo», «Lucía nació el 14 de marzo de 1995». El título es la persona, sin «de», «es», «años» sueltos. Con el año («de 1995») o la edad («Marta cumple 30 años el 15 de mayo» → nació en 1997) se guarda la fecha de nacimiento. No es cumpleaños si empieza por un verbo (felicitar, comprar, llamar, preparar...: tarea o compra) ni si es la fiesta, cena, comida, regalo o tarta del cumple (evento), salvo que la frase empiece por «cumple».",
+  "12. Título: lo que queda tras quitar lo reconocido, sin espacios dobles, sin comas o puntos sueltos en los bordes (dos comas seguidas se quedan en una) y con la primera letra en mayúscula. En exámenes y entregas el título es la asignatura. El lugar de un evento («en La Pepita», con mayúscula) sale del título.",
+  "13. Avisa y no se apunta: solo una fecha, una hora o un importe sin nada más; fechas que no existen («31 de febrero»); repeticiones imposibles («cada 0 días»); órdenes de cambiar o borrar («cancela …», «mueve …»); preguntas; lo que dice lo que no hay que hacer («no tengo que …»); un examen de una asignatura que no existe (si hay asignaturas).",
+  "14. Si la persona cambia a mano el tipo de un título corto (cuatro palabras o menos) entre tarea, evento, compra y nota, se recuerda en ese dispositivo y la próxima vez sale así salvo que haya una señal más fuerte (palabra de tipo, importe, cumpleaños con fecha, repetición, examen con asignatura). Estas pruebas corren sin esa memoria."
+ ],
+ "frases": [
+  {
+   "frase": "llamar al banco hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy llamar al banco",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "llamar al banco mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana llamar al banco",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "llamar al banco pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana llamar al banco",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "llamar al banco",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Llamar al banco.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "llamar al banco, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, llamar al banco",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: llamar al banco",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "llamar al banco mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea llamar al banco el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: llamar al banco",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, llamar al banco mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea llamar al banco",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea llamar al banco",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera llamar al banco",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy recoger el paquete",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana recoger el paquete",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana recoger el paquete",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Recoger el paquete.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, recoger el paquete",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: recoger el paquete",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "recoger el paquete mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea recoger el paquete el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: recoger el paquete",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, recoger el paquete mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea recoger el paquete",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea recoger el paquete",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera recoger el paquete",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el paquete",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy mandar el informe a Luis",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana mandar el informe a Luis",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana mandar el informe a Luis",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Mandar el informe a Luis.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, mandar el informe a Luis",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: mandar el informe a Luis",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mandar el informe a Luis mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea mandar el informe a Luis el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: mandar el informe a Luis",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, mandar el informe a Luis mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea mandar el informe a Luis",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea mandar el informe a Luis",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera mandar el informe a Luis",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Mandar el informe a Luis",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy revisar el correo",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana revisar el correo",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana revisar el correo",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Revisar el correo.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, revisar el correo",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: revisar el correo",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "revisar el correo mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea revisar el correo el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: revisar el correo",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, revisar el correo mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea revisar el correo",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea revisar el correo",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera revisar el correo",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar el correo",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy reservar mesa",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana reservar mesa",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana reservar mesa",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Reservar mesa.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, reservar mesa",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: reservar mesa",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "reservar mesa mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea reservar mesa el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: reservar mesa",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, reservar mesa mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea reservar mesa",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea reservar mesa",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera reservar mesa",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Reservar mesa",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy pedir cita en el oculista",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana pedir cita en el oculista",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana pedir cita en el oculista",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Pedir cita en el oculista.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, pedir cita en el oculista",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: pedir cita en el oculista",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pedir cita en el oculista mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea pedir cita en el oculista el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: pedir cita en el oculista",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, pedir cita en el oculista mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea pedir cita en el oculista",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea pedir cita en el oculista",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera pedir cita en el oculista",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita en el oculista",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy renovar el dni",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana renovar el dni",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana renovar el dni",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Renovar el dni.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, renovar el dni",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: renovar el dni",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "renovar el dni mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea renovar el dni el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: renovar el dni",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, renovar el dni mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea renovar el dni",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea renovar el dni",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera renovar el dni",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre hoy",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "hoy escribir a mi madre",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana escribir a mi madre",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre pasado mañana",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "pasado mañana escribir a mi madre",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-07",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Escribir a mi madre.",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre, mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana, escribir a mi madre",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana: escribir a mi madre",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "escribir a mi madre mañana a las 10",
+   "grupo": "tareas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "tarea escribir a mi madre el lunes",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-09",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "tarea: escribir a mi madre",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "Tarea, escribir a mi madre mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "mañana tarea escribir a mi madre",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-06",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "nueva tarea escribir a mi madre",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "taera escribir a mi madre",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Escribir a mi madre",
+     "fecha": "2026-11-05",
+     "hora": null
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 dentista",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, dentista",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento dentista el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: dentista mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto dentista el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "médico mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 médico",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, médico",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "médico el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "médico 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento médico el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: médico mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto médico el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Médico",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 peluquería",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, peluquería",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "peluquería 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento peluquería el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: peluquería mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto peluquería el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peluquería",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "fisio mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 fisio",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, fisio",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "fisio 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento fisio el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: fisio mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto fisio el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fisio",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 reunión con el equipo",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, reunión con el equipo",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con el equipo 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento reunión con el equipo el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: reunión con el equipo mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto reunión con el equipo el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo mañana a las 5",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5 entrevista de trabajo",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo, mañana a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 5, entrevista de trabajo",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo mañana. a las 5",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el lunes a las 10:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-09",
+     "hora": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el 20 a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-20",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el 12/12 a las 11",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-12-12",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el 15 de enero a las 16:00",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2027-01-15",
+     "hora": "16:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el viernes 13 a las 12",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-13",
+     "hora": "12:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo mañana 19h",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el vie a las 11",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06",
+     "hora": "11:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo el 3 dic a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "entrevista de trabajo 3 diciembre a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-12-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "evento entrevista de trabajo el 20",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "evento: entrevista de trabajo mañana",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "evnto entrevista de trabajo el 20",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Entrevista de trabajo",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Marta el viernes a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Marta, el viernes, a las 9",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes a las 9: cena con Marta",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes cena con Marta a las 21:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-06",
+     "hora": "21:30"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Marta el sábado por la noche",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-07",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Marta el sáb a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-07",
+     "hora": "22:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Pablo y Lucía el viernes a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Pablo y Lucía, el viernes, a las 9",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes a las 9: cena con Pablo y Lucía",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes cena con Pablo y Lucía a las 21:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-06",
+     "hora": "21:30"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Pablo y Lucía el sábado por la noche",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-07",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena con Pablo y Lucía el sáb a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Pablo y Lucía",
+     "fecha": "2026-11-07",
+     "hora": "22:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena de empresa el viernes a las 9",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena de empresa, el viernes, a las 9",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes a las 9: cena de empresa",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes cena de empresa a las 21:30",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-06",
+     "hora": "21:30"
+    }
+   ]
+  },
+  {
+   "frase": "cena de empresa el sábado por la noche",
+   "grupo": "eventos",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-07",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena de empresa el sáb a las 10",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de empresa",
+     "fecha": "2026-11-07",
+     "hora": "22:00"
+    }
+   ]
+  },
+  {
+   "frase": "café 2,40 €",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "hora": null,
+     "importe": 2.4,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "café 2,40€",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "hora": null,
+     "importe": 2.4,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "2,40 € café",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "hora": null,
+     "importe": 2.4,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasté 12 en gasolina",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 12,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasté 12 € en gasolina",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 12,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "he gastado 30 euros en la cena",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Cena",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasto 30 gasolina",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasto de 30 en gasolina",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasto: gasolina 30",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasto, gasolina 30",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "Gasto gasolina 30€",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gastos: gasolina 30",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gsto gasolina 30",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "hora": null,
+     "importe": 30,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "un gasto de 15 en el cine",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Cine",
+     "hora": null,
+     "importe": 15,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "apunta un gasto de 15 en el cine",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Cine",
+     "hora": null,
+     "importe": 15,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "cine 8,50 €",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Cine",
+     "hora": null,
+     "importe": 8.5,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "veinticinco euros de regalo",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Regalo",
+     "hora": null,
+     "importe": 25,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "regalo de Ana 25 pavos",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Regalo de Ana",
+     "hora": null,
+     "importe": 25,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasté 1.500,50 € en el sofá",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Sofá",
+     "hora": null,
+     "importe": 1500.5,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "alquiler 800 €",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Alquiler",
+     "hora": null,
+     "importe": 800,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "pagué 45 € de luz",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Luz",
+     "hora": null,
+     "importe": 45,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "taxi 12e",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "hora": null,
+     "importe": 12,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "gasto 12 taxi ayer",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "hora": null,
+     "importe": 12,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "ingreso nómina 1500",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Nómina",
+     "hora": null,
+     "importe": 1500,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "ingreso: nómina 1500",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Nómina",
+     "hora": null,
+     "importe": 1500,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "me han pagado 300",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "hora": null,
+     "importe": 300,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "ingresos 200 venta bici",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Venta bici",
+     "hora": null,
+     "importe": 200,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "cobré 50 de clases",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Clases",
+     "hora": null,
+     "importe": 50,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "+20 € bizum de Marta",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Bizum de Marta",
+     "hora": null,
+     "importe": 20,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "gasto 12 taxi ayer",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "fecha": "2026-11-04",
+     "hora": null,
+     "importe": 12
+    }
+   ]
+  },
+  {
+   "frase": "gasté 12 en gasolina y 30 en comida",
+   "grupo": "gastos",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "importe": 12
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Comida",
+     "importe": 30
+    }
+   ]
+  },
+  {
+   "frase": "café 2 €; taxi 12 €",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "importe": 2
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "importe": 12
+    }
+   ]
+  },
+  {
+   "frase": "café 2 €. taxi 12 €",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "importe": 2
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "importe": 12
+    }
+   ]
+  },
+  {
+   "frase": "gastos: café 2 €, taxi 12 €",
+   "grupo": "primera palabra",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "importe": 2
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "importe": 12
+    }
+   ]
+  },
+  {
+   "frase": "comprar pan",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "comprar pan y leche",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan y leche"
+    }
+   ]
+  },
+  {
+   "frase": "compra pan, leche y huevos",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan, leche y huevos"
+    }
+   ]
+  },
+  {
+   "frase": "compra: pan, leche y huevos",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan, leche y huevos"
+    }
+   ]
+  },
+  {
+   "frase": "se ha acabado el aceite",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Aceite"
+    }
+   ]
+  },
+  {
+   "frase": "falta leche",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Leche"
+    }
+   ]
+  },
+  {
+   "frase": "añadir a la compra huevos",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Huevos"
+    }
+   ]
+  },
+  {
+   "frase": "compras: tomates y cebollas",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Tomates y cebollas"
+    }
+   ]
+  },
+  {
+   "frase": "no queda café",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Café"
+    }
+   ]
+  },
+  {
+   "frase": "pan a la compra",
+   "grupo": "compra",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "nota: idea para el proyecto",
+   "grupo": "notas",
+   "cosas": [
+    {
+     "tipo": "nota"
+    }
+   ]
+  },
+  {
+   "frase": "nota idea para el proyecto",
+   "grupo": "notas",
+   "cosas": [
+    {
+     "tipo": "nota"
+    }
+   ]
+  },
+  {
+   "frase": "idea: un podcast de viajes",
+   "grupo": "notas",
+   "cosas": [
+    {
+     "tipo": "nota"
+    }
+   ]
+  },
+  {
+   "frase": "nota: mañana hablar con Ana, sin prisa",
+   "grupo": "notas",
+   "cosas": [
+    {
+     "tipo": "nota"
+    }
+   ]
+  },
+  {
+   "frase": "apunte: el examen fue bien",
+   "grupo": "notas",
+   "cosas": [
+    {
+     "tipo": "nota"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Marta el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaños de Marta el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "Marta cumple el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "el 15 de mayo cumple Marta",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "15 de mayo cumpleaños de Marta",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumple Marta 15 mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumple Marta 15/05",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaños: Marta, 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumple: Marta 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "Cumple, Marta, 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaños Marta el 15 de mayo.",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "el cumple de Marta es el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "el cumpleaños de Marta es el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "Marta cumple años el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleanos de Marta el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaño de Marta el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumpelaños de Marta el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Marta 15 may",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "Marta cumple el 3",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "el 8 cumple mi madre",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi madre",
+     "fecha": "2026-11-08"
+    }
+   ]
+  },
+  {
+   "frase": "el cumple de mi madre es el 8",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi madre",
+     "fecha": "2026-11-08"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaños Ana 12/04",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana",
+     "fecha": "2027-04-12"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Ana el 3 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana",
+     "fecha": "2027-05-03"
+    }
+   ]
+  },
+  {
+   "frase": "mañana es el cumple de Pablo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Pablo",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "hoy cumple años mi hermano",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi hermano",
+     "fecha": "2026-11-05"
+    }
+   ]
+  },
+  {
+   "frase": "el sábado cumple mi abuela",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi abuela",
+     "fecha": "2026-11-07"
+    }
+   ]
+  },
+  {
+   "frase": "cumple del abuelo el 2 de enero",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Abuelo",
+     "fecha": "2027-01-02"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de la abuela Carmen el 2 de enero",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "La abuela Carmen",
+     "fecha": "2027-01-02"
+    }
+   ]
+  },
+  {
+   "frase": "el cumpleaños de mi abuela Carmen es el 2 de junio",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi abuela Carmen",
+     "fecha": "2027-06-02"
+    }
+   ]
+  },
+  {
+   "frase": "cumpleaños de Lucía el 14 de marzo de 1995",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Lucía",
+     "fecha": "1995-03-14"
+    }
+   ]
+  },
+  {
+   "frase": "Lucía nació el 14 de marzo de 1995",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Lucía",
+     "fecha": "1995-03-14"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Pepe 2 ene",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Pepe",
+     "fecha": "2027-01-02"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Pepe el 2 de enero",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Pepe",
+     "fecha": "2027-01-02"
+    }
+   ]
+  },
+  {
+   "frase": "cumples: Pepe el 2 de enero",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Pepe",
+     "fecha": "2027-01-02"
+    }
+   ]
+  },
+  {
+   "frase": "cumple Javi el 20",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Javi",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "20 de noviembre cumple Javi",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Javi",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Javi el 20/11",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Javi",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "Marta cumple 30 años el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta",
+     "fecha": "2027-05-15",
+     "nacimiento": "1997-05-15"
+    }
+   ]
+  },
+  {
+   "frase": "Marta cumple 30 el 15 de mayo",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Marta 30"
+    }
+   ]
+  },
+  {
+   "frase": "hoy cumple 40 años mi padre",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi padre",
+     "fecha": "2026-11-05",
+     "nacimiento": "1986-11-05"
+    }
+   ]
+  },
+  {
+   "frase": "cumples: Ana el 3 de mayo, Pedro el 8 de junio",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana",
+     "fecha": "2027-05-03"
+    },
+    {
+     "tipo": "cumple",
+     "titulo": "Pedro",
+     "fecha": "2027-06-08"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Ana el 3 de mayo; cumple de Pedro el 8 de junio",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana",
+     "fecha": "2027-05-03"
+    },
+    {
+     "tipo": "cumple",
+     "titulo": "Pedro",
+     "fecha": "2027-06-08"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Ana el 3 de mayo. cumple de Pedro el 8 de junio",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana",
+     "fecha": "2027-05-03"
+    },
+    {
+     "tipo": "cumple",
+     "titulo": "Pedro",
+     "fecha": "2027-06-08"
+    }
+   ]
+  },
+  {
+   "frase": "cumple de Ana",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana"
+    }
+   ]
+  },
+  {
+   "frase": "cumple Ana",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Ana"
+    }
+   ]
+  },
+  {
+   "frase": "felicitar a Marta por su cumple mañana",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Felicitar a Marta por su cumple",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "fiesta de cumple de Ana el sábado",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Fiesta de cumple de Ana",
+     "fecha": "2026-11-07"
+    }
+   ]
+  },
+  {
+   "frase": "cena de cumpleaños de Pablo el viernes a las 9",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de cumpleaños de Pablo",
+     "fecha": "2026-11-06",
+     "hora": "21:00"
+    }
+   ]
+  },
+  {
+   "frase": "comprar regalo para el cumple de Ana",
+   "grupo": "cumpleaños",
+   "cosas": [
+    {
+     "tipo": "compra"
+    }
+   ]
+  },
+  {
+   "frase": "examen de estadística el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "examen estadística el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "examen: estadística el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "exmen de estadística el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "examne de estadística el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "el 20 examen de estadística",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "parcial de física el 3 de diciembre a las 9",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "recuperación de física el 15 de enero",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2027-01-15"
+    }
+   ]
+  },
+  {
+   "frase": "recuperacion de fisica el 15 de enero",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2027-01-15"
+    }
+   ]
+  },
+  {
+   "frase": "examen de historia del arte el viernes",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "examen física 20/11",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-20"
+    }
+   ]
+  },
+  {
+   "frase": "entregar el trabajo de psicología el 25",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "trabajo",
+     "fecha": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "frase": "entrega de física el 25",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "trabajo",
+     "fecha": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "frase": "trabajo de física para el 25",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "trabajo",
+     "fecha": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "frase": "trabajo física el 25",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "trabajo",
+     "fecha": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "frase": "trabajos: física el 25",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "trabajo",
+     "fecha": "2026-11-25"
+    }
+   ]
+  },
+  {
+   "frase": "examen de conducir el 20",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Examen de conducir",
+     "fecha": "2026-11-20",
+     "error": "asignatura"
+    }
+   ]
+  },
+  {
+   "frase": "trabajo de 9 a 14 el lunes",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Trabajo",
+     "fecha": "2026-11-09",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "clase de inglés los martes a las 18",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "clase",
+     "titulo": "Inglés"
+    }
+   ]
+  },
+  {
+   "frase": "clase inglés martes y jueves 18h",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "clase",
+     "titulo": "Inglés"
+    }
+   ]
+  },
+  {
+   "frase": "clase de yoga mañana a las 7",
+   "grupo": "estudios",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Clase de yoga",
+     "fecha": "2026-11-06",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "regar los cactus cada 15 días",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Regar los cactus"
+    }
+   ]
+  },
+  {
+   "frase": "gimnasio todos los lunes y jueves a las 19",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Gimnasio"
+    }
+   ]
+  },
+  {
+   "frase": "recurrente regar plantas",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Regar plantas"
+    }
+   ]
+  },
+  {
+   "frase": "recurrente: sacar la basura los martes",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Sacar la basura"
+    }
+   ]
+  },
+  {
+   "frase": "pagar el alquiler el día 1 de cada mes",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Pagar el alquiler"
+    }
+   ]
+  },
+  {
+   "frase": "meditar todos los días",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Meditar"
+    }
+   ]
+  },
+  {
+   "frase": "leer cada día a las 22",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Leer"
+    }
+   ]
+  },
+  {
+   "frase": "sacar al perro a diario",
+   "grupo": "recurrentes",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Sacar al perro"
+    }
+   ]
+  },
+  {
+   "frase": "viaje a Lisboa del 3 al 7 de diciembre",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Lisboa",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "viaje Lisboa del 3 al 7 de diciembre",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Lisboa",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "viaje: Lisboa del 3 al 7 de diciembre",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Lisboa",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "Viaje a Roma del 10 al 14 de enero",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Roma",
+     "fecha": "2027-01-10"
+    }
+   ]
+  },
+  {
+   "frase": "vacaciones en Menorca del 1 al 15 de agosto",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Menorca",
+     "fecha": "2027-08-01"
+    }
+   ]
+  },
+  {
+   "frase": "me voy a Berlín del 3 al 6 de diciembre",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Berlín",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "viage a Lisboa del 3 al 7 de diciembre",
+   "grupo": "viajes",
+   "cosas": [
+    {
+     "tipo": "viaje",
+     "titulo": "Lisboa",
+     "fecha": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "frase": "serie Los hombres de Paco",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "serie",
+     "titulo": "Los hombres de Paco"
+    }
+   ]
+  },
+  {
+   "frase": "serie: The Office",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "serie",
+     "titulo": "The Office"
+    }
+   ]
+  },
+  {
+   "frase": "libro El infinito en un junco",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "libro",
+     "titulo": "El infinito en un junco"
+    }
+   ]
+  },
+  {
+   "frase": "peli Dune",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "peli",
+     "titulo": "Dune"
+    }
+   ]
+  },
+  {
+   "frase": "película Dune",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "peli",
+     "titulo": "Dune"
+    }
+   ]
+  },
+  {
+   "frase": "pelicual Dune",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "peli",
+     "titulo": "Dune"
+    }
+   ]
+  },
+  {
+   "frase": "juego Zelda",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "juego",
+     "titulo": "Zelda"
+    }
+   ]
+  },
+  {
+   "frase": "videojuego Hades",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "juego",
+     "titulo": "Hades"
+    }
+   ]
+  },
+  {
+   "frase": "ver la serie Lost",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "serie",
+     "titulo": "Lost"
+    }
+   ]
+  },
+  {
+   "frase": "leyendo el libro Dune",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "libro",
+     "titulo": "Dune"
+    }
+   ]
+  },
+  {
+   "frase": "serie El día de mañana",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "serie",
+     "titulo": "El día de mañana"
+    }
+   ]
+  },
+  {
+   "frase": "libros: Dune",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "libro",
+     "titulo": "Dune"
+    }
+   ]
+  },
+  {
+   "frase": "series: Lost, The Office",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "serie",
+     "titulo": "Lost"
+    },
+    {
+     "tipo": "serie",
+     "titulo": "The Office"
+    }
+   ]
+  },
+  {
+   "frase": "juego al pádel el sábado a las 10",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Juego al pádel",
+     "fecha": "2026-11-07",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "peli con Marta el viernes",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Peli con Marta",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana a las 5 y comprar pan",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    },
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana a las 5; comprar pan",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    },
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana a las 5. Comprar pan",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    },
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana a las 5\ncomprar pan",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    },
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el jueves a las 5 y el viernes cena con Marta en La Pepita",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-12",
+     "hora": "17:00"
+    },
+    {
+     "tipo": "evento",
+     "titulo": "Cena con Marta",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "mañana: llamar al banco, pedir cita y comprar sellos",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita",
+     "fecha": "2026-11-06"
+    },
+    {
+     "tipo": "compra",
+     "titulo": "Sellos"
+    }
+   ]
+  },
+  {
+   "frase": "tareas: llamar al banco, pedir cita, renovar el dni",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el dni"
+    }
+   ]
+  },
+  {
+   "frase": "tareas: llamar al banco; pedir cita",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Pedir cita"
+    }
+   ]
+  },
+  {
+   "frase": "examen de estadística el 28 a las 9, gimnasio todos los lunes a las 19",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "examen",
+     "fecha": "2026-11-28"
+    },
+    {
+     "tipo": "recurrente",
+     "titulo": "Gimnasio"
+    }
+   ]
+  },
+  {
+   "frase": "comida con Lali y Paco a las 13:30",
+   "grupo": "varias",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Comida con Lali y Paco",
+     "fecha": "2026-11-05",
+     "hora": "13:30"
+    }
+   ]
+  },
+  {
+   "frase": "cita con el Dr. García mañana a las 10",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cita con el Dr. García",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión con la Sra. López el lunes a las 9",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con la Sra. López",
+     "fecha": "2026-11-09",
+     "hora": "09:00"
+    }
+   ]
+  },
+  {
+   "frase": "cita con J. R. Martín mañana a las 10",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cita con J. R. Martín",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "juego de mesa Catan",
+   "grupo": "ocio",
+   "cosas": [
+    {
+     "tipo": "juego"
+    }
+   ]
+  },
+  {
+   "frase": "uno; dos; tres",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Uno"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Dos"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Tres"
+    }
+   ]
+  },
+  {
+   "frase": "mañana; llamar al banco",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "a las 5. dentista mañana",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena, el viernes, con Marta",
+   "grupo": "puntuación",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena, con Marta",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "reunion con el equipo el lunes a las 10",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-09",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunon con el equipo el lunes a las 10",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión con el equipo",
+     "fecha": "2026-11-09",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentsita mañana a las 5",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "cena el 12 setiembre",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena",
+     "fecha": "2027-09-12"
+    }
+   ]
+  },
+  {
+   "frase": "cena el 12 de novimbre",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena",
+     "fecha": "2026-11-12"
+    }
+   ]
+  },
+  {
+   "frase": "mañ dentista a las 5",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "mñn llamar al banco",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Llamar al banco",
+     "fecha": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "frase": "dentista x la tarde mañana",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista mañana 17hs",
+   "grupo": "abreviaturas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
+    }
+   ]
+  },
+  {
+   "frase": "comprar tarta",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Tarta"
+    }
+   ]
+  },
+  {
+   "frase": "comprar manzanas",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Manzanas"
+    }
+   ]
+  },
+  {
+   "frase": "entrenar a las 7 de la tarde",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Entrenar",
+     "fecha": "2026-11-05",
+     "hora": "19:00"
+    }
+   ]
+  },
+  {
+   "frase": "salado o dulce para la cena del sábado",
+   "grupo": "faltas",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "fecha": "2026-11-07"
+    }
+   ]
+  },
+  {
+   "frase": "mañana",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "a las 5",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "12 €",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 31 de febrero",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "cancela la cita del dentista",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "¿qué tengo mañana?",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "regar cada 0 días",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  },
+  {
+   "frase": "no tengo que ir al dentista mañana",
+   "grupo": "avisos",
+   "cosas": [
+    {
+     "error": true
+    }
+   ]
+  }
+ ]
+}

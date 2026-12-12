@@ -409,6 +409,7 @@ async function barraEnviar() {
         const res = apuntarCrear(it.texto, it.r, tipo);
         if (res.error) return;
         apuntarRegistrar(it.texto, tipo, res.aviso, res.hecho);
+        apuntarRecordarTipo(it.r, barraElegidos[k]);
         hechos.push({ aviso: res.aviso, id: apuntesRecientes[0]?.id, ver: barraComoVer(tipo, it.r, res.hecho) });
     });
     if (!hechos.length) { barraGuardando = false; showToast('No he podido apuntarlo', true); return; }

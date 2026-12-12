@@ -125,6 +125,8 @@ if (pruebasDinero.status !== 0) fallos.push(`las pruebas de Finanzas no pasan (n
 // Finanzas del iPhone usa este mismo código (MotorFinanzas): si un cambio aquí rompe la app nativa, se ve antes de subir.
 const pruebasDineroIos = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'finanzas-ios.mjs')], { encoding: 'utf8' });
 if (pruebasDineroIos.status !== 0) fallos.push(`las pruebas de Finanzas del iPhone no pasan (node --test pruebas/finanzas-ios.mjs):\n${(pruebasDineroIos.stdout || pruebasDineroIos.stderr).trim().slice(-1500)}`);
+const pruebasApuntar = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'apuntar.mjs'), join(raiz, 'pruebas', 'apuntar-p0.mjs')], { encoding: 'utf8' });
+if (pruebasApuntar.status !== 0) fallos.push(`las pruebas de apuntar no pasan (node --test pruebas/apuntar.mjs pruebas/apuntar-p0.mjs):\n${(pruebasApuntar.stdout || pruebasApuntar.stderr).trim().slice(-1500)}`);
 const pruebasNube = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'sincronizar.mjs')], { encoding: 'utf8' });
 if (pruebasNube.status !== 0) fallos.push(`las pruebas de sincronizar no pasan (node --test pruebas/sincronizar.mjs):\n${(pruebasNube.stdout || pruebasNube.stderr).trim().slice(-1500)}`);
 

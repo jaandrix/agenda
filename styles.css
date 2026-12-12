@@ -9607,6 +9607,9 @@ body.mobile-standalone .modal-sheet, body.pwa .modal-sheet { max-height:calc((10
 .m-acciones-tras-lista { margin-top: 14px; }
 .apuntar-borrador { margin: -4px 0 10px; font-size: 13px; color: var(--text-secondary); }
 .apuntar-borrador .m-enlace { margin-left: 4px; }
+.apuntar-ayuda { margin: 0 0 12px; padding: 12px 14px 4px; border-radius: 12px; background: var(--bg-input); font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.apuntar-ayuda b { display: block; margin-bottom: 4px; color: var(--text-primary); }
+.apuntar-ayuda p { margin: 0 0 6px; }
 
 .deshacer-fila { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
 .deshacer-fila span { display:flex; flex-direction:column; min-width:0; }

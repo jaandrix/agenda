@@ -27,6 +27,117 @@ const APUNTAR_DIA_CLAVE = { lunes: 'lun', martes: 'mar', miercoles: 'mie', jueve
 
 function apuntarNorm(t) { return stripAccents(String(t || '').toLowerCase()); }
 
+// Lectura por fases (12-12): primero se arregla la frase (abreviaturas, faltas en las palabras clave, «15 mayo»),
+// después la primera palabra puede decir el tipo y luego se van quitando fecha, hora, importe...: lo que queda es el
+// título. Las sustituciones buscan en el texto normalizado y cambian el original en el mismo sitio (misma longitud).
+function apuntarSustituir(s, re, fn) {
+    const nn = apuntarNorm(s);
+    if (nn.length !== s.length) return s;
+    let salida = '', ultimo = 0;
+    for (const m of nn.matchAll(re)) {
+        salida += s.slice(ultimo, m.index) + fn(m, s.slice(m.index, m.index + m[0].length));
+        ultimo = m.index + m[0].length;
+    }
+    return salida + s.slice(ultimo);
+}
+// Distancia entre dos palabras contando una letra cambiada, de más, de menos o dos letras al revés (Damerau).
+function apuntarDistancia(a, b) {
+    const d = [];
+    for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+}
+// Una palabra mal escrita que se parece a una de la lista (misma primera letra; una falta, o dos en las largas).
+// Las cortas no se corrigen: «tarta» no es «tarea» ni «manzana» es «mañana».
+function apuntarParecida(w, lista, prohibidas) {
+    if (w.length < 5 || prohibidas.has(w)) return '';
+    for (const k of lista) {
+        if (k.length < 6 || k[0] !== w[0] || Math.abs(k.length - w.length) > 2) continue;
+        if (apuntarDistancia(w, k) <= (k.length >= 9 ? 2 : 1)) return k;
+    }
+    return '';
+}
+const APUNTAR_CORREGIR = { cumpleanos: 'cumpleaños', examen: 'examen', reunion: 'reunión', recuperacion: 'recuperación', miercoles: 'miércoles',
+    septiembre: 'septiembre', octubre: 'octubre', noviembre: 'noviembre', diciembre: 'diciembre', febrero: 'febrero', dentista: 'dentista', pelicula: 'película',
+    vacaciones: 'vacaciones', entrevista: 'entrevista', concierto: 'concierto' };
+// Palabras que existen y se parecen a una clave: no se tocan.
+const APUNTAR_NO_CORREGIR = new Set(['entrega', 'entregas', 'entrego', 'entregue', 'entregado', 'entregada', 'examenes', 'dentistas', 'peliculas', 'conciertos', 'entrevistas',
+    'entrenar', 'entrena', 'entreno', 'entrene', 'entrenas', 'cumplo', 'cumpla', 'cumpli', 'cumplen', 'cumplir', 'trabaja', 'trabaje', 'trabajar', 'eventual', 'clasico', 'clasica', 'cumbre', 'reunir', 'reunio']);
+const APUNTAR_MESES_CORTOS = { ene: 'enero', feb: 'febrero', mar: 'marzo', abr: 'abril', may: 'mayo', jun: 'junio', jul: 'julio', ago: 'agosto', sep: 'septiembre', sept: 'septiembre', set: 'septiembre', oct: 'octubre', nov: 'noviembre', dic: 'diciembre' };
+const APUNTAR_DIAS_ABREV = { lun: 'lunes', mie: 'miércoles', mier: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo' };
+function apuntarPreparar(texto) {
+    let s = String(texto || '');
+    // Lo escrito deprisa: «mañ», «mñn», «x la tarde», «q», «tb», «17hs», «12e».
+    s = s.replace(/(?<![\p{L}\d])(?:mñn|mñna|mñana|mañna|mañ)(?![\p{L}\d])/giu, 'mañana');
+    s = apuntarSustituir(s, /\bx\s+(?=la\s+(?:manana|tarde|noche)\b)/g, () => 'por ');
+    s = apuntarSustituir(s, /\bxa\b/g, () => 'para');
+    s = apuntarSustituir(s, /\bq\b(?=\s+[a-z])/g, () => 'que');
+    s = apuntarSustituir(s, /\b(?:tb|tmb|tmbn|tambn)\b/g, () => 'también');
+    s = apuntarSustituir(s, /(\d)\s*(?:hs|hrs|hr)\b/g, m => m[1] + 'h');
+    s = apuntarSustituir(s, /(\d)e(?=\s|$|[,;.])/g, m => m[1] + ' €');
+    // «el vie», «el próximo jue», «12 dic», «15 mayo» (sin «de»).
+    s = apuntarSustituir(s, /\b(el|este|proximo|los|cada|hasta el)\s+(lun|mie|mier|jue|vie|sab|dom)\b\.?/g, m => `${m[1]} ${APUNTAR_DIAS_ABREV[m[2]]}`);
+    s = apuntarSustituir(s, /\b(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sept|sep|set|oct|nov|dic)\b\.?(?!\d)/g, m => `${m[1]} de ${APUNTAR_MESES_CORTOS[m[2]]}`);
+    s = apuntarSustituir(s, /\b(\d{1,2})\s+(?=(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b)/g, m => `${m[1]} de `);
+    // Faltas en las palabras que deciden algo: «exmen», «cumpleanos», «reunon», «setiembre».
+    const claves = Object.keys(APUNTAR_CORREGIR);
+    s = apuntarSustituir(s, /[a-z]+/g, (m, original) => {
+        if (APUNTAR_CORREGIR[m[0]]) return original === m[0] ? APUNTAR_CORREGIR[m[0]] : original;
+        if (m.index > 1 && /[A-ZÁÉÍÓÚÑ]/.test(original[0])) return original;
+        const k = apuntarParecida(m[0], claves, APUNTAR_NO_CORREGIR);
+        return k ? APUNTAR_CORREGIR[k] : original;
+    });
+    return s;
+}
+
+// La primera palabra manda (12-12): «tarea …», «evento …», «gasto …», «cumple …», «examen …», «viaje …», «serie …».
+// [tipo, se quita del título, palabra con la que se repite en cada cosa de «tareas: a, b»]. Las que no se quitan
+// las recoge después su propia regla («cumple de», «examen de», «clase de», «comprar»).
+const APUNTAR_PALABRA_TIPO = {
+    tarea: ['tarea', true], evento: ['evento', true], cita: ['evento', false], gasto: ['gasto', true], ingreso: ['gasto', true, 'ingreso'], compra: ['compra', true],
+    cumple: ['cumple', false], cumpleanos: ['cumple', false], examen: ['examen', false], parcial: ['examen', false], recuperacion: ['examen', false],
+    trabajo: ['trabajo', false], entrega: ['trabajo', false], entregar: ['trabajo', false], clase: ['clase', false], viaje: ['viaje', true], recurrente: ['recurrente', true],
+    libro: ['libro', true], serie: ['serie', true], peli: ['peli', true], pelicula: ['peli', true], juego: ['juego', true], videojuego: ['juego', true],
+};
+const APUNTAR_FALTAS_TIPO = { taera: 'tarea', trea: 'tarea', tera: 'tarea', tarae: 'tarea', terea: 'tarea', gsto: 'gasto', gatso: 'gasto', viage: 'viaje', vieje: 'viaje', vaije: 'viaje',
+    lirbo: 'libro', seire: 'serie', calse: 'clase', clsae: 'clase', cumpel: 'cumple', cmple: 'cumple', exam: 'examen' };
+function apuntarPalabraTipo(w) {
+    const t = APUNTAR_PALABRA_TIPO;
+    w = APUNTAR_FALTAS_TIPO[w] || w;
+    const k = t[w] ? w : t[w.slice(0, -1)] && w.endsWith('s') ? w.slice(0, -1) : t[w.slice(0, -2)] && w.endsWith('es') ? w.slice(0, -2)
+        : apuntarParecida(w, Object.keys(t), APUNTAR_NO_CORREGIR);
+    return k ? { clave: k, tipo: t[k][0], quita: t[k][1], ingreso: t[k][2] === 'ingreso' } : null;
+}
+const APUNTAR_PRIMERA_PRE = '(\\s*(?:(?:nuev[oa]s?|otr[oa]|anade|anadir|apunta|apuntar|apuntame|crea|crear|pon|poner|ponme)\\s+)?(?:(?:un|una|el|la)\\s+)?)';
+const APUNTAR_PRIMERA_RE = [
+    new RegExp(`^${APUNTAR_PRIMERA_PRE}()([a-z]+)(\\s*[:,.\\-]\\s*|\\s+)(?=\\S)`),
+    new RegExp(`^${APUNTAR_PRIMERA_PRE}((?:hoy|pasado\\s+manana|manana|esta\\s+(?:manana|tarde|noche)|el\\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))\\s*,?\\s+)([a-z]+)(\\s*[:,.\\-]\\s*|\\s+)(?=\\S)`),
+];
+// Devuelve el tipo que dice la primera palabra (o la segunda, tras «mañana», «hoy», «el viernes») y el texto sin ella.
+function apuntarPrimeraPalabra(resto) {
+    const nn = apuntarNorm(resto);
+    for (const re of APUNTAR_PRIMERA_RE) {
+        const m = nn.match(re);
+        if (!m) continue;
+        const p = apuntarPalabraTipo(m[3]);
+        if (!p) continue;
+        const despues = nn.slice(m[0].length);
+        if (APUNTAR_OCIO[p.tipo]) {
+            // «juego al pádel», «peli con Marta el viernes»: no es Ocio. Ni con algo delante («un juego de mesa»).
+            if (m[1].trim() || m[2] || /^(?:con|en|al|a|contra|hoy|manana|esta|este|por\s+la|el\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|finde)\b)\b/.test(despues)) continue;
+        }
+        const ini = m[1].length, palabraIni = ini + m[2].length, palabraFin = palabraIni + m[3].length;
+        let texto = ' ' + resto.slice(ini, palabraIni) + (p.quita ? '' : resto.slice(palabraIni, palabraFin) + ' ') + resto.slice(m[0].length);
+        if (p.tipo === 'viaje') texto = texto.replace(/^(\s*)(?:a|para|en)\s+/i, '$1');
+        return { ...p, texto };
+    }
+    return null;
+}
+
 // Lee fecha, hora, importe y de qué se trata, y deja el resto como título.
 // Entiende, entre otras: «ayer», «en 3 días», «dentro de 2 semanas», «la
 // semana que viene», «el finde», «15/10/2026», «del 3 al 7 de noviembre»,
@@ -129,6 +240,7 @@ function apuntarVariosImportes(texto) {
 // o '' si se puede apuntar.
 function apuntarExiste(d, m, y) { const f = new Date(y, m, d, 12); return m >= 0 && m <= 11 && f.getMonth() === m && f.getDate() === d; }
 function apuntarValidar(t, r) {
+    t = apuntarPreparar(t);
     const n = apuntarNorm(t).trim();
     const diaDe = iso => Number(String(iso || '').slice(8, 10));
     if (/^(?:cancela|anula|borra|elimina|mueve|pospon|aplaza|retrasa|adelanta)\b/.test(n)
@@ -174,25 +286,34 @@ function apuntarValidar(t, r) {
 
 function interpretarApunte(texto) {
     let resto = apuntarCifrasEscritas(' ' + apuntarSinMiles(String(texto || '').trim()) + ' ');
-    const n = apuntarNorm(resto);
     const r = { fecha: apuntarFechaBase || todayISO(), fechaDicha: false, fechaFin: '', anioDicho: false, hora: '', horaFin: '', importe: null, ingreso: false, comprar: false, nota: false, titulo: '', recurrencia: null, cumple: false, estudio: null, clase: false, viaje: false, eventoTipo: '', lugar: '', cuenta: '', categoria: '', forzado: '', conGente: false };
     const quitar = (re) => { const m = apuntarNorm(resto).match(re); if (!m) return null; resto = resto.slice(0, m.index) + ' ' + resto.slice(m.index + m[0].length); return m; };
 
     quitar(/^\s*(?:y\s+)?(?:ademas|tambien|luego|despues|y|e)\s*,?\s+/);
-    // La primera palabra puede decir qué es: «evento hoy comida con Lali a
-    // las 13:30», «serie Los hombres de Paco», «leer el libro …».
+    // La primera palabra dice qué es: «evento hoy comida con Lali a las 13:30», «serie Los hombres de Paco»,
+    // «cumple Marta 15 de mayo». También «leer el libro …», «viendo serie …».
     const OCIO_PALABRA = { serie: 'serie', peli: 'peli', pelicula: 'peli', libro: 'libro', videojuego: 'juego', juego: 'juego' };
-    const dicho = quitar(/^\s*(evento|tarea|serie|peli|pelicula|libro|videojuego|juego)\s*:?\s+(?=\S)/)
-        || quitar(/^\s*(?:ver|empezar|acabar|terminar)\s+(?:la\s+)?(serie|peli|pelicula)\s+(?=\S)/) || quitar(/^\s*leer\s+(?:el\s+)?(libro)\s+(?=\S)/) || quitar(/^\s*jugar\s+(?:al?\s+)?(videojuego|juego)\s+(?=\S)/)
+    const primera = apuntarPrimeraPalabra(resto);
+    let dineroDicho = false;
+    if (primera) {
+        resto = primera.texto;
+        r.forzado = primera.tipo;
+        if (primera.tipo === 'gasto') { dineroDicho = true; r.ingreso = primera.ingreso; }
+        if (primera.tipo === 'compra') r.comprar = true;
+        if (primera.tipo === 'viaje') r.viaje = true;
+    }
+    const dicho = !primera && (quitar(/^\s*(?:ver|empezar|acabar|terminar)\s+(?:la\s+)?(serie|peli|pelicula)\s+(?=\S)/) || quitar(/^\s*leer\s+(?:el\s+)?(libro)\s+(?=\S)/) || quitar(/^\s*jugar\s+(?:al?\s+)?(videojuego|juego)\s+(?=\S)/)
         // 3.4: «viendo serie Pluribus», «estoy leyendo el libro …», «jugando al juego …».
-        || quitar(/^\s*(?:estoy\s+)?viendo\s+(?:la\s+)?(serie|peli|pelicula)\s+(?=\S)/) || quitar(/^\s*(?:estoy\s+)?leyendo\s+(?:el\s+)?(libro)\s+(?=\S)/) || quitar(/^\s*(?:estoy\s+)?jugando\s+(?:al?\s+)?(videojuego|juego)\s+(?=\S)/);
-    if (dicho) r.forzado = OCIO_PALABRA[dicho[1]] || dicho[1];
+        || quitar(/^\s*(?:estoy\s+)?viendo\s+(?:la\s+)?(serie|peli|pelicula)\s+(?=\S)/) || quitar(/^\s*(?:estoy\s+)?leyendo\s+(?:el\s+)?(libro)\s+(?=\S)/) || quitar(/^\s*(?:estoy\s+)?jugando\s+(?:al?\s+)?(videojuego|juego)\s+(?=\S)/));
+    if (dicho) r.forzado = OCIO_PALABRA[dicho[1]];
     // De Ocio solo interesa el título, tal cual (en «El día de mañana» no hay fecha).
-    if (OCIO_PALABRA[dicho?.[1]]) {
+    if (APUNTAR_OCIO[r.forzado]) {
         const ti = resto.replace(/\s+/g, ' ').trim();
         r.titulo = ti.charAt(0).toUpperCase() + ti.slice(1);
         return apuntarConTexto(r, texto);
     }
+    resto = apuntarPreparar(resto);
+    const n = apuntarNorm(resto);
     // Qué es: prefijos que no forman parte del título.
     if (quitar(/^\s*(?:nota|idea|apunte|apuntar que)\s*:\s*/) || quitar(APUNTAR_NOTA_SIN_PUNTOS)) r.nota = true;
     quitar(/^\s*(?:recuerdame|recordarme|recordar|acuerdate de|no olvidar|no olvides|no te olvides de|tengo que|hay que|debo|apunta|apuntar|anota)\s+(?:que\s+)?/);
@@ -206,13 +327,13 @@ function interpretarApunte(texto) {
     }
     // «gasto 30 gasolina», «ingreso nómina 1500», «pagar alquiler 800 el 1»: la palabra de delante ya dice que
     // el número es dinero, aunque no lleve €. Se salta el que va tras «el», «día» o «a las» (es fecha u hora).
-    if (!m && /^\s*(?:gasto|ingreso|pagar|cobrar|nomina)\b/.test(apuntarNorm(resto))) {
+    if (!m && (dineroDicho || /^\s*(?:gasto|ingreso|pagar|cobrar|nomina)\b/.test(apuntarNorm(resto)))) {
         m = quitar(/(?<!\b(?:el|dia|las|del|al|y)\s)\b(\d+(?:[.,]\d{1,2})?)\b(?!\s*(?::|h\b|de\s+[a-z]+\b(?<=enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)))/);
         if (m) quitar(/^\s*(?:gasto|ingreso)\b\s*(?:de\s+)?/);
     }
-    if (m) { r.importe = Number(m[1].replace(',', '.')); r.ingreso = /^\s*\+/.test(m[0]) || /\b(cobre|he cobrado|cobro|cobrar|ingres|nomina|me pagan|me han pagado|me ingresan|me devolvi|me han devuelto|devolucion)/.test(n); }
+    if (m) { r.importe = Number(m[1].replace(',', '.')); r.ingreso = r.ingreso || /^\s*\+/.test(m[0]) || /\b(cobre|he cobrado|cobro|cobrar|ingres|nomina|me pagan|me han pagado|me ingresan|me devolvi|me han devuelto|devolucion)/.test(n); }
     if (r.importe != null) {
-        quitar(/^\s*(?:gaste|he gastado|pague|he pagado|me ha costado|me costo|cobre|he cobrado|me han pagado|me pagan|me ingresan|me han ingresado|me han cobrado|me cobraron|me han devuelto|me devolvieron|ingrese|bizum de)\b/);
+        quitar(/^\s*(?:gaste|he gastado|pague|he pagado|me ha costado|me costo|cobre|he cobrado|me han pagado|me pagan|me ingresan|me han ingresado|me han cobrado|me cobraron|me han devuelto|me devolvieron|ingrese)\b/);
         if (quitar(/\b(?:en|con|pagado en|pague en)\s+(?:efectivo|metalico|cash|billetes)\b/)) r.cuenta = 'efectivo';
         else if (quitar(/\b(?:con|en)\s+(?:la\s+)?(?:tarjeta|visa|bizum)\b/)) r.cuenta = 'tarjeta';
     }
@@ -232,13 +353,26 @@ function interpretarApunte(texto) {
     else if (quitar(/\b(?:cada mes|todos los meses|mensualmente)\b/)) r.recurrencia = { frecuencia: 'mensual', diaMes: new Date().getDate() };
 
     // De qué se trata (se quita del texto lo que solo dice el tipo).
-    if (quitar(/\b(?:es\s+el\s+)?(?:cumple|cumpleanos)\s+(?:de\s+)?/)) r.cumple = true;
+    // Cumpleaños: «cumple de Marta el 15», «Marta cumple el 3», «el 8 cumple mi madre», «Marta cumple 30 años el 15
+    // de mayo» (de ahí sale el año en que nació), «Lucía nació el 14 de marzo de 1995». No lo es «felicitar a Marta
+    // por su cumple» (tarea) ni «fiesta de cumple de Ana» (evento), salvo que empiece por «cumple».
+    const nc = apuntarNorm(resto);
+    const cumpleOtra = r.forzado !== 'cumple' && (/^\s*(?:felicitar|regalar|comprar|llamar|preparar|organizar|buscar|pedir|reservar|mandar|enviar|escribir|hacer|mirar|pensar|celebrar|ir)\b/.test(nc)
+        || /\b(?:fiesta|celebracion|cena|comida|merienda|regalo|tarta|tarjeta|sorpresa|quedada)\s+(?:(?:de|del|por|para)\s+)?(?:(?:el|su|mi|tu)\s+)?(?:cumple|cumpleanos)\b/.test(nc));
+    let edad = 0;
+    if (!cumpleOtra) {
+        if ((m = quitar(/\bcumple\s+(?:(\d{1,3})\s+)?anos\b/))) { r.cumple = true; edad = Number(m[1] || 0); }
+        if (quitar(/\b(?:es\s+)?(?:el\s+)?(?:cumple|cumpleanos)\b\s*(?:(?:de|del)\s+)?/)) r.cumple = true;
+        else if (quitar(/\b(?:naci[oa]|nacido|nacida|fecha\s+de\s+nacimiento(?:\s+de)?|nacimiento\s+de)\b/)) r.cumple = true;
+        if (r.cumple && !edad && (m = quitar(/\b(?:que\s+)?(?:cumple\s+)?(\d{1,3})\s+anos\b/))) edad = Number(m[1]);
+    }
     // Lo que dice que es un examen, una entrega o una clase se marca en vez de quitarse: si al final no lo es
     // («tarea Entregar TFG v2», «Preparar clase 2ºB»), se queda en el título tal cual.
     const marcar = (re) => { const mm = apuntarNorm(resto).match(re); if (!mm) return null; resto = resto.slice(0, mm.index) + '\u0001' + resto.slice(mm.index, mm.index + mm[0].length) + '\u0002' + resto.slice(mm.index + mm[0].length); return mm; };
     if ((m = marcar(/\b(examen|parcial|final|recuperacion|global|oral)\s+(?:de\s+|del\s+)?/))) r.estudio = { lista: 'exams', clase: m[1] };
     else if ((m = marcar(/\b(?:entregar|entrega(?:\s+de)?)\s+(?:el\s+|la\s+)?/))) r.estudio = { lista: 'assignments', clase: 'trabajo' };
     else if (/\b(trabajo|practica|ensayo|proyecto|memoria|informe)\s+de\s+/.test(apuntarNorm(resto)) && /\b(entreg|para el|hasta el)\b/.test(n)) r.estudio = { lista: 'assignments', clase: 'trabajo' };
+    else if (r.forzado === 'trabajo' && marcar(/\b(?:trabajos?|practicas?)\s+(?:de\s+(?!\d)|del\s+)?/)) r.estudio = { lista: 'assignments', clase: 'trabajo' };
     if (r.importe == null && marcar(/\bclases?\s+(?:de\s+)?(?=\S)/)) r.clase = true;
     if (quitar(/\b(?:viaje|viajo|me voy de viaje|me voy|escapada|vacaciones)\s+(?:a|para|en)\s+/)) r.viaje = true;
     const nn = apuntarNorm(resto);
@@ -357,7 +491,7 @@ function interpretarApunte(texto) {
 
     if (/^\s*(?:comprar|compra)\b/.test(apuntarNorm(resto))) { r.comprar = true; resto = resto.replace(/^\s*(?:comprar|compra)\b\s*:?/i, ''); }
     if (r.comprar) quitar(/^\s*(?:anade|anadir|pon|poner|mete|meter|apunta)\s+/);
-    if (r.importe != null) quitar(/^\s*(?:en|de|del|por)\s+(?:el\s+|la\s+|los\s+|las\s+)?/);
+    if (r.importe != null) quitar(/^\s*(?:(?:en|de|del|por)\s+)+(?:el\s+|la\s+|los\s+|las\s+)?/);
     // «pagar 1.200 € de alquiler»: sin el importe quedaba «Pagar de alquiler».
     if (r.importe != null) resto = resto.replace(/^(\s*pagar)\s+(?:de|del|en)\s+/i, '$1 ');
 
@@ -367,15 +501,22 @@ function interpretarApunte(texto) {
         if (lm && (r.eventoTipo || r.fechaDicha || r.hora)) { r.lugar = ((lm[1] || '') + lm[2]).trim(); resto = resto.replace(lm[0], ' '); }
     }
     const limpiar = (s, sinArticulo) => {
-        const t = s.replace(/\s+/g, ' ').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '').replace(/^(?:el|la|los|las)\s+(?=\S)/i, m2 => (sinArticulo ? '' : m2)).replace(/\s+(?:a|el|en|para|de|y|con)$/i, '').trim();
+        // Lo quitado entre comas dejaba «Cena, , con Marta».
+        const t = s.replace(/\s+/g, ' ').replace(/\s+([,;:])/g, '$1').replace(/([,;:])(?:\s*[,;:])+/g, '$1').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '').replace(/^(?:el|la|los|las)\s+(?=\S)/i, m2 => (sinArticulo ? '' : m2)).replace(/\s+(?:a|el|en|para|de|y|con)$/i, '').trim();
         const t2 = r.comprar ? t.replace(/^(?:el|la|los|las|un|una|unos|unas|algo de|mas)\s+/i, '') : t;
         return t2.charAt(0).toUpperCase() + t2.slice(1);
     };
     r.titulo = limpiar(resto.replace(/\u0001[^\u0002]*\u0002/g, ' '), r.estudio || r.importe != null);
+    // «mañana pedir cita en el oculista»: con la fecha ya fuera, el título empieza por un verbo y es una tarea.
+    if (/^(?:pedir|llamar|reservar|mandar|enviar|escribir|pagar|preparar|revisar|mirar|buscar|cancelar|confirmar|cambiar|anular|felicitar)\b/.test(apuntarNorm(r.titulo))) { r.eventoTipo = ''; r.conGente = false; }
     if (r.estudio && typeof studies !== 'undefined') r.asignatura = apuntarAsignatura(r.titulo);
     const esEstudio = r.estudio && r.asignatura && r.fechaDicha && apartadoVisible('studies');
     const esClase = r.clase && r.recurrencia?.dias?.length && r.hora;
     if (r.forzado === 'tarea' || r.forzado === 'evento' || (r.estudio && !esEstudio) || (r.clase && !esClase)) r.titulo = limpiar(resto.replace(/[\u0001\u0002]/g, ''), r.importe != null);
+    if (r.cumple) {
+        r.titulo = limpiar(r.titulo.replace(/^(?:es|de|del)\s+/i, '').replace(/(?:\s+(?:es|que|el|la|de|del|a[ñn]os))+$/i, ''));
+        if (edad > 0 && edad < 120 && r.fechaDicha && !r.anioDicho) r.nacimiento = `${Number(r.fecha.slice(0, 4)) - edad}${r.fecha.slice(4)}`;
+    }
     // Lo que se repite ciertos días empieza el primero que toca.
     if (r.recurrencia?.dias?.length && !r.fechaDicha) {
         const k = Math.min(...r.recurrencia.dias.map(d => (APUNTAR_DIAS.indexOf(d) - base.getDay() + 7) % 7));
@@ -392,6 +533,12 @@ function interpretarApunte(texto) {
         }
     }
     return apuntarConTexto(r, texto);
+}
+
+// El año en que nació: dicho («de 1995», si ya pasó) o sacado de la edad («cumple 30 años»).
+function apuntarNacimiento(r) {
+    if (r.nacimiento) return r.nacimiento;
+    return r.anioDicho && Number(r.fecha.slice(0, 4)) < new Date().getFullYear() ? r.fecha : '';
 }
 
 // El texto de cada cosa va con ella, sin verse al copiarla ni al pasarla a JSON, para validarla al describirla.
@@ -424,6 +571,38 @@ const APUNTAR_ARRANQUE = new RegExp('^(?:' + [
     'recuerdame', 'tengo que', 'hay que', 'llamar', 'escribir', 'mandar', 'enviar', 'pedir', 'reservar', 'pagar', 'ir a', 'ir al', 'nota:', 'idea:',
 ].join('|') + ')\\b');
 
+// Tipos que la persona cambió a mano para un título corto («gym» → evento): se recuerdan en este dispositivo.
+// En el iPhone nativo (sin localStorage) no hay.
+const APUNTAR_ALIAS_TIPOS = ['tarea', 'evento', 'compra', 'nota'];
+const apuntarClaveAlias = () => 'bitacora-apuntar-tipos-' + (typeof copiaUid !== 'undefined' ? copiaUid || '' : '');
+let apuntarAliasCache = null;
+function apuntarAlias() {
+    if (!apuntarAliasCache) {
+        try { apuntarAliasCache = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(apuntarClaveAlias()) || '{}') || {} : {}; }
+        catch (_) { apuntarAliasCache = {}; }
+    }
+    return apuntarAliasCache;
+}
+function apuntarAliasClave(r) {
+    const k = apuntarNorm(r.titulo).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return k && k.split(' ').length <= 4 ? k : '';
+}
+function apuntarAliasDe(r) {
+    const k = apuntarAliasClave(r);
+    const t = k && apuntarAlias()[k];
+    return t && APUNTAR_ALIAS_TIPOS.includes(t) && (t !== 'compra' || apartadoVisible('compra')) ? t : '';
+}
+function apuntarRecordarTipo(r, elegido) {
+    const k = apuntarAliasClave(r);
+    if (!k || !elegido) return;
+    const a = apuntarAlias();
+    delete a[k];
+    if (APUNTAR_ALIAS_TIPOS.includes(elegido) && apuntarTipo(r) !== elegido) a[k] = elegido;
+    const claves = Object.keys(a);
+    if (claves.length > 80) delete a[claves[0]];
+    try { localStorage.setItem(apuntarClaveAlias(), JSON.stringify(a)); } catch (_) { /* sin almacenamiento */ }
+}
+
 function apuntarAnclado(t) {
     const r = interpretarApunte(t);
     return !!(r.fechaDicha || r.hora || r.recurrencia || r.importe != null);
@@ -434,13 +613,35 @@ function apuntarConFecha(t) {
     return !!(r.fechaDicha || r.recurrencia);
 }
 
+// Tras «Dr.», «Sra.», «Avda.» o una inicial («J. R. R. Tolkien») el punto no acaba la frase.
+const APUNTAR_ABREVIATURA = /(?:^|[^a-z0-9])(?:dr|dra|sr|sra|srta|sres|av|avda|pl|pza|num|tel|ud|uds|sta|sto|prof|profa|dpto|aprox|[a-z])$/;
+function apuntarTieneTitulo(t) { return !!interpretarApunte(t).titulo; }
+
 function apuntarTrocear(texto) {
-    const piezas = apuntarVariosImportes(apuntarDictado(String(texto || ''))).replace(/([.!?])\s+(?=\S)/g, '$1\n').split(/\n+|;\s*/).map(x => x.trim()).filter(Boolean);
+    const conLineas = apuntarVariosImportes(apuntarDictado(String(texto || '')))
+        .replace(/([.!?])\s+(?=\S)/g, (m, p, i, todo) => p === '.' && APUNTAR_ABREVIATURA.test(apuntarNorm(todo.slice(Math.max(0, i - 6), i))) ? m : p + '\n');
+    const piezas = conLineas.split(/\n+|;\s*/).map(x => x.trim()).filter(Boolean);
     const SEP = /\s*,\s*(?:y\s+)?|\s+y\s+(?:luego\s+|despu[eé]s\s+|tambi[eé]n\s+|adem[aá]s\s+)?|\s+(?:luego|despu[eé]s|adem[aá]s|tambi[eé]n)\s+/gi;
     const salida = [];
     piezas.forEach(p => {
         // Una nota va entera, con sus comas.
         if (/^\s*(?:nota|idea|apunte|apuntar que)\s*:/.test(apuntarNorm(p)) || APUNTAR_NOTA_SIN_PUNTOS.test(apuntarNorm(p))) { salida.push(p); return; }
+        // «tareas: llamar al banco, pedir cita»: el tipo de delante vale para cada cosa. «compra: …» es una sola lista.
+        // Con comas («Tarea, a, b»), cada trozo es una cosa; lo que solo dice cuándo va con el de antes.
+        const cabTipo = p.match(/^\s*([A-Za-zÁÉÍÓÚáéíóúÑñ]+)\s*[:,]\s*(?=\S)/);
+        const pt = cabTipo && apuntarPalabraTipo(apuntarNorm(cabTipo[1]));
+        if (pt && pt.tipo !== 'compra') {
+            const palabra = pt.ingreso ? 'ingreso' : APUNTAR_OCIO[pt.tipo] ? pt.tipo : pt.clave === 'cita' ? 'cita' : pt.tipo;
+            const resto = p.slice(cabTipo[0].length);
+            if (APUNTAR_OCIO[pt.tipo]) { resto.split(/\s*,\s*|\s+y\s+/).filter(x => x.trim()).forEach(x => salida.push(`${palabra} ${x.trim()}`)); return; }
+            const partes = [];
+            resto.split(/\s*,\s*/).filter(x => x.trim()).forEach(x => {
+                if (partes.length && !apuntarTieneTitulo(x)) partes[partes.length - 1] += ', ' + x;
+                else partes.push(x);
+            });
+            partes.forEach(x => apuntarTrocear(x).forEach(y => salida.push(`${palabra} ${y}`)));
+            return;
+        }
         // «mañana: llamar al banco, pedir cita y comprar sellos»: el día de delante vale para todo lo que sigue.
         const cab = p.match(/^([^:]{2,30}):\s+(?=\S)/);
         const rc = cab && interpretarApunte(cab[1]);
@@ -464,25 +665,41 @@ function apuntarTrocear(texto) {
             // Con una «y» no basta la hora: «comida con Lali y Paco a las 13:30» es una sola cosa.
             const conY = !/,|;/.test(sep[k - 1] || '');
             const anclado = conY ? apuntarConFecha(actual) && apuntarConFecha(sig) : apuntarAnclado(actual) && apuntarAnclado(sig);
-            if (actual.trim() && (arranca || (largo && !sigue && anclado))) { salida.push(actual.trim()); actual = sig; }
+            // Lo que solo dice cuándo («cena con Marta, el viernes, a las 9») va con lo de antes.
+            if (actual.trim() && (arranca || (largo && !sigue && anclado)) && apuntarTieneTitulo(actual) && apuntarTieneTitulo(sig)) { salida.push(actual.trim()); actual = sig; }
             else actual += (sep[k - 1] || ' ') + sig;
         }
         if (actual.trim()) salida.push(actual.trim().replace(/^(?:y|e)\s+/i, ''));
     });
-    return salida.map(t => t.replace(/[.\s]+$/, '')).filter(Boolean).slice(0, 12);
+    // Un trozo sin nada que apuntar («dentista mañana. a las 5») se junta con el de antes, o con el siguiente si va primero.
+    const juntas = [];
+    salida.map(t => t.replace(/[.\s]+$/, '')).filter(Boolean).forEach(t => {
+        if (juntas.length && !apuntarTieneTitulo(t)) juntas[juntas.length - 1] += ' ' + t;
+        else juntas.push(t);
+    });
+    if (juntas.length > 1 && !apuntarTieneTitulo(juntas[0])) juntas.splice(0, 2, juntas[0] + ' ' + juntas[1]);
+    return juntas.slice(0, 12);
 }
 
 // Qué se crearía con cada cosa, salvo que se elija otro tipo a mano.
 function apuntarTipo(r, elegido) {
     if (elegido) return elegido;
     if (r.nota) return 'nota';
-    if (r.forzado && (!APUNTAR_OCIO[r.forzado] || apartadoVisible('culture'))) return r.forzado;
+    // La primera palabra manda si ese tipo se puede crear: un examen necesita su asignatura y una clase sus días.
+    if (r.forzado) {
+        const f = r.forzado;
+        const vale = APUNTAR_OCIO[f] ? apartadoVisible('culture') : f === 'compra' ? apartadoVisible('compra')
+            : f === 'examen' || f === 'trabajo' ? !!r.asignatura && apartadoVisible('studies') : f === 'clase' ? !!r.recurrencia?.dias?.length && apartadoVisible('studies') : true;
+        if (vale) return f;
+    }
     if (r.viaje && r.fechaDicha) return 'viaje';
     if (r.cumple && r.fechaDicha) return 'cumple';
     if (r.clase && r.recurrencia?.dias?.length && r.hora) return 'clase';
     if (r.recurrencia && !r.clase && r.importe == null) return 'recurrente';
     if (r.estudio && r.asignatura && r.fechaDicha && apartadoVisible('studies')) return r.estudio.lista === 'exams' ? 'examen' : 'trabajo';
     if (r.importe != null) return 'gasto';
+    const alias = apuntarAliasDe(r);
+    if (alias) return alias;
     if (r.comprar && apartadoVisible('compra')) return 'compra';
     if (r.limite && r.fechaDicha) return 'tarea';
     if ((r.eventoTipo || r.estudio || r.cumple || r.conGente) && (r.fechaDicha || r.hora)) return 'evento';
@@ -523,19 +740,23 @@ function apuntarDescribir(r, tipo) {
     if (fallo) d.falta = fallo;
     return d;
 }
+// «comprar pan» como tarea se llama «Comprar pan» (en la lista de la compra, «Pan»).
+function apuntarTituloDe(r, tipo) {
+    return r.comprar && tipo !== 'compra' && r.titulo && !/^comprar\b/i.test(r.titulo) ? 'Comprar ' + r.titulo.charAt(0).toLowerCase() + r.titulo.slice(1) : r.titulo;
+}
 function apuntarDescribirTipo(r, tipo) {
-    if (r.comprar && tipo !== 'compra' && r.titulo && !/^comprar\b/i.test(r.titulo)) r = { ...r, titulo: 'Comprar ' + r.titulo.charAt(0).toLowerCase() + r.titulo.slice(1) };
+    if (apuntarTituloDe(r, tipo) !== r.titulo) r = { ...r, titulo: apuntarTituloDe(r, tipo) };
     const cuando = `${apuntarFechaTexto(r.fecha)}${r.hora ? ` a las ${r.hora}${r.horaFin ? '–' + r.horaFin : ''}` : ''}`;
     const tit = escapeHtml(r.titulo || '…');
     switch (tipo) {
         case 'gasto': return { texto: `${r.ingreso ? 'ingreso' : 'gasto'} de ${r.importe != null ? financeMoney(r.importe) : '—'}${r.titulo ? `, ${tit}` : ''}${r.categoria ? `, ${escapeHtml((financePro.categories.find(c => c.id === r.categoria)?.name || '').toLowerCase())}` : ''}${r.cuenta === 'efectivo' ? ', efectivo' : ''}${r.fechaDicha && r.fecha !== todayISO() ? ', ' + apuntarFechaTexto(r.fecha) : ''}`, falta: !(r.importe > 0) ? 'falta el importe' : '' };
         case 'compra': return { texto: `a la compra: ${tit}`, falta: r.titulo ? '' : 'falta qué comprar' };
         case 'nota': return { texto: `a la nota de hoy`, falta: '' };
-        case 'cumple': return { texto: `cumpleaños de ${tit}, ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`, falta: !r.fechaDicha ? 'falta el día' : !r.titulo ? 'falta de quién' : '' };
+        case 'cumple': return { texto: `cumpleaños de ${tit}, ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}${apuntarNacimiento(r) ? ', nació en ' + apuntarNacimiento(r).slice(0, 4) : ''}`, falta: !r.fechaDicha ? 'falta el día' : !r.titulo ? 'falta de quién' : '' };
         case 'examen': case 'trabajo': return { texto: `${tipo === 'examen' ? (r.estudio?.clase && r.estudio.clase !== 'examen' ? 'examen ' + r.estudio.clase : 'examen') : 'entrega'} de ${escapeHtml((r.asignatura?.name || '?').toLowerCase())}, ${cuando}`, falta: !r.asignatura ? 'no encuentro la asignatura' : !r.fechaDicha ? 'falta la fecha' : '' };
         case 'recurrente': return { texto: `${tit}, ${apuntarRecurrenciaTexto(r.recurrencia) || 'todos los días'}${r.hora ? ' a las ' + r.hora : ''}`, falta: r.titulo ? '' : 'falta qué hacer' };
         case 'clase': return { texto: `clase de ${tit}, ${apuntarRecurrenciaTexto(r.recurrencia)} a las ${r.hora || '?'}`, falta: !r.recurrencia?.dias?.length ? 'faltan los días' : !r.hora ? 'falta la hora' : '' };
-        case 'viaje': return { texto: `viaje a ${tit}, ${apuntarFechaTexto(r.fecha)}${r.fechaFin ? ' → ' + apuntarFechaTexto(r.fechaFin) : ''}`, falta: r.titulo ? '' : 'falta el destino' };
+        case 'viaje': return { texto: `viaje a ${tit}, ${apuntarFechaTexto(r.fecha)}${r.fechaFin ? ' → ' + apuntarFechaTexto(r.fechaFin) : ''}`, falta: !r.titulo ? 'falta el destino' : !r.fechaDicha ? 'falta cuándo' : '' };
         case 'libro': case 'serie': case 'peli': case 'juego': return { texto: `${{ libro: 'libro', serie: 'serie', peli: 'película', juego: 'videojuego' }[tipo]} para ocio: ${tit}`, falta: r.titulo ? '' : 'falta el título' };
         case 'evento': return { texto: `evento, ${cuando}${r.lugar ? ', ' + escapeHtml(r.lugar) : ''}, ${tit}`, falta: r.titulo ? '' : 'falta qué es' };
         default:
@@ -577,6 +798,27 @@ function pintarVistaApunteYa() {
             <select class="apuntar-item-tipo" aria-label="Cambiar el tipo" onchange="apuntarElegidos[${k}]=this.value;pintarVistaApunte()">${tipos.map(([v, t]) => `<option value="${v}" ${v === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>
         </div>`;
     }).join('')}`;
+}
+
+// La primera vez, cómo escribir para que acierte el tipo. Se guarda en el dispositivo que ya se vio (al cerrarla o al
+// apuntar algo); «cómo escribir.» la vuelve a enseñar.
+const APUNTAR_AYUDA_CLAVE = 'bitacora-apuntar-ayuda-vista';
+const APUNTAR_AYUDA = `<div class="apuntar-ayuda" role="note">
+    <b>cómo escribir para que acierte.</b>
+    <p>Si empiezas por el tipo, no hay duda: «tarea llamar al banco», «evento cena el viernes», «gasto 12 café», «cumple Marta 15 de mayo», «examen de física el 20», «viaje Lisboa del 3 al 7», «serie The Office».</p>
+    <p>La fecha y la hora, donde quieras: «mañana a las 5», «el viernes», «15/05», «de 18 a 20».</p>
+    <p>Varias cosas a la vez: sepáralas con un punto, un punto y coma o en otra línea. «tareas: a, b, c» las hace todas tareas.</p>
+    <p>Si se equivoca, cambia el tipo en su desplegable: con lo corto, se acordará la próxima vez.</p>
+    <button class="m-enlace" onclick="apuntarCerrarAyuda()">entendido.</button>
+</div>`;
+function apuntarAyudaYaVista() { try { return localStorage.getItem(APUNTAR_AYUDA_CLAVE) === '1'; } catch (_) { return true; } }
+function apuntarCerrarAyuda() {
+    try { localStorage.setItem(APUNTAR_AYUDA_CLAVE, '1'); } catch (_) { /* sin almacenamiento */ }
+    document.querySelector('.apuntar-ayuda')?.remove();
+    enfocarSiTeclado(() => document.getElementById('apuntar-texto'));
+}
+function apuntarVerAyuda() {
+    if (!document.querySelector('.apuntar-ayuda')) document.getElementById('apuntar-texto')?.insertAdjacentHTML('beforebegin', APUNTAR_AYUDA);
 }
 
 const APUNTAR_PISTA = '<span class="apuntar-pista">Escribe como hablas: «cena con Marta el viernes a las 9», «serie Los hombres de Paco», «gasté 12 en gasolina».</span>';
@@ -644,6 +886,7 @@ function apuntarHtml(fecha, borrador) {
     ];
     return `
         <div class="modal-title">apuntar${fecha && fecha !== todayISO() ? ` para ${apuntarFechaTexto(fecha)}` : ''}.<button class="modal-close" onclick="closeModal()" aria-label="Cerrar"><i class='ico ico-x' aria-hidden=true></i></button></div>
+        ${apuntarAyudaYaVista() ? '' : APUNTAR_AYUDA}
         <textarea id="apuntar-texto" class="modal-input apuntar-texto" rows="2" placeholder="dentista mañana a las 5 y comprar pan..." oninput="apuntarElegidos={};pintarVistaApunte();apuntarGuardarBorrador(this.value)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();guardarApunte()}">${escapeHtml(borrador)}</textarea>
         ${borrador ? '<div class="apuntar-borrador">Lo que dejaste a medias. <button class="m-enlace" onclick="apuntarDescartarBorrador()">descartar.</button></div>' : ''}
         <div id="apuntar-vista" class="apuntar-vista">${borrador ? '' : APUNTAR_PISTA}</div>
@@ -652,6 +895,7 @@ function apuntarHtml(fecha, borrador) {
         <div class="apuntar-rejilla">${accesos.map(([t, icono, accion]) => `<button onclick="${accion}"><i>${APUNTAR_ICONOS[icono]}</i><span>${t}</span></button>`).join('')}</div>
         <button class="m-enlace apuntar-todos" onclick="closeModal();window._dayPrefillDate=apuntarFechaBase;openCommandPalette('create');window._dayPrefillDate=apuntarFechaBase">todos los tipos.</button>
         ${apuntesRecientes.length ? `<button class="m-enlace apuntar-todos" onclick="openApuntesRecientes()">lo último que apuntaste.</button>` : ''}
+        <button class="m-enlace apuntar-todos" onclick="apuntarVerAyuda()">cómo escribir.</button>
     `;
 }
 
@@ -672,7 +916,7 @@ function openApuntar(fecha) {
 function apuntarCrear(texto, r, tipo) {
     const fallo = apuntarValidar(texto, r);
     if (fallo) return { error: fallo };
-    if (r.comprar && tipo !== 'compra' && r.titulo && !/^comprar\b/i.test(r.titulo)) r = { ...r, titulo: 'Comprar ' + r.titulo.charAt(0).toLowerCase() + r.titulo.slice(1) };
+    if (apuntarTituloDe(r, tipo) !== r.titulo) r = { ...r, titulo: apuntarTituloDe(r, tipo) };
     const id = p => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const conector = (op, prefijo) => {
         const ref = id(prefijo);
@@ -705,8 +949,8 @@ function apuntarCrear(texto, r, tipo) {
     }
     if (tipo === 'cumple') {
         if (!r.titulo) return { error: 'falta de quién es' };
-        const md = r.fecha.slice(5);
-        return conector({ tipo: 'entrada_crear', entryType: 'birthday', datos: { title: r.titulo, firstName: r.titulo, lastName: '', birthDate: r.anioDicho ? r.fecha : `2000-${md}`, date: r.anioDicho ? r.fecha : `2000-${md}`, sinAnio: !r.anioDicho || undefined, tags: [] } }, 'ap_cumple');
+        const nace = apuntarNacimiento(r) || `2000-${r.fecha.slice(5)}`;
+        return conector({ tipo: 'entrada_crear', entryType: 'birthday', datos: { title: r.titulo, firstName: r.titulo, lastName: '', birthDate: nace, date: nace, sinAnio: !apuntarNacimiento(r) || undefined, tags: [] } }, 'ap_cumple');
     }
     if (tipo === 'examen' || tipo === 'trabajo') {
         const asig = r.asignatura || apuntarAsignatura(r.titulo);
@@ -760,10 +1004,12 @@ function apuntarCrear(texto, r, tipo) {
         dayPlanner.backlog.unshift(plazoPoner({ id: tareaId, title: r.lugar ? `${r.titulo} en ${r.lugar}` : r.titulo, notes: '', done: false }, r.fecha, r.hora));
         return { aviso: `Tarea sin día, fecha límite ${apuntarFechaTexto(r.fecha)}${r.hora ? ' a las ' + r.hora : ''}`, hecho: { tipo: 'tarea', tareaId } };
     }
-    if (tipo === 'tarea' && dias >= 0 && dias <= 2) {
+    if (tipo === 'tarea' && dias >= 0) {
         const tareaId = id('planner');
+        // Más allá de pasado mañana va al día que toca, como las entregas de Estudios (antes se creaba un evento).
+        const lista = dias <= 2 ? plannerItemsForOffset(dias) : (dayPlanner.days[r.fecha] = Array.isArray(dayPlanner.days[r.fecha]) ? dayPlanner.days[r.fecha] : []);
         // La tarea no tiene campo de lugar: va en el título («Echar gasolina en PV»). Antes se perdía (05-11).
-        plannerItemsForOffset(dias).push({ id: tareaId, time: r.hora, title: r.lugar ? `${r.titulo} en ${r.lugar}` : r.titulo, notes: '', done: false });
+        lista.push({ id: tareaId, time: r.hora, title: r.lugar ? `${r.titulo} en ${r.lugar}` : r.titulo, notes: '', done: false });
         return { aviso: `Tarea para ${apuntarFechaTexto(r.fecha)}${r.hora ? ' a las ' + r.hora : ''}`, hecho: { tipo: 'tarea', tareaId } };
     }
     const eventoId = id('evt');
@@ -791,10 +1037,12 @@ async function guardarApunteYa(textoEl) {
         const res = apuntarCrear(it.texto, it.r, tipo);
         if (res.error) { fallos.push(`«${it.texto}»: ${res.error}`); return; }
         apuntarRegistrar(it.texto, tipo, res.aviso, res.hecho);
+        apuntarRecordarTipo(it.r, apuntarElegidos[k]);
         hechos.push({ tipo, aviso: res.aviso });
     });
     if (!hechos.length) { showToast(fallos[0] ? fallos[0].charAt(0).toUpperCase() + fallos[0].slice(1) : 'No he podido apuntarlo', true); return; }
     clearTimeout(apuntarBorradorTemporizador);
+    try { localStorage.setItem(APUNTAR_AYUDA_CLAVE, '1'); } catch (_) { /* sin almacenamiento */ }
     closeModal();
     invalidarCachesDerivadas();
     // Repinta al acabar de cerrarse la hoja, no durante la animación (auditoría M-03).
