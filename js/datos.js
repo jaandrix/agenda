@@ -945,14 +945,34 @@
         // Asfalto y papel son en blanco y negro: los colores que vienen de los datos (categorías, asignaturas, proyectos)
         // salen en el gris de su mismo brillo. Antes lo hacía un filter: grayscale sobre todo lo que llevaba color en
         // línea, que obligaba al móvil a componer capas aparte y encarecía el movimiento.
+        // Papel deja de ser un tema en grises (12-12, Alejandro): sus colores son nativos, con la saturación bajada
+        // (paletaPapel) para que no vuelvan los tonos eléctricos de antes. Asfalto sigue en grises.
         function temaEnGrises() {
             const b = document.body.classList;
-            return b.contains('papel') ? !b.contains('acuarela') && !b.contains('pizarra') && !b.contains('oliva') : !b.contains('fundador');
+            return !b.contains('papel') && !b.contains('fundador');
+        }
+        function temaPapelNativo() {
+            const b = document.body.classList;
+            return b.contains('papel') && !b.contains('acuarela') && !b.contains('pizarra') && !b.contains('oliva');
+        }
+        function paletaPapel(hex, saturacion = .5, luzMin = .34, luzMax = .58) {
+            let [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), l0 = (max + min) / 2, d = max - min;
+            if (!d) return '#' + hex;
+            const s0 = d / (1 - Math.abs(2 * l0 - 1));
+            let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            h = (h * 60 + 360) % 360;
+            const sat = Math.min(1, s0) * saturacion, l = Math.min(luzMax, Math.max(luzMin, l0));
+            const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+            const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+            return '#' + [r1, g1, b1].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
         }
         function colorTema(c) {
             const m = typeof c === 'string' && c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-            if (!m || !temaEnGrises()) return c;
+            if (!m) return c;
             const h = m[1].length === 3 ? m[1].replace(/./g, x => x + x) : m[1];
+            if (temaPapelNativo()) return paletaPapel(h);
+            if (!temaEnGrises()) return c;
             const y = Math.round(.2126 * parseInt(h.slice(0, 2), 16) + .7152 * parseInt(h.slice(2, 4), 16) + .0722 * parseInt(h.slice(4, 6), 16));
             return '#' + y.toString(16).padStart(2, '0').repeat(3);
         }
@@ -971,9 +991,9 @@
         }
 
         function setTheme(tema) {
-            const enGrisesAntes = temaEnGrises();
+            const enGrisesAntes = temaEnGrises() + '' + temaPapelNativo();
             aplicarClasesTema(tema);
-            if (enGrisesAntes !== temaEnGrises() && typeof appInitialized !== 'undefined' && appInitialized) repintarTrasModal();
+            if (enGrisesAntes !== temaEnGrises() + '' + temaPapelNativo() && typeof appInitialized !== 'undefined' && appInitialized) repintarTrasModal();
             localStorage.setItem('bitacora_theme', tema);
             document.querySelectorAll('.tema-opcion').forEach(b => b.classList.toggle('active', b.dataset.tema === tema));
             showToast('Tema cambiado a ' + THEME_LABELS[tema]);

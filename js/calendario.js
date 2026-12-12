@@ -76,7 +76,6 @@
                 financeDibujarGrafica(); }
             else if (currentView === 'tags') content.innerHTML = renderTagsView();
             else if (currentView === 'graph') content.innerHTML = renderGraph();
-            else if (currentView === 'vault') content.innerHTML = renderVault();
             else if (currentView === 'notes') content.innerHTML = renderNotes();
             else if (currentView === 'goals') content.innerHTML = renderGoals();
             else if (currentView === 'planner') content.innerHTML = renderPlanner();
@@ -616,7 +615,7 @@
             const clave = `${calViewMode}|${(body.match(/data-cal-date="(\d{4}-\d{2}-\d{2})"/) || [])[1] || calSelectedDate}`;
             const animar = calAnimClave !== clave;
             calAnimClave = clave;
-            html += `<div class="${animar ? 'cal-view-anim' : ''}">${body}</div>`;
+            html += `<div class="cal-cuerpo ${animar ? 'cal-view-anim' : ''}">${body}</div>`;
 
             html += `</div>`;
             return html;
@@ -684,7 +683,7 @@
                 const barsHtml = dayEntries.slice(0, 4).map(e => {
                     const cat = categories.find(c => c.id === e.categoryId);
                     const color = cat ? tintaCategoria(cat.color) : 'var(--text-muted)';
-                    return `<span style="width:5px;height:5px;border-radius:50%;display:block;background:${colorPunto(color, e.eventType || e.type)};flex-shrink:0"></span>`;
+                    return `<span style="width:5px;height:5px;border-radius:50%;display:block;background:${calPuntoColor(e, color)};flex-shrink:0"></span>`;
                 }).join('');
 
                 const extra = dayEntries.length > 4 ?
@@ -740,6 +739,11 @@
         function calSemanaColor(e) {
             if (e.type === 'event') return CAL_PASTEL[e.eventType] || '#E3E7EE';
             return CAL_PASTEL[e.type] || '#E7E7E7';
+        }
+        // Los puntos del mes heredan el color de la semana, más hondo para que se vea sobre blanco. En asfalto, su gris.
+        function calPuntoColor(e, color) {
+            if (temaEnGrises()) return colorPunto(color, e.eventType || e.type);
+            return paletaPapel(calSemanaColor(e).slice(1), .55, .5, .62);
         }
         function calMinutos(h) {
             const m = /^(\d{1,2}):(\d{2})/.exec(h || '');
@@ -990,7 +994,7 @@
                     meta = [escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
                 }
                 return `<div class="dia-fila" data-open-entry="${escapeHtml(e.id)}">
-                    <i class="dia-punto" style="background:${escapeHtml(colorPunto(color, e.eventType || e.type))}"></i>
+                    <i class="dia-punto" style="background:${escapeHtml(calPuntoColor(e, color))}"></i>
                     ${conHoras ? `<span class="dia-hora">${escapeHtml(horaDe(e))}</span>` : ''}
                     <div class="dia-texto"><div class="dia-titulo">${titulo}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>${meta ? `<div class="dia-meta">${meta}</div>` : ''}</div>
                     <button class="dia-quitar" aria-label="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>

@@ -579,7 +579,7 @@
             'qué es bitácora.': 'instalar app legal privacidad condiciones cookies aviso',
             'prompts guardados.': 'ia textos copiar',
             'solucionador de errores.': 'corregir arreglar fallo títulos inglés ocio exportar archivo corrección',
-            'modo desarrollador.': 'vault oculto desarrollador',
+            'modo desarrollador.': 'oculto desarrollador',
             'tus sesiones.': 'cerrar sesión dispositivos otros móvil iphone navegador sesiones',
             'zona de riesgo.': 'borrar eliminar cuenta cerrar sesión dispositivos',
         };
@@ -728,7 +728,7 @@
                                 ${correccionDeshacible() ? `<button class="btn-secondary" style="width:auto" onclick="deshacerUltimaCorreccion()">deshacer la última corrección.</button>` : ''}
                             </div>
                             <input type="file" id="archivo-correccion" accept=".json,.bitfix,application/json" style="display:none" onchange="leerCorreccion(event)">`)}
-                        ${bloqueAjuste('settings-advanced-section', 'avanzado', 'modo desarrollador.', 'Enseña funciones ocultas, como Vault.', `
+                        ${bloqueAjuste('settings-advanced-section', 'avanzado', 'modo desarrollador.', 'Enseña funciones ocultas.', `
                             <button class="finance-pro-switch ${devModeActive ? 'on' : ''}" onclick="toggleDeveloperMode()" aria-label="Modo desarrollador"><span class="finance-pro-switch-knob"></span></button>
                             ${devModeActive ? `<div class="ajuste-botones" style="margin-top:12px"><button class="btn-secondary" style="width:auto" onclick="openAjustesAdmin()">más ajustes.</button><button class="btn-secondary" style="width:auto" onclick="openMedidasModales()">medidas de los modales.</button><button class="btn-secondary" style="width:auto" onclick="alternarFranjaEstable()">${franjaEstable() ? 'quitar la franja estable.' : 'probar la franja estable.'}</button><button class="btn-secondary" style="width:auto" onclick="alternarBordeABorde()">${bordeABordeActivo() ? 'quitar la prueba de pantalla completa.' : 'probar pantalla completa en el iPhone.'}</button></div>` : ''}`)}
                     </div>

@@ -727,7 +727,6 @@
             documents: 'Documentos',
             finances: 'Finanzas',
             tags: 'Etiquetas',
-            vault: 'Vault',
             notes: 'Notas',
             goals: 'Objetivos',
             planner: 'Planificador del día',
@@ -2552,7 +2551,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             planner: '<circle cx="18" cy="22" r="10"/><rect x="36" y="16" width="56" height="12" rx="6"/><circle cx="18" cy="50" r="10"/><rect x="36" y="44" width="56" height="12" rx="6"/><circle cx="18" cy="78" r="10"/><rect x="36" y="72" width="40" height="12" rx="6"/>',
             habits: '<path fill-rule="evenodd" d="M50 8a42 42 0 1 1 0 84 42 42 0 0 1 0-84zm0 16a26 26 0 1 0 0 52 26 26 0 0 0 0-52z"/><circle cx="50" cy="50" r="12"/>',
             notes: '<path d="M18 6h42l26 26v54a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8zm38 8v22h22z"/>',
-            events: '<path d="M50 4l13 31 33 3-25 22 8 33-29-18-29 18 8-33L4 38l33-3z"/>',
+            events: '<path stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M43 5.5C45.0 4.5 48.5 25.5 53.5 25.9C58.5 26.3 92.3 6.0 93.1 9.1C93.9 12.2 64.3 49.0 61.9 56.5C59.5 64.0 71.1 83.0 69.1 84.4C67.1 85.8 47.9 69.6 41.5 70.6C35.1 71.6 7.0 95.9 5.5 94.6C4.0 93.2 25.7 62.0 26.5 57.1C27.3 52.2 13.2 47.5 13.9 45.4C14.6 43.3 30.2 40.4 33.1 36.4C36.0 32.4 41.0 6.5 43 5.5Z"/>',
             finances: '<rect x="8" y="14" width="84" height="20" rx="10"/><rect x="8" y="40" width="84" height="20" rx="10"/><rect x="8" y="66" width="60" height="20" rx="10"/>',
             work: '<path fill-rule="evenodd" d="M36 10h28a8 8 0 0 1 8 8v8h14a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V34a8 8 0 0 1 8-8h14v-8a8 8 0 0 1 8-8zm4 10v6h20v-6z"/>',
             studies: '<path d="M6 18c16-8 30-8 40 2v68c-10-8-24-8-40-2zm88 0c-16-8-30-8-40 2v68c10-8 24-8 40-2z"/>',
@@ -2693,7 +2692,6 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             documents: null,
             finances: null,
             tags: null,
-            vault: null,
             notes: null,
             goals: 'goal',
             settings: null
@@ -3150,12 +3148,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 const subMatches = q ? NAV_SUBSECTIONS.filter(s => apartadoVisible(s.view) && s.text.toLowerCase().includes(q)).map(s => ({
                     ...s, kind: 'nav-sub', text: `${s.text} - ${s.viewLabel || NAV_VIEW_LABELS[s.view] || s.view}`
                 })) : [];
-                // Vault no depende del Modo Desarrollador (su botón ya
-                // está siempre visible en el menú), así que aquí basta
-                // con que coincida el texto escrito.
-                const hiddenMatches = [
-                    ...((q && 'vault'.includes(q)) ? [{ kind: 'vault', text: 'Vault' }] : []),
-                ];
+                const hiddenMatches = [];
                 // "peliculas septiembre" (o cualquier combinación tipo+mes)
                 // lleva directamente a esa sección filtrada por mes.
                 const monthQuery = q ? parseMonthQuery(q) : null;
@@ -3257,8 +3250,6 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 switchView('culture');
             } else if (item.kind === 'shared-trip') {
                 switchView('travels');
-            } else if (item.kind === 'vault') {
-                openVault();
             } else if (item.kind === 'month-filter') {
                 applyEntryMonthFilter(item.type, item.month, item.monthLabel);
             } else if (item.kind === 'day-nav') {
@@ -3428,12 +3419,14 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         document.addEventListener('keydown', function(e) {
             if (!e.ctrlKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
             if (!canUseGlobalShortcut()) return;
-            const flat = navSeccionesVisibles().flatMap(s => s.items);
-            const idx = flat.findIndex(i => i.view === currentView);
+            // Sigue el orden de la barra lateral tal como la ha dejado la persona (12-12); sin barra, el del menú.
+            const barra = [...new Set([...document.querySelectorAll('#sidebar .nav-item[data-view]')].map(b => b.dataset.view))];
+            const flat = barra.length ? barra : navSeccionesVisibles().flatMap(s => s.items).map(i => i.view);
+            const idx = flat.indexOf(ESTUDIOS_GRUPO.includes(currentView) ? 'studies' : currentView);
             if (idx === -1) return;
             e.preventDefault();
             const nextIdx = e.key === 'ArrowDown' ? Math.min(flat.length - 1, idx + 1) : Math.max(0, idx - 1);
-            switchView(flat[nextIdx].view);
+            switchView(flat[nextIdx]);
         });
 
         // ENTER dentro de un campo de un modal da por completada la

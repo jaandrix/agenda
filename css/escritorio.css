@@ -88,12 +88,25 @@
     --ease-muelle: cubic-bezier(.3, 1.3, .5, 1);
     --ease-suave: cubic-bezier(.16, 1, .3, 1);
     --barra-ancho: 236px;
-    --azul-stoic: #7B93C8;
+    --azul-stoic: #7A94C7;
+    --azul-texto: #4A6496;
+    --azul-suave: #E9EEF7;
+    --verde-stoic: #4E8A68;
+    --rojo-stoic: #B5483D;
+    --ambar-stoic: #BE8E3A;
     --fs-cifra: 28px;
     --fs-titulo: 17px;
     --fs-cuerpo: 14px;
     --fs-sub: 12.5px;
     --fs-mini: 11px;
+}
+body:not(.papel) {
+    --azul-stoic: #8CA3D1;
+    --azul-texto: #A9BCE0;
+    --azul-suave: #1E2533;
+    --verde-stoic: #7CBF98;
+    --rojo-stoic: #E58C80;
+    --ambar-stoic: #DDB466;
 }
 
 @media (min-width: 769px) {
@@ -294,7 +307,8 @@
     .portada-saludo.animar .ps-fecha { display: block; }
 
     .cal-month-cell { border: 0; border-radius: 12px; }
-    .cal-month-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+    .cal-month-cell.is-today { box-shadow: inset 0 0 0 1.5px var(--azul-stoic); }
+    .cal-month-cell.is-today .cal-num { color: var(--azul-texto) !important; }
     .cal-nav-arrow { border: 0; background: transparent; }
     .cal-nav-arrow:hover { background: var(--bg-card-hover); }
 }
@@ -323,6 +337,14 @@
     html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntraSubiendo .3s var(--ease-suave) .04s both; }
     ::view-transition-old(titulo) { animation: none; opacity: 0; }
     ::view-transition-new(titulo) { animation: none; }
+    /* Día, semana y mes: solo se mueve el calendario; el saludo, la franja de hoy y las pestañas se quedan quietos. */
+    html[data-vt="acercar"] .cal-cuerpo, html[data-vt="alejar"] .cal-cuerpo { view-transition-name: calcuerpo; }
+    html:is([data-vt="acercar"], [data-vt="alejar"]):has(.cal-cuerpo)::view-transition-old(contenido) { animation: none; display: none; }
+    html:is([data-vt="acercar"], [data-vt="alejar"]):has(.cal-cuerpo)::view-transition-new(contenido) { animation: none; }
+    ::view-transition-group(calcuerpo) { animation: none; }
+    ::view-transition-old(calcuerpo) { animation: vtFundirSalida .12s ease-out both; }
+    html[data-vt="acercar"]::view-transition-new(calcuerpo) { animation: vtAcercarEntra .3s var(--ease-suave) .03s both; transform-origin: var(--vt-ox, 50%) var(--vt-oy, 30%); }
+    html[data-vt="alejar"]::view-transition-new(calcuerpo) { animation: vtAlejarEntra .3s var(--ease-suave) .03s both; }
 }
 
 @media (prefers-reduced-motion: reduce) {

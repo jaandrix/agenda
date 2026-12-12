@@ -366,6 +366,20 @@
             return b > a ? 'abajo' : 'arriba';
         }
 
+        // Los apartados que se bajan aparte (BAJO_DEMANDA) eran los lentos de «más apartados.»: la primera vez esperaban
+        // a descargar su archivo. Se piden al acercar el ratón y, en escritorio, uno a uno en ratos libres tras arrancar.
+        document.addEventListener('pointerover', e => {
+            const g = vistaPorCargar(e.target.closest?.('#sidebar [data-view]')?.dataset.view);
+            if (g) cargarBajoDemanda(g).catch(() => {});
+        }, { passive: true });
+        function precargarApartados() {
+            if (mobileStandaloneActive || navigator.connection?.saveData || navigator.onLine === false) return;
+            const grupos = [...new Set(barraApartados().map(vistaPorCargar).filter(Boolean))];
+            const libre = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 300));
+            const siguiente = () => { const g = grupos.shift(); if (g) cargarBajoDemanda(g).catch(() => {}).finally(() => libre(siguiente)); };
+            libre(siguiente);
+        }
+
         function animateContentSwitch() {
             // Con View Transitions esta animación está apagada en el CSS: sin salir antes, se forzaba un layout para nada.
             if (VT_DISPONIBLE && !vtReducido()) return;

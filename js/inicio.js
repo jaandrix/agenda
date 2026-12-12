@@ -55,11 +55,6 @@
                 await Promise.all([cargarRecomendaciones(), cargarSolicitudesAmistad(), cargarViajesCompartidos(), cargarListasOcioCompartidas()]);
             })();
 
-            if (!loadVaultData()) {
-                vaultTasks = [];
-                saveVaultData();
-            }
-
             // El modo desarrollador empieza encendido solo en la cuenta del creador (se recuerda en la cuenta).
             devModeActive = cuentaDesarrollador;
             document.body.classList.toggle('dev-mode', devModeActive);
@@ -70,6 +65,7 @@
 
             if (!appInitialized) {
                 appInitialized = true;
+                setTimeout(precargarApartados, 2500);
 
                 document.getElementById('mobile-menu-overlay').addEventListener('click', function() {
                     if (this.classList.contains('open')) toggleMobileMenu();
