@@ -99,7 +99,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar al banco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar al banco",
@@ -491,7 +491,7 @@
       },
       "viaje": {
        "texto": "viaje a Gasolina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gasolina",
@@ -687,7 +687,7 @@
       },
       "viaje": {
        "texto": "viaje a Cena, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cena",
@@ -785,7 +785,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar leche y huevos, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar leche y huevos",
@@ -826,7 +826,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -883,7 +883,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan",
@@ -981,7 +981,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar al fontanero, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar al fontanero",
@@ -1079,7 +1079,7 @@
       },
       "viaje": {
        "texto": "viaje a Regalo para mamá, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regalo para mamá",
@@ -1218,7 +1218,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "cumple",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -1319,7 +1319,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s0",
       "asignaturaNombre": "Estadística"
@@ -1420,7 +1420,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "trabajo",
       "conGente": false,
       "asignaturaId": "s1",
       "asignaturaNombre": "Historia del Arte"
@@ -1477,7 +1477,7 @@
       },
       "viaje": {
        "texto": "viaje a Sacar la basura, martes, 10 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Sacar la basura",
@@ -1580,7 +1580,7 @@
       },
       "viaje": {
        "texto": "viaje a Regar las plantas, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regar las plantas",
@@ -1681,7 +1681,7 @@
       },
       "viaje": {
        "texto": "viaje a Inglés, lunes, 9 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Inglés",
@@ -1728,7 +1728,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "clase",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -1826,7 +1826,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "viaje",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -1883,7 +1883,7 @@
       },
       "viaje": {
        "texto": "viaje a Los Soprano, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Los Soprano",
@@ -1981,7 +1981,7 @@
       },
       "viaje": {
        "texto": "viaje a El infinito en un junco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: El infinito en un junco",
@@ -2079,7 +2079,7 @@
       },
       "viaje": {
        "texto": "viaje a Dune, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Dune",
@@ -2177,7 +2177,7 @@
       },
       "viaje": {
        "texto": "viaje a Elden Ring, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Elden Ring",
@@ -2368,7 +2368,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan",
@@ -2409,7 +2409,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -2559,7 +2559,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar vino, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar vino",
@@ -2600,7 +2600,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -2755,7 +2755,7 @@
       },
       "viaje": {
        "texto": "viaje a Cena con Marta, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cena con Marta",
@@ -3539,7 +3539,7 @@
       },
       "viaje": {
        "texto": "viaje a Gasolina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gasolina",
@@ -3637,7 +3637,7 @@
       },
       "viaje": {
        "texto": "viaje a 12,50 de cena, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: 12,50 de cena",
@@ -3735,7 +3735,7 @@
       },
       "viaje": {
        "texto": "viaje a Gasolina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gasolina",
@@ -3833,7 +3833,7 @@
       },
       "viaje": {
        "texto": "viaje a Compra, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Compra",
@@ -3931,7 +3931,7 @@
       },
       "viaje": {
        "texto": "viaje a Nómina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Nómina",
@@ -4029,7 +4029,7 @@
       },
       "viaje": {
        "texto": "viaje a Clínica dental, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Clínica dental",
@@ -4127,7 +4127,7 @@
       },
       "viaje": {
        "texto": "viaje a Mercado 63,20, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Mercado 63,20",
@@ -4225,7 +4225,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan y leche y huevos, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan y leche y huevos",
@@ -4266,7 +4266,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -4323,7 +4323,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar leche, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar leche",
@@ -4416,7 +4416,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan",
@@ -4457,7 +4457,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -4607,7 +4607,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar al banco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar al banco",
@@ -4749,7 +4749,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s2",
       "asignaturaNombre": "Inglés B2"
@@ -4850,7 +4850,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "trabajo",
       "conGente": false,
       "asignaturaId": "s0",
       "asignaturaNombre": "Estadística"
@@ -4951,7 +4951,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null,
@@ -5009,7 +5009,7 @@
       },
       "viaje": {
        "texto": "viaje a Piano, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Piano",
@@ -5056,7 +5056,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "clase",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -5069,7 +5069,7 @@
    "cosas": [
     {
      "texto": "viaje a Granada el puente",
-     "tipo": "tarea",
+     "tipo": "viaje",
      "describir": {
       "tarea": {
        "texto": "tarea, hoy, sin hora, Granada el puente",
@@ -5113,7 +5113,7 @@
       },
       "viaje": {
        "texto": "viaje a Granada el puente, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Granada el puente",
@@ -5132,7 +5132,7 @@
        "falta": ""
       }
      },
-     "nada": true,
+     "nada": false,
      "r": {
       "fecha": "2026-11-05",
       "fechaDicha": false,
@@ -5154,7 +5154,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "viaje",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -5211,7 +5211,7 @@
       },
       "viaje": {
        "texto": "viaje a The Wire, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: The Wire",
@@ -5309,7 +5309,7 @@
       },
       "viaje": {
        "texto": "viaje a Cien años de soledad, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cien años de soledad",
@@ -5407,7 +5407,7 @@
       },
       "viaje": {
        "texto": "viaje a Interstellar, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Interstellar",
@@ -5505,7 +5505,7 @@
       },
       "viaje": {
        "texto": "viaje a De mesa Catan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: De mesa Catan",
@@ -5603,7 +5603,7 @@
       },
       "viaje": {
        "texto": "viaje a Ideas para el regalo de Lucía, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Ideas para el regalo de Lucía",
@@ -5742,7 +5742,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "cumple",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -5840,7 +5840,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "cumple",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -5897,7 +5897,7 @@
       },
       "viaje": {
        "texto": "viaje a Sacar la basura, martes, 10 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Sacar la basura",
@@ -5995,7 +5995,7 @@
       },
       "viaje": {
        "texto": "viaje a Regar plantas, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regar plantas",
@@ -6055,19 +6055,19 @@
      "tipo": "evento",
      "describir": {
       "tarea": {
-       "texto": "tarea, lunes, 9 nov a las 19:00, Gimnasio , miércoles y viernes",
+       "texto": "tarea, lunes, 9 nov a las 19:00, Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, lunes, 9 nov a las 19:00, Gimnasio , miércoles y viernes",
+       "texto": "evento, lunes, 9 nov a las 19:00, Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Gimnasio , miércoles y viernes, lunes, 9 nov",
+       "texto": "gasto de —, Gimnasio, miércoles y viernes, lunes, 9 nov",
        "falta": "falta el importe"
       },
       "compra": {
-       "texto": "a la compra: Gimnasio , miércoles y viernes",
+       "texto": "a la compra: Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "nota": {
@@ -6075,7 +6075,7 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de Gimnasio , miércoles y viernes, 9 de noviembre",
+       "texto": "cumpleaños de Gimnasio, miércoles y viernes, 9 de noviembre",
        "falta": ""
       },
       "examen": {
@@ -6087,31 +6087,31 @@
        "falta": "no encuentro la asignatura"
       },
       "recurrente": {
-       "texto": "Gimnasio , miércoles y viernes, todos los días a las 19:00",
+       "texto": "Gimnasio, miércoles y viernes, todos los días a las 19:00",
        "falta": ""
       },
       "clase": {
-       "texto": "clase de Gimnasio , miércoles y viernes,  a las 19:00",
+       "texto": "clase de Gimnasio, miércoles y viernes,  a las 19:00",
        "falta": "faltan los días"
       },
       "viaje": {
-       "texto": "viaje a Gimnasio , miércoles y viernes, lunes, 9 nov",
+       "texto": "viaje a Gimnasio, miércoles y viernes, lunes, 9 nov",
        "falta": ""
       },
       "libro": {
-       "texto": "libro para ocio: Gimnasio , miércoles y viernes",
+       "texto": "libro para ocio: Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "serie": {
-       "texto": "serie para ocio: Gimnasio , miércoles y viernes",
+       "texto": "serie para ocio: Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "peli": {
-       "texto": "película para ocio: Gimnasio , miércoles y viernes",
+       "texto": "película para ocio: Gimnasio, miércoles y viernes",
        "falta": ""
       },
       "juego": {
-       "texto": "videojuego para ocio: Gimnasio , miércoles y viernes",
+       "texto": "videojuego para ocio: Gimnasio, miércoles y viernes",
        "falta": ""
       }
      },
@@ -6127,7 +6127,7 @@
       "ingreso": false,
       "comprar": false,
       "nota": false,
-      "titulo": "Gimnasio , miércoles y viernes",
+      "titulo": "Gimnasio, miércoles y viernes",
       "recurrencia": null,
       "cumple": false,
       "estudio": null,
@@ -6194,7 +6194,7 @@
       },
       "viaje": {
        "texto": "viaje a Inglés, martes, 10 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Inglés",
@@ -6240,7 +6240,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "clase",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -6336,7 +6336,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s2",
       "asignaturaNombre": "Inglés B2"
@@ -6584,7 +6584,7 @@
       },
       "viaje": {
        "texto": "viaje a Cine, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cine",
@@ -6677,7 +6677,7 @@
       },
       "viaje": {
        "texto": "viaje a Cena, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cena",
@@ -6775,7 +6775,7 @@
       },
       "viaje": {
        "texto": "viaje a Pagar luz y agua 30, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Pagar luz y agua 30",
@@ -6873,7 +6873,7 @@
       },
       "viaje": {
        "texto": "viaje a Pagar la luz y el agua, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Pagar la luz y el agua",
@@ -6971,7 +6971,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar regalo para Lucía, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar regalo para Lucía",
@@ -7012,7 +7012,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -7559,7 +7559,7 @@
       },
       "viaje": {
        "texto": "viaje a Ingles, lunes, 9 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Ingles",
@@ -7606,7 +7606,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "clase",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -7663,7 +7663,7 @@
       },
       "viaje": {
        "texto": "viaje a Sacar basura, martes, 10 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Sacar basura",
@@ -7766,7 +7766,7 @@
       },
       "viaje": {
        "texto": "viaje a Regar las plantas, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regar las plantas",
@@ -7908,7 +7908,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "viaje",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -7960,7 +7960,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar billetes, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar billetes",
@@ -8001,7 +8001,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -8102,7 +8102,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s0",
       "asignaturaNombre": "Estadística"
@@ -8198,7 +8198,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "trabajo",
       "conGente": false,
       "asignaturaId": "s1",
       "asignaturaNombre": "Historia del Arte"
@@ -8843,7 +8843,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar a María, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar a María",
@@ -9083,7 +9083,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s1",
       "asignaturaNombre": "Historia del Arte"
@@ -9099,19 +9099,19 @@
      "tipo": "gasto",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Ingreso de por venta",
+       "texto": "tarea, hoy, sin hora, Venta",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Ingreso de por venta",
+       "texto": "evento, hoy, Venta",
        "falta": ""
       },
       "gasto": {
-       "texto": "ingreso de 500,00€, Ingreso de por venta",
+       "texto": "ingreso de 500,00€, Venta",
        "falta": ""
       },
       "compra": {
-       "texto": "a la compra: Ingreso de por venta",
+       "texto": "a la compra: Venta",
        "falta": ""
       },
       "nota": {
@@ -9119,7 +9119,7 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de Ingreso de por venta, 5 de noviembre",
+       "texto": "cumpleaños de Venta, 5 de noviembre",
        "falta": "falta el día"
       },
       "examen": {
@@ -9131,31 +9131,31 @@
        "falta": "no encuentro la asignatura"
       },
       "recurrente": {
-       "texto": "Ingreso de por venta, todos los días",
+       "texto": "Venta, todos los días",
        "falta": ""
       },
       "clase": {
-       "texto": "clase de Ingreso de por venta,  a las ?",
+       "texto": "clase de Venta,  a las ?",
        "falta": "faltan los días"
       },
       "viaje": {
-       "texto": "viaje a Ingreso de por venta, hoy",
-       "falta": ""
+       "texto": "viaje a Venta, hoy",
+       "falta": "falta cuándo"
       },
       "libro": {
-       "texto": "libro para ocio: Ingreso de por venta",
+       "texto": "libro para ocio: Venta",
        "falta": ""
       },
       "serie": {
-       "texto": "serie para ocio: Ingreso de por venta",
+       "texto": "serie para ocio: Venta",
        "falta": ""
       },
       "peli": {
-       "texto": "película para ocio: Ingreso de por venta",
+       "texto": "película para ocio: Venta",
        "falta": ""
       },
       "juego": {
-       "texto": "videojuego para ocio: Ingreso de por venta",
+       "texto": "videojuego para ocio: Venta",
        "falta": ""
       }
      },
@@ -9171,7 +9171,7 @@
       "ingreso": true,
       "comprar": false,
       "nota": false,
-      "titulo": "Ingreso de por venta",
+      "titulo": "Venta",
       "recurrencia": null,
       "cumple": false,
       "estudio": null,
@@ -9181,7 +9181,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "gasto",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -9238,7 +9238,7 @@
       },
       "viaje": {
        "texto": "viaje a Luz, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Luz",
@@ -9377,7 +9377,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -9568,7 +9568,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "evento",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -9718,7 +9718,7 @@
       },
       "viaje": {
        "texto": "viaje a Café, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Café",
@@ -9811,7 +9811,7 @@
       },
       "viaje": {
        "texto": "viaje a Bollo, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Bollo",
@@ -9864,7 +9864,7 @@
    "frase": "tarea: llamar al banco y comprar pan",
    "cosas": [
     {
-     "texto": "tarea: llamar al banco",
+     "texto": "tarea llamar al banco",
      "tipo": "tarea",
      "describir": {
       "tarea": {
@@ -9909,7 +9909,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar al banco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar al banco",
@@ -9957,8 +9957,8 @@
      }
     },
     {
-     "texto": "comprar pan",
-     "tipo": "compra",
+     "texto": "tarea comprar pan",
+     "tipo": "tarea",
      "describir": {
       "tarea": {
        "texto": "tarea, hoy, sin hora, Comprar pan",
@@ -10002,7 +10002,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan",
@@ -10043,7 +10043,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "tarea",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -10141,7 +10141,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -10678,7 +10678,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan y leche, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan y leche",
@@ -10719,7 +10719,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "compra",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -10776,7 +10776,7 @@
       },
       "viaje": {
        "texto": "viaje a Gasolina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gasolina",
@@ -10874,7 +10874,7 @@
       },
       "viaje": {
        "texto": "viaje a Nómina en revolut, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Nómina en revolut",
@@ -10915,7 +10915,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "gasto",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -11013,7 +11013,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "cumple",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -11114,7 +11114,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": "s0",
       "asignaturaNombre": "Estadística"
@@ -11215,7 +11215,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "trabajo",
       "conGente": false,
       "asignaturaId": "s3",
       "asignaturaNombre": "Psicología"
@@ -11272,7 +11272,7 @@
       },
       "viaje": {
        "texto": "viaje a Gimnasio, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gimnasio",
@@ -11376,7 +11376,7 @@
       },
       "viaje": {
        "texto": "viaje a Inglés, martes, 10 nov",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Inglés",
@@ -11422,7 +11422,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "clase",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -11520,7 +11520,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "viaje",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -11577,7 +11577,7 @@
       },
       "viaje": {
        "texto": "viaje a Los hombres de Paco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Los hombres de Paco",
@@ -11675,7 +11675,7 @@
       },
       "viaje": {
        "texto": "viaje a Idea para el proyecto, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Idea para el proyecto",
@@ -11773,7 +11773,7 @@
       },
       "viaje": {
        "texto": "viaje a Comida con Lali y Paco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comida con Lali y Paco",
@@ -11871,7 +11871,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar a Ana, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar a Ana",
@@ -11969,7 +11969,7 @@
       },
       "viaje": {
        "texto": "viaje a Zelda, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Zelda",
@@ -12067,7 +12067,7 @@
       },
       "viaje": {
        "texto": "viaje a Café, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Café",
@@ -12361,7 +12361,7 @@
       },
       "viaje": {
        "texto": "viaje a Reunión, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Reunión",
@@ -12557,7 +12557,7 @@
       },
       "viaje": {
        "texto": "viaje a Regar los cactus, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regar los cactus",
@@ -12658,7 +12658,7 @@
       },
       "viaje": {
        "texto": "viaje a Pagar el alquiler, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Pagar el alquiler",
@@ -12759,7 +12759,7 @@
       },
       "viaje": {
        "texto": "viaje a Regalo, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Regalo",
@@ -12836,7 +12836,7 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de Lucía, 14 de marzo",
+       "texto": "cumpleaños de Lucía, 14 de marzo, nació en 1995",
        "falta": ""
       },
       "examen": {
@@ -12898,7 +12898,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "cumple",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -12955,7 +12955,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar aceite, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar aceite",
@@ -13053,7 +13053,7 @@
       },
       "viaje": {
        "texto": "viaje a Uno, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Uno",
@@ -13146,7 +13146,7 @@
       },
       "viaje": {
        "texto": "viaje a Dos, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Dos",
@@ -13239,7 +13239,7 @@
       },
       "viaje": {
        "texto": "viaje a Tres, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Tres",
@@ -13332,7 +13332,7 @@
       },
       "viaje": {
        "texto": "viaje a Cuatro, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cuatro",
@@ -13425,7 +13425,7 @@
       },
       "viaje": {
        "texto": "viaje a Cinco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Cinco",
@@ -13518,7 +13518,7 @@
       },
       "viaje": {
        "texto": "viaje a Seis, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Seis",
@@ -13611,7 +13611,7 @@
       },
       "viaje": {
        "texto": "viaje a Siete, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Siete",
@@ -13704,7 +13704,7 @@
       },
       "viaje": {
        "texto": "viaje a Ocho, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Ocho",
@@ -13797,7 +13797,7 @@
       },
       "viaje": {
        "texto": "viaje a Nueve, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Nueve",
@@ -13890,7 +13890,7 @@
       },
       "viaje": {
        "texto": "viaje a Diez, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Diez",
@@ -13983,7 +13983,7 @@
       },
       "viaje": {
        "texto": "viaje a Once, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Once",
@@ -14076,7 +14076,7 @@
       },
       "viaje": {
        "texto": "viaje a Doce, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Doce",
@@ -14174,7 +14174,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar huevos, harina y azúcar, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar huevos, harina y azúcar",
@@ -14664,7 +14664,7 @@
       },
       "viaje": {
        "texto": "viaje a Ñandú también acentos áéíóú, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Ñandú también acentos áéíóú",
@@ -14762,7 +14762,7 @@
       },
       "viaje": {
        "texto": "viaje a Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -15559,7 +15559,7 @@
       },
       "viaje": {
        "texto": "viaje a Sofá, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Sofá",
@@ -15698,7 +15698,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "viaje",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null,
@@ -15954,7 +15954,7 @@
       },
       "viaje": {
        "texto": "viaje a Llamar al banco, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Llamar al banco",
@@ -16053,7 +16053,7 @@
       },
       "viaje": {
        "texto": "viaje a Renovar el dni, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Renovar el dni",
@@ -16152,7 +16152,7 @@
       },
       "viaje": {
        "texto": "viaje a Gasolina, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Gasolina",
@@ -16245,7 +16245,7 @@
       },
       "viaje": {
        "texto": "viaje a Comida, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comida",
@@ -16387,7 +16387,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "examen",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null,
@@ -16544,7 +16544,7 @@
       },
       "viaje": {
        "texto": "viaje a Comprar pan, hoy",
-       "falta": ""
+       "falta": "falta cuándo"
       },
       "libro": {
        "texto": "libro para ocio: Comprar pan",
@@ -16784,7 +16784,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "",
+      "forzado": "trabajo",
       "conGente": false,
       "limite": true,
       "asignaturaId": null,
