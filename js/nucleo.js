@@ -999,7 +999,7 @@
             try { visitas = JSON.parse(localStorage.getItem('bitacora_m_visitas') || '{}'); } catch (_) { /* sin almacenamiento */ }
             const vistas = navSeccionesVisibles().flatMap(s => s.items.map(i => i.view)).filter(v => NAV_VIEW_LABELS[v] && v !== 'calendar' && apartadoVisible(v));
             const orden = [...new Set(vistas)].sort((a, b) => (visitas[b] || 0) - (visitas[a] || 0)).slice(0, 6);
-            openSheet({ mode: 'compacta', content: `<div class="modal-title">más usados.</div>
+            openSheet({ mode: 'compacta', clase: 'hoja-mas-usados', content: `<div class="modal-title">más usados.</div>
                 <div class="m-mas-usados">${orden.map(v => `<button class="m-mas-usado ${v === currentView ? 'actual' : ''}" onclick="closeModal(); mobileIr('${v}')"><span>${escapeHtml(NAV_VIEW_LABELS[v].toLowerCase())}.</span><i class='ico ico-der' aria-hidden=true></i></button>`).join('')}</div>` });
         }
         function toggleMenuMovil() {
