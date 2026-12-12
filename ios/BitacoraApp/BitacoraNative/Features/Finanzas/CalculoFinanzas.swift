@@ -66,6 +66,7 @@ final class CalculoFinanzas {
     private var saldosMemo: [String: Double]?
     private var serieMemo: [String: [(f: String, v: Double)]] = [:]
     private var txPorId: [String: ObjJS]?
+    private var ordenadosMemo: [ObjJS]?
 
     init(_ doc: DocumentoBitacora, ahora: Date = Date(), precios: [String: Double] = [:]) {
         func leer(_ k: String) -> Any? { doc.bytes(de: k).flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.fragmentsAllowed]) } }
@@ -89,12 +90,12 @@ final class CalculoFinanzas {
         if let i = cs.firstIndex(where: { $0["id"] as? String == "cat_regalo" }), cs[i]["name"] as? String == "Regalos" { cs[i]["name"] = "Aportaciones" }
         p["categories"] = cs
         pro = p
-        txs = (p["transactions"] as? [Any])?.map { $0 as? ObjJS ?? [:] } ?? []
+        txs = (p["transactions"] as? [Any])?.map { JS.nativo($0) as? ObjJS ?? [:] } ?? []
         cats = cs
         accounts = acc
         var vistas = Set<String>()
         cuentas = (Self.cuentasFijas + orden).filter { vistas.insert($0).inserted }
-        entries = (leer("entries") as? [Any])?.map { $0 as? ObjJS ?? [:] } ?? []
+        entries = (leer("entries") as? [Any])?.map { JS.nativo($0) as? ObjJS ?? [:] } ?? []
         perfil = leer("financeProfile") as? ObjJS ?? [:]
         self.precios = precios
         self.ahora = ahora
@@ -176,23 +177,34 @@ final class CalculoFinanzas {
         return c
     }
 
+    // Por mes en una sola pasada: el histórico de ahorro pide un mes tras otro y recorrer todo cada vez costaba cientos de ms.
+    private var reembolsosMemo: [String: Double]?
+    private var totalesMemo: [String: (income: Double, expense: Double)]?
+
     func reembolsosMes(_ mes: String) -> Double {
-        var s = 0.0
-        for t in txs where t["type"] as? String == "income" && JS.verdad(t["reembolsoDe"]) && JS.tx(t["date"]).hasPrefix(mes) {
-            if let c = compraDe(t), !neutro(c) { s += JS.n(t["amount"]) }
+        if reembolsosMemo == nil {
+            var r: [String: Double] = [:]
+            for t in txs where t["type"] as? String == "income" && JS.verdad(t["reembolsoDe"]) {
+                guard let k = JS.slice(JS.tx(t["date"]), 0, 7), k.utf8.count == 7, let c = compraDe(t), !neutro(c) else { continue }
+                r[k, default: 0] += JS.n(t["amount"])
+            }
+            reembolsosMemo = r
         }
-        return s
+        return mes.utf8.count == 7 ? reembolsosMemo?[mes] ?? 0 : 0
     }
 
     func totalesMes(_ mes: String) -> (income: Double, expense: Double) {
-        var income = 0.0, expense = 0.0
-        for t in txs {
-            guard JS.slice(t["date"], 0, 7) == mes, !neutro(t) else { continue }
-            if t["type"] as? String == "income" { income += JS.n(t["amount"]) }
-            else if t["type"] as? String == "expense" { expense += JS.n(t["amount"]) }
+        if totalesMemo == nil {
+            var r: [String: (income: Double, expense: Double)] = [:]
+            for t in txs {
+                guard let k = JS.slice(t["date"], 0, 7), !neutro(t) else { continue }
+                if t["type"] as? String == "income" { r[k, default: (0, 0)].income += JS.n(t["amount"]) }
+                else if t["type"] as? String == "expense" { r[k, default: (0, 0)].expense += JS.n(t["amount"]) }
+            }
+            totalesMemo = r
         }
-        expense = max(0, expense - reembolsosMes(mes))
-        return (income, expense)
+        let t = totalesMemo?[mes] ?? (0, 0)
+        return (t.income, max(0, t.expense - reembolsosMes(mes)))
     }
 
     // MARK: - suscripciones (suscripciones.js)
@@ -612,14 +624,18 @@ final class CalculoFinanzas {
             let s = JS.cadena(o)
             return "o" + String(repeating: "0", count: max(0, 6 - s.utf16.count)) + s
         }
-        return JS.ordenEstable(txs) { b, a in
-            let fa = JS.tx(a["date"]), fb = JS.tx(b["date"])
-            let c1 = JS.localeCmp(fa, fb)
+        if let o = ordenadosMemo { return o }
+        let claves = txs.map { (f: JS.tx($0["date"]), d: claveDia($0), id: JS.cadena($0["id"])) }
+        let o = JS.ordenEstable(Array(claves.indices)) { ib, ia in
+            let a = claves[ia], b = claves[ib]
+            let c1 = JS.localeCmp(a.f, b.f)
             if c1 != 0 { return c1 }
-            let c2 = JS.localeCmp(claveDia(a), claveDia(b))
+            let c2 = JS.localeCmp(a.d, b.d)
             if c2 != 0 { return c2 }
-            return JS.localeCmp(JS.cadena(a["id"]), JS.cadena(b["id"]))
-        }
+            return JS.localeCmp(a.id, b.id)
+        }.map { txs[$0] }
+        ordenadosMemo = o
+        return o
     }
 
     func fechaCorta(_ iso: Any?) -> String {
@@ -936,10 +952,11 @@ struct FechaJS {
         cal = c
         let k = c.dateComponents([.year, .month, .day], from: fecha)
         y = k.year ?? 1970; m = k.month ?? 1; d = k.day ?? 1
+        iso = Self.iso(y, m, d); mes = Self.mesClave(y, m)
     }
 
-    var iso: String { Self.iso(y, m, d) }
-    var mes: String { Self.mesClave(y, m) }
+    let iso: String
+    let mes: String
 
     static func dos(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
     static func iso(_ y: Int, _ m: Int, _ d: Int) -> String { "\(y)-\(dos(m))-\(dos(d))" }
@@ -1037,6 +1054,19 @@ enum JS {
     static func n(_ v: Any?) -> Double { let x = numero(v); return x.isNaN ? 0 : x }
     /// Number(v || 0)
     static func n0(_ v: Any?) -> Double { verdad(v) ? numero(v) : 0 }
+    /// Copia con diccionarios y textos de Swift: los de JSONSerialization se puentean en cada lectura y eso se notaba.
+    static func nativo(_ v: Any) -> Any {
+        switch v {
+        case let s as String: var c = s; c.makeContiguousUTF8(); return c
+        case let d as [String: Any]:
+            var r = [String: Any](minimumCapacity: d.count)
+            for (k, x) in d { var c = k; c.makeContiguousUTF8(); r[c] = nativo(x) }
+            return r
+        case let a as [Any]: return a.map(nativo)
+        default: return v
+        }
+    }
+
     /// v || '' convertido con String
     static func tx(_ v: Any?) -> String { verdad(v) ? cadena(v) : "" }
     /// v || otro
@@ -1114,6 +1144,12 @@ enum JS {
     /// String(v).slice(a, b) si v es texto (las fechas); nil si no lo es (en la web sería un error o undefined).
     static func slice(_ v: Any?, _ a: Int, _ b: Int) -> String? {
         guard let s = v as? String else { return nil }
+        let u8 = s.utf8
+        if u8.allSatisfy({ $0 < 0x80 }) {
+            let e = min(b, u8.count)
+            guard a < e else { return "" }
+            return String(s[u8.index(u8.startIndex, offsetBy: a)..<u8.index(u8.startIndex, offsetBy: e)])
+        }
         let u = Array(s.utf16), e = min(b, u.count)
         guard a < e else { return "" }
         return String(decoding: u[a..<e], as: UTF16.self)
@@ -1129,9 +1165,21 @@ enum JS {
     static func menorIgual(_ a: Any?, _ b: Any?) -> Bool { (cmp(a, b) ?? 1) <= 0 }
     static func mayorIgual(_ a: Any?, _ b: Any?) -> Bool { (cmp(a, b) ?? -1) >= 0 }
 
-    /// localeCompare
+    static let locale = Locale.current
+
+    /// localeCompare. Vía rápida: textos ASCII con la misma forma (cifras donde el otro tiene cifras, el resto igual),
+    /// como fechas, horas o «o000012»: ahí la colación da lo mismo que comparar byte a byte.
     static func localeCmp(_ a: String, _ b: String) -> Int {
-        switch a.compare(b, options: [], range: nil, locale: Locale.current) {
+        if a.utf8.count == b.utf8.count {
+            var misma = true, r = 0
+            for (x, y) in zip(a.utf8, b.utf8) {
+                if x == y { continue }
+                guard (48...57).contains(x), (48...57).contains(y) else { misma = false; break }
+                if r == 0 { r = x < y ? -1 : 1 }
+            }
+            if misma && a.utf8.allSatisfy({ $0 < 0x80 }) { return r }
+        }
+        switch a.compare(b, options: [], range: nil, locale: locale) {
         case .orderedAscending: return -1
         case .orderedDescending: return 1
         case .orderedSame: return 0
