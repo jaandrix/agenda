@@ -48,7 +48,7 @@
     #content .notas-escribir { padding: 11px 22px; }
     #content .notas-tira { margin-bottom: 26px; gap: 6px; }
     #content .notas-hoy-vacia { border: 0; background: var(--bg-card); }
-    #content .notas-buscar { max-width: 320px; margin-bottom: 14px; background: var(--bg-card); border-color: transparent; }
+    #content .notas-buscar { width: 100%; max-width: none; box-sizing: border-box; margin-bottom: 14px; background: var(--bg-card); border-color: transparent; }
     #content .notas-rejilla { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
     #content .notas-mes { margin-top: 24px; font-size: 15px; }
     #content .note-card { border-radius: 16px; padding: 18px 20px; }
