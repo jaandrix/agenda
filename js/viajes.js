@@ -40,7 +40,7 @@
             const peso = t => ({ 'En curso': 0, 'Próximo': 1, 'Sin fecha': 2 })[tripStatus(t).label] ?? 3;
             const listaProx = [...proximos].sort((a, b) => peso(a) - peso(b) || (a.startDate || '9').localeCompare(b.startDate || '9'));
             const listaComp = [...completados].sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
-            const destacado = listaProx.find(t => ['En curso', 'Próximo'].includes(tripStatus(t).label));
+            const destacado = listaProx.find(t => tripStatus(t).label === 'En curso') || listaComp[0] || listaProx.find(t => tripStatus(t).label === 'Próximo');
             const lista = pestana === 'completados' ? listaComp : listaProx;
             return `
                 <div class="viajes-vista">
@@ -102,14 +102,14 @@
                     ${mapa}
                     <div class="viaje-dest-cuerpo">
                         <h2>${escapeHtml(t.title || t.destination || 'viaje')}</h2>
-                        <p>${st.label === 'En curso' ? 'Estás de viaje' : 'Tu próximo viaje'}${t.destination ? `${st.label === 'En curso' ? ' en' : ' a'} ${escapeHtml(t.destination)}` : ''}, ${escapeHtml(formatTravelRange(t.startDate, t.endDate))}.</p>
+                        <p>${st.label === 'En curso' ? 'Estás de viaje' : st.label === 'Completado' ? 'Tu último viaje' : 'Tu próximo viaje'}${t.destination ? `${st.label === 'En curso' ? ' en' : ' a'} ${escapeHtml(t.destination)}` : ''}, ${escapeHtml(formatTravelRange(t.startDate, t.endDate))}.</p>
                         <div class="viaje-dest-datos">
                             ${faltan !== null ? `<div><b>${faltan}</b><span>${faltan === 1 ? 'día para salir.' : 'días para salir.'}</span></div>` : ''}
                             <div><b>${viajeDias(t)}</b><span>${viajeDias(t) === 1 ? 'día de viaje.' : 'días de viaje.'}</span></div>
                             ${p.total ? `<div><b>${p.hechos}/${p.total}</b><span>preparativos.</span><i class="viaje-barra"><i style="width:${Math.round(p.hechos / p.total * 100)}%"></i></i></div>` : ''}
                             ${docs ? `<div><b>${docs}</b><span>${docs === 1 ? 'documento.' : 'documentos.'}</span></div>` : ''}
                         </div>
-                        <div class="viaje-dest-botones"><button class="vista-btn principal" onclick="openTripManager('${jsAttr(t.id)}')">abrir viaje.</button></div>
+                        <div class="viaje-dest-botones"><button class="vista-btn principal" onclick="openTripManager('${jsAttr(t.id)}')">abrir viaje.</button><button class="vista-btn" onclick="openEditEntry('${jsAttr(t.id)}')"><i class="ico ico-lapiz" aria-hidden="true"></i>editar.</button></div>
                     </div>
                 </section>`;
         }
