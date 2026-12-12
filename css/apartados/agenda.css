@@ -144,4 +144,18 @@
     #content :is(.event-sq-title, .event-sq-day, .note-card-title, .line-row-title, .entry-title, .enlace-cuerpo b, .proy-tarea-txt b, .proy-fase-txt b, .proy-desc, .docs2-archivo-nombre, .docs2-ficha-titulo, .kanban-card-title, .metodo-kaizen-texto) { font-size: var(--fs-cuerpo); }
     #content :is(.note-card-extracto, .enlace-cuerpo small, .enlace-desc, .event-hero-meta, .event-hero-multi-meta, .event-hero-kicker, .line-row-meta, .entry-meta, .proy-etiqueta, .docs2-ficha-estado, .goals-summary span, .notas-hoy-vacia, .proy-cifras span, .mandala-pilar-texto, .events-toolbar .modal-input, .proy-fase-mini, .docs2-archivo-meta) { font-size: var(--fs-sub); }
     #content :is(.event-sq-meta, .note-card-fecha, .line-row-date-month, .docs2-ficha-tipo, .proy-tarea-txt span, .kanban-card-foot, .mandala-pilar-n, .proy-fase-txt span, .proy-fase-mini small) { font-size: var(--fs-mini); }
+
+    /* ---------- Una nota abierta: leer y editar ocupan la misma caja, sin saltos ---------- */
+    #content .note-barra { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-bottom: 18px; }
+    #content .note-barra button { width: auto; margin: 0; padding: 9px 20px; }
+    #content .note-barra .btn-secondary { background: none; border-color: transparent; color: var(--text-secondary); padding-left: 10px; padding-right: 10px; }
+    #content .note-barra .btn-secondary:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+    #content .note-titulo-input { font-size: var(--fs-cifra); border-bottom: 0; margin-bottom: 14px; padding-bottom: 0; line-height: 1.25; }
+    #content .note-titulo-vista { font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+    #content .note-detail :is(.note-textarea, .note-readonly) {
+        box-sizing: border-box; min-height: 320px; padding: 24px; border: 1px solid transparent; border-radius: 16px;
+        background: var(--bg-card); font-size: var(--fs-cuerpo); line-height: 1.7;
+    }
+    #content .note-detail .note-textarea { resize: none; }
+    #content .note-detail .note-textarea:focus { border-color: var(--border-strong); }
 }

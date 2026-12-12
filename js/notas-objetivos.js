@@ -4,6 +4,13 @@
         let notasFiltro = '';
 
         function renderNotes() {
+            // Un repintado (sincronizar, por ejemplo) con el editor abierto no debe sacar de la nota.
+            const editor = document.getElementById('note-content-input');
+            const abierta = editor && notes.find(n => n.id === notaEditando);
+            if (abierta) {
+                enfocarNota(document.activeElement === editor ? [editor.selectionStart, editor.selectionEnd] : null);
+                return renderNoteDetail(abierta);
+            }
             const hoy = todayISO();
             const escritas = notes.filter(n => String(n.content || '').trim() || n.title);
             const notaHoy = notes.find(n => n.date === hoy && (String(n.content || '').trim() || n.title));
@@ -57,50 +64,120 @@
                 notes.push(note);
                 saveData();
             }
-            openReadNote(note.id);
+            openReadNote(note.id, true);
         }
 
-        function openReadNote(id) {
+        // Una nota se lee o se edita, nunca las dos cosas a la vez. Lo tecleado se
+        // guarda solo por si se cierra la app; "cancelar." vuelve a como estaba al entrar.
+        let notaEditando = null;
+        let notaOriginal = null;
+
+        function openReadNote(id, editar) {
             const note = notes.find(n => n.id === id);
             if (!note) return;
             window.openNoteId = id;
+            notaEditando = null;
+            if (note.date === todayISO() && (editar || !String(note.content || '').trim())) empezarEdicionNota(note);
             // En el móvil, #content está oculto: la nota se abre dentro de la
             // página de Notas del móvil (renderMobileNotes la enseña).
-            if (mobileStandaloneActive) {
-                if (currentView !== 'notes') aplicarSwitchView('notes');
-                renderMobileShell();
-                document.getElementById('mobile-shell')?.scrollTo(0, 0);
-            } else document.getElementById('content').innerHTML = renderNoteDetail(note);
+            if (mobileStandaloneActive && currentView !== 'notes') aplicarSwitchView('notes');
+            pintarNota(note);
+            if (mobileStandaloneActive) document.getElementById('mobile-shell')?.scrollTo(0, 0);
+        }
+
+        function empezarEdicionNota(note) {
+            notaEditando = note.id;
+            notaOriginal = { content: note.content || '', title: note.title };
+        }
+
+        function pintarNota(note) {
+            if (mobileStandaloneActive) renderMobileShell();
+            else document.getElementById('content').innerHTML = renderNoteDetail(note);
+            enfocarNota();
+        }
+
+        function enfocarNota(seleccion) {
             requestAnimationFrame(() => {
-                const editor = document.getElementById('note-content-input');
-                if (editor) autoResizeNote(editor);
-                const titulo = document.getElementById('note-title-input');
+                const titulo = document.querySelector('textarea.note-titulo-input');
                 if (titulo) autoResizeNote(titulo);
+                const editor = document.getElementById('note-content-input');
+                if (!editor) return;
+                autoResizeNote(editor);
+                if (seleccion) { editor.focus(); editor.setSelectionRange(...seleccion); return; }
+                if (typeof enfocarSiTeclado === 'function') enfocarSiTeclado(() => {
+                    editor.setSelectionRange(editor.value.length, editor.value.length);
+                    return editor;
+                });
             });
         }
 
+        function editarNota(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note || note.date !== todayISO()) return;
+            empezarEdicionNota(note);
+            pintarNota(note);
+        }
+
+        async function guardarNota() {
+            const note = notes.find(n => n.id === notaEditando);
+            if (!note) return;
+            clearTimeout(noteSaveTimer);
+            clearTimeout(noteTitleTimer);
+            notaEditando = null;
+            if (String(note.content || '').trim() || note.title) pintarNota(note);
+            else closeNoteDetail();
+            try { await saveData(); } catch (e) { console.error('Error guardando nota:', e); showToast('No se pudo guardar en la nube', true); }
+        }
+
+        async function cancelarNota() {
+            const note = notes.find(n => n.id === notaEditando);
+            if (!note) return;
+            const cambiada = (note.content || '') !== notaOriginal.content || note.title !== notaOriginal.title;
+            if (cambiada && !confirm('¿Descartar los cambios de esta nota?')) return;
+            clearTimeout(noteSaveTimer);
+            clearTimeout(noteTitleTimer);
+            note.content = notaOriginal.content;
+            note.title = notaOriginal.title;
+            notaEditando = null;
+            if (notaOriginal.content.trim() || note.title) pintarNota(note);
+            else closeNoteDetail();
+            if (!cambiada) return;
+            try { await saveData(); } catch (e) { console.error('Error guardando nota:', e); showToast('No se pudo guardar en la nube', true); }
+        }
+
         function renderNoteDetail(note) {
-            const editable = note.date === todayISO();
+            const deHoy = note.date === todayISO();
+            const editando = deHoy && notaEditando === note.id;
             const content = note.content || '';
+            const titulo = `<textarea class="note-titulo-input" id="note-title-input" rows="1" placeholder="título de la nota." maxlength="120" oninput="autoSaveNoteTitle('${note.id}', this.value);autoResizeNote(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${escapeHtml(note.title || '')}</textarea>`;
+            const texto = `<div class="note-readonly">${content ? linkifyText(content) : '<span style="color:var(--text-muted)">(Nota vacía)</span>'}</div>`;
 
             return `
                 <div class="note-detail note-detail-wide">
-                    <button class="btn-secondary" style="width:auto;padding:6px 14px;margin-bottom:16px" onclick="closeNoteDetail()">← notas.</button>
-                    <div class="note-detail-fecha">${note.date === todayISO() ? 'hoy, ' : ''}${formatNoteFecha(note.date, true)}</div>
-                    <textarea id="note-title-input" class="note-titulo-input" rows="1" placeholder="título de la nota." maxlength="120" oninput="autoSaveNoteTitle('${note.id}', this.value);autoResizeNote(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${escapeHtml(note.title || '')}</textarea>
-                    ${editable ? `
-                        <textarea id="note-content-input" class="note-textarea" placeholder="Escribe tu nota del día..." oninput="autoSaveNote('${note.id}', this.value);autoResizeNote(this);updateNoteLivePreview(this.value)">${escapeHtml(content)}</textarea>
-                        <div class="note-detail-hint">Esta nota es editable solo hoy. Se guarda automáticamente. Usa [[Título exacto]] o /palabra para enlazar con cualquier entrada, asignatura o coleccionable.</div>
-                        <div id="note-live-preview" class="note-readonly note-live-preview">${content ? linkifyText(content) : ''}</div>
+                    <div class="note-barra" style="display:flex;justify-content:space-between;gap:10px;margin-bottom:16px">
+                        ${editando ? `
+                            <button class="btn-secondary" style="width:auto;margin:0" onclick="cancelarNota()">cancelar.</button>
+                            <button class="btn-modal-primary" style="width:auto;margin:0" onclick="guardarNota()">guardar.</button>
+                        ` : `
+                            <button class="btn-secondary" style="width:auto;margin:0" onclick="closeNoteDetail()"><i class='ico ico-izq' aria-hidden='true'></i> notas.</button>
+                            ${deHoy ? `<button class="btn-modal-primary" style="width:auto;margin:0" onclick="editarNota('${note.id}')">editar.</button>` : ''}
+                        `}
+                    </div>
+                    <div class="note-detail-fecha">${deHoy ? 'hoy, ' : ''}${formatNoteFecha(note.date, true)}</div>
+                    ${deHoy && !editando ? `<div class="note-titulo-input note-titulo-vista">${note.title ? escapeHtml(note.title) : 'sin título.'}</div>` : titulo}
+                    ${editando ? `
+                        <textarea id="note-content-input" class="note-textarea" placeholder="Escribe tu nota del día..." oninput="autoSaveNote('${note.id}', this.value);autoResizeNote(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();guardarNota();}">${escapeHtml(content)}</textarea>
+                        <div class="note-detail-hint">Solo se puede editar hoy. Escribe [[Título exacto]] o /palabra para enlazar.</div>
                     ` : `
-                        <div class="note-readonly">${content ? linkifyText(content) : '<span style="color:var(--text-muted)">(Nota vacía)</span>'}</div>
-                        <div class="note-detail-hint">Esta nota ya no es editable: se escribió el ${formatNoteFecha(note.date)}. El título sí puedes cambiarlo.</div>
+                        ${texto}
+                        ${deHoy ? '' : `<div class="note-detail-hint">Escrita el ${formatNoteFecha(note.date)}: el texto ya no se cambia, el título sí.</div>`}
                     `}
                 </div>`;
         }
 
         function closeNoteDetail() {
             window.openNoteId = null;
+            notaEditando = null;
             if (mobileStandaloneActive) renderMobileShell();
             else document.getElementById('content').innerHTML = renderNotes();
         }
@@ -129,11 +206,6 @@
             noteTitleTimer = setTimeout(async () => {
                 try { await saveData(); } catch (e) { console.error('Error guardando el título:', e); }
             }, 800);
-        }
-
-        function updateNoteLivePreview(value) {
-            const preview = document.getElementById('note-live-preview');
-            if (preview) preview.innerHTML = value ? linkifyText(value) : '';
         }
 
         function autoResizeNote(el) {
