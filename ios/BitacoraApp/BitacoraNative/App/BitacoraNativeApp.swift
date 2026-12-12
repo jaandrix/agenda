@@ -249,15 +249,7 @@ struct PrincipalView: View {
     }
 
     private func pantallas(reserva: CGFloat) -> some View {
-        @Bindable var c = c
-        return TabView(selection: $c.pestana) {
-            NavigationStack { InicioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .inicio).environment(\.pestanaDeLaPila, .inicio).toolbar(.hidden, for: .tabBar).tag(Pestana.inicio).transition(transicionPestana)
-            NavigationStack { PlanView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .plan).environment(\.pestanaDeLaPila, .plan).toolbar(.hidden, for: .tabBar).tag(Pestana.plan).transition(transicionPestana)
-            NavigationStack { CalendarioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .calendario).environment(\.pestanaDeLaPila, .calendario).toolbar(.hidden, for: .tabBar).tag(Pestana.calendario).transition(transicionPestana)
-            NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .finanzas).environment(\.pestanaDeLaPila, .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas).transition(transicionPestana)
-            NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(c.pestana == .mas).environment(\.pestanaDeLaPila, .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas).transition(transicionPestana)
-        }
-        .animation(sinMovimiento ? nil : Muelle.rapido, value: c.pestana)
+        PantallasPestanas(reserva: reserva)
     }
 
     private var barra: some View {
@@ -311,8 +303,25 @@ struct PrincipalView: View {
         })
     }
 
-    private var transicionPestana: AnyTransition {
-        sinMovimiento ? .identity : .opacity.combined(with: .scale(scale: 0.992))
+}
+
+// 3.8.2 (rendimiento al cambiar de pestaña): las pantallas en su propia vista. Dentro de PrincipalView se volvían a
+// evaluar con cualquier cambio del armazón (modal, aviso, teclado), y el muelle sobre `pestana` animaba el entorno de
+// las cinco pilas a la vez. Cambiar de pestaña es inmediato, como en la barra del sistema.
+private struct PantallasPestanas: View {
+    @Environment(AppCoordinator.self) private var c
+    let reserva: CGFloat
+
+    var body: some View {
+        @Bindable var c = c
+        let p = c.pestana
+        TabView(selection: $c.pestana) {
+            NavigationStack { InicioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .inicio).environment(\.pestanaDeLaPila, .inicio).toolbar(.hidden, for: .tabBar).tag(Pestana.inicio)
+            NavigationStack { PlanView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .plan).environment(\.pestanaDeLaPila, .plan).toolbar(.hidden, for: .tabBar).tag(Pestana.plan)
+            NavigationStack { CalendarioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .calendario).environment(\.pestanaDeLaPila, .calendario).toolbar(.hidden, for: .tabBar).tag(Pestana.calendario)
+            NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .finanzas).environment(\.pestanaDeLaPila, .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas)
+            NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .mas).environment(\.pestanaDeLaPila, .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas)
+        }
     }
 }
 

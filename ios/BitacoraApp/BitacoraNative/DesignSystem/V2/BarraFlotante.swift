@@ -21,6 +21,9 @@ struct BarraFlotante: View {
 
     @Namespace private var espacio
     @State private var largo: String?
+    // 3.8.2 (rendimiento): la pestaña cambia al apoyar el dedo, no al soltarlo; el toque que llega al soltar se ignora.
+    @GestureState private var dedo: String?
+    @State private var apoyo: (id: String, en: Date)?
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     var body: some View {
@@ -31,7 +34,8 @@ struct BarraFlotante: View {
             .padding(5)
             .frame(height: Medida.alturaBarra)
             .background {
-                Capsule().fill(.regularMaterial)
+                // 3.8.2: sin material (el desenfoque se recalculaba en cada fotograma con lo que se mueve debajo).
+                Capsule().fill(Lienzo.tarjeta)
                     .overlay(Capsule().fill(Lienzo.sutil.opacity(0.72)))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.6), lineWidth: 0.5))
                     .sombra(.flotante)
@@ -45,8 +49,10 @@ struct BarraFlotante: View {
 
     @ViewBuilder private func boton(_ p: Pestana) -> some View {
         let on = p.id == activa
+        let alApoyar = p.id != anclada
         let base = Button {
             if largo == p.id { largo = nil; return }
+            if let a = apoyo, a.id == p.id, Date().timeIntervalSince(a.en) < 0.8 { apoyo = nil; return }
             elegir(p.id)
         } label: {
             HStack(spacing: 5) {
@@ -78,6 +84,11 @@ struct BarraFlotante: View {
         .layoutPriority(on ? 1 : 0)
         .accessibilityLabel(p.titulo)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .simultaneousGesture(DragGesture(minimumDistance: 0).updating($dedo) { _, estado, _ in
+            guard alApoyar, estado == nil else { return }
+            estado = p.id
+            DispatchQueue.main.async { apoyo = (p.id, Date()); elegir(p.id) }
+        })
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.36).onEnded { _ in
             guard let mantener else { return }
             largo = p.id

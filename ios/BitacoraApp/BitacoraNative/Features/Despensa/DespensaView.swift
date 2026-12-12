@@ -268,16 +268,28 @@ struct DespensaView: View {
 
     private func filaItem(_ item: ItemDespensa, lista: ListaDespensa) -> some View {
         let hecho = marcas.hecho(item)
-        let detalle = [item.cantidad, item.recetas.isEmpty ? "" : "para " + item.recetas.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: ". ")
+        // 3.8.2: la cantidad va delante del nombre, en su placa («2» cervezas), y no como pie gris debajo.
+        let detalle = item.recetas.isEmpty ? "" : "para " + item.recetas.joined(separator: ", ")
         return HStack(spacing: Medida.xxs) {
             CasillaMarcar(hecha: hecho) { marcar(item, en: lista) }
             Button { modal = .item(item) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.texto).font(Letra.cuerpo)
-                            .foregroundStyle(hecho ? Lienzo.tintaTerciaria : Lienzo.tinta)
-                            .strikethrough(hecho, color: Lienzo.tintaTerciaria)
-                            .multilineTextAlignment(.leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            if !item.cantidad.isEmpty {
+                                Text(item.cantidad).font(Letra.pieFuerte).monospacedDigit()
+                                    .foregroundStyle(hecho ? Lienzo.tintaTerciaria : Lienzo.tinta)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 7).padding(.vertical, 2)
+                                    .frame(minWidth: 24)
+                                    .background(Lienzo.sutil, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .accessibilityLabel("cantidad \(item.cantidad)")
+                            }
+                            Text(item.texto).font(Letra.cuerpo)
+                                .foregroundStyle(hecho ? Lienzo.tintaTerciaria : Lienzo.tinta)
+                                .strikethrough(hecho, color: Lienzo.tintaTerciaria)
+                                .multilineTextAlignment(.leading)
+                        }
                         if !detalle.isEmpty {
                             Text(detalle).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(2)
                                 .opacity(hecho ? 0.6 : 1)

@@ -103,5 +103,6 @@ final class ApuntarTests: XCTestCase {
     func testCompraInterpretaCantidadYPrecio() {
         XCTAssertEqual(Compra.interpretar("2 kg naranjas 3,50€"), Compra.Item(texto: "Naranjas", cantidad: "2 kg", precio: "3.5"))
         XCTAssertEqual(Compra.interpretar("huevos x 12"), Compra.Item(texto: "Huevos", cantidad: "12", precio: nil))
+        XCTAssertEqual(Compra.interpretar("dos cervezas"), Compra.Item(texto: "Cervezas", cantidad: "2", precio: nil))
     }
 }

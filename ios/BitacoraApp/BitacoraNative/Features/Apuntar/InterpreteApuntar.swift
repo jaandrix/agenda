@@ -156,6 +156,11 @@ enum Compra {
             t = t.replacingOccurrences(of: m[0], with: "").trimmingCharacters(in: .whitespaces)
         }
         var cantidad = ""
+        // 3.8.2: «dos cervezas» como «2 cervezas».
+        if let m = buscar(#"^(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s+(.+)$"#, t, mayusculas: true),
+           let n = numerosEscritos[m[1].lowercased()], !m[2].lowercased().hasPrefix("poco") {
+            t = "\(n) \(m[2])"
+        }
         if let m = buscar(#"^(\d+(?:[.,]\d+)?\s*(?:kg|g|l|ml|uds?|paquetes?|botes?|latas?|docenas?)?)\s+(.+)$"#, t, mayusculas: true) {
             cantidad = m[1]; t = m[2]
         } else if let m = buscar(#"^(.+?)\s+x\s*(\d+)$"#, t, mayusculas: true) {
@@ -163,6 +168,9 @@ enum Compra {
         }
         return Item(texto: t.prefix(1).uppercased() + t.dropFirst(), cantidad: cantidad, precio: precio)
     }
+
+    private static let numerosEscritos = ["un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6,
+                                          "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12]
 
     static func buscar(_ patron: String, _ t: String, mayusculas: Bool = false) -> [String]? {
         guard let re = try? NSRegularExpression(pattern: patron, options: mayusculas ? [.caseInsensitive] : []),

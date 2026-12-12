@@ -27,7 +27,6 @@ private struct CuerpoPulsable<Etiqueta: View>: View {
     var body: some View {
         etiqueta
             .scaleEffect(pulsado && !sinMovimiento ? escala : 1)
-            .brightness(pulsado ? -0.025 : 0)
             .opacity(activo ? 1 : 0.45)
             .animation(pulsado ? Muelle.toque : Muelle.soltar, value: pulsado)
             .sensoryFeedback(.impact(weight: .light, intensity: 0.55), trigger: pulsado) { _, ahora in haptica && ahora }
