@@ -1094,10 +1094,19 @@
             return Math.max(0, financeProCategoryExpense(catId, monthKey) - financeProCategoryRefunds(catId, monthKey));
         }
 
+        // Lo marcado como gasto de viaje sale de su categoría (la comida de un viaje no gasta el presupuesto de comida) y
+        // va entero a la categoría de viajes, sea cual sea la suya: así esa casilla ve el viaje completo y cada movimiento
+        // conserva su categoría real (14-12, petición de Alejandro).
+        function financeProEsCategoriaViajes(catId) {
+            const cat = financeProCategoryById(catId);
+            return !!cat && cat.type === 'expense' && (cat.id === 'cat_viajes' || /viaje|vacacion/.test(financeProNormalizar(cat.name)));
+        }
+
         function financeProCategoryExpense(catId, monthKey) {
             monthKey = monthKey || financeMonthKey();
+            const viajes = financeProEsCategoriaViajes(catId);
             return financePro.transactions
-                .filter(t => t.type === 'expense' && t.category === catId && t.date.slice(0, 7) === monthKey && !t.viaje && !financeProFueraDeCategoria(t))
+                .filter(t => t.type === 'expense' && t.date.slice(0, 7) === monthKey && (viajes ? (t.viaje || t.category === catId) : (t.category === catId && !t.viaje)) && !financeProFueraDeCategoria(t))
                 .reduce((s, t) => s + (Number(t.amount) || 0), 0);
         }
 

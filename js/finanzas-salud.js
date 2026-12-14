@@ -65,11 +65,12 @@
 
         // Lo devuelto en un mes a compras de una categoría (por la fecha de la devolución, como las devoluciones de siempre).
         function saludReembolsosCategoria(catId, monthKey) {
+            const viajes = financeProEsCategoriaViajes(catId);
             let s = 0;
             (financePro.transactions || []).forEach(t => {
                 if (!saludEsReembolso(t) || !String(t.date || '').startsWith(monthKey)) return;
                 const c = saludCompraDe(t);
-                if (c && c.category === catId && !c.viaje) s += Number(t.amount) || 0;
+                if (c && (c.viaje ? viajes : c.category === catId)) s += Number(t.amount) || 0;
             });
             return s;
         }

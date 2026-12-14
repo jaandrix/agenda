@@ -893,16 +893,29 @@ final class CalculoFinanzas {
         return encajan.count == 1 ? encajan[0] : nil
     }
 
+    // Como financeProEsCategoriaViajes: lo marcado como viaje cuenta entero en la categoría de viajes y en ninguna otra.
+    func esCategoriaViajes(_ catId: String) -> Bool {
+        guard let c = categoria(texto: catId), c["type"] as? String == "expense" else { return false }
+        let n = JS.normalizar(c["name"])
+        return catId == "cat_viajes" || n.contains("viaje") || n.contains("vacacion")
+    }
+
     func gastoCategoria(_ catId: String, _ mes: String) -> Double {
-        txs.filter { $0["type"] as? String == "expense" && $0["category"] as? String == catId && JS.slice($0["date"], 0, 7) == mes && !JS.verdad($0["viaje"]) && !fueraDeCategoria($0) }
+        let viajes = esCategoriaViajes(catId)
+        return txs.filter { t in
+            guard t["type"] as? String == "expense", JS.slice(t["date"], 0, 7) == mes, !fueraDeCategoria(t) else { return false }
+            let enViaje = JS.verdad(t["viaje"])
+            return viajes ? (enViaje || t["category"] as? String == catId) : (t["category"] as? String == catId && !enViaje)
+        }
             .reduce(0) { $0 + JS.n($1["amount"]) }
     }
 
     func devolucionesCategoria(_ catId: String, _ mes: String) -> Double {
         guard let cat = categoria(texto: catId) else { return 0 }
         var vinculados = 0.0
+        let viajes = esCategoriaViajes(catId)
         for t in txs where t["type"] as? String == "income" && JS.verdad(t["reembolsoDe"]) && JS.cadena(de(t, "date") ?? "").hasPrefix(mes) {
-            if let c = compraDe(t), c["category"] as? String == catId, !JS.verdad(c["viaje"]) { vinculados += JS.n(t["amount"]) }
+            if let c = compraDe(t), JS.verdad(c["viaje"]) ? viajes : c["category"] as? String == catId { vinculados += JS.n(t["amount"]) }
         }
         let nombre = JS.cadena(cat["name"]).lowercased()
         guard let ing = cats.first(where: { $0["type"] as? String == "income" && JS.cadena($0["name"]).lowercased() == nombre }) else { return vinculados }
