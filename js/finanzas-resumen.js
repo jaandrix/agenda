@@ -286,12 +286,20 @@
             return `<section class="finance-panel fin-res-panel">
                 <div class="fin-res-cab"><h3>tus activos.</h3>${rents.length ? `<button class="vista-btn" onclick="openRentabilidadesHistorico()">histórico.</button>` : '<span class="fin-res-sub">en directo.</span>'}</div>
                 ${rents.length ? `<div class="fin-res-nota" style="margin-bottom:8px">rentabilidad del mes y entre paréntesis la acumulada del año.</div>
-                <div class="fin-res-activos">${rents.map(r => `
-                    <div class="fin-res-activo con-ficha" role="button" tabindex="0" title="Abrir ficha de ${escapeHtml(r.nombre)}" onclick="openFichaInversion('${jsAttr(r.ficha)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
+                <div class="fin-res-activos">${rents.map(r => {
+                    const sinDatos = r.pctMes === null && r.pctAnio === null;
+                    const varHtml = sinDatos
+                        ? `<span class="fin-res-var" style="color:var(--text-muted);font-weight:500">sin datos</span>`
+                        : `<span class="fin-res-var ${r.pctMes === null ? '' : r.pctMes < 0 ? 'baja' : 'sube'}">${finResFmtPct(r.pctMes)}${r.pctAnio !== null ? ` <small>(${finResFmtPct(r.pctAnio)})</small>` : ''}</span>`;
+                    return `
+                    <div class="fin-res-activo con-ficha fin-res-activo-rent" role="button" tabindex="0" title="Abrir ficha de ${escapeHtml(r.nombre)}" onclick="openFichaInversion('${jsAttr(r.ficha)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
                         <span class="fin-res-activo-nombre">${escapeHtml(r.nombre)}.</span>
-                        <b>${financeMoney(r.valor)}</b>
-                        <span class="fin-res-var ${r.pctMes === null ? '' : r.pctMes < 0 ? 'baja' : 'sube'}" style="white-space:nowrap">${finResFmtPct(r.pctMes)} <small style="opacity:.78">(${finResFmtPct(r.pctAnio)})</small></span>
-                    </div>`).join('')}
+                        <div class="fin-res-activo-der">
+                            <b>${financeMoney(r.valor)}</b>
+                            ${varHtml}
+                        </div>
+                    </div>`;
+                }).join('')}
                 </div>` : ''}
                 ${liquidas.length ? `<div class="fin-res-activos" style="${rents.length ? 'margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)' : ''}">${liquidas.map(f => `
                     <div class="fin-res-activo"><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b>${f.pct === null && f.cambio != null && Math.abs(f.cambio) >= 0.5 ? `<span class="fin-res-var ${f.cambio < 0 ? 'baja' : 'sube'}">${f.cambio >= 0 ? '+' : '−'}${financeMoney(Math.abs(f.cambio))}</span>` : finResVariacion(f.pct)}</div>`).join('')}

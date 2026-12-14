@@ -343,14 +343,25 @@
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
 }
 
-/* «tus activos.»: columnas amplias sin solapamientos y hover limpio sin subrayado */
+/* «tus activos.»: columnas amplias sin solapamientos, nombres enteros y contraste en ambos temas */
 .fin-res-activo {
-    grid-template-columns: minmax(0, 1fr) auto minmax(134px, auto) !important;
-    gap: 14px !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(82px, auto) !important;
+    gap: 12px !important;
     padding: 9px 8px !important;
     margin: 0 -8px;
     border-radius: 10px;
     transition: background-color .14s ease;
+}
+.fin-res-activo.fin-res-activo-rent {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center;
+}
+.fin-res-activo-der {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
 }
 .fin-res-activo.con-ficha .fin-res-activo-nombre {
     text-decoration: none !important;
@@ -378,10 +389,13 @@
     padding: 0;
     background: none;
 }
+.fin-res-activo .fin-res-var.sube { color: var(--verde-stoic, #4E8A68); }
+.fin-res-activo .fin-res-var.baja { color: #c2455c; }
+body:not(.papel) .fin-res-activo .fin-res-var.baja { color: #df7a8e; }
 .fin-res-activo .fin-res-var small {
     font-size: 11.5px;
     font-weight: 500;
-    opacity: .72;
+    opacity: .76;
 }
 .fin-res-activo .fin-res-var svg { display: none; }
 
@@ -475,7 +489,12 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
         background: var(--bg-card-hover); color: var(--text-primary);
     }
     .finance-dashboard .finance-section-head .finance-chart-config-btn {
+        background: var(--text-primary); color: var(--bg-card);
+        border: 1px solid transparent;
         border-radius: 10px; min-height: 36px; padding: 0 15px; font-weight: 600;
+    }
+    .finance-dashboard .finance-section-head .finance-chart-config-btn:hover {
+        background: var(--text-primary); color: var(--bg-card); opacity: .85;
     }
     .finance-dashboard .finance-section-head .vista-icono-btn {
         border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
