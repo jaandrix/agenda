@@ -352,7 +352,8 @@
     border-radius: 10px;
     transition: background-color .14s ease;
 }
-.fin-res-activo.fin-res-activo-rent {
+.fin-res-activo.fin-res-activo-rent,
+.fin-res-activo.fin-res-activo-liq {
     grid-template-columns: minmax(0, 1fr) auto !important;
     align-items: center;
 }
@@ -504,4 +505,43 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
     .finance-dashboard .finance-section-head .vista-icono-btn:hover {
         background: var(--bg-card-hover); color: var(--text-primary);
     }
+
+    /* Cabecera en una sola fila: pestañas a la izquierda, acciones + ojo a la derecha */
+    .finance-dashboard .fin-cab-superior {
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        margin: 2px 0 20px;
+    }
+    .finance-dashboard .fin-cab-superior .fin-pestanas { margin: 0; }
+    .finance-dashboard .fin-cab-superior .finance-toolbar-row { margin: 0; flex-shrink: 0; }
+
+    /* Botón «ver todos los movimientos.» con aspecto claro de botón secundario */
+    .finance-dashboard .finance-pro-tx-expand-btn {
+        display: block; margin: 14px auto 0;
+        background: var(--bg-card);
+        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        color: var(--text-primary); border-radius: 10px;
+        padding: 9px 18px; font-weight: 600;
+    }
+    .finance-dashboard .finance-pro-tx-expand-btn:hover {
+        background: var(--bg-card-hover); color: var(--text-primary);
+    }
+}
+
+/* Barra de progreso hacia el objetivo en Patrimonio operativo */
+.fin-obj-barra {
+    height: 6px; width: 100%; border-radius: 3px; overflow: hidden;
+    background: var(--bg-input); margin: 4px 0 8px;
+}
+.fin-obj-barra span {
+    display: block; height: 100%; border-radius: 3px;
+    background: var(--azul-stoic, #7A94C7);
+}
+
+/* Fila editable de apartado (emergencia/vacaciones manual) en Todo tu dinero */
+button.fin-cuenta-edit {
+    width: 100%; background: none; border: 0; text-align: left; font: inherit;
+    color: inherit; cursor: pointer; border-radius: 0; transition: background-color .12s ease;
+}
+button.fin-cuenta-edit:hover {
+    background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }

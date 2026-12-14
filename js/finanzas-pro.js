@@ -1502,7 +1502,10 @@
                         ${totalChange === null ? 'variación.' : `${totalChange >= 0 ? '+' : '−'}${Math.abs(totalChange).toFixed(1).replace('.', ',')} %`}
                     </button>
                 </div>
-                <div class="finance-networth-compact-note">${escapeHtml(noteText)}</div>
+                <div class="finance-networth-compact-note">
+                    ${target > 0 ? `<div class="fin-obj-barra" aria-hidden="true"><span style="width:${pctObj}%"></span></div>` : ''}
+                    <div>${escapeHtml(noteText)}</div>
+                </div>
                 <div class="finance-networth-compact-foot">
                     <button class="finance-networth-action-btn" onclick="openFinanceTargetEditor()">objetivo.</button>
                     <button class="finance-networth-action-btn" onclick="openFinanceMonthlyBalancesModal()">saldos.</button>
@@ -1987,8 +1990,6 @@
             const cards = [
                 renderFinanceBitacoraCard('ritmo.', FINANCE_ICON_PULSE, 'solid', 'openFinanceRitmoModal()'),
                 renderFinanceBitacoraCard('metas.', FINANCE_ICON_CROSSHAIR, 'solid', 'openFinanceMetasModal()'),
-                renderFinanceBitacoraCard('fondo de emergencia.', FINANCE_ICON_ASTERISK_BOLD, 'outline', 'openMonthlyFinanceUpdate()', Number(financeProfile.emergency || 0)),
-                renderFinanceBitacoraCard('vacaciones.', FINANCE_ICON_FAN_BOLD, 'solid', 'openMonthlyFinanceUpdate()', Number(financeProfile.vacation || 0)),
                 renderFinanceBitacoraCard('recurrentes.', FINANCE_ICON_REFRESH_BOLD, 'outline', 'openRecurringExpensesModal()', recurring, true),
                 collectibles.length ? renderFinanceBitacoraCard('coleccionables.', FINANCE_ICON_CLUSTER_BOLD, 'solid', "closeModal();switchView('collectibles')", financeCollectiblesTotal()) : ''
             ];
@@ -2273,12 +2274,14 @@
             const blurToggleBtn = `<button class="finance-blur-toggle" title="${blurFinances ? 'Mostrar cifras' : 'Ocultar cifras'}" onclick="toggleBlurFinances()">${blurFinances ? FINANCE_EYE_OFF_ICON : FINANCE_EYE_ICON}</button>`;
             return `
             <div class="finance-dashboard ${blurFinances ? 'blurred' : ''} ${financeYaAnimado ? '' : 'entrando'}">
-                <div class="finance-toolbar-row">
-                    <button class="vista-btn" onclick="finAccionesMenu(this)"><i class='ico ico-puntos' aria-hidden=true></i> acciones.</button>
-                    ${blurToggleBtn}
-                </div>
-                <div class="vista-seg fin-pestanas" role="tablist" aria-label="Finanzas">
-                    ${[['cuentas', 'cuentas.'], ['planificacion', 'planificación.'], ['movimientos', 'movimientos.'], ['resumen', 'resumen.']].map(([k, t]) => `<button role="tab" data-tab="${k}" class="${financeTab === k ? 'active' : ''}" aria-selected="${financeTab === k}" onclick="cambiarPestanaFinanzas('${k}')">${t}</button>`).join('')}
+                <div class="fin-cab-superior">
+                    <div class="vista-seg fin-pestanas" role="tablist" aria-label="Finanzas">
+                        ${[['cuentas', 'cuentas.'], ['planificacion', 'planificación.'], ['movimientos', 'movimientos.'], ['resumen', 'resumen.']].map(([k, t]) => `<button role="tab" data-tab="${k}" class="${financeTab === k ? 'active' : ''}" aria-selected="${financeTab === k}" onclick="cambiarPestanaFinanzas('${k}')">${t}</button>`).join('')}
+                    </div>
+                    <div class="finance-toolbar-row">
+                        <button class="vista-btn" onclick="finAccionesMenu(this)"><i class='ico ico-puntos' aria-hidden=true></i> acciones.</button>
+                        ${blurToggleBtn}
+                    </div>
                 </div>
                 <div id="finance-tab-cuerpo">${renderFinanceTabCuerpo()}</div>
             </div>`;
@@ -2817,17 +2820,28 @@
 
         function financeProEtiquetaNeutro(t) {
             if (t.ahorro) return t.type === 'income' ? 'de tus ahorros.' : 'a tus ahorros.';
-            if (financeProEsInversion(t)) return t.type === 'income' ? 'de tu inversión.' : 'a tu inversión.';
+            if (financeProEsInversion(t)) {
+                const invAcc = t.invAccountId
+                    ? (financeProfile.investmentAccounts || []).find(a => a.id === t.invAccountId)
+                    : null;
+                if (invAcc && invAcc.name) {
+                    const nom = escapeHtml(invAcc.name.toLowerCase());
+                    return t.type === 'income' ? `de ${nom}.` : `a ${nom}.`;
+                }
+                return t.type === 'income' ? 'de tu inversión.' : 'a tu inversión.';
+            }
             if (t.type === 'income' && t.reembolsoDe) return 'devolución de una compra.';
             return 'ajuste de saldo.';
         }
 
         function renderFinanceProTxRow(t, saldos) {
             if (t.type === 'transfer') {
+                const origen = String(financePro.accounts[t.account]?.name || t.account).toLowerCase();
+                const destino = String(financePro.accounts[t.transferTo]?.name || t.transferTo).toLowerCase();
                 return `<div class="finance-pro-tx-row" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <div class="finance-metric-icon fin-ico-traspaso finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>
                     <div class="finance-pro-tx-main">
-                        <div class="finance-pro-tx-title">de ${escapeHtml(financePro.accounts[t.account]?.name || t.account)} a ${escapeHtml(financePro.accounts[t.transferTo]?.name || t.transferTo)}</div>
+                        <div class="finance-pro-tx-title">de ${escapeHtml(origen)} a ${escapeHtml(destino)}.</div>
                         <div class="finance-pro-tx-sub">${t.note ? escapeHtml(t.note) + ', ' : ''}${financeDateLabelShort(t.date)}${t.pendiente ? ', pendiente.' : ''}</div>
                     </div>
                     <div class="finance-pro-tx-amount">${financeMoney(t.amount)}${renderFinanceProTxSaldo(t, saldos)}</div>

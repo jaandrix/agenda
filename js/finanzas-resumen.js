@@ -302,7 +302,7 @@
                 }).join('')}
                 </div>` : ''}
                 ${liquidas.length ? `<div class="fin-res-activos" style="${rents.length ? 'margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)' : ''}">${liquidas.map(f => `
-                    <div class="fin-res-activo"><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b>${f.pct === null && f.cambio != null && Math.abs(f.cambio) >= 0.5 ? `<span class="fin-res-var ${f.cambio < 0 ? 'baja' : 'sube'}">${f.cambio >= 0 ? '+' : '−'}${financeMoney(Math.abs(f.cambio))}</span>` : finResVariacion(f.pct)}</div>`).join('')}
+                    <div class="fin-res-activo fin-res-activo-liq"><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b></div>`).join('')}
                 </div>` : ''}
                 <div class="fin-res-pie"><span>total.</span><b>${financeMoney(total)}</b></div>
             </section>`;
