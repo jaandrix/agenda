@@ -120,3 +120,7 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
 - **Cache-busting y pruebas**:
   - Subido `?v=20261214-finanzasv4` en `app/index.html`.
   - Añadida prueba unitaria en `pruebas/finanzas.mjs` para `suscripcionesPorCobrarMes()` con gasto fijo ya abonado como aportación a inversión.
+- **Ajustes estéticos en Finanzas (`20261214-finanzasv5`)** (`js/finanzas-pro.js`, `css/apartados/finanzas.css`):
+  - **«tus activos.»**: ampliada la columna de variación a `minmax(134px, auto)` con `gap: 14px` para que el saldo y la rentabilidad mensual `(acumulada)` no se solapen nunca; retirado el subrayado permanente de los nombres (ahora hover suave en toda la fila) y los triángulos SVG de variación.
+  - **Selector «elegir cuentas.»**: sustituidos los checkboxes nativos por botones seleccionables (`fin-graf-sel-chip`, radio `10px`, estado activo en azul suave `--azul-stoic`/`--azul-texto` acorde a Bitácora) y botón `listo.` sólido con radio `10px`.
+  - **«variación mes a mes.»**: filas de meses con clase `fin-var-mes-btn` que se iluminan suavemente al pasar el ratón y al desplegar el desglose para dejar claro que son clicables.

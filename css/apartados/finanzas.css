@@ -314,14 +314,101 @@
 }
 
 .fin-graf-sel {
-    margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border-subtle);
-    border-radius: 10px; background: var(--bg-main); box-sizing: border-box;
+    margin-top: 14px; padding: 16px 18px; border: 0;
+    border-radius: 14px; background: var(--bg-main); box-sizing: border-box;
 }
-.fin-graf-sel-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.fin-graf-sel-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; }
+.fin-graf-sel-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.fin-graf-sel-listo {
+    border: 0; border-radius: 10px; background: var(--text-primary); color: var(--bg-card);
+    height: 34px; padding: 0 15px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: opacity .14s ease;
+}
+.fin-graf-sel-listo:hover { opacity: .85; }
+.fin-graf-sel-grupos { display: flex; flex-direction: column; gap: 12px; }
 .fin-graf-sel-tit { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
-.fin-graf-sel-opt { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; color: var(--text-primary); cursor: pointer; }
-.fin-graf-sel-opt input { accent-color: var(--text-primary); margin: 0; }
+.fin-graf-sel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fin-graf-sel-chip {
+    border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+    background: var(--bg-card); color: var(--text-secondary);
+    border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+.fin-graf-sel-chip:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+.fin-graf-sel-chip.activo {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 16%, transparent);
+    border-color: color-mix(in srgb, var(--azul-stoic, #7A94C7) 42%, transparent);
+    color: var(--azul-texto, #4A6496); font-weight: 600;
+}
+.fin-graf-sel-chip.activo:hover {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
+}
+
+/* «tus activos.»: columnas amplias sin solapamientos y hover limpio sin subrayado */
+.fin-res-activo {
+    grid-template-columns: minmax(0, 1fr) auto minmax(134px, auto) !important;
+    gap: 14px !important;
+    padding: 9px 8px !important;
+    margin: 0 -8px;
+    border-radius: 10px;
+    transition: background-color .14s ease;
+}
+.fin-res-activo.con-ficha .fin-res-activo-nombre {
+    text-decoration: none !important;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+.fin-res-activo.con-ficha:hover {
+    background: var(--bg-card-hover);
+}
+.fin-res-activo.con-ficha:hover .fin-res-activo-nombre {
+    text-decoration: none !important;
+    color: var(--azul-texto, var(--text-primary));
+}
+.fin-res-activo b {
+    text-align: right;
+    white-space: nowrap;
+}
+.fin-res-activo .fin-res-var {
+    justify-content: flex-end;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+    gap: 4px;
+    white-space: nowrap;
+    padding: 0;
+    background: none;
+}
+.fin-res-activo .fin-res-var small {
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: .72;
+}
+.fin-res-activo .fin-res-var svg { display: none; }
+
+/* «variación mes a mes.»: iluminación suave al pasar el ratón para indicar que es clicable */
+.fin-var-mes-btn {
+    width: calc(100% + 20px);
+    margin: 0 -10px;
+    padding: 10px 10px !important;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    box-sizing: border-box;
+    transition: background-color .14s ease, color .14s ease;
+}
+.fin-var-mes-btn:hover,
+.fin-var-mes-btn.abierto {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 12%, transparent);
+}
+.fin-var-mes-btn:hover .fin-var-mes-nombre,
+.fin-var-mes-btn.abierto .fin-var-mes-nombre {
+    color: var(--text-primary);
+    font-weight: 600;
+}
 
 /* Colores de cifras en Resumen ("este mes." y "mes anterior.") */
 .fin-res-cifra.finance-positive { color: var(--verde-stoic, #4E8A68); }

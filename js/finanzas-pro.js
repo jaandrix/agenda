@@ -946,21 +946,36 @@
                             <button aria-selected="${!esCustom && financeGrafExtras}" onclick="financeGrafPreset('patrimonio')">patrimonio.</button>
                             <button aria-selected="${esCustom && nSel === nTotal}" onclick="financeGrafPreset('todo')">todo.</button>
                         </div>
-                        <button class="vista-btn" onclick="financeGrafSelAbierto=false;render()">listo.</button>
+                        <button type="button" class="fin-graf-sel-listo" onclick="financeGrafSelAbierto=false;render()">listo.</button>
                     </div>
                     <div class="fin-graf-sel-grupos">
-                        <div>
+                        <div class="fin-graf-sel-grupo">
                             <div class="fin-graf-sel-tit">líquido.</div>
-                            ${todasCuentas.map(k => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.cuentas.includes(k) ? 'checked' : ''} onchange="financeGrafToggleCuenta('cuenta','${jsAttr(k)}',this.checked)"><span>${escapeHtml((financePro.accounts[k]?.name || k).toLowerCase())}.</span></label>`).join('')}
+                            <div class="fin-graf-sel-chips">
+                                ${todasCuentas.map(k => {
+                                    const on = selAct.cuentas.includes(k);
+                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('cuenta','${jsAttr(k)}',${!on})">${escapeHtml((financePro.accounts[k]?.name || k).toLowerCase())}.</button>`;
+                                }).join('')}
+                            </div>
                         </div>
-                        ${Number(financeProfile.emergency || 0) > 0 || emerInv.length ? `<div>
+                        ${Number(financeProfile.emergency || 0) > 0 || emerInv.length ? `<div class="fin-graf-sel-grupo">
                             <div class="fin-graf-sel-tit">apartado.</div>
-                            ${Number(financeProfile.emergency || 0) > 0 ? `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.emergencia ? 'checked' : ''} onchange="financeGrafToggleCuenta('emergencia','',this.checked)"><span>${escapeHtml((financeProfile.emergencyName || 'fondo de emergencia').toLowerCase())}.</span></label>` : ''}
-                            ${emerInv.map(a => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.inv.includes(a.id) ? 'checked' : ''} onchange="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',this.checked)"><span>${escapeHtml(a.name.toLowerCase())}.</span></label>`).join('')}
+                            <div class="fin-graf-sel-chips">
+                                ${Number(financeProfile.emergency || 0) > 0 ? `<button type="button" class="fin-graf-sel-chip ${selAct.emergencia ? 'activo' : ''}" aria-pressed="${!!selAct.emergencia}" onclick="financeGrafToggleCuenta('emergencia','',${!selAct.emergencia})">${escapeHtml((financeProfile.emergencyName || 'fondo de emergencia').toLowerCase())}.</button>` : ''}
+                                ${emerInv.map(a => {
+                                    const on = selAct.inv.includes(a.id);
+                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',${!on})">${escapeHtml(a.name.toLowerCase())}.</button>`;
+                                }).join('')}
+                            </div>
                         </div>` : ''}
-                        ${normInv.length ? `<div>
+                        ${normInv.length ? `<div class="fin-graf-sel-grupo">
                             <div class="fin-graf-sel-tit">invertido.</div>
-                            ${normInv.map(a => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.inv.includes(a.id) ? 'checked' : ''} onchange="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',this.checked)"><span>${escapeHtml(a.name.toLowerCase())}.</span></label>`).join('')}
+                            <div class="fin-graf-sel-chips">
+                                ${normInv.map(a => {
+                                    const on = selAct.inv.includes(a.id);
+                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',${!on})">${escapeHtml(a.name.toLowerCase())}.</button>`;
+                                }).join('')}
+                            </div>
                         </div>` : ''}
                     </div>
                 </div>` : ''}
@@ -1449,12 +1464,15 @@
                 </div>
                 <div class="finance-modal-note" style="margin:6px 0 12px;text-align:center">Variación mensual de tu patrimonio operativo (cuentas líquidas, emergencia e inversión) frente al mes anterior. Pulsa en un mes para ver el motivo.</div>
                 <div class="finance-year-summary-list">
-                    ${months.map(m => `
-                        <button type="button" class="finance-year-summary-row" style="width:100%;background:none;border:0;border-bottom:1px solid var(--border-subtle);cursor:pointer;text-align:left;font:inherit" onclick="financeToggleYearlyPctDetalle('${m.month}')">
-                            <span>${FINANCE_PRO_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]}</span>
+                    ${months.map(m => {
+                        const abierto = financeYearlyPctDetalleMes === m.month;
+                        return `
+                        <button type="button" class="finance-year-summary-row fin-var-mes-btn ${abierto ? 'abierto' : ''}" aria-expanded="${abierto}" onclick="financeToggleYearlyPctDetalle('${m.month}')">
+                            <span class="fin-var-mes-nombre">${FINANCE_PRO_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]}</span>
                             <span class="${m.pct === null ? '' : m.pct >= 0 ? 'finance-positive' : 'finance-negative'}">${m.pct === null ? '—' : `${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(1).replace('.', ',')} %`}</span>
                         </button>
-                        ${financeYearlyPctDetalleMes === m.month ? detalle(m) : ''}`).join('')}
+                        ${abierto ? detalle(m) : ''}`;
+                    }).join('')}
                 </div>
             `;
         }
