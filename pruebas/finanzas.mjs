@@ -1132,3 +1132,36 @@ test('importar extractos: un traspaso manual se concilia con las dos mitades del
         conClave2: true
     });
 });
+
+test('gráfica de patrimonio: una aportación a inversión o emergencia a mitad de mes no crea un pico fantasma los días previos', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        const hoyOrig = todayISO;
+        todayISO = () => '2026-12-14';
+        financePro.accounts = {
+            efectivo: { name: 'Efectivo', balance0: 37.85 },
+            bancos: { name: 'Ibercaja', balance0: 1000.01 },
+            online: { name: 'Revolut', balance0: 53.95 }
+        };
+        financePro.transactions = [
+            { id: 't0', date: '2026-12-01', account: 'bancos', type: 'income', amount: 0, note: 'inicio' },
+            { id: 't1', date: '2026-12-14', account: 'bancos', type: 'expense', amount: 800, category: 'cat_inversion_gasto', investmentAccountId: 'inv_tr', note: 'Transferencia Trade Republic' },
+            { id: 't2', date: '2026-12-14', account: 'online', type: 'income', amount: 302.10, ahorro: true, note: 'Pocket Revolut' },
+            { id: 't3', date: '2026-12-14', account: 'online', type: 'expense', amount: 302.10, category: 'cat_inversion_gasto', investmentAccountId: 'inv_tr', note: 'Transferencia Trade Republic' }
+        ];
+        financeProfile.emergency = 0;
+        financeProfile.investmentAccounts = [{ id: 'inv_tr', name: 'Trade Republic (Emergencia)', esEmergencia: true, contributions: [{ month: '2026-12', amount: 1102.10, value: 1102.16, guardado: true }] }];
+        syncInvestedTotal();
+        financeProfile.history = [
+            { month: '2026-11', cash: 1091.81, invested: 0, emergency: 300, total: 1391.81 },
+            { month: '2026-12', cash: 291.81, invested: 0, emergency: 1102.16, total: 1393.97 }
+        ];
+        invalidarCachesDerivadas();
+        const serie = financeSerieDiaria(1, true);
+        const dia2 = serie.find(p => p.f === '2026-12-02')?.v;
+        const dia14 = serie.find(p => p.f === '2026-12-14')?.v;
+        todayISO = hoyOrig;
+        return JSON.stringify({ dia2: finRedondo(dia2), dia14: finRedondo(dia14) });
+    })()`));
+    assert.deepEqual(r, { dia2: 1393.97, dia14: 1393.97 });
+});

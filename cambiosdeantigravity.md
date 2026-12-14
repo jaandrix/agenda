@@ -78,8 +78,9 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
 - `OperacionesConector.swift`: ya devuelve `false` en `sabeAplicar` para `movimiento` con `clase != nil` y para operaciones desconocidas, así que los movimientos de inversión quedan seguros para la web.
 
 ### 8. Versión y pruebas
-- `app/index.html`: subida la versión `?v=` de `20261214-finanzas6` a `20261214-emergencia1`.
-- `pruebas/finanzas.mjs`: añadidas 3 pruebas nuevas (73/73 en verde) que cubren el caso completo del 14 de diciembre, los intereses con retención y la conciliación de traspasos manuales con extractos de dos bancos.
+- `app/index.html`: subida la versión `?v=` a `20261214-emergencia2`.
+- `js/finanzas-pro.js` (`financeExtrasPorDia`) y `CalculoFinanzas.swift` (`extrasPorDia`): corregido el pico fantasma en la gráfica diaria de patrimonio (`patrimonio.`). Antes se sumaba la foto de fin de mes (`invested + emergency`) entera a los días previos del mismo mes, contando dos veces cualquier aportación a inversión o emergencia hecha a mitad de mes (en el banco los días 1–13 y ya en la foto del mes). Ahora se resta el flujo neto posterior dentro del mismo mes (`movsExtra`, excluyendo cuentas `enPatrimonio: false`).
+- `pruebas/finanzas.mjs`: añadidas 4 pruebas nuevas (74/74 en verde) que cubren el caso completo del 14 de diciembre, los intereses con retención, la conciliación de traspasos manuales con extractos de dos bancos y la eliminación del pico fantasma en la gráfica diaria.
 - Comprobaciones ejecutadas:
   - `node --test pruebas/finanzas.mjs` (73/73)
   - `node --test pruebas/finanzas-ios.mjs` (71/71)

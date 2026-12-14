@@ -5008,6 +5008,20 @@ function financeExtrasPorDia() {
     const primeraInv = historia.find(h => Number(h.invested) > 0);
     const primeraEmer = historia.find(h => Number(h.emergency) > 0);
     const ultimo = historia[historia.length - 1];
+    const hoy = todayISO();
+    const cuentasInv = financeProfile.investmentAccounts || [];
+    const movsExtra = [];
+    (financePro.transactions || []).forEach(t => {
+        if (!t || !t.date || t.type === 'transfer' || t.date > hoy || (t.pendiente && t.type === 'income')) return;
+        const esInv = financeProEsInversion(t), esAho = !!t.ahorro;
+        if (!esInv && !esAho) return;
+        if (esInv) {
+            const accId = typeof invCuentaDeMovimiento === 'function' ? invCuentaDeMovimiento(t) : t.investmentAccountId;
+            const acc = accId ? cuentasInv.find(a => a.id === accId) : null;
+            if (acc && acc.enPatrimonio === false) return;
+        }
+        movsExtra.push({ date: t.date, mes: t.date.slice(0, 7), delta: (t.type === 'income' ? -1 : 1) * (Number(t.amount) || 0) });
+    });
     const fotoDe = (mes, campo) => {
         let v = null;
         for (const h of historia) { if (h.month <= mes) v = Number(h[campo] || 0); else break; }
@@ -5016,16 +5030,23 @@ function financeExtrasPorDia() {
     return f => {
         const mes = f.slice(0, 7);
         let inv = 0, emer = 0;
-        if (primeraInv && mes >= primeraInv.month) inv = fotoDe(mes, 'invested') || 0;
+        let conFoto = false;
+        if (primeraInv && mes >= primeraInv.month) { inv = fotoDe(mes, 'invested') || 0; conFoto = true; }
         else if (desde && f >= desde && primeraInv) {
             const ini = new Date(desde + 'T12:00:00'), fin = new Date(primeraInv.month + '-01T12:00:00');
             const total = Math.max(1, (fin - ini) / 86400000);
             inv = Number(primeraInv.invested) * Math.min(1, Math.max(0, (new Date(f + 'T12:00:00') - ini) / 86400000 / total));
-        } else if (!primeraInv && desde && f >= desde) inv = Number(financeProfile.invested || 0);
-        if (primeraEmer && mes >= primeraEmer.month) emer = fotoDe(mes, 'emergency') || 0;
+        } else if (!primeraInv && desde && f >= desde) { inv = Number(financeProfile.invested || 0); conFoto = true; }
+        if (primeraEmer && mes >= primeraEmer.month) { emer = fotoDe(mes, 'emergency') || 0; conFoto = true; }
         // Después del último mes del histórico, lo de hoy.
-        if (ultimo && mes > ultimo.month) { inv = Number(financeProfile.invested || 0); emer = fondoEmergenciaTotal(); }
-        return inv + emer;
+        if (ultimo && mes > ultimo.month) { inv = Number(financeProfile.invested || 0); emer = fondoEmergenciaTotal(); conFoto = true; }
+        const base = inv + emer;
+        if (!conFoto || !(base > 0)) return base;
+        // La foto mensual ya incluye las aportaciones a inversión/emergencia hechas después del día f dentro del mismo mes:
+        // restar ese flujo posterior evita contar el dinero dos veces (en el banco y en la inversión/emergencia) antes de moverlo.
+        let posterior = 0;
+        for (const m of movsExtra) { if (m.mes === mes && m.date > f) posterior += m.delta; }
+        return Math.max(0, base - posterior);
     };
 }
 async function ponerInversionDesde(fecha) {

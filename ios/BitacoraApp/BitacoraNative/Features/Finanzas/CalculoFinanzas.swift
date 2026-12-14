@@ -339,6 +339,21 @@ final class CalculoFinanzas {
         let ultimo = historia.last
         let invertidoHoy = JS.n0(perfil["invested"]), emergenciaHoy = fondoEmergenciaTotal()
         let cal = hoy.cal
+        let cuentasInv = cuentasInversion()
+        var movsExtra: [(date: String, mes: String, delta: Double)] = []
+        for t in txs {
+            guard let date = t["date"] as? String, !date.isEmpty, t["type"] as? String != "transfer", date <= hoy.iso else { continue }
+            if JS.verdad(t["pendiente"]) && t["type"] as? String == "income" { continue }
+            let esInv = esInversion(t), esAho = JS.verdad(t["ahorro"])
+            if !esInv && !esAho { continue }
+            if esInv {
+                let accId = cuentaDeMovimiento(t)
+                if let accId, let acc = cuentasInv.first(where: { JS.clave($0["id"]) == JS.clave(accId) }),
+                   JS.esBool(acc["enPatrimonio"]) && (acc["enPatrimonio"] as? Bool) == false { continue }
+            }
+            let delta = (t["type"] as? String == "income" ? -1.0 : 1.0) * JS.n(t["amount"])
+            movsExtra.append((date: date, mes: String(date.prefix(7)), delta: delta))
+        }
         // La serie pide la foto de cada día: se guarda por mes.
         var fotos: [String: Double?] = [:]
         func foto(_ mes: String, _ campo: String) -> Double? {
@@ -353,17 +368,22 @@ final class CalculoFinanzas {
         return { f in
             let mes = String(f.prefix(7))
             var inv = 0.0, emer = 0.0
-            if let p = primeraInv, JS.mayorIgual(mes, p["month"]) { inv = JS.oCero(foto(mes, "invested")) }
+            var conFoto = false
+            if let p = primeraInv, JS.mayorIgual(mes, p["month"]) { inv = JS.oCero(foto(mes, "invested")); conFoto = true }
             else if let desde, f >= desde, let p = primeraInv {
                 let ini = iniFijo, fin = finFijo
                 if let ini, let fin, let fd = mediodia(f) {
                     let total = max(1, fin.timeIntervalSince(ini) / 86400)
                     inv = JS.numero(p["invested"]) * min(1, max(0, fd.timeIntervalSince(ini) / 86400 / total))
                 } else { inv = .nan }
-            } else if primeraInv == nil, let desde, f >= desde { inv = invertidoHoy }
-            if let p = primeraEmer, JS.mayorIgual(mes, p["month"]) { emer = JS.oCero(foto(mes, "emergency")) }
-            if let u = ultimo, JS.mayor(mes, u["month"]) { inv = invertidoHoy; emer = emergenciaHoy }
-            return inv + emer
+            } else if primeraInv == nil, let desde, f >= desde { inv = invertidoHoy; conFoto = true }
+            if let p = primeraEmer, JS.mayorIgual(mes, p["month"]) { emer = JS.oCero(foto(mes, "emergency")); conFoto = true }
+            if let u = ultimo, JS.mayor(mes, u["month"]) { inv = invertidoHoy; emer = emergenciaHoy; conFoto = true }
+            let base = inv + emer
+            if !conFoto || !(base > 0) { return base }
+            var posterior = 0.0
+            for m in movsExtra where m.mes == mes && m.date > f { posterior += m.delta }
+            return max(0, base - posterior)
         }
     }
 
