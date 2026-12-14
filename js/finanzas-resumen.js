@@ -274,7 +274,7 @@
         }
 
         function finResFmtPct(v) {
-            if (v === null || v === undefined || !isFinite(v)) return '—';
+            if (v === null || v === undefined || !isFinite(v)) return 'sin datos.';
             return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;
         }
 
@@ -351,8 +351,8 @@
                         <tbody>${meses.flatMap(mk => porMes[mk].map(x => `<tr>
                             <td>${escapeHtml(financeMonthLabel(mk).toLowerCase())}</td>
                             <td>${escapeHtml(x.nombre)}.</td>
-                            <td>${x.valor === null ? '—' : financeMoney(x.valor)}</td>
-                            <td class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia === null ? '—' : `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}`}</td>
+                            <td>${x.valor === null ? '' : financeMoney(x.valor)}</td>
+                            <td class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia === null ? '' : `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}`}</td>
                             <td class="${x.rent !== null && x.rent < 0 ? 'finance-negative' : ''}">${finResFmtPct(x.rent)}</td>
                         </tr>`)).join('')}</tbody>
                     </table></div>

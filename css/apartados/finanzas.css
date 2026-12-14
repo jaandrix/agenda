@@ -313,44 +313,45 @@
     .finance-dashboard .asist-presupuesto > div::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 3px; background: var(--ambar-stoic); }
 }
 
+/* 14-12: selector de cuentas de la gráfica, tus activos, variación mes a mes y pulido visual. */
 .fin-graf-sel {
-    margin-top: 14px; padding: 16px 18px; border: 0;
-    border-radius: 14px; background: var(--bg-main); box-sizing: border-box;
+    margin-top: 12px; padding: 16px 18px; border: 0;
+    border-radius: 12px; background: var(--bg-main); box-sizing: border-box;
 }
-.fin-graf-sel-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.fin-graf-sel-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .fin-graf-sel-listo {
     border: 0; border-radius: 10px; background: var(--text-primary); color: var(--bg-card);
-    height: 34px; padding: 0 15px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-    transition: opacity .14s ease;
+    height: 36px; padding: 0 14px; font: inherit; font-size: var(--fs-sub, 12.5px); font-weight: 600; cursor: pointer;
+    box-sizing: border-box; transition: opacity .15s var(--ease-suave, ease);
 }
 .fin-graf-sel-listo:hover { opacity: .85; }
 .fin-graf-sel-grupos { display: flex; flex-direction: column; gap: 12px; }
-.fin-graf-sel-tit { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+.fin-graf-sel-tit { font-size: var(--fs-mini, 11px); font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 .fin-graf-sel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fin-graf-sel-chip {
-    border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
     background: var(--bg-card); color: var(--text-secondary);
-    border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 500;
-    cursor: pointer; transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+    border-radius: 10px; padding: 6px 12px; font: inherit; font-size: var(--fs-sub, 12.5px); font-weight: 500;
+    cursor: pointer; transition: opacity .15s var(--ease-suave, ease);
 }
 .fin-graf-sel-chip:hover { background: var(--bg-card-hover); color: var(--text-primary); }
 .fin-graf-sel-chip.activo {
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 16%, transparent);
-    border-color: color-mix(in srgb, var(--azul-stoic, #7A94C7) 42%, transparent);
+    border-color: color-mix(in srgb, var(--azul-stoic, #7A94C7) 40%, transparent);
     color: var(--azul-texto, #4A6496); font-weight: 600;
 }
 .fin-graf-sel-chip.activo:hover {
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
 }
 
-/* «tus activos.»: columnas amplias sin solapamientos, nombres enteros y contraste en ambos temas */
+/* «tus activos.»: 2 columnas para alinear todas las cifras a la derecha sin truncar nombres
+   (!important solo vence a styles.css:10065 y 10207). */
 .fin-res-activo {
-    grid-template-columns: minmax(0, 1fr) auto minmax(82px, auto) !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
     gap: 12px !important;
-    padding: 9px 8px !important;
+    padding: 8px 8px !important;
     margin: 0 -8px;
     border-radius: 10px;
-    transition: background-color .14s ease;
 }
 .fin-res-activo.fin-res-activo-rent,
 .fin-res-activo.fin-res-activo-liq {
@@ -379,11 +380,12 @@
 .fin-res-activo b {
     text-align: right;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 .fin-res-activo .fin-res-var {
     justify-content: flex-end;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-sub, 12.5px);
     font-weight: 600;
     gap: 4px;
     white-space: nowrap;
@@ -391,29 +393,27 @@
     background: none;
 }
 .fin-res-activo .fin-res-var.sube { color: var(--verde-stoic, #4E8A68); }
-.fin-res-activo .fin-res-var.baja { color: #c2455c; }
-body:not(.papel) .fin-res-activo .fin-res-var.baja { color: #df7a8e; }
+.fin-res-activo .fin-res-var.baja { color: var(--rojo-stoic, #B5483D); }
 .fin-res-activo .fin-res-var small {
-    font-size: 11.5px;
+    font-size: var(--fs-mini, 11px);
     font-weight: 500;
     opacity: .76;
 }
 .fin-res-activo .fin-res-var svg { display: none; }
 
-/* «variación mes a mes.»: iluminación suave al pasar el ratón para indicar que es clicable */
+/* «variación mes a mes.»: iluminación suave al pasar el ratón (!important vence al padding de .finance-year-summary-row). */
 .fin-var-mes-btn {
     width: calc(100% + 20px);
     margin: 0 -10px;
     padding: 10px 10px !important;
     background: none;
     border: 0;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
     font: inherit;
     box-sizing: border-box;
-    transition: background-color .14s ease, color .14s ease;
 }
 .fin-var-mes-btn:hover,
 .fin-var-mes-btn.abierto {
@@ -425,12 +425,11 @@ body:not(.papel) .fin-res-activo .fin-res-var.baja { color: #df7a8e; }
     font-weight: 600;
 }
 
-/* Colores de cifras en Resumen ("este mes." y "mes anterior.") */
+/* Colores de cifras en Resumen ("este mes." y "mes anterior."): verde del tema y mismo granate de movimientos. */
 .fin-res-cifra.finance-positive { color: var(--verde-stoic, #4E8A68); }
-.fin-res-cifra.finance-negative { color: #c2455c; }
-body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
+.fin-res-cifra.finance-negative { color: var(--rojo-stoic, #B5483D); }
 
-/* Fondo circular pastel en flechas de inversión, ahorro y traspaso */
+/* Fondo circular pastel en flechas de inversión, ahorro y traspaso (mismo código visual que categorías de movimientos). */
 .finance-dashboard .finance-pro-tx-icon.fin-ico-inversion,
 .finance-pro-tx-icon.fin-ico-inversion {
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 18%, transparent);
@@ -450,7 +449,7 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
     border-radius: 50%;
 }
 
-/* 14-12 (pulido visual): «acciones.» en azul suave junto al ojo y botones claros en movimientos */
+/* Barra superior y botones de movimientos */
 .finance-dashboard .finance-toolbar-row {
     justify-content: flex-end; align-items: center; gap: 8px;
 }
@@ -460,7 +459,7 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
     box-shadow: none; color: var(--azul-texto, #4A6496); border-radius: 10px;
     height: 36px; min-height: 36px; padding: 0 14px; font-weight: 600;
     box-sizing: border-box;
-    display: inline-flex; align-items: center; gap: 7px;
+    display: inline-flex; align-items: center; gap: 8px;
 }
 .finance-dashboard .finance-toolbar-row .vista-btn:hover {
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
@@ -482,9 +481,9 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
     }
     .finance-dashboard .finance-section-head .finance-oneoff-btn {
         background: var(--bg-card);
-        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
         box-shadow: none; color: var(--text-primary); border-radius: 10px;
-        min-height: 36px; padding: 0 14px; font-weight: 600;
+        height: 36px; min-height: 36px; padding: 0 14px; font-weight: 600; box-sizing: border-box;
     }
     .finance-dashboard .finance-section-head .finance-oneoff-btn:hover {
         background: var(--bg-card-hover); color: var(--text-primary);
@@ -492,15 +491,15 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
     .finance-dashboard .finance-section-head .finance-chart-config-btn {
         background: var(--text-primary); color: var(--bg-card);
         border: 1px solid transparent;
-        border-radius: 10px; min-height: 36px; padding: 0 15px; font-weight: 600;
+        border-radius: 10px; height: 36px; min-height: 36px; padding: 0 16px; font-weight: 600; box-sizing: border-box;
     }
     .finance-dashboard .finance-section-head .finance-chart-config-btn:hover {
         background: var(--text-primary); color: var(--bg-card); opacity: .85;
     }
     .finance-dashboard .finance-section-head .vista-icono-btn {
-        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
         background: var(--bg-card); color: var(--text-secondary); border-radius: 10px;
-        width: 36px; height: 36px;
+        width: 36px; height: 36px; box-sizing: border-box;
     }
     .finance-dashboard .finance-section-head .vista-icono-btn:hover {
         background: var(--bg-card-hover); color: var(--text-primary);
@@ -516,11 +515,11 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
 
     /* Botón «ver todos los movimientos.» con aspecto claro de botón secundario */
     .finance-dashboard .finance-pro-tx-expand-btn {
-        display: block; margin: 14px auto 0;
+        display: block; margin: 16px auto 0;
         background: var(--bg-card);
-        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
         color: var(--text-primary); border-radius: 10px;
-        padding: 9px 18px; font-weight: 600;
+        padding: 10px 18px; font-weight: 600; box-sizing: border-box;
     }
     .finance-dashboard .finance-pro-tx-expand-btn:hover {
         background: var(--bg-card-hover); color: var(--text-primary);
@@ -540,7 +539,7 @@ body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
 /* Fila editable de apartado (emergencia/vacaciones manual) en Todo tu dinero */
 button.fin-cuenta-edit {
     width: 100%; background: none; border: 0; text-align: left; font: inherit;
-    color: inherit; cursor: pointer; border-radius: 0; transition: background-color .12s ease;
+    color: inherit; cursor: pointer; border-radius: 0;
 }
 button.fin-cuenta-edit:hover {
     background: color-mix(in srgb, var(--text-primary) 3%, transparent);

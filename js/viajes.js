@@ -244,7 +244,7 @@
 
             return `
             <div class="viaje-gestor">
-                <button class="btn-secondary" style="width:auto;margin-bottom:14px" onclick="closeTripManager()">← Volver a Viajes</button>
+                <button class="vista-btn" style="margin-bottom:14px" onclick="closeTripManager()"><i class='ico ico-izq' aria-hidden=true></i> volver a viajes.</button>
                 <div class="trip-manager-header">
                     <div>
                         <span class="trip-status-badge" style="--badge-color:${colorTema(status.color)}">${status.label}</span>

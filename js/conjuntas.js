@@ -78,16 +78,16 @@
                     amigos = (data || []).map(a => ({ id: a.friend_id, name: a.friend_name || a.friend_email || 'amigo' }));
                 }
             } catch (_) { /* sin amigos cargados */ }
-            const avisoSql = !cuentasConjuntasDisponible
-                ? '<div class="inv-aviso" style="margin-bottom:10px">Falta ejecutar <code>supabase/sql/cuentas_conjuntas.sql</code> en el SQL Editor de Supabase para activar las cuentas conjuntas.</div>'
+            const avisoSql = !cuentasConjuntasDisponible && document.body.classList.contains('dev-mode')
+                ? '<div class="inv-aviso" style="margin-bottom:10px">Falta ejecutar el archivo SQL de cuentas conjuntas en Supabase para activar esta función.</div>'
                 : '';
             showModal(`
                 <div class="modal-title">nueva cuenta conjunta.</div>
                 ${avisoSql}
                 <div class="finance-modal-note" style="margin-bottom:12px">Una cuenta compartida con un amigo de Bitácora: ambos veis y apuntáis los movimientos en vivo, y cada uno decide si el saldo suma al 100 %, al 50 % o queda oculto en su patrimonio.</div>
-                <div class="modal-label">Nombre de la cuenta</div>
-                <input class="modal-input" id="conj-nombre" placeholder="Ej. Cuenta común, Piso, Viaje...">
-                <div class="modal-label">Saldo inicial (€)</div>
+                <div class="modal-label">nombre de la cuenta.</div>
+                <input class="modal-input" id="conj-nombre" placeholder="ej. cuenta común, piso, viaje...">
+                <div class="modal-label">saldo inicial (€).</div>
                 <input class="modal-input" id="conj-saldo0" type="number" step="0.01" value="0">
                 <div class="modal-label">Amigo con quien compartirla</div>
                 ${amigos.length ? `<select class="modal-input" id="conj-amigo">${amigos.map(a => `<option value="${escapeHtml(a.id || a.friend_id || '')}">${escapeHtml(a.name || a.email || 'amigo')}</option>`).join('')}</select>`

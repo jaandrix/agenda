@@ -1440,7 +1440,7 @@
             const months = financeProYearlyPctChanges(year);
             const atCurrentYear = year >= new Date().getFullYear();
             const detalle = m => {
-                if (!m.cur) return '<div class="finance-modal-note" style="margin:6px 0 8px">Sin datos registrados en este mes.</div>';
+                if (!m.cur) return '<div class="finance-modal-note" style="margin:6px 0 8px">sin datos registrados en este mes.</div>';
                 const neto = finRedondo(m.flujo.income - m.flujo.expense);
                 const dInv = m.prev ? finRedondo((m.cur.inv + m.cur.emer) - (m.prev.inv + m.prev.emer)) : 0;
                 const partes = [];
@@ -1469,7 +1469,7 @@
                         return `
                         <button type="button" class="finance-year-summary-row fin-var-mes-btn ${abierto ? 'abierto' : ''}" aria-expanded="${abierto}" onclick="financeToggleYearlyPctDetalle('${m.month}')">
                             <span class="fin-var-mes-nombre">${FINANCE_PRO_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]}</span>
-                            <span class="${m.pct === null ? '' : m.pct >= 0 ? 'finance-positive' : 'finance-negative'}">${m.pct === null ? '—' : `${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(1).replace('.', ',')} %`}</span>
+                            <span class="${m.pct === null ? '' : m.pct >= 0 ? 'finance-positive' : 'finance-negative'}">${m.pct === null ? 'sin datos.' : `${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(1).replace('.', ',')} %`}</span>
                         </button>
                         ${abierto ? detalle(m) : ''}`;
                     }).join('')}
@@ -2254,6 +2254,7 @@
                 ['categorías.', openFinanceProCategoriesModal],
                 ['reglas de importación.', openFinanceProRulesModal],
                 ['resumen fiscal.', () => openResumenFiscal()],
+                ...(document.body.classList.contains('dev-mode') && typeof openNuevaCuentaConjunta === 'function' ? [['cuentas conjuntas.', openNuevaCuentaConjunta]] : []),
                 ['corregir registros.', openFinanceHistoryCorrectionModal],
                 ['exportar para tu ia.', exportFinanceMarkdown],
                 ['deshacer importación.', openDeshacerImportacion],
@@ -2322,11 +2323,11 @@
             showModal(`
                 <div class="modal-title">nueva cuenta.</div>
                 <div class="finance-modal-note" style="margin-bottom:12px">Una cuenta operativa más (otro banco, tarjeta, cuenta secundaria) con sus movimientos, traspasos e importación de extractos.</div>
-                <div class="modal-label">Nombre</div>
-                <input class="modal-input" id="nueva-cta-nombre" placeholder="Ej. BBVA, N26, Tarjeta crédito...">
-                <div class="modal-label">Saldo inicial (€)</div>
+                <div class="modal-label">nombre.</div>
+                <input class="modal-input" id="nueva-cta-nombre" placeholder="ej. bbva, n26, tarjeta de crédito...">
+                <div class="modal-label">saldo inicial (€).</div>
                 <input class="modal-input" id="nueva-cta-saldo0" type="number" step="0.01" value="0">
-                <div class="modal-label">Icono</div>
+                <div class="modal-label">icono.</div>
                 <select class="modal-input" id="nueva-cta-icono">
                     <option value="bancos">banco / tarjeta</option>
                     <option value="online">cuenta online</option>
@@ -3234,7 +3235,7 @@
                 <div class="finance-panel" style="margin-top:14px">
                     <div class="modal-label">El concepto contiene</div>
                     <input class="modal-input" id="new-rule-text" value="${escapeHtml(textoInicial || '')}" placeholder="p. ej. Trade Republic, Top-up by *1185, Pocket">
-                    <div class="modal-label">Qué hacer al importar</div>
+                    <div class="modal-label">qué hacer al importar.</div>
                     <select class="modal-input" id="new-rule-accion" onchange="financeProRuleCampos()">
                         <option value="traspaso">traspaso entre cuentas</option>
                         <option value="inversion">aportación / retirada de inversión o emergencia</option>
@@ -3281,11 +3282,11 @@
                 const a = r.accion || 'traspaso';
                 if (a === 'inversion') {
                     const inv = (financeProfile.investmentAccounts || []).find(x => x.id === r.investmentAccountId);
-                    return `Inversión / emergencia${inv ? ' → ' + inv.name : ''}`;
+                    return inv ? `inversión en ${inv.name.toLowerCase()}.` : 'inversión o emergencia.';
                 }
-                if (a === 'ahorro') return 'Ahorro neutro (ni gasto ni ingreso)';
-                if (a === 'categoria') return `Categoría → ${financeProCategoryById(r.categoryId)?.name || 'sin categoría'}`;
-                return `Traspaso con ${financePro.accounts[r.otherAccount]?.name || r.otherAccount}`;
+                if (a === 'ahorro') return 'ahorro neutro (ni gasto ni ingreso).';
+                if (a === 'categoria') return `categoría: ${(financeProCategoryById(r.categoryId)?.name || 'sin categoría').toLowerCase()}.`;
+                return `traspaso con ${(financePro.accounts[r.otherAccount]?.name || r.otherAccount).toLowerCase()}.`;
             };
             return financePro.rules.map(r => `
                 <div class="finance-rule-row">

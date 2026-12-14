@@ -1041,16 +1041,16 @@
                     ${d.interesesPorCuenta.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
                         <thead><tr><th>cuenta.</th><th>abonos.</th><th>bruto.</th><th>retención.</th><th>neto.</th></tr></thead>
                         <tbody>${d.interesesPorCuenta.map(x => `<tr><td><b>${escapeHtml(x.cuenta)}</b></td><td>${x.n}</td><td>${financeMoney(x.bruto)}</td><td>${financeMoney(x.retencion)}</td><td><b>${financeMoney(x.neto)}</b></td></tr>`).join('')}</tbody>
-                    </table></div>` : '<div class="finance-empty-line">Sin intereses registrados en este año.</div>'}
+                    </table></div>` : '<div class="finance-empty-line">sin intereses registrados en este año.</div>'}
                 </section>
                 <section class="inv-bloque">
                     <div class="inv-bloque-cab"><h3>ganancias y pérdidas patrimoniales (fifo).</h3></div>
                     ${d.ventas.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
                         <thead><tr><th>fecha.</th><th>activo.</th><th>cuenta.</th><th>adquisición.</th><th>transmisión.</th><th>ganancia.</th></tr></thead>
                         <tbody>${d.ventas.map(v => `<tr><td>${invFechaCorta(v.fecha)}</td><td><b>${escapeHtml(v.activo)}</b></td><td>${escapeHtml(v.cuenta)}</td><td>${financeMoney(v.adquisicion)}</td><td>${financeMoney(v.transmision)}</td><td class="${v.ganancia < 0 ? 'finance-negative' : ''}"><b>${v.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(v.ganancia))}</b></td></tr>`).join('')}</tbody>
-                    </table></div>` : '<div class="finance-empty-line">Sin ventas registradas en este año.</div>'}
+                    </table></div>` : '<div class="finance-empty-line">sin ventas registradas en este año.</div>'}
                 </section>
-                <p class="finance-modal-note" style="margin-top:8px">Cálculo orientativo según tramos estatales del ahorro en España (19 % a 28 %) y método FIFO. No sustituye a un asesor fiscal ni a los datos fiscales de la Agencia Tributaria.</p>
+                <p class="finance-modal-note" style="margin-top:8px">Cálculo orientativo con los tramos estatales del ahorro en España de 2026 (19 % a 28 %) y método FIFO. No es asesoramiento fiscal ni sustituye a los datos de la Agencia Tributaria.</p>
                 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
                     <button class="vista-btn" onclick="copiarResumenFiscalMd('${jsAttr(d.anio)}')">copiar resumen.</button>
                     <button class="vista-btn" onclick="exportarResumenFiscalCSV('${jsAttr(d.anio)}')">exportar csv.</button>
