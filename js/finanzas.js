@@ -35,12 +35,22 @@
             return Math.round((Number(n) || 0) * 100) / 100;
         }
 
+        function fondoEmergenciaCuentas() {
+            return finRedondo((financeProfile.investmentAccounts || [])
+                .filter(a => a.esEmergencia && a.enPatrimonio !== false)
+                .reduce((s, a) => s + investmentAccountValue(a), 0));
+        }
+
+        function fondoEmergenciaTotal() {
+            return finRedondo(finRedondo(financeProfile.emergency) + fondoEmergenciaCuentas());
+        }
+
         function saldoLiquido() {
             return typeof financeProSaldos === 'function' ? finRedondo(Object.values(financeProSaldos()).reduce((s, v) => s + v, 0)) : 0;
         }
 
         function patrimonioOperativo() {
-            return finRedondo(saldoLiquido() + finRedondo(financeProfile.invested) + finRedondo(financeProfile.emergency));
+            return finRedondo(saldoLiquido() + finRedondo(financeProfile.invested) + fondoEmergenciaTotal());
         }
 
         function activosTotales() {
@@ -62,7 +72,7 @@
         function getAllAccounts() {
             return [
                 { key: 'cash', label: 'Tus cuentas', balance: saldoLiquido() },
-                { key: 'emergency', label: 'Fondo de emergencia', balance: finRedondo(financeProfile.emergency) },
+                { key: 'emergency', label: 'Fondo de emergencia', balance: fondoEmergenciaTotal() },
                 { key: 'vacation', label: 'Reserva de vacaciones', balance: finRedondo(financeProfile.vacation) },
                 ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [{ key: 'estabilizacion', label: 'Reserva de estabilización', balance: finRedondo(financeProfile.estabilizacion.saldo) }] : []),
                 { key: 'invested', label: 'Inversiones', balance: finRedondo(financeProfile.invested) },
@@ -611,8 +621,8 @@
         // objetivo: va aparte, en investedFuera.
         function syncInvestedTotal() {
             const cuentas = financeProfile.investmentAccounts || [];
-            financeProfile.invested = cuentas.filter(a => a.enPatrimonio !== false).reduce((s, a) => s + investmentAccountValue(a), 0);
-            const fuera = cuentas.filter(a => a.enPatrimonio === false).reduce((s, a) => s + investmentAccountValue(a), 0);
+            financeProfile.invested = finRedondo(cuentas.filter(a => a.enPatrimonio !== false && !a.esEmergencia).reduce((s, a) => s + investmentAccountValue(a), 0));
+            const fuera = cuentas.filter(a => a.enPatrimonio === false && !a.esEmergencia).reduce((s, a) => s + investmentAccountValue(a), 0);
             if (fuera) financeProfile.investedFuera = finRedondo(fuera); else delete financeProfile.investedFuera;
         }
         function migrateToInvestmentAccounts() {
@@ -1215,6 +1225,11 @@
                 <div class="modal-title">+ Nueva cuenta de inversión</div>
                 <div class="modal-label">Nombre</div>
                 <input id="inv-acc-name" class="modal-input" placeholder="Ej. Fondo indexado MSCI World, MyInvestor...">
+                <div class="modal-label">Tipo</div>
+                <select id="inv-acc-tipo" class="modal-input">
+                    <option value="inversion">Inversión</option>
+                    <option value="emergencia">Fondo de emergencia (remunerado)</option>
+                </select>
                 <div class="modal-label">Notas (opcional)</div>
                 <input id="inv-acc-notes" class="modal-input" placeholder="Ej. ISIN, bróker...">
                 <button class="btn-modal-primary" onclick="saveNewInvestmentAccount()">crear cuenta.</button>
@@ -1226,7 +1241,8 @@
             const name = (document.getElementById('inv-acc-name')?.value || '').trim();
             if (!name) { showToast('Ponle un nombre a la cuenta', true); return; }
             const notes = (document.getElementById('inv-acc-notes')?.value || '').trim();
-            invCrearCuenta(name, notes);
+            const esEmergencia = document.getElementById('inv-acc-tipo')?.value === 'emergencia';
+            invCrearCuenta(name, notes, esEmergencia);
             syncInvestedTotal();
             openLongTermModal();
             try { await saveData(); showToast('Cuenta creada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

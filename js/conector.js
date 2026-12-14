@@ -186,13 +186,59 @@
                 }
                 return linea('movimiento', `${sale ? 'ahorro' : 'vuelta de un ahorro'}: ${financeMoney(op.importe)}, ${corto(op.concepto)} (${op.fecha})${emergencia ? `, fondo de emergencia ${emergencia > 0 ? '+' : '−'}${financeMoney(Math.abs(emergencia))}` : ''}.`, { accion: 'quitar', coleccion: 'movimiento', id: ref, emergencia });
             }
+            if (op.tipo === 'movimiento' && op.clase === 'inversion') {
+                if (financePro.transactions.some(t => t.id === ref) || !financePro.accounts[op.cuenta]) return null;
+                const sale = op.type !== 'income';
+                const cuentas = financeProfile.investmentAccounts || [];
+                const n = x => stripAccents(String(x || '').toLowerCase()).trim();
+                const acc = (op.cuentaInversionId && cuentas.find(c => c.id === op.cuentaInversionId))
+                    || (op.cuentaInversionNombre && cuentas.find(c => n(c.name) === n(op.cuentaInversionNombre) || n(c.name).includes(n(op.cuentaInversionNombre))))
+                    || null;
+                financePro.transactions.push({
+                    id: ref, date: op.fecha, account: op.cuenta, type: sale ? 'expense' : 'income',
+                    amount: op.importe, category: sale ? 'cat_inversion_gasto' : 'cat_inversion_ing',
+                    ...(acc ? { investmentAccountId: acc.id } : {}),
+                    note: op.concepto || undefined, manual: true, needsReview: false
+                });
+                if (typeof invSincronizarMovimientos === 'function') invSincronizarMovimientos();
+                if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
+                return linea('movimiento', `${sale ? 'aportación a' : 'retirada de'} ${acc ? acc.name : (op.cuentaInversionNombre || 'inversión')}: ${financeMoney(op.importe)}, ${corto(op.concepto)} (${op.fecha}).`, { accion: 'quitar', coleccion: 'movimiento', id: ref });
+            }
             if (op.tipo === 'fondo') {
                 // El valor fijado ya incluye lo ahorrado antes: un ahorro al fondo pedido antes de este momento no suma al
                 // validarse después (emergencyFijadoEn), así el orden de validación no cambia el resultado.
-                const antes = { emergency: financeProfile.emergency, emergencyName: financeProfile.emergencyName, emergencyFijadoEn: financeProfile.emergencyFijadoEn };
+                const antes = {
+                    emergency: financeProfile.emergency,
+                    emergencyName: financeProfile.emergencyName,
+                    emergencyFijadoEn: financeProfile.emergencyFijadoEn,
+                    cuentasEmergencia: (financeProfile.investmentAccounts || []).map(a => ({ id: a.id, esEmergencia: !!a.esEmergencia, enPatrimonio: a.enPatrimonio }))
+                };
                 if (op.valor !== undefined && Number(op.valor) >= 0) { financeProfile.emergency = Math.round(Number(op.valor) * 100) / 100; if (op.cuando) financeProfile.emergencyFijadoEn = op.cuando; }
                 if (op.nombre !== undefined) { if (String(op.nombre).trim()) financeProfile.emergencyName = String(op.nombre).trim().slice(0, 40); else delete financeProfile.emergencyName; }
-                return linea('movimiento', `fondo de emergencia: ${financeMoney(Number(financeProfile.emergency) || 0)}${financeProfile.emergencyName ? `, «${financeProfile.emergencyName}»` : ''}.`, { accion: 'fondo', antes });
+                let cuentaNombre = '';
+                if (op.cuentaEmergenciaId || op.cuentaEmergencia !== undefined) {
+                    const n = x => stripAccents(String(x || '').toLowerCase()).trim();
+                    const cuentas = financeProfile.investmentAccounts || [];
+                    if (op.cuentaEmergencia === '') {
+                        cuentas.forEach(a => { delete a.esEmergencia; });
+                    } else {
+                        const acc = cuentas.find(a => a.id === op.cuentaEmergenciaId) || cuentas.find(a => n(a.name) === n(op.cuentaEmergencia) || n(a.name).includes(n(op.cuentaEmergencia)));
+                        if (acc) {
+                            acc.esEmergencia = true;
+                            delete acc.enPatrimonio;
+                            if (!acc.horizonte) acc.horizonte = 'corto';
+                            if (!acc.riesgo) acc.riesgo = 'bajo';
+                            cuentaNombre = acc.name;
+                        }
+                    }
+                    if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
+                }
+                const partes = [
+                    op.valor !== undefined ? financeMoney(Number(financeProfile.emergency) || 0) : '',
+                    op.nombre !== undefined && financeProfile.emergencyName ? `«${financeProfile.emergencyName}»` : '',
+                    cuentaNombre ? `cuenta «${cuentaNombre}» marcada como emergencia` : ''
+                ].filter(Boolean);
+                return linea('movimiento', `fondo de emergencia: ${partes.join(', ') || financeMoney(Number(financeProfile.emergency) || 0)}.`, { accion: 'fondo', antes });
             }
             if (op.tipo === 'movimiento') {
                 if (financePro.transactions.some(t => t.id === ref)) return null;
@@ -609,6 +655,8 @@
                     financeProfile.emergency = Math.max(0, Math.round((previo + Number(op.emergencia)) * 100) / 100);
                     emergencia = Math.round((financeProfile.emergency - previo) * 100) / 100;
                 }
+                if (typeof invSincronizarMovimientos === 'function') invSincronizarMovimientos();
+                if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
                 const cat = op.cambios?.category ? financeProCategoryById(op.cambios.category)?.name : '';
                 const tipoTxt = op.tipoNuevo ? ` → ${String(op.tipoNuevo).replace('_', ' ')}${t.transferTo ? ' a ' + (financePro.accounts[t.transferTo]?.name || t.transferTo) : ''}` : '';
                 return linea('cambio', `corregido «${corto(op.resumen)}»${tipoTxt}${cat ? ' → ' + cat.toLowerCase() : ''}${emergencia ? `, fondo de emergencia ${emergencia > 0 ? '+' : '−'}${financeMoney(Math.abs(emergencia))}` : ''}.`, { accion: 'reemplazar', id: t.id, antes, emergencia });
@@ -705,8 +753,22 @@
                 if (op.accion === 'cuenta') {
                     if (['corto', 'medio', 'largo'].includes(op.horizonte)) acc.horizonte = op.horizonte;
                     if (['bajo', 'medio', 'alto'].includes(op.riesgo)) acc.riesgo = op.riesgo;
-                    if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio;
+                    if (op.esEmergencia === true) {
+                        acc.esEmergencia = true;
+                        delete acc.enPatrimonio;
+                        if (!acc.horizonte) acc.horizonte = 'corto';
+                        if (!acc.riesgo) acc.riesgo = 'bajo';
+                    } else if (op.esEmergencia === false) {
+                        delete acc.esEmergencia;
+                    }
+                    if (!acc.esEmergencia) {
+                        if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio;
+                    }
                     texto = `${acc.name}: ${invEtiquetas(acc) || 'sin cambios'}.`;
+                } else if (op.accion === 'interes') {
+                    const it = typeof invAnadirInteres === 'function' ? invAnadirInteres(acc, { ...(op.interes || {}), id: ref }) : null;
+                    if (!it) return null;
+                    texto = `interés en ${acc.name}: +${financeMoney(it.neto)} netos${it.retencion ? ` (${financeMoney(it.bruto)} brutos, ${financeMoney(it.retencion)} retención)` : ''} (${it.fecha}).`;
                 } else {
                     const a = op.activo || {};
                     if (!a.fuente || !a.id) return null;
@@ -823,10 +885,23 @@
                 const loc = localizarConector(d.coleccion, d.id);
                 if (loc) { const it = loc.lista.splice(loc.i, 1)[0]; if (d.coleccion === 'tarea' && it?.done && loc.dia) marcarTareaConector({ ...it }, true, false); }
                 if (d.emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
+                if (d.coleccion === 'movimiento') {
+                    if (typeof invSincronizarMovimientos === 'function') invSincronizarMovimientos();
+                    if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
+                }
             } else if (d.accion === 'fondo') {
                 financeProfile.emergency = d.antes?.emergency;
                 if (d.antes?.emergencyName) financeProfile.emergencyName = d.antes.emergencyName; else delete financeProfile.emergencyName;
                 if (d.antes?.emergencyFijadoEn) financeProfile.emergencyFijadoEn = d.antes.emergencyFijadoEn; else delete financeProfile.emergencyFijadoEn;
+                if (Array.isArray(d.antes?.cuentasEmergencia)) {
+                    d.antes.cuentasEmergencia.forEach(prev => {
+                        const acc = (financeProfile.investmentAccounts || []).find(a => a.id === prev.id);
+                        if (!acc) return;
+                        if (prev.esEmergencia) acc.esEmergencia = true; else delete acc.esEmergencia;
+                        if (prev.enPatrimonio === false) acc.enPatrimonio = false; else delete acc.enPatrimonio;
+                    });
+                    if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
+                }
             } else if (d.accion === 'nota') {
                 const n = notes.find(x => x.id === d.notaId);
                 const anadido = String(d.despues || '').slice(String(d.antes?.content || '').length);
@@ -869,6 +944,8 @@
                 const i = financePro.transactions.findIndex(t => t.id === d.id);
                 if (i >= 0) financePro.transactions[i] = d.antes;
                 if (d.emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
+                if (typeof invSincronizarMovimientos === 'function') invSincronizarMovimientos();
+                if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
             } else if (d.accion === 'tarea') {
                 const loc = localizarTareaConector(d.id);
                 if (loc) {
@@ -1046,7 +1123,10 @@
                 }
                 if (automaticas.length || antiguas.length) {
                     await saveData();
-                    if (automaticas.length) await sb.from('conector_bandeja').delete().in('id', automaticas.map(f => f.id));
+                    if (automaticas.length) {
+                        const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', automaticas.map(f => f.id));
+                        if (errDel) console.error('Bandeja: no se pudieron limpiar automáticas en el servidor', errDel);
+                    }
                 }
                 const nuevasPendientes = bandejaPendiente.filter(f => !firmaAntes.split(',').includes(f.id)).length;
                 if (cambios || firmaAntes !== bandejaPendiente.map(f => f.id).join()) {
@@ -1111,9 +1191,10 @@
             switch (op.tipo) {
                 case 'tarea': return { tipo: 'nueva tarea', texto: `«${op.titulo}»`, meta: op.fecha && op.hora ? `${fecha(op.fecha)}, ${op.hora}` : 'a tareas pendientes', detalle: op.notas };
                 case 'editar_tarea': return { tipo: 'cambio de tarea', texto: `«${op.resumen}»`, meta: [c.hecha === true ? 'marcar hecha' : c.hecha === false ? 'volver a pendiente' : '', c.sinFecha ? 'pasar a tareas pendientes' : (c.fecha || c.hora) ? `mover a ${fecha(c.fecha) || 'su día'}${c.hora ? ', ' + c.hora : ''}` : '', c.titulo ? `título: «${c.titulo}»` : '', c.notas !== undefined ? 'cambiar notas' : ''].filter(Boolean).join(', ') };
-                case 'fondo': return { tipo: 'fondo de emergencia', texto: [op.valor !== undefined ? financeMoney(Number(op.valor)) : '', op.nombre !== undefined ? `«${op.nombre || 'fondo de emergencia'}»` : ''].filter(Boolean).join(', '), meta: `ahora ${financeMoney(Number(financeProfile.emergency) || 0)}` };
+                case 'fondo': return { tipo: 'fondo de emergencia', texto: [op.valor !== undefined ? financeMoney(Number(op.valor)) : '', op.nombre !== undefined ? `«${op.nombre || 'fondo de emergencia'}»` : '', op.cuentaEmergencia ? `cuenta «${op.cuentaEmergencia}»` : ''].filter(Boolean).join(', '), meta: `ahora ${financeMoney(typeof fondoEmergenciaTotal === 'function' ? fondoEmergenciaTotal() : (Number(financeProfile.emergency) || 0))}` };
                 case 'movimiento': if (op.clase === 'traspaso') return { tipo: 'traspaso', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta} a ${financePro.accounts[op.aCuenta]?.name || op.aCuenta}` };
                     if (op.clase === 'ahorro') return { tipo: op.type === 'income' ? 'vuelta de un ahorro' : 'ahorro', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.emergencia ? ', fondo de emergencia' : ''}` };
+                    if (op.clase === 'inversion') return { tipo: op.type === 'income' ? 'retirada de inversión' : 'aportación a inversión', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.cuentaInversionNombre ? (op.type === 'income' ? ' desde ' : ' a ') + op.cuentaInversionNombre : ''}` };
                     return { tipo: op.type === 'income' ? 'nuevo ingreso' : 'nuevo gasto', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.categoria ? ', ' + (financeProCategoryById(op.categoria)?.name || '').toLowerCase() : ', sin categoría'}` };
                 case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [op.tipoNuevo ? `pasa a ${String(op.tipoNuevo).replace('_', ' ')}${c.transferTo ? ' a ' + (financePro.accounts[c.transferTo]?.name || c.transferTo) : ''}${op.emergencia ? ', fondo de emergencia' : ''}` : '', c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
                 case 'importar': {
@@ -1187,9 +1268,17 @@
             render();
             try {
                 await saveData();
-                await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
+                const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
+                if (errDel) throw errDel;
                 showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados, el resto ya no tenía a qué aplicarse`);
-            } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            } catch (e) {
+                console.error(e);
+                filas.forEach(f => bandejaResueltas.delete(f.id));
+                bandejaPendiente = [...filas, ...bandejaPendiente];
+                renderAllNavs();
+                render();
+                showToast('No se pudo limpiar la bandeja en la nube; vuelve a intentarlo', true);
+            }
         }
 
         async function descartarBandeja(ids) {
@@ -1205,10 +1294,18 @@
             renderAllNavs();
             render();
             try {
+                const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
+                if (errDel) throw errDel;
                 await saveData();
-                await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
                 showToast(filas.length === 1 ? 'Cambio descartado' : `${filas.length} cambios descartados`);
-            } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            } catch (e) {
+                console.error(e);
+                filas.forEach(f => bandejaResueltas.delete(f.id));
+                bandejaPendiente = [...filas, ...bandejaPendiente];
+                renderAllNavs();
+                render();
+                showToast('No se pudo descartar en la nube; vuelve a intentarlo', true);
+            }
         }
 
         const validarGrupoBandeja = grupo => validarBandeja(bandejaPendiente.filter(f => apartadoDeOp(f.op || {}) === grupo).map(f => f.id));

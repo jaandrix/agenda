@@ -291,6 +291,29 @@
             let fusionados = 0;
             const banco = financePro.transactions.filter(t => !t.manual && t.account === cuenta && t.type !== 'transfer' && !t.recurringEntryId && !t.programadoId && t.date >= desde && t.date <= hasta);
             banco.forEach(b => {
+                let mejorTr = null, mejorTrDias = Infinity;
+                financePro.transactions.forEach(t => {
+                    if (!t?.manual || t.type !== 'transfer' || Math.abs(Number(t.amount) - Number(b.amount)) >= 0.005) return;
+                    const esOrigen = b.type === 'expense' && t.account === cuenta && !t.conciliadoOrigen;
+                    const esDestino = b.type === 'income' && t.transferTo === cuenta && !t.conciliadoDestino;
+                    if (!esOrigen && !esDestino) return;
+                    const d = dias(t.date, b.date);
+                    if (d <= 4 && d < mejorTrDias) { mejorTr = t; mejorTrDias = d; }
+                });
+                if (mejorTr) {
+                    const clave = `${b.account}|${b.date}|${b.amount}|${b.bankNote ?? b.note ?? ''}`;
+                    if (!mejorTr.claveImport) mejorTr.claveImport = clave;
+                    else if (!mejorTr.claveImport2 && mejorTr.claveImport !== clave) mejorTr.claveImport2 = clave;
+                    if (b.type === 'expense') {
+                        mejorTr.conciliadoOrigen = true;
+                        if (!mejorTr.bankNote && (b.bankNote || b.note)) mejorTr.bankNote = b.bankNote ?? b.note;
+                    } else {
+                        mejorTr.conciliadoDestino = true;
+                    }
+                    financePro.transactions = financePro.transactions.filter(t => t !== b);
+                    fusionados++;
+                    return;
+                }
                 let mejor = null, mejorDias = Infinity;
                 financePro.transactions.forEach(t => {
                     if (!financeProManualEncaja(t, b)) return;
@@ -299,8 +322,8 @@
                 });
                 if (!mejor) return;
                 Object.assign(mejor, { date: b.date, account: cuenta, bankNote: b.bankNote ?? b.note, conciliado: true, pendiente: b.pendiente || undefined, hora: b.hora ?? mejor.hora, orden: b.orden ?? mejor.orden });
-                if (!mejor.category && b.category) mejor.category = b.category;
-                if (mejor.category) mejor.needsReview = false;
+                if (!mejor.category && b.category && !mejor.ahorro) mejor.category = b.category;
+                if (mejor.category || mejor.ahorro) mejor.needsReview = false;
                 financePro.transactions = financePro.transactions.filter(t => t !== b);
                 fusionados++;
             });
@@ -783,7 +806,7 @@
             const serie = financeSerieDiaria(rango.months, financeGrafExtras);
             const total = serie.length ? serie[serie.length - 1].v : saldoLiquido();
             const cambio = serie.length > 1 ? total - serie[0].v : 0;
-            const tieneExtras = Number(financeProfile.invested || 0) + Number(financeProfile.emergency || 0) > 0 || (financeProfile.history || []).some(h => Number(h.invested || 0) + Number(h.emergency || 0) > 0);
+            const tieneExtras = Number(financeProfile.invested || 0) + fondoEmergenciaTotal() > 0 || (financeProfile.history || []).some(h => Number(h.invested || 0) + Number(h.emergency || 0) > 0);
             window._finGraf = { serie, rango };
             const periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? `en los últimos ${rango.months} meses` : 'desde el primer movimiento';
             const delta = c => `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b>`;
@@ -1803,7 +1826,7 @@
             lines.push('## Patrimonio operativo');
             lines.push(mdTable(['Cuenta', 'Saldo', 'Objetivo'], [
                 ['Tus cuentas', financeMoney(saldoLiquido()), financeMoney(financeProfile.cashTarget || 0)],
-                ['Fondo de emergencia', financeMoney(financeProfile.emergency || 0), financeMoney(financeProfile.emergencyTarget || 0)],
+                ['Fondo de emergencia', financeMoney(fondoEmergenciaTotal()), financeMoney(financeProfile.emergencyTarget || 0)],
                 ['Reserva de vacaciones (fuera del patrimonio operativo)', financeMoney(financeProfile.vacation || 0), '—'],
                 ['Inversión a largo plazo', financeMoney(financeProfile.invested || 0), financeMoney(financeProfile.investedTarget || 0)],
                 ...(financeProfile.customAccounts || []).map(a => [mdEscape(a.name), financeMoney(a.balance || 0), '—'])
@@ -2610,8 +2633,8 @@
                     ${cats.map(c => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
                 </select>
                 ${d.categoriaAuto && d.category ? '<div class="finance-modal-note" style="margin:-4px 0 8px">Categoría puesta por bitácora: el 90 % o más de tus movimientos parecidos la llevan. Al guardar queda confirmada.</div>' : ''}
-                ${financeProEsInversion(d) && (financeProfile.investmentAccounts || []).length > 1 ? `
-                <div class="modal-label">a qué inversión</div>
+                ${financeProEsInversion(d) && (financeProfile.investmentAccounts || []).length >= 1 ? `
+                <div class="modal-label">a qué cuenta</div>
                 <select class="modal-input" onchange="window._financeProTxDraft.investmentAccountId=this.value">
                     <option value="">sin elegir.</option>
                     ${financeProfile.investmentAccounts.map(a => `<option value="${escapeHtml(a.id)}" ${d.investmentAccountId === a.id ? 'selected' : ''}>${escapeHtml(a.name || 'inversión')}</option>`).join('')}
@@ -5001,7 +5024,7 @@ function financeExtrasPorDia() {
         } else if (!primeraInv && desde && f >= desde) inv = Number(financeProfile.invested || 0);
         if (primeraEmer && mes >= primeraEmer.month) emer = fotoDe(mes, 'emergency') || 0;
         // Después del último mes del histórico, lo de hoy.
-        if (ultimo && mes > ultimo.month) { inv = Number(financeProfile.invested || 0); emer = Number(financeProfile.emergency || 0); }
+        if (ultimo && mes > ultimo.month) { inv = Number(financeProfile.invested || 0); emer = fondoEmergenciaTotal(); }
         return inv + emer;
     };
 }

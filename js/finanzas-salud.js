@@ -465,7 +465,7 @@
             const conDatos = meses.filter(m => m.importe > 0);
             const esencialesMes = conDatos.length ? saludRedondo(conDatos.reduce((s, m) => s + m.importe, 0) / conDatos.length) : 0;
             const a = saludAjustes();
-            const fondo = saludRedondo(financeProfile.emergency);
+            const fondo = saludRedondo(fondoEmergenciaTotal());
             return {
                 esencialesMes, meses,
                 categorias: (financePro.categories || []).filter(c => c.type === 'expense').map(c => ({ id: String(c.id), nombre: String(c.name || ''), esencial: ids.has(c.id) })),
@@ -516,7 +516,7 @@
             const reponer = saludRedondo(Math.min(resto, estab.reponer));
             resto -= reponer;
             pasos.push({ clave: 'estabilizacion', nombre: 'reserva de estabilización.', importe: reponer, nota: estab.usar ? 'mes flojo: se usa, no se repone.' : '' });
-            const fondo = saludRedondo(financeProfile.emergency);
+            const fondo = saludRedondo(fondoEmergenciaTotal());
             const falta = Math.max(0, a.umbralFondo - fondo);
             const emergencia = saludRedondo(Math.min(falta, Math.max(0, resto) * a.extraEmergencia / 100));
             resto -= emergencia;

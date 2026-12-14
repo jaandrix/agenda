@@ -65,8 +65,12 @@
                     const c = acc.contributions.find(x => x.month === m);
                     if (!c) { if (suma) acc.contributions.push({ month: m, amount: suma, deMovimientos: true }); return; }
                     if (c.guardado) return;
+                    const antesAmt = Number(c.amount) || 0;
                     c.amount = suma;
                     c.deMovimientos = true;
+                    if (c.deInteres && c.value !== undefined && c.value !== null && c.value !== '') {
+                        c.value = invRedondo(Number(c.value) + (suma - antesAmt));
+                    }
                 });
                 acc.contributions = acc.contributions.filter(c => !(c.deMovimientos && !c.guardado && !c.amount && !c.correo && (c.value === undefined || c.value === null || c.value === '')));
                 let enviado = 0;
@@ -219,6 +223,7 @@
 
                 ${invAjustesHtml(acc)}
                 ${invPosicionesHtml(acc)}
+                ${invInteresesHtml(acc)}
                 ${invValorConPosiciones(acc) ? '' : `<section class="inv-bloque inv-mes">
                     <div class="inv-bloque-cab"><h3>el mes.</h3>
                         <select class="inv-mes-sel" onchange="invFichaMes=this.value;invRepintar()" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
@@ -375,7 +380,7 @@
         // Con una sola cuenta de inversión, todo traspaso «a tu inversión» es suyo (invCuentaDeMovimiento). Al crear la
         // segunda esa regla deja de valer y la primera perdería sus aportaciones: antes se le fijan las suyas, salvo las
         // que nombran a la nueva. La nueva reconoce sus traspasos por su nombre (traspasoTexto).
-        function invCrearCuenta(nombre, notas) {
+        function invCrearCuenta(nombre, notas, esEmergencia) {
             const cuentas = financeProfile.investmentAccounts = financeProfile.investmentAccounts || [];
             const clave = financeProNormalizar(nombre).trim();
             if (cuentas.length === 1) {
@@ -386,7 +391,14 @@
                     t.investmentAccountId = unica.id;
                 });
             }
-            const acc = { id: invNuevoId('inv_'), name: nombre, notes: notas || '', contributions: [], ...(clave ? { traspasoTexto: clave } : {}) };
+            const acc = {
+                id: invNuevoId('inv_'),
+                name: nombre,
+                notes: notas || '',
+                contributions: [],
+                ...(clave ? { traspasoTexto: clave } : {}),
+                ...(esEmergencia ? { esEmergencia: true, horizonte: 'corto', riesgo: 'bajo' } : {})
+            };
             cuentas.push(acc);
             return acc;
         }
@@ -487,7 +499,7 @@
         }
 
         function invEtiquetas(acc) {
-            return [INV_HORIZONTE[acc.horizonte], INV_RIESGO[acc.riesgo], acc.enPatrimonio === false ? 'fuera del patrimonio' : ''].filter(Boolean).join(', ');
+            return [acc.esEmergencia ? 'fondo de emergencia' : '', INV_HORIZONTE[acc.horizonte], INV_RIESGO[acc.riesgo], acc.enPatrimonio === false ? 'fuera del patrimonio' : ''].filter(Boolean).join(', ');
         }
 
         // ---- en la ficha de la cuenta ----
@@ -495,9 +507,13 @@
             const sel = (campo, opciones, vacio) => `<select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','${campo}',this.value)" aria-label="${campo}">
                 <option value="">${vacio}</option>${Object.entries(opciones).map(([k, t]) => `<option value="${k}" ${acc[campo] === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
             return `<div class="inv-ajustes">
+                <select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','esEmergencia',this.value==='emergencia')" aria-label="tipo de cuenta">
+                    <option value="inversion" ${acc.esEmergencia ? '' : 'selected'}>inversión</option>
+                    <option value="emergencia" ${acc.esEmergencia ? 'selected' : ''}>emergencia</option>
+                </select>
                 ${sel('horizonte', INV_HORIZONTE, 'sin horizonte')}
                 ${sel('riesgo', INV_RIESGO, 'sin riesgo')}
-                <label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${jsAttr(acc.id)}','enPatrimonio',this.checked)"> cuenta en tu patrimonio.</label>
+                ${acc.esEmergencia ? '' : `<label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${jsAttr(acc.id)}','enPatrimonio',this.checked)"> cuenta en tu patrimonio.</label>`}
             </div>`;
         }
 
@@ -505,9 +521,156 @@
             commitFinanceChange(() => {
                 const acc = invCuenta(id);
                 if (!acc) return false;
-                if (campo === 'enPatrimonio') { if (valor) delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
+                if (campo === 'esEmergencia') {
+                    if (valor) {
+                        acc.esEmergencia = true;
+                        delete acc.enPatrimonio;
+                        if (!acc.horizonte) acc.horizonte = 'corto';
+                        if (!acc.riesgo) acc.riesgo = 'bajo';
+                    } else {
+                        delete acc.esEmergencia;
+                    }
+                    syncInvestedTotal();
+                    if (typeof refreshCurrentMonthSnapshot === 'function') refreshCurrentMonthSnapshot();
+                } else if (campo === 'enPatrimonio') { if (valor) delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
                 else if (valor) acc[campo] = valor; else delete acc[campo];
             }, { ok: () => invPintarPrecios() });
+        }
+
+        // ---- intereses de cuentas remuneradas ----
+        // Se guardan como ganancia de la cuenta (suben el valor sin tocar lo aportado ni contar como ingreso del mes),
+        // conservando bruto y retención para el resumen fiscal.
+        function invValorBaseMes(acc, mes) {
+            const filas = [...(acc.contributions || [])].sort((a, b) => a.month.localeCompare(b.month));
+            const conValor = filas.filter(c => c.month < mes && c.value !== undefined && c.value !== null && c.value !== '');
+            if (!conValor.length) {
+                return invRedondo(filas.filter(c => c.month <= mes).reduce((s, c) => s + (Number(c.amount) || 0), 0));
+            }
+            const previo = conValor[conValor.length - 1];
+            const despues = filas.filter(c => c.month > previo.month && c.month <= mes).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+            return invRedondo((Number(previo.value) || 0) + despues);
+        }
+
+        function invAnadirInteres(acc, datos) {
+            const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(datos.fecha || '')) ? String(datos.fecha) : todayISO();
+            const neto = invRedondo(Math.abs(Number(datos.neto) || 0));
+            if (!(neto > 0)) return null;
+            const bruto = datos.bruto !== undefined && datos.bruto !== '' && Number(datos.bruto) > 0 ? invRedondo(Math.abs(Number(datos.bruto))) : neto;
+            const retencion = datos.retencion !== undefined && datos.retencion !== '' && Number(datos.retencion) >= 0 ? invRedondo(Math.abs(Number(datos.retencion))) : invRedondo(Math.max(0, bruto - neto));
+            const item = { id: datos.id || invNuevoId('int_'), fecha, bruto, retencion, neto, ...(datos.nota ? { nota: String(datos.nota).trim() } : {}) };
+            acc.intereses = (acc.intereses || []).concat(item).sort((a, b) => a.fecha.localeCompare(b.fecha));
+            const mes = fecha.slice(0, 7);
+            acc.contributions = acc.contributions || [];
+            let c = acc.contributions.find(x => x.month === mes);
+            if (!c) {
+                const base = invValorBaseMes(acc, mes);
+                c = { month: mes, amount: 0, value: invRedondo(base + neto), deInteres: true };
+                acc.contributions.push(c);
+            } else {
+                const sinValor = c.value === undefined || c.value === null || c.value === '';
+                const base = sinValor ? invValorBaseMes(acc, mes) : Number(c.value);
+                c.value = invRedondo(base + neto);
+                if (sinValor) c.deInteres = true;
+            }
+            syncInvestedTotal();
+            if (mes === financeMonthKey() && typeof refreshCurrentMonthSnapshot === 'function') refreshCurrentMonthSnapshot();
+            return item;
+        }
+
+        function invQuitarInteres(acc, intId) {
+            const item = (acc.intereses || []).find(i => i.id === intId);
+            if (!item) return null;
+            acc.intereses = (acc.intereses || []).filter(i => i.id !== intId);
+            const mes = String(item.fecha || '').slice(0, 7);
+            const c = (acc.contributions || []).find(x => x.month === mes);
+            if (c && c.value !== undefined && c.value !== null && c.value !== '') {
+                c.value = invRedondo(Math.max(0, Number(c.value) - (Number(item.neto) || 0)));
+            }
+            syncInvestedTotal();
+            if (mes === financeMonthKey() && typeof refreshCurrentMonthSnapshot === 'function') refreshCurrentMonthSnapshot();
+            return item;
+        }
+
+        function invInteresesHtml(acc) {
+            const lista = [...(acc.intereses || [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
+            const anio = String(new Date().getFullYear());
+            const delAnio = lista.filter(i => String(i.fecha || '').startsWith(anio));
+            const totBruto = invRedondo(delAnio.reduce((s, i) => s + (Number(i.bruto) || 0), 0));
+            const totRet = invRedondo(delAnio.reduce((s, i) => s + (Number(i.retencion) || 0), 0));
+            const totNeto = invRedondo(delAnio.reduce((s, i) => s + (Number(i.neto) || 0), 0));
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>intereses.</h3>
+                    <button class="vista-btn" onclick="openInvInteres('${jsAttr(acc.id)}')"><i class='ico ico-mas' aria-hidden=true></i>interés.</button></div>
+                ${lista.length ? `${delAnio.length ? `<p class="inv-texto">En ${anio}: <b>+${financeMoney(totNeto)}</b> netos (${financeMoney(totBruto)} brutos, ${financeMoney(totRet)} de retención).</p>` : ''}
+                <div class="inv-tabla-caja"><table class="inv-tabla">
+                    <thead><tr><th>fecha.</th><th>bruto.</th><th>retención.</th><th>neto.</th><th>nota.</th><th></th></tr></thead>
+                    <tbody>${lista.map(i => `<tr>
+                        <td>${invFechaCorta(i.fecha)} ${i.fecha.slice(0, 4)}</td>
+                        <td>${financeMoney(i.bruto)}</td>
+                        <td>${financeMoney(i.retencion)}</td>
+                        <td><b>+${financeMoney(i.neto)}</b></td>
+                        <td>${escapeHtml(i.nota || '')}</td>
+                        <td><button class="vista-icono-btn" aria-label="borrar interés" title="borrar interés" onclick="borrarInvInteres('${jsAttr(acc.id)}','${jsAttr(i.id)}')"><i class='ico ico-x' aria-hidden=true></i></button></td>
+                    </tr>`).join('')}</tbody>
+                </table></div>` : '<div class="finance-empty-line">Sin intereses apuntados. Los abonos de intereses suben la ganancia de la cuenta sin contar como ingreso del mes ni como aportación.</div>'}
+            </section>`;
+        }
+
+        function openInvInteres(accId) {
+            const acc = invCuenta(accId);
+            if (!acc) return;
+            openSheet({ mode: 'compacta', content: `<div class="inv-op">
+                <div class="modal-title">apuntar interés.</div>
+                <p class="finance-modal-note" style="margin-top:0">${escapeHtml(acc.name)}.</p>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">fecha</span><input id="inv-int-fecha" class="modal-input" type="date" value="${todayISO()}"></label>
+                    <label><span class="modal-label">neto recibido (€)</span><input id="inv-int-neto" class="modal-input" type="text" inputmode="decimal" placeholder="1,86" oninput="invInteresRecalcular('neto')"></label>
+                </div>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">bruto (€, opcional)</span><input id="inv-int-bruto" class="modal-input" type="text" inputmode="decimal" placeholder="2,30" oninput="invInteresRecalcular('bruto')"></label>
+                    <label><span class="modal-label">retención (€, opcional)</span><input id="inv-int-ret" class="modal-input" type="text" inputmode="decimal" placeholder="0,44" oninput="invInteresRecalcular('ret')"></label>
+                </div>
+                <div class="modal-label">nota (opcional)</div>
+                <input id="inv-int-nota" class="modal-input" placeholder="Ej. intereses mensuales 2,5 %">
+                <button class="btn-modal-primary" style="margin-top:14px" onclick="guardarInvInteres('${jsAttr(acc.id)}',this)">guardar.</button>
+            </div>` });
+            enfocarSiTeclado(() => document.getElementById('inv-int-neto'));
+        }
+
+        function invInteresRecalcular(origen) {
+            const num = id => { const s = (document.getElementById(id)?.value || '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
+            const b = num('inv-int-bruto'), r = num('inv-int-ret'), n = num('inv-int-neto');
+            if (origen === 'bruto' && b !== null && isFinite(b) && r !== null && isFinite(r)) {
+                const el = document.getElementById('inv-int-neto');
+                if (el) el.value = String(invRedondo(Math.max(0, b - r))).replace('.', ',');
+            } else if (origen === 'ret' && b !== null && isFinite(b) && r !== null && isFinite(r)) {
+                const el = document.getElementById('inv-int-neto');
+                if (el) el.value = String(invRedondo(Math.max(0, b - r))).replace('.', ',');
+            } else if (origen === 'neto' && b !== null && isFinite(b) && n !== null && isFinite(n)) {
+                const el = document.getElementById('inv-int-ret');
+                if (el) el.value = String(invRedondo(Math.max(0, b - n))).replace('.', ',');
+            }
+        }
+
+        function guardarInvInteres(accId, boton) {
+            const num = id => { const s = (document.getElementById(id)?.value || '').trim().replace(',', '.'); return s === '' ? '' : Number(s); };
+            const fecha = document.getElementById('inv-int-fecha')?.value || todayISO();
+            const neto = num('inv-int-neto'), bruto = num('inv-int-bruto'), retencion = num('inv-int-ret');
+            const nota = (document.getElementById('inv-int-nota')?.value || '').trim();
+            if (!(Number(neto) > 0)) { showToast('Pon el importe neto recibido', true); return; }
+            commitFinanceChange(() => {
+                const acc = invCuenta(accId);
+                if (!acc) return false;
+                if (!invAnadirInteres(acc, { fecha, bruto, retencion, neto, nota })) return false;
+            }, { boton, ok: () => { invPintarPrecios(); openFichaInversion(accId); showToast('Interés guardado'); } });
+        }
+
+        function borrarInvInteres(accId, intId) {
+            if (!confirm('¿Borrar este interés? Se restará del valor de ese mes.')) return;
+            commitFinanceChange(() => {
+                const acc = invCuenta(accId);
+                if (!acc || !invQuitarInteres(acc, intId)) return false;
+            }, { ok: () => { invPintarPrecios(); showToast('Interés borrado'); } });
         }
 
         function invPosicionesHtml(acc) {
@@ -714,20 +877,26 @@
                 ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [['reserva de estabilización', financeProfile.estabilizacion.saldo, null]] : []),
                 ...(financeProfile.customAccounts || []).map(a => [String(a.name || 'cuenta').toLowerCase(), a.balance, null]),
             ].filter(([, v]) => Number(v) > 0).map(([nombre, v]) => ({ nombre, valor: invRedondo(v) }));
-            const inversiones = (financeProfile.investmentAccounts || []).map(acc => {
+            const todasInv = (financeProfile.investmentAccounts || []).map(acc => {
                 const valor = invRedondo(investmentAccountValue(acc)), aportado = invRedondo(investmentAccountInvested(acc));
                 return { acc, valor, aportado, ganancia: invRedondo(valor - aportado), vivo: !!invValorConPosiciones(acc) };
             });
+            const emergenciaCuentas = todasInv.filter(x => x.acc.esEmergencia);
+            const inversiones = todasInv.filter(x => !x.acc.esEmergencia);
             const suma = l => invRedondo(l.reduce((s, x) => s + x.valor, 0));
             const liquido = saldoLiquido();
-            return { liquido, ahorro, sumaAhorro: suma(ahorro), inversiones, dentro: suma(inversiones.filter(x => x.acc.enPatrimonio !== false)), fuera: suma(inversiones.filter(x => x.acc.enPatrimonio === false)) };
+            return { liquido, ahorro, emergenciaCuentas, sumaAhorro: invRedondo(suma(ahorro) + suma(emergenciaCuentas)), inversiones, dentro: suma(inversiones.filter(x => x.acc.enPatrimonio !== false)), fuera: suma(inversiones.filter(x => x.acc.enPatrimonio === false)) };
         }
 
         function renderFinanzasPatrimonio() {
             const g = finPatrimonioGrupos();
             const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
             const partes = [['líquido', g.liquido, 'liq'], ['apartado', g.sumaAhorro, 'aho'], ['invertido', g.dentro, 'inv'], ['fuera del patrimonio', g.fuera, 'fue']].filter(([, v]) => v > 0);
-            if (g.inversiones.some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            const filaInv = x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
+                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.<small>${escapeHtml(invEtiquetas(x.acc) || 'sin horizonte ni riesgo')}${x.vivo ? ', en directo' : ''}</small></span>
+                        <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
+                    </button>`;
             return `<section class="fin-patrimonio" id="fin-patrimonio">
                 <div class="fin-pat-cab">
                     <div><span>todo tu dinero.</span><b>${financeMoney(total)}</b></div>
@@ -736,13 +905,10 @@
                 ${total > 0 ? `<div class="fin-pat-reparto" role="img" aria-label="${escapeHtml(partes.map(([n, v]) => `${n} ${Math.round(v / total * 100)} %`).join(', '))}">${partes.map(([, v, c]) => `<i class="${c}" style="width:${(v / total * 100).toFixed(2)}%"></i>`).join('')}</div>
                 <div class="fin-pat-leyenda">${partes.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${Math.round(v / total * 100)} %</span>`).join('')}</div>` : ''}
                 <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span></div>${renderFinanceProCuentasFilas()}</div>
-                ${g.ahorro.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span></div>
-                    <div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}</div></div>` : ''}
+                ${g.ahorro.length || g.emergenciaCuentas.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span></div>
+                    <div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}${g.emergenciaCuentas.map(filaInv).join('')}</div></div>` : ''}
                 <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>invertido.</h4><span>${financeMoney(invRedondo(g.dentro + g.fuera))}</span><button class="vista-icono-btn" aria-label="nueva cuenta de inversión" title="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
-                    ${g.inversiones.length ? `<div class="finance-panel fin-cuentas">${g.inversiones.map(x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
-                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.<small>${escapeHtml(invEtiquetas(x.acc) || 'sin horizonte ni riesgo')}${x.vivo ? ', en directo' : ''}</small></span>
-                        <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
-                    </button>`).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas de inversión.</div>'}
+                    ${g.inversiones.length ? `<div class="finance-panel fin-cuentas">${g.inversiones.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas de inversión.</div>'}
                 </div>
             </section>`;
         }
@@ -751,13 +917,15 @@
             const g = finPatrimonioGrupos();
             const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
             const fila = (nombre, valor, extra, clic) => `<div class="m-fila ${clic ? 'm-fila-toque' : ''}" ${clic ? `role="button" tabindex="0" onclick="${clic}"` : ''}><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(nombre)}.</div>${extra ? `<div class="m-fila-meta">${escapeHtml(extra)}</div>` : ''}</div><span class="m-fila-cifra">${financeMoney(valor)}</span></div>`;
-            if (g.inversiones.some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            const filaInvMovil = x => fila(x.acc.name.toLowerCase(), x.valor, `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${invEtiquetas(x.acc) ? ', ' + invEtiquetas(x.acc) : ''}${x.vivo ? ', en directo' : ''}`, `openFichaInversion('${jsAttr(x.acc.id)}')`);
+            if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
             return `<div id="m-patrimonio">
                 <div class="m-bloque-cab"><div class="m-etiqueta">todo tu dinero.</div><span class="m-fila-meta">${financeMoney(total)}</span></div>
                 <div class="m-lista">
                     ${financeProCuentas().map(k => fila((financePro.accounts[k]?.name || k).toLowerCase(), financeProAccountBalance(k), '', '')).join('')}
                     ${g.ahorro.map(x => fila(x.nombre, x.valor, 'apartado', '')).join('')}
-                    ${g.inversiones.map(x => fila(x.acc.name.toLowerCase(), x.valor, `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${invEtiquetas(x.acc) ? ', ' + invEtiquetas(x.acc) : ''}${x.vivo ? ', en directo' : ''}`, `openFichaInversion('${jsAttr(x.acc.id)}')`)).join('')}
+                    ${g.emergenciaCuentas.map(filaInvMovil).join('')}
+                    ${g.inversiones.map(filaInvMovil).join('')}
                 </div>
             </div>`;
         }

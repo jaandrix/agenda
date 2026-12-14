@@ -1011,3 +1011,124 @@ test('presupuestos: la casilla «Fondo INDIE» cuenta solo los traspasos de INDI
     run(`financeProfile.budgetPlans['2026-12'].allocations[0].label = 'inversión'`);
     assert.equal(run(`financeBudgetUnifiedModel('2026-12', financeProfile.budgetPlans['2026-12']).categories[0].spent`), 433, 'una casilla que no nombra ninguna cuenta sigue contando toda la categoría');
 });
+
+test('fondo de emergencia remunerado: cuenta marcada como emergencia, traspaso desde apartado y cero gastos falsos', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        financePro.accounts = {
+            efectivo: { name: 'Efectivo', balance0: 37.85 },
+            bancos: { name: 'Ibercaja', balance0: 1000.01 },
+            online: { name: 'Revolut', balance0: 53.95 }
+        };
+        financePro.transactions = [];
+        financeProfile.emergency = 300;
+        financeProfile.investmentAccounts = [{ id: 'inv_tr', name: 'Trade Republic (Emergencia)', contributions: [{ month: '2026-11', amount: 0.06, value: 0.06, guardado: true }] }];
+        aplicarOpConector({ tipo: 'movimiento', clase: 'inversion', type: 'expense', importe: 800, concepto: 'Aportación Trade Republic', fecha: '2026-12-14', cuenta: 'bancos', cuentaInversionId: 'inv_tr', cuentaInversionNombre: 'Trade Republic (Emergencia)' }, 'm1');
+        aplicarOpConector({ tipo: 'movimiento', clase: 'traspaso', type: 'transfer', importe: 100, concepto: 'Traspaso a Revolut', fecha: '2026-12-14', cuenta: 'bancos', aCuenta: 'online' }, 'm2');
+        aplicarOpConector({ tipo: 'movimiento', clase: 'ahorro', type: 'income', importe: 302.10, concepto: 'Pocket Revolut', fecha: '2026-12-14', cuenta: 'online', emergencia: false }, 'm3');
+        aplicarOpConector({ tipo: 'movimiento', clase: 'inversion', type: 'expense', importe: 302.10, concepto: 'Trade Republic desde Revolut', fecha: '2026-12-14', cuenta: 'online', cuentaInversionId: 'inv_tr', cuentaInversionNombre: 'Trade Republic (Emergencia)' }, 'm4');
+        aplicarOpConector({ tipo: 'fondo', valor: 0, cuentaEmergenciaId: 'inv_tr', cuentaEmergencia: 'Trade Republic (Emergencia)', cuando: '2026-12-14T19:30:00Z' }, 'f1');
+        invalidarCachesDerivadas();
+        const g = finPatrimonioGrupos();
+        const mes = financeProMonthTotals('2026-12');
+        return JSON.stringify({
+            ibercaja: finRedondo(financeProAccountBalance('bancos')),
+            revolut: finRedondo(financeProAccountBalance('online')),
+            efectivo: finRedondo(financeProAccountBalance('efectivo')),
+            apartadoManual: financeProfile.emergency,
+            trValor: finRedondo(investmentAccountValue(invCuenta('inv_tr'))),
+            trAportado: finRedondo(investmentAccountInvested(invCuenta('inv_tr'))),
+            fondoTotal: fondoEmergenciaTotal(),
+            invested: financeProfile.invested,
+            patrimonio: patrimonioOperativo(),
+            repartoApartado: g.sumaAhorro,
+            repartoInvertido: g.dentro,
+            gastoMes: mes.expense,
+            ingresoMes: mes.income
+        });
+    })()`));
+    assert.deepEqual(r, {
+        ibercaja: 100.01,
+        revolut: 153.95,
+        efectivo: 37.85,
+        apartadoManual: 0,
+        trValor: 1102.16,
+        trAportado: 1102.16,
+        fondoTotal: 1102.16,
+        invested: 0,
+        patrimonio: 1393.97,
+        repartoApartado: 1102.16,
+        repartoInvertido: 0,
+        gastoMes: 0,
+        ingresoMes: 0
+    });
+});
+
+test('intereses en cuenta remunerada: suben valor y ganancia sin contar como aportación ni ingreso del mes', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        financePro.transactions = [];
+        financeProfile.investmentAccounts = [{ id: 'inv_tr', name: 'Trade Republic (Emergencia)', esEmergencia: true, contributions: [{ month: '2026-12', amount: 1102.16, value: 1102.16, guardado: true }] }];
+        syncInvestedTotal();
+        aplicarOpConector({ tipo: 'posicion', accion: 'interes', cuentaId: 'inv_tr', cuenta: 'Trade Republic (Emergencia)', interes: { fecha: '2027-01-01', bruto: 2.30, retencion: 0.44, neto: 1.86, nota: 'intereses diciembre' } }, 'int1');
+        const acc = invCuenta('inv_tr');
+        const mes = financeProMonthTotals('2027-01');
+        return JSON.stringify({
+            aportado: investmentAccountInvested(acc),
+            valor: investmentAccountValue(acc),
+            fondoTotal: fondoEmergenciaTotal(),
+            intereses: acc.intereses.length,
+            bruto: acc.intereses[0].bruto,
+            retencion: acc.intereses[0].retencion,
+            neto: acc.intereses[0].neto,
+            ingresoMes: mes.income
+        });
+    })()`));
+    assert.deepEqual(r, {
+        aportado: 1102.16,
+        valor: 1104.02,
+        fondoTotal: 1104.02,
+        intereses: 1,
+        bruto: 2.3,
+        retencion: 0.44,
+        neto: 1.86,
+        ingresoMes: 0
+    });
+});
+
+test('importar extractos: un traspaso manual se concilia con las dos mitades del banco sin duplicarse', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        financePro.accounts = {
+            efectivo: { name: 'Efectivo', balance0: 0 },
+            bancos: { name: 'Ibercaja', balance0: 1000 },
+            online: { name: 'Revolut', balance0: 50 }
+        };
+        financePro.transactions = [
+            { id: 'man_tr', date: '2026-12-14', account: 'bancos', type: 'transfer', transferTo: 'online', amount: 100, note: 'Traspaso a Revolut', manual: true, needsReview: false },
+            { id: 'imp_ib', date: '2026-12-16', account: 'bancos', type: 'expense', amount: 100, note: 'REVOLUT**1185*', bankNote: 'REVOLUT**1185*' },
+            { id: 'imp_rv', date: '2026-12-14', account: 'online', type: 'income', amount: 100, note: 'Top-up by *1185', bankNote: 'Top-up by *1185' }
+        ];
+        const f1 = financeProFusionarManuales('bancos', ['2026-12-16']);
+        const f2 = financeProFusionarManuales('online', ['2026-12-14']);
+        invalidarCachesDerivadas();
+        return JSON.stringify({
+            f1, f2,
+            totalTxs: financePro.transactions.length,
+            tipo: financePro.transactions[0]?.type,
+            ibercaja: financeProAccountBalance('bancos'),
+            revolut: financeProAccountBalance('online'),
+            conClave1: !!financePro.transactions[0]?.claveImport,
+            conClave2: !!financePro.transactions[0]?.claveImport2
+        });
+    })()`));
+    assert.deepEqual(r, {
+        f1: 1, f2: 1,
+        totalTxs: 1,
+        tipo: 'transfer',
+        ibercaja: 900,
+        revolut: 150,
+        conClave1: true,
+        conClave2: true
+    });
+});

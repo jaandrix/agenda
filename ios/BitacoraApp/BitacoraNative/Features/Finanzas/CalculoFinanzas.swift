@@ -162,7 +162,13 @@ final class CalculoFinanzas {
 
     func saldo(_ k: String) -> Double { saldos()[k] ?? 0 }
     func saldoLiquido() -> Double { JS.r2(cuentas.reduce(0) { $0 + (saldos()[$1] ?? 0) }) }
-    func patrimonioOperativo() -> Double { JS.r2(saldoLiquido() + JS.r2(perfil["invested"]) + JS.r2(perfil["emergency"])) }
+    func fondoEmergenciaCuentas() -> Double {
+        JS.r2(cuentasInversion().filter { a in
+            JS.verdad(a["esEmergencia"]) && !(JS.esBool(a["enPatrimonio"]) && (a["enPatrimonio"] as? Bool) == false)
+        }.reduce(0) { $0 + valorCuenta($1) })
+    }
+    func fondoEmergenciaTotal() -> Double { JS.r2(JS.r2(perfil["emergency"]) + fondoEmergenciaCuentas()) }
+    func patrimonioOperativo() -> Double { JS.r2(saldoLiquido() + JS.r2(perfil["invested"]) + fondoEmergenciaTotal()) }
 
     func porId(_ id: Any?) -> ObjJS? {
         if txPorId == nil {
@@ -331,7 +337,7 @@ final class CalculoFinanzas {
         let primeraInv = historia.first { JS.numero($0["invested"]) > 0 }
         let primeraEmer = historia.first { JS.numero($0["emergency"]) > 0 }
         let ultimo = historia.last
-        let invertidoHoy = JS.n0(perfil["invested"]), emergenciaHoy = JS.n0(perfil["emergency"])
+        let invertidoHoy = JS.n0(perfil["invested"]), emergenciaHoy = fondoEmergenciaTotal()
         let cal = hoy.cal
         // La serie pide la foto de cada día: se guarda por mes.
         var fotos: [String: Double?] = [:]
@@ -624,7 +630,7 @@ final class CalculoFinanzas {
             },
             "prevision": [
                 "fin": saldoV - fijos - variable + porEntrar, "ultimoDia": FechaJS.diasMes(hoy.y, hoy.m), "fijos": fijos, "variable": variable,
-                "porEntrar": porEntrar, "colchon": JS.nulo(medio != 0 ? (saldoV + JS.n0(perfil["emergency"])) / medio : nil), "top": topNombre
+                "porEntrar": porEntrar, "colchon": JS.nulo(medio != 0 ? (saldoV + fondoEmergenciaTotal()) / medio : nil), "top": topNombre
             ] as ObjJS
         ]
     }
@@ -717,7 +723,7 @@ final class CalculoFinanzas {
         let serie = serieDiaria(rango.months, extras)
         let total = serie.last?.v ?? saldoLiquido()
         let cambio = serie.count > 1 ? total - serie[0].v : 0
-        let tieneExtras = JS.n0(perfil["invested"]) + JS.n0(perfil["emergency"]) > 0
+        let tieneExtras = JS.n0(perfil["invested"]) + fondoEmergenciaTotal() > 0
             || lista(perfil["history"]).contains { JS.n0($0["invested"]) + JS.n0($0["emergency"]) > 0 }
         let periodo = rango.months == 1 ? "en el último mes" : rango.months == 12 ? "en el último año" : rango.months.map { "en los últimos \($0) meses" } ?? "desde el primer movimiento"
         return [
@@ -830,16 +836,19 @@ final class CalculoFinanzas {
             return (acc, valor, aportado, JS.r2(valor - aportado), valorConPosiciones(acc) != nil)
         }
         func fuera(_ a: ObjJS) -> Bool { JS.esBool(a["enPatrimonio"]) && (a["enPatrimonio"] as? Bool) == false }
+        func esEmer(_ a: ObjJS) -> Bool { JS.verdad(a["esEmergencia"]) }
         let liquido = saldoLiquido()
-        let sumaAhorro = JS.r2(ahorro.reduce(0) { $0 + $1.valor })
-        let dentro = JS.r2(inversiones.filter { !fuera($0.acc) }.reduce(0) { $0 + $1.valor })
-        let fueraV = JS.r2(inversiones.filter { fuera($0.acc) }.reduce(0) { $0 + $1.valor })
+        let emerCuentas = inversiones.filter { esEmer($0.acc) }
+        let invNormales = inversiones.filter { !esEmer($0.acc) }
+        let sumaAhorro = JS.r2(ahorro.reduce(0) { $0 + $1.valor } + emerCuentas.reduce(0) { $0 + $1.valor })
+        let dentro = JS.r2(invNormales.filter { !fuera($0.acc) }.reduce(0) { $0 + $1.valor })
+        let fueraV = JS.r2(invNormales.filter { fuera($0.acc) }.reduce(0) { $0 + $1.valor })
         return [
             "total": JS.r2(liquido + sumaAhorro + dentro + fueraV), "patrimonio": JS.nulo(fueraV != 0 ? JS.r2(patrimonioOperativo()) : nil),
             "liquido": JS.r2(liquido), "apartado": JS.r2(sumaAhorro), "dentro": JS.r2(dentro), "fuera": JS.r2(fueraV),
             "ahorro": ahorro.map { ["nombre": $0.nombre, "valor": JS.r2($0.valor)] as ObjJS },
             "inversiones": inversiones.map { x -> ObjJS in
-                let etiquetas = [horizonte[JS.tx(x.acc["horizonte"])], riesgo[JS.tx(x.acc["riesgo"])], fuera(x.acc) ? "fuera del patrimonio" : nil]
+                let etiquetas = [esEmer(x.acc) ? "fondo de emergencia" : nil, horizonte[JS.tx(x.acc["horizonte"])], riesgo[JS.tx(x.acc["riesgo"])], fuera(x.acc) ? "fuera del patrimonio" : nil]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
                 return ["id": JS.cadena(x.acc["id"]), "nombre": JS.cadena(JS.o(x.acc["name"], "inversión")).lowercased(), "valor": JS.r2(x.valor),
                         "aportado": JS.r2(x.aportado), "ganancia": JS.r2(x.ganancia), "pct": JS.nulo(x.aportado > 0 ? x.ganancia / x.aportado * 100 : nil),

@@ -1,0 +1,88 @@
+# Cambios realizados por Antigravity (14-12-2026)
+
+Registro de los cambios aplicados en Bitácora para que Claude Code tenga todo el contexto al retomar el proyecto.
+
+## Objetivo
+
+Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada como cuenta de inversión, por ejemplo «Trade Republic (Emergencia)») y que **a todos los efectos cuente como fondo de emergencia** (apartado, meses de colchón, reparto líquido/apartado/invertido y patrimonio operativo sin duplicar), manteniendo intacto el apartado manual `financeProfile.emergency` a `0 €` para el uso común del resto de usuarios. Además:
+
+1. Soportar movimientos hacia/desde cuentas de inversión en el conector MCP sin que cuenten como gasto ni ingreso.
+2. Registrar intereses mensuales (bruto, retención, neto) como ganancia de la cuenta sin contarlos como aportación ni como ingreso del mes.
+3. Conciliar traspasos manuales al importar extractos bancarios (Ibercaja / Revolut) sin duplicarlos.
+4. Corregir la desincronización entre la bandeja web y la tabla `conector_bandeja` en Supabase.
+
+---
+
+## Cambios en el modelo de datos (compatibles hacia atrás)
+
+- En cada cuenta de `financeProfile.investmentAccounts[]`:
+  - `esEmergencia?: true` — marca la cuenta como fondo de emergencia remunerado. Al activarlo se quita `enPatrimonio: false` (si lo tuviera) y se rellenan por defecto `horizonte: 'corto'` y `riesgo: 'bajo'` si estaban vacíos.
+  - `intereses?: [{ id, fecha, bruto, retencion, neto, nota? }]` — historial de abonos de intereses de la cuenta (listo para futuros resúmenes fiscales).
+  - En `contributions[]`: `deInteres?: true` cuando la fila del mes se creó o valoró automáticamente por un abono de interés (así `invSincronizarMovimientos()` conserva la ganancia si entran aportaciones nuevas en ese mismo mes).
+- En movimientos manuales `type: 'transfer'` de `financePro.transactions[]`:
+  - `conciliadoOrigen?: true` y `conciliadoDestino?: true` para conciliar las dos mitades de un traspaso manual al importar extractos de ambos bancos sin duplicarlo.
+
+---
+
+## Archivos modificados
+
+### 1. `js/finanzas.js`
+- Añadidas `fondoEmergenciaCuentas()` (suma de `investmentAccountValue(a)` para cuentas con `a.esEmergencia && a.enPatrimonio !== false`) y `fondoEmergenciaTotal()` (`financeProfile.emergency + fondoEmergenciaCuentas()`).
+- `syncInvestedTotal()`: excluye las cuentas `a.esEmergencia` de `financeProfile.invested` y `financeProfile.investedFuera` para evitar doble conteo.
+- `patrimonioOperativo()` y `getAllAccounts()`: usan `fondoEmergenciaTotal()` para `emergency`. Así `financeSnapshot()` (`safe`, `emergency`, `invested`, `total`, `activos`) queda coherente sin tocar `financeProfile.emergency`.
+- `openAddInvestmentAccountModal()` / `saveNewInvestmentAccount()`: añadido desplegable «Tipo» (`Inversión` / `Fondo de emergencia (remunerado)`).
+
+### 2. `js/inversion.js`
+- `invCrearCuenta(nombre, notas, esEmergencia)`: acepta `esEmergencia` y pone `horizonte: 'corto'` y `riesgo: 'bajo'` por defecto.
+- `invEtiquetas(acc)`: incluye «fondo de emergencia» cuando `acc.esEmergencia` es `true`.
+- `invAjustesHtml(acc)` y `invCambiarAjuste()`: añadido desplegable `inversión` / `emergencia` en la ficha de la cuenta; al cambiarlo recalcula `syncInvestedTotal()` y actualiza la foto del mes.
+- `invSincronizarMovimientos()`: si una fila de mes tiene `c.deInteres` y cambia su `amount` por movimientos nuevos, ajusta `c.value` por el delta para no perder el interés abonado.
+- Intereses de cuentas remuneradas:
+  - `invValorBaseMes()`, `invAnadirInteres(acc, datos)`, `invQuitarInteres(acc, intId)`.
+  - `invInteresesHtml(acc)`, `openInvInteres(accId)`, `invInteresRecalcular()`, `guardarInvInteres()`, `borrarInvInteres()`.
+  - Cada interés suma `neto` al valor del mes (sube la ganancia y la rentabilidad) sin modificar `amount` (aportación) ni tocar `financePro.transactions` (no es ingreso del mes). Muestra resumen anual de bruto, retención y neto.
+- `finPatrimonioGrupos()`, `renderFinanzasPatrimonio()`, `renderPatrimonioMovil()`:
+  - Separan `emergenciaCuentas` (`acc.esEmergencia`) de `inversiones`.
+  - Las cuentas de emergencia suman en `sumaAhorro` (**apartado** en la barra de reparto) y se muestran clicables dentro del bloque **apartado.** (no en *invertido.*).
+
+### 3. `js/finanzas-resumen.js` y `js/finanzas-salud.js`
+- `finResPanelPrevision()` (`js/finanzas-resumen.js`): `colchon` usa `fondoEmergenciaTotal()`.
+- `saludColchones()` y `saludReparto()` (`js/finanzas-salud.js`): usan `fondoEmergenciaTotal()`.
+
+### 4. `js/finanzas-pro.js`
+- `renderFinanzasGrafica()`, `exportFinanceMarkdown()` y `financeExtrasDiarios()`: usan `fondoEmergenciaTotal()`.
+- Editor de movimientos: el selector de cuenta de inversión/emergencia aparece ya cuando hay 1 o más cuentas (`length >= 1`), con etiqueta «a qué cuenta».
+- `financeProFusionarManuales(cuenta, fechas)`: ahora concilia también los **traspasos manuales (`type: 'transfer'`)** con las filas importadas de ambos bancos (salida en cuenta origen y entrada en cuenta destino, ±4 días, importe exacto), guardando sus claves en `claveImport` / `claveImport2` para que reimportar no las duplique. Además, al fusionar un `ahorro` manual, no le asigna categoría del banco y mantiene `needsReview: false`.
+
+### 5. `js/conector.js`
+- `aplicarOpConector()`:
+  - `movimiento` con `clase: 'inversion'`: crea el movimiento neutro (`cat_inversion_gasto` / `cat_inversion_ing`) vinculado a `investmentAccountId` y ejecuta `invSincronizarMovimientos()` + `syncInvestedTotal()`.
+  - `fondo`: admite `cuentaEmergenciaId` / `cuentaEmergencia` para marcar/desmarcar una cuenta de inversión como fondo de emergencia (con deshacer completo).
+  - `editar_movimiento`: re-sincroniza `invSincronizarMovimientos()` y `syncInvestedTotal()`.
+  - `posicion`: `accion: 'cuenta'` admite `esEmergencia`; nueva `accion: 'interes'` que llama a `invAnadirInteres()`.
+- `deshacerConector()`: al deshacer `quitar` (movimiento), `reemplazar` o `fondo`, re-sincroniza inversiones y restaura el estado `esEmergencia` previo.
+- `describirOpConector()`: textos claros para `aportación a inversión`, `retirada de inversión` y `fondo` con cuenta de emergencia.
+- **Corrección de desincronización bandeja ↔ servidor (`cargarBandeja`, `validarBandeja`, `descartarBandeja`):**
+  - Antes se añadía el `id` a `bandejaResueltas` antes de borrar en Supabase y no se comprobaba el `{ error }` devuelto por `.delete()`. Si fallaba el guardado o el borrado, la web ocultaba el cambio para siempre mientras seguía en `conector_bandeja` del servidor.
+  - Ahora se comprueba `{ error: errDel }` en `.delete()`, `descartarBandeja` borra primero en el servidor y, ante cualquier error, se revierte `bandejaResueltas` y se devuelve la fila a `bandejaPendiente` con aviso al usuario.
+
+### 6. `supabase/functions/bitacora-mcp/index.ts`
+- `registrar_movimiento` y `editar_movimiento`: nuevos tipos `inversion` y `sacar_inversion` con parámetro `cuenta_inversion` (nombre o id).
+- `fondo_emergencia`: nuevo parámetro opcional `cuenta_emergencia` para marcar una cuenta de inversión/remunerada como fondo de emergencia (o vacío para desmarcar).
+- `posicion`: `accion: 'cuenta'` admite `es_emergencia: boolean`; nueva `accion: 'interes'` con `neto`, `bruto`, `retencion`, `fecha`, `nota`.
+- `aplicarOp()`: simula las operaciones pendientes de `clase: 'inversion'`, `fondo` con `cuentaEmergencia` y `posicion` (`cuenta` e `interes`) para que las lecturas coincidan con la app.
+- `patrimonio()`: incluye las cuentas `esEmergencia` dentro de `apartado`, `patrimonio` y `meses_de_colchon` sin duplicarlas en `inversiones`, e incluye `intereses_anio` (bruto, retención, neto).
+
+### 7. Paridad iOS (`ios/BitacoraApp/BitacoraNative/Features/Finanzas/`)
+- `CalculoFinanzas.swift` y `finanzas-puente.js`: añadidos `fondoEmergenciaCuentas()` y `fondoEmergenciaTotal()`, actualizados `patrimonioOperativo()`, `colchon`, `tieneExtras`, `extrasDiarios` y `patrimonio()` para mantener paridad exacta al céntimo con la web.
+- `OperacionesConector.swift`: ya devuelve `false` en `sabeAplicar` para `movimiento` con `clase != nil` y para operaciones desconocidas, así que los movimientos de inversión quedan seguros para la web.
+
+### 8. Versión y pruebas
+- `app/index.html`: subida la versión `?v=` de `20261214-finanzas6` a `20261214-emergencia1`.
+- `pruebas/finanzas.mjs`: añadidas 3 pruebas nuevas (73/73 en verde) que cubren el caso completo del 14 de diciembre, los intereses con retención y la conciliación de traspasos manuales con extractos de dos bancos.
+- Comprobaciones ejecutadas:
+  - `node --test pruebas/finanzas.mjs` (73/73)
+  - `node --test pruebas/finanzas-ios.mjs` (71/71)
+  - `node pruebas/comprobar.mjs` (correcto)
+  - `esbuild` sobre `supabase/functions/bitacora-mcp/index.ts` (compila sin errores)
+  - Verificación visual en `bitacora-mirror` con Playwright en temas `papel` y `asfalto` (sin errores de consola).

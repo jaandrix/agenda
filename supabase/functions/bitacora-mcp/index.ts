@@ -151,11 +151,68 @@ function aplicarOp(data: any, op: any, id: string) {
         else if (op.clase === 'ahorro') {
             txs.push({ id: ref, date: op.fecha, account: op.cuenta, type: op.type === 'income' ? 'income' : 'expense', amount: op.importe, note: op.concepto || undefined, ahorro: true, manual: true, sinValidar: true });
             sumarAlFondo(data, op, op.type === 'income' ? -op.importe : op.importe);
+        } else if (op.clase === 'inversion') {
+            const sale = op.type !== 'income';
+            const cuentas = data.financeProfile?.investmentAccounts || [];
+            const acc = (op.cuentaInversionId && cuentas.find((c: any) => c.id === op.cuentaInversionId))
+                || (op.cuentaInversionNombre && cuentas.find((c: any) => norm(c.name) === norm(op.cuentaInversionNombre) || norm(c.name).includes(norm(op.cuentaInversionNombre))))
+                || null;
+            txs.push({ id: ref, date: op.fecha, account: op.cuenta, type: sale ? 'expense' : 'income', amount: op.importe, category: sale ? 'cat_inversion_gasto' : 'cat_inversion_ing', ...(acc ? { investmentAccountId: acc.id } : {}), note: op.concepto || undefined, manual: true, needsReview: false, sinValidar: true });
+            if (acc && /^\d{4}-\d{2}/.test(String(op.fecha || ''))) {
+                const mes = String(op.fecha).slice(0, 7);
+                acc.contributions = acc.contributions || [];
+                const delta = (sale ? 1 : -1) * Math.abs(Number(op.importe) || 0);
+                const c = acc.contributions.find((x: any) => x.month === mes);
+                if (c) {
+                    if (!c.guardado) {
+                        c.amount = Math.round(((Number(c.amount) || 0) + delta) * 100) / 100;
+                        if (c.deInteres && c.value !== undefined && c.value !== null && c.value !== '') c.value = Math.round((Number(c.value) + delta) * 100) / 100;
+                    }
+                } else if (delta) {
+                    acc.contributions.push({ month: mes, amount: Math.round(delta * 100) / 100, deMovimientos: true });
+                }
+            }
         } else txs.push({ id: ref, date: op.fecha, account: op.cuenta, type: op.type, amount: op.importe, category: op.categoria || undefined, note: op.concepto || undefined, manual: true, needsReview: !op.categoria, sinValidar: true });
     } else if (op.tipo === 'fondo') {
         const pf = (data.financeProfile = data.financeProfile || {});
         if (op.valor !== undefined) { pf.emergency = op.valor; pf.emergencyFijadoEn = op.cuando || ''; }
         if (op.nombre !== undefined) pf.emergencyName = op.nombre || undefined;
+        if (op.cuentaEmergenciaId || op.cuentaEmergencia !== undefined) {
+            const cuentas = pf.investmentAccounts || [];
+            if (op.cuentaEmergencia === '') cuentas.forEach((a: any) => { delete a.esEmergencia; });
+            else {
+                const acc = cuentas.find((a: any) => a.id === op.cuentaEmergenciaId) || cuentas.find((a: any) => norm(a.name) === norm(op.cuentaEmergencia) || norm(a.name).includes(norm(op.cuentaEmergencia)));
+                if (acc) { acc.esEmergencia = true; delete acc.enPatrimonio; if (!acc.horizonte) acc.horizonte = 'corto'; if (!acc.riesgo) acc.riesgo = 'bajo'; }
+            }
+        }
+    } else if (op.tipo === 'posicion') {
+        const pf = (data.financeProfile = data.financeProfile || {});
+        const cuentas = (pf.investmentAccounts = pf.investmentAccounts || []);
+        const acc = cuentas.find((c: any) => c.id === op.cuentaId) || cuentas.find((c: any) => norm(c.name) === norm(op.cuenta));
+        if (acc && op.accion === 'cuenta') {
+            if (['corto', 'medio', 'largo'].includes(op.horizonte)) acc.horizonte = op.horizonte;
+            if (['bajo', 'medio', 'alto'].includes(op.riesgo)) acc.riesgo = op.riesgo;
+            if (op.esEmergencia === true) { acc.esEmergencia = true; delete acc.enPatrimonio; if (!acc.horizonte) acc.horizonte = 'corto'; if (!acc.riesgo) acc.riesgo = 'bajo'; }
+            else if (op.esEmergencia === false) delete acc.esEmergencia;
+            if (!acc.esEmergencia) { if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio; }
+        } else if (acc && op.accion === 'interes' && op.interes && Number(op.interes.neto) > 0) {
+            const it = op.interes;
+            acc.intereses = (acc.intereses || []).concat({ id: ref, ...it });
+            const mes = String(it.fecha || hoyISO()).slice(0, 7);
+            acc.contributions = acc.contributions || [];
+            const filas = [...acc.contributions].sort((a: any, b: any) => String(a.month).localeCompare(String(b.month)));
+            const c = acc.contributions.find((x: any) => x.month === mes);
+            if (c && c.value !== undefined && c.value !== null && c.value !== '') {
+                c.value = Math.round((Number(c.value) + Number(it.neto)) * 100) / 100;
+            } else {
+                const conVal = filas.filter((x: any) => x.month < mes && x.value !== undefined && x.value !== null && x.value !== '');
+                const base = conVal.length
+                    ? Number(conVal[conVal.length - 1].value) + filas.filter((x: any) => x.month > conVal[conVal.length - 1].month && x.month <= mes).reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0)
+                    : filas.filter((x: any) => x.month <= mes).reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0);
+                if (c) { c.value = Math.round((base + Number(it.neto)) * 100) / 100; c.deInteres = true; }
+                else acc.contributions.push({ month: mes, amount: 0, value: Math.round((base + Number(it.neto)) * 100) / 100, deInteres: true });
+            }
+        }
     } else if (op.tipo === 'entrada_crear') {
         (data.entries = data.entries || []).push({ id: ref, type: op.entryType, sinValidar: true, ...(op.datos || {}) });
     } else if (op.tipo === 'entrada_editar') {
@@ -556,21 +613,28 @@ async function patrimonio(data: any) {
             valor = ultimo ? Number(ultimo.value) + contrib.filter((c: any) => c.month > ultimo.month).reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0) : aportado;
         }
         posiciones.forEach((p: any) => { delete p._neto; delete p._valor; });
+        const interesesAnio = (acc.intereses || []).filter((i: any) => String(i.fecha || '').startsWith(hoyISO().slice(0, 4)));
         return {
-            cuenta: acc.name, horizonte: acc.horizonte ? `${acc.horizonte} plazo` : 'sin definir', riesgo: acc.riesgo || 'sin definir',
-            cuenta_en_patrimonio: acc.enPatrimonio !== false, _valor: valor, valor: euros(valor), aportado: euros(aportado), ganancia: euros(valor - aportado),
+            cuenta: acc.name, es_emergencia: acc.esEmergencia ? true : undefined, horizonte: acc.horizonte ? `${acc.horizonte} plazo` : 'sin definir', riesgo: acc.riesgo || 'sin definir',
+            cuenta_en_patrimonio: acc.enPatrimonio !== false, _valor: valor, _emergencia: !!acc.esEmergencia, valor: euros(valor), aportado: euros(aportado), ganancia: euros(valor - aportado),
             ganancia_pct: aportado > 0 ? Math.round((valor - aportado) / aportado * 10000) / 100 : undefined,
+            intereses_anio: interesesAnio.length ? { bruto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.bruto) || 0), 0)), retencion: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.retencion) || 0), 0)), neto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.neto) || 0), 0)) } : undefined,
             aportaciones_ultimos_meses: contrib.slice(-6).map((c: any) => ({ mes: c.month, aportado: euros(Number(c.amount) || 0), valor: c.value !== undefined && c.value !== null && c.value !== '' ? euros(Number(c.value)) : undefined })),
             posiciones: posiciones.length ? posiciones : undefined, notas: acc.notes || undefined,
         };
     });
     const sumLiq = claves.reduce((s, k) => s + res[k], 0);
-    const sumApa = apartado.reduce((s: number, a: any) => s + a._v, 0);
-    const dentro = inversiones.filter((x: any) => x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
-    const fuera = inversiones.filter((x: any) => !x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
+    const cuentasEmergencia = inversiones.filter((x: any) => x._emergencia);
+    const invNormales = inversiones.filter((x: any) => !x._emergencia);
+    const sumEmerCuentas = cuentasEmergencia.reduce((s: number, x: any) => s + x._valor, 0);
+    const emergencyTotal = Number(pf.emergency || 0) + sumEmerCuentas;
+    const sumApa = apartado.reduce((s: number, a: any) => s + a._v, 0) + sumEmerCuentas;
+    const dentro = invNormales.filter((x: any) => x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
+    const fuera = invNormales.filter((x: any) => !x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
     apartado.forEach((a: any) => delete a._v);
-    inversiones.forEach((x: any) => delete x._valor);
-    const patrimonioObjetivo = sumLiq + dentro + Number(pf.emergency || 0);
+    cuentasEmergencia.forEach((x: any) => { apartado.push({ nombre: x.cuenta, saldo: x.valor, es_emergencia: true, aportado: x.aportado, ganancia: x.ganancia, ganancia_pct: x.ganancia_pct, intereses_anio: x.intereses_anio }); });
+    inversiones.forEach((x: any) => { delete x._valor; delete x._emergencia; });
+    const patrimonioObjetivo = sumLiq + dentro + emergencyTotal;
     const objetivo = Number(pf.cashTarget || 0) + Number(pf.investedTarget || 0) + Number(pf.emergencyTarget || 0);
     const hoy = hoyISO();
     const meses = [1, 2, 3].map(i => { const d = new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1 - i, 1)); return d.toISOString().slice(0, 7); });
@@ -585,9 +649,9 @@ async function patrimonio(data: any) {
         total_activos: euros(sumLiq + sumApa + dentro + fuera),
         patrimonio: euros(patrimonioObjetivo), objetivo_patrimonio: objetivo > 0 ? euros(objetivo) : undefined, falta_para_el_objetivo: objetivo > 0 ? euros(Math.max(0, objetivo - patrimonioObjetivo)) : undefined,
         reparto: { liquido: euros(sumLiq), apartado: euros(sumApa), invertido_en_patrimonio: euros(dentro), invertido_fuera_del_patrimonio: euros(fuera) },
-        liquido, apartado, inversiones,
+        liquido, apartado, inversiones: invNormales,
         media_mensual_ultimos_3_meses: { meses, entra: euros(media('entra')), sale: euros(media('sale')), ahorro: euros(media('entra') - media('sale')) },
-        meses_de_colchon: media('sale') > 0 ? Math.round((sumLiq + Number(pf.emergency || 0)) / media('sale') * 10) / 10 : undefined,
+        meses_de_colchon: media('sale') > 0 ? Math.round((sumLiq + emergencyTotal) / media('sale') * 10) / 10 : undefined,
         notas: 'Lo invertido fuera del patrimonio (cuenta_en_patrimonio false) suma en total_activos pero no en patrimonio ni en el objetivo. Los precios son de mercado de este momento (CoinGecko y Yahoo Finance). Las cuentas sin posiciones valen lo último que se apuntó más lo aportado después.',
     };
 }
@@ -1071,13 +1135,14 @@ const HERRAMIENTAS = [
     },
     {
         name: 'registrar_movimiento',
-        description: 'Registra un movimiento de dinero. tipo gasto o ingreso: lo de siempre (por ejemplo a partir de un ticket o una factura); la categoría debe ser una de las del usuario, y si no está clara déjala vacía y Bitácora la marcará para revisar. tipo traspaso: dinero que pasa de una cuenta de Bitácora a otra (cuenta → a_cuenta); no es gasto ni ingreso. tipo ahorro: dinero que sale de una cuenta hacia un ahorro que no es una cuenta de Bitácora (un bolsillo, una cuenta remunerada, el fondo de emergencia); no cuenta como gasto. tipo sacar_ahorro: lo contrario, vuelve de un ahorro a una cuenta; no cuenta como ingreso. Con fondo_emergencia=true, el ahorro suma al fondo de emergencia de Bitácora y sacar_ahorro le resta. Si el usuario no dice la cuenta, usa la de bancos. Un ahorro que ya tenías y solo cambia de sitio (del bolsillo a la cuenta y de ahí a otro ahorro) es sacar_ahorro y ahorro sin fondo_emergencia: no suma otra vez. Nunca registres un traspaso o un ahorro como gasto. Antes, mira con finanzas el saldo de la cuenta: si ya recoge el movimiento (por un extracto o un ajuste de saldo), no lo registres, porque restaría dos veces. Espera validación en la bandeja.',
+        description: 'Registra un movimiento de dinero. tipo gasto o ingreso: lo de siempre (por ejemplo a partir de un ticket o una factura); la categoría debe ser una de las del usuario, y si no está clara déjala vacía y Bitácora la marcará para revisar. tipo traspaso: dinero que pasa de una cuenta de Bitácora a otra (cuenta → a_cuenta); no es gasto ni ingreso. tipo ahorro: dinero que sale de una cuenta hacia un ahorro que no es una cuenta de Bitácora (un bolsillo, una cuenta remunerada, el fondo de emergencia manual); no cuenta como gasto. tipo sacar_ahorro: lo contrario, vuelve de un ahorro a una cuenta; no cuenta como ingreso. Con fondo_emergencia=true, el ahorro suma al fondo de emergencia manual y sacar_ahorro le resta. tipo inversion: dinero que sale de una cuenta hacia una cuenta de inversión o remunerada de Bitácora (indica cuenta_inversion); no cuenta como gasto y sube lo aportado y el valor de esa cuenta. tipo sacar_inversion: dinero que vuelve de una cuenta de inversión a una cuenta bancaria (no cuenta como ingreso). Si el usuario no dice la cuenta, usa la de bancos. Un ahorro que ya tenías y solo cambia de sitio (por ejemplo de un bolsillo a la cuenta y de ahí a una cuenta remunerada) se apunta como sacar_ahorro sin fondo_emergencia y luego inversion hacia la cuenta destino (y poniendo el apartado anterior a 0 si estaba ahí): así no cuenta como gasto ni ingreso ni duplica el patrimonio. Nunca registres un traspaso, ahorro o inversión como gasto. Antes, mira con finanzas el saldo de la cuenta: si ya recoge el movimiento (por un extracto o un ajuste de saldo), no lo registres, porque restaría dos veces. Espera validación en la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
-                tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro'] }, importe: { type: 'number' }, concepto: { type: 'string' },
+                tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, importe: { type: 'number' }, concepto: { type: 'string' },
                 a_cuenta: { type: 'string', enum: CUENTAS, description: 'traspaso: cuenta de destino (cuenta es la de origen)' },
-                fondo_emergencia: { type: 'boolean', description: 'ahorro y sacar_ahorro: también suma o resta ese importe en el fondo de emergencia' },
+                cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión o remunerada de Bitácora (ej. Trade Republic (Emergencia))' },
+                fondo_emergencia: { type: 'boolean', description: 'ahorro y sacar_ahorro: también suma o resta ese importe en el fondo de emergencia manual' },
                 fecha: { type: 'string', description: 'AAAA-MM-DD, por defecto hoy' }, cuenta: { type: 'string', enum: CUENTAS }, categoria: { type: 'string' },
             },
             required: ['tipo', 'importe', 'concepto'],
@@ -1095,8 +1160,8 @@ const HERRAMIENTAS = [
     },
     {
         name: 'editar_movimiento',
-        description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta) o un ahorro (tipo ahorro si sale hacia un bolsillo, una cuenta remunerada o el fondo; sacar_ahorro si vuelve; con fondo_emergencia=true suma o resta en el fondo). Busca antes su id con movimientos.',
-        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro'] }, a_cuenta: { type: 'string', enum: CUENTAS }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string', enum: CUENTAS } }, required: ['id'] },
+        description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta), un ahorro (tipo ahorro/sacar_ahorro; con fondo_emergencia=true suma o resta en el fondo manual) o una aportación/retirada de una cuenta de inversión o remunerada (tipo inversion/sacar_inversion con cuenta_inversion). Busca antes su id con movimientos.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string', enum: CUENTAS }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string', enum: CUENTAS } }, required: ['id'] },
     },
     {
         name: 'envio',
@@ -1331,18 +1396,18 @@ const HERRAMIENTAS = [
     },
     {
         name: 'posicion',
-        description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, o el horizonte y el riesgo de la cuenta. Sirve para pasar una captura del bróker (por ejemplo «You invested €299.94, 0.006827 × €43,787.72, fee €1.00»): cantidad 0.006827, precio 43787.72, comision 1. El activo se busca por nombre, símbolo o ISIN (CoinGecko para cripto, Yahoo Finance para el resto) para seguir su precio en directo. Si la cuenta no existe, se crea. Se aplica sola.',
+        description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, los ajustes de la cuenta (horizonte, riesgo, en_patrimonio, es_emergencia), o un abono de intereses de una cuenta remunerada (accion=interes: sube la ganancia y el valor de la cuenta sin contar como ingreso del mes ni como aportación, guardando bruto, retención y neto). Si la cuenta no existe, se crea. Se aplica sola.',
         inputSchema: {
             type: 'object',
             properties: {
-                accion: { type: 'string', enum: ['compra', 'venta', 'plan', 'cuenta'], description: 'compra o venta de un activo, plan de una posición, o cuenta (horizonte, riesgo, en_patrimonio)' },
+                accion: { type: 'string', enum: ['compra', 'venta', 'plan', 'cuenta', 'interes'], description: 'compra o venta de un activo, plan de una posición, cuenta (horizonte, riesgo, en_patrimonio, es_emergencia) o interes (interés mensual de cuenta remunerada)' },
                 cuenta: { type: 'string', description: 'Nombre de la cuenta de inversión o del bróker (Trade Republic, MyInvestor...)' },
                 activo: { type: 'string', description: 'Nombre, símbolo o ISIN del activo (bitcoin, BTC, VWCE, IE00B03HCZ61)' },
                 tipo_activo: { type: 'string', enum: ['cripto', 'accion', 'etf', 'fondo'], description: 'Ayuda a elegir el activo correcto' },
                 cantidad: { type: 'number', description: 'Unidades compradas o vendidas' },
                 precio: { type: 'number', description: 'Precio por unidad en euros' },
                 comision: { type: 'number', description: 'Comisión en euros (0 si no hay)' },
-                fecha: { type: 'string', description: 'AAAA-MM-DD de la operación' },
+                fecha: { type: 'string', description: 'AAAA-MM-DD de la operación o del abono de intereses' },
                 motivo: { type: 'string', description: 'plan: por qué la tiene' },
                 precio_objetivo: { type: 'number', description: 'plan: precio objetivo en euros' },
                 salida: { type: 'string', description: 'plan: cuándo vendería' },
@@ -1351,14 +1416,19 @@ const HERRAMIENTAS = [
                 horizonte: { type: 'string', enum: ['corto', 'medio', 'largo'], description: 'cuenta: horizonte de la cuenta' },
                 riesgo: { type: 'string', enum: ['bajo', 'medio', 'alto'], description: 'cuenta: riesgo de la cuenta' },
                 en_patrimonio: { type: 'boolean', description: 'cuenta: false para que no cuente en el patrimonio del objetivo (sí en los activos)' },
+                es_emergencia: { type: 'boolean', description: 'cuenta: true para que esta cuenta remunerada cuente a todos los efectos como fondo de emergencia (apartado y colchón, no invertido)' },
+                neto: { type: 'number', description: 'interes: importe neto abonado en euros' },
+                bruto: { type: 'number', description: 'interes: importe bruto en euros (opcional)' },
+                retencion: { type: 'number', description: 'interes: retención fiscal en euros (opcional)' },
+                nota: { type: 'string', description: 'interes: nota opcional' },
             },
             required: ['accion', 'cuenta'],
         },
     },
     {
         name: 'fondo_emergencia',
-        description: 'Cambia el fondo de emergencia de Finanzas (dentro de lo apartado): su valor actual y/o el nombre con el que se ve (por ejemplo «Emergencia (T.R.)»). Para mover dinero de una cuenta al fondo usa registrar_movimiento con tipo ahorro y fondo_emergencia=true; esto es para poner el valor real o renombrarlo. El valor manda sobre los ahorros al fondo pedidos antes: esos ya no vuelven a sumar, se validen en el orden que se validen. Espera validación en la bandeja.',
-        inputSchema: { type: 'object', properties: { valor: { type: 'number', description: 'Euros que hay ahora en el fondo' }, nombre: { type: 'string', description: 'Nombre que se ve; vacío vuelve a «fondo de emergencia»' } } },
+        description: 'Cambia el fondo de emergencia de Finanzas: el valor y/o nombre del apartado manual (por ejemplo ponerlo a 0 al moverlo a una cuenta remunerada) y/o marcar una cuenta de inversión/remunerada existente como fondo de emergencia (cuenta_emergencia). El valor manda sobre los ahorros al fondo pedidos antes. Espera validación en la bandeja.',
+        inputSchema: { type: 'object', properties: { valor: { type: 'number', description: 'Euros que hay ahora en el apartado manual del fondo (0 si todo está en una cuenta remunerada)' }, nombre: { type: 'string', description: 'Nombre del apartado manual; vacío vuelve a «fondo de emergencia»' }, cuenta_emergencia: { type: 'string', description: 'Nombre de una cuenta de inversión/remunerada para marcarla como fondo de emergencia (vacío para desmarcar)' } } },
     },
     {
         name: 'presupuesto',
@@ -1784,7 +1854,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             const cuenta = CUENTAS.includes(a.cuenta) ? a.cuenta : 'bancos';
             const fecha = esFecha(a.fecha) ? a.fecha : hoy;
             const nombreCuenta = (k: string) => data.financePro?.accounts?.[k]?.name || k;
-            const sale = a.tipo === 'traspaso' || a.tipo === 'ahorro' || a.tipo === 'gasto' || !a.tipo;
+            const sale = a.tipo === 'traspaso' || a.tipo === 'ahorro' || a.tipo === 'inversion' || a.tipo === 'gasto' || !a.tipo;
             const quedaria = Math.round((saldosCuenta(data)[cuenta] - (sale ? importe : 0)) * 100) / 100;
             const aviso = sale && quedaria < 0 ? ` Ojo: ${nombreCuenta(cuenta)} quedaría en ${euros(quedaria)}. Si su saldo ya recoge este movimiento (por un extracto o un ajuste), dile al usuario que lo descarte en la bandeja.` : '';
             if (a.tipo === 'traspaso') {
@@ -1796,6 +1866,17 @@ async function llamar(userId: string, nombre: string, a: any) {
                 const aFondo = a.tipo === 'ahorro';
                 await encolar(userId, { tipo: 'movimiento', clase: 'ahorro', type: aFondo ? 'expense' : 'income', importe, concepto: String(a.concepto || ''), fecha, cuenta, emergencia: !!a.fondo_emergencia, cuando: new Date().toISOString() });
                 return `${aFondo ? 'Ahorro' : 'Vuelta de un ahorro'}: ${euros(importe)} ${aFondo ? 'sale de' : 'entra en'} ${nombreCuenta(cuenta)} el ${fecha} (${a.concepto}); no cuenta como ${aFondo ? 'gasto' : 'ingreso'}.${a.fondo_emergencia ? ` El fondo de emergencia ${aFondo ? 'sube' : 'baja'} ${euros(importe)}.` : ''} Queda en la bandeja para validar.${aviso}`;
+            }
+            if (a.tipo === 'inversion' || a.tipo === 'sacar_inversion') {
+                const aInv = a.tipo === 'inversion';
+                const cuentasInv = data.financeProfile?.investmentAccounts || [];
+                const buscada = String(a.cuenta_inversion || '').trim();
+                const acc = buscada
+                    ? (cuentasInv.find((c: any) => c.id === buscada || norm(c.name) === norm(buscada)) || cuentasInv.find((c: any) => norm(c.name).includes(norm(buscada)) || norm(buscada).includes(norm(c.name))))
+                    : (cuentasInv.length === 1 ? cuentasInv[0] : null);
+                if (buscada && !acc) throw new Error(`No encuentro la cuenta «${buscada}». Las que existen: ${cuentasInv.map((c: any) => c.name).join(', ') || 'ninguna'}.`);
+                await encolar(userId, { tipo: 'movimiento', clase: 'inversion', type: aInv ? 'expense' : 'income', importe, concepto: String(a.concepto || ''), fecha, cuenta, cuentaInversionId: acc?.id || '', cuentaInversionNombre: acc?.name || buscada, cuando: new Date().toISOString() });
+                return `${aInv ? 'Aportación a' : 'Retirada de'} ${acc ? `«${acc.name}»` : 'inversión'}: ${euros(importe)} ${aInv ? 'sale de' : 'entra en'} ${nombreCuenta(cuenta)} el ${fecha} (${a.concepto}); no cuenta como ${aInv ? 'gasto' : 'ingreso'}. Queda en la bandeja para validar.${aviso}`;
             }
             const type = a.tipo === 'ingreso' ? 'income' : 'expense';
             const cat = a.categoria ? categoriaPorNombre(data, a.categoria, type) : null;
@@ -1848,13 +1929,23 @@ async function llamar(userId: string, nombre: string, a: any) {
                     extra.quitar = ['ahorro', 'category', 'categoriaAuto'];
                 } else if (a.tipo === 'ahorro' || a.tipo === 'sacar_ahorro') {
                     Object.assign(cambios, { type: a.tipo === 'ahorro' ? 'expense' : 'income', ahorro: true, needsReview: false });
-                    extra.quitar = ['transferTo', 'category', 'categoriaAuto', 'reembolsoDe'];
+                    extra.quitar = ['transferTo', 'category', 'categoriaAuto', 'reembolsoDe', 'investmentAccountId'];
                     if (a.fondo_emergencia) extra.emergencia = (a.tipo === 'ahorro' ? 1 : -1) * (Number(a.importe) > 0 ? Math.abs(Number(a.importe)) : Number(t.amount) || 0);
+                } else if (a.tipo === 'inversion' || a.tipo === 'sacar_inversion') {
+                    const aInv = a.tipo === 'inversion';
+                    const cuentasInv = data.financeProfile?.investmentAccounts || [];
+                    const buscada = String(a.cuenta_inversion || '').trim();
+                    const acc = buscada
+                        ? (cuentasInv.find((c: any) => c.id === buscada || norm(c.name) === norm(buscada)) || cuentasInv.find((c: any) => norm(c.name).includes(norm(buscada)) || norm(buscada).includes(norm(c.name))))
+                        : null;
+                    if (buscada && !acc) throw new Error(`No encuentro la cuenta «${buscada}». Las que existen: ${cuentasInv.map((c: any) => c.name).join(', ') || 'ninguna'}.`);
+                    Object.assign(cambios, { type: aInv ? 'expense' : 'income', category: aInv ? 'cat_inversion_gasto' : 'cat_inversion_ing', needsReview: false, ...(acc ? { investmentAccountId: acc.id } : {}) });
+                    extra.quitar = ['ahorro', 'transferTo', 'categoriaAuto', 'reembolsoDe'];
                 } else if (a.tipo === 'gasto' || a.tipo === 'ingreso') {
                     cambios.type = a.tipo === 'ingreso' ? 'income' : 'expense';
-                    extra.quitar = ['ahorro', 'transferTo'];
+                    extra.quitar = ['ahorro', 'transferTo', 'investmentAccountId'];
                     if (cambios.type !== t.type && !a.categoria) { extra.quitar.push('category'); cambios.needsReview = true; }
-                } else throw new Error('tipo: gasto, ingreso, traspaso, ahorro o sacar_ahorro');
+                } else throw new Error('tipo: gasto, ingreso, traspaso, ahorro, sacar_ahorro, inversion o sacar_inversion');
                 tipoFinal = cambios.type;
             }
             if (a.categoria) {
@@ -2203,9 +2294,21 @@ async function llamar(userId: string, nombre: string, a: any) {
             const op: any = { tipo: 'fondo', cuando: new Date().toISOString() };
             if (a.valor !== undefined) { const v = Number(a.valor); if (!isFinite(v) || v < 0) throw new Error('Valor no válido'); op.valor = Math.round(v * 100) / 100; }
             if (a.nombre !== undefined) op.nombre = String(a.nombre || '').trim().slice(0, 40);
-            if (op.valor === undefined && op.nombre === undefined) throw new Error('Di el valor, el nombre o los dos');
+            if (a.cuenta_emergencia !== undefined) {
+                const buscada = String(a.cuenta_emergencia || '').trim();
+                if (!buscada) {
+                    op.cuentaEmergencia = '';
+                } else {
+                    const cuentasInv = data.financeProfile?.investmentAccounts || [];
+                    const acc = cuentasInv.find((c: any) => c.id === buscada || norm(c.name) === norm(buscada)) || cuentasInv.find((c: any) => norm(c.name).includes(norm(buscada)) || norm(buscada).includes(norm(c.name)));
+                    if (!acc) throw new Error(`No encuentro la cuenta «${buscada}». Las que existen: ${cuentasInv.map((c: any) => c.name).join(', ') || 'ninguna'}.`);
+                    op.cuentaEmergenciaId = acc.id;
+                    op.cuentaEmergencia = acc.name;
+                }
+            }
+            if (op.valor === undefined && op.nombre === undefined && op.cuentaEmergencia === undefined) throw new Error('Di el valor, el nombre o cuenta_emergencia');
             await encolar(userId, op);
-            return `Fondo de emergencia: ${[op.valor !== undefined && euros(op.valor), op.nombre !== undefined && `se llamará «${op.nombre || 'fondo de emergencia'}»`].filter(Boolean).join(', ')}. Queda en la bandeja para validar.`;
+            return `Fondo de emergencia: ${[op.valor !== undefined && euros(op.valor), op.nombre !== undefined && `se llamará «${op.nombre || 'fondo de emergencia'}»`, op.cuentaEmergencia ? `cuenta «${op.cuentaEmergencia}» marcada como fondo de emergencia` : op.cuentaEmergencia === '' ? 'desmarcada la cuenta de emergencia' : ''].filter(Boolean).join(', ')}. Queda en la bandeja para validar.`;
         }
         case 'presupuesto': {
             const accion = String(a.accion || '');
@@ -2287,8 +2390,19 @@ async function llamar(userId: string, nombre: string, a: any) {
                 if (a.horizonte) op.horizonte = a.horizonte;
                 if (a.riesgo) op.riesgo = a.riesgo;
                 if (typeof a.en_patrimonio === 'boolean') op.enPatrimonio = a.en_patrimonio;
+                if (typeof a.es_emergencia === 'boolean') op.esEmergencia = a.es_emergencia;
                 await encolar(userId, op);
-                return `«${op.cuenta}»: ${[op.horizonte && op.horizonte + ' plazo', op.riesgo && 'riesgo ' + op.riesgo, op.enPatrimonio === false ? 'fuera del patrimonio' : op.enPatrimonio === true ? 'en el patrimonio' : ''].filter(Boolean).join(', ') || 'sin cambios'}.${SOLO}`;
+                return `«${op.cuenta}»: ${[op.esEmergencia === true ? 'fondo de emergencia' : op.esEmergencia === false ? 'inversión normal' : '', op.horizonte && op.horizonte + ' plazo', op.riesgo && 'riesgo ' + op.riesgo, op.enPatrimonio === false ? 'fuera del patrimonio' : op.enPatrimonio === true ? 'en el patrimonio' : ''].filter(Boolean).join(', ') || 'sin cambios'}.${SOLO}`;
+            }
+            if (accion === 'interes') {
+                const neto = Math.round(Math.abs(Number(a.neto) || 0) * 100) / 100;
+                if (!(neto > 0)) throw new Error('Falta el importe neto recibido en euros');
+                const bruto = a.bruto !== undefined && Number(a.bruto) > 0 ? Math.round(Math.abs(Number(a.bruto)) * 100) / 100 : neto;
+                const retencion = a.retencion !== undefined && Number(a.retencion) >= 0 ? Math.round(Math.abs(Number(a.retencion)) * 100) / 100 : Math.round(Math.max(0, bruto - neto) * 100) / 100;
+                const fecha = esFecha(a.fecha) ? a.fecha : hoyISO();
+                op.interes = { fecha, bruto, retencion, neto, ...(a.nota ? { nota: String(a.nota).trim().slice(0, 120) } : {}) };
+                await encolar(userId, op);
+                return `Interés en «${op.cuenta}» (${fecha}): +${euros(neto)} netos${retencion ? ` (${euros(bruto)} brutos, ${euros(retencion)} retención)` : ''}. Sube el valor y la ganancia sin contar como ingreso del mes ni aportación.${SOLO}`;
             }
             if (!a.activo) throw new Error('Falta el activo');
             const ya = (acc?.posiciones || []).find((p: any) => [p.nombre, p.simbolo, p.idPrecio].some(x => x && norm(x) === norm(a.activo)));

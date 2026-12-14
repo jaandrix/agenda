@@ -200,7 +200,7 @@
         var serie = financeSerieDiaria(rango.months, extras);
         var total = serie.length ? serie[serie.length - 1].v : saldoLiquido();
         var cambio = serie.length > 1 ? total - serie[0].v : 0;
-        var tieneExtras = Number(financeProfile.invested || 0) + Number(financeProfile.emergency || 0) > 0 || (financeProfile.history || []).some(function (h) { return Number(h.invested || 0) + Number(h.emergency || 0) > 0; });
+        var tieneExtras = Number(financeProfile.invested || 0) + fondoEmergenciaTotal() > 0 || (financeProfile.history || []).some(function (h) { return Number(h.invested || 0) + Number(h.emergency || 0) > 0; });
         var periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? 'en los últimos ' + rango.months + ' meses' : 'desde el primer movimiento';
         return {
             rango: rango.key, rangos: RANGOS.map(function (r) { return { key: r.key, corto: r.corto, largo: r.label }; }),
@@ -278,7 +278,7 @@
             total: n2(g.liquido + g.sumaAhorro + g.dentro + g.fuera), patrimonio: g.fuera ? n2(patrimonioOperativo()) : null,
             liquido: n2(g.liquido), apartado: n2(g.sumaAhorro), dentro: n2(g.dentro), fuera: n2(g.fuera),
             ahorro: g.ahorro.map(function (x) { return { nombre: String(x.nombre), valor: n2(x.valor) }; }),
-            inversiones: g.inversiones.map(function (x) {
+            inversiones: (g.emergenciaCuentas || []).concat(g.inversiones || []).map(function (x) {
                 return { id: String(x.acc.id), nombre: String(x.acc.name || 'inversión').toLowerCase(), valor: n2(x.valor), aportado: n2(x.aportado),
                     ganancia: n2(x.ganancia), pct: x.aportado > 0 ? x.ganancia / x.aportado * 100 : null, etiquetas: String(invEtiquetas(x.acc) || ''),
                     vivo: !!x.vivo, fuera: x.acc.enPatrimonio === false };

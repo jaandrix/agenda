@@ -270,7 +270,7 @@
             const fin = saldo - fijos - variable + porEntrar;
             const gastos = [1, 2, 3].map(i => financeProMonthTotals(finResMes(-i).clave).expense).filter(v => v > 0);
             const medio = gastos.length ? gastos.reduce((s, v) => s + v, 0) / gastos.length : 0;
-            const colchon = medio ? (saldo + Number(financeProfile.emergency || 0)) / medio : null;
+            const colchon = medio ? (saldo + fondoEmergenciaTotal()) / medio : null;
             const cats = {};
             financePro.transactions.forEach(t => { if (t.type === 'expense' && t.date?.startsWith(mes) && !financeProNeutro(t)) cats[t.category || ''] = (cats[t.category || ''] || 0) + (Number(t.amount) || 0); });
             const top = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
