@@ -142,6 +142,9 @@ enum BandejaConector {
         let t = { (k: String) in op[k]?.texto ?? "" }
         let importe = op["importe"].map { $0.texto ?? EscritorJSON.texto($0) } ?? ""
         switch t("tipo") {
+        case "movimiento" where t("clase") == "traspaso": return ("traspaso", "\(importe) €, \(t("concepto").isEmpty ? "sin concepto" : t("concepto"))", [t("fecha"), "\(t("cuenta")) a \(t("aCuenta"))"].filter { !$0.isEmpty }.joined(separator: ", "))
+        case "movimiento" where t("clase") == "ahorro": return (t("type") == "income" ? "vuelta de un ahorro" : "ahorro", "\(importe) €, \(t("concepto").isEmpty ? "sin concepto" : t("concepto"))", [t("fecha"), t("cuenta"), op["emergencia"]?.booleano == true ? "fondo de emergencia" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        case "fondo": return ("fondo de emergencia", [op["valor"].map { "\($0.texto ?? EscritorJSON.texto($0)) €" } ?? "", t("nombre").isEmpty ? "" : "«\(t("nombre"))»"].filter { !$0.isEmpty }.joined(separator: ", "), "se aplica en la web")
         case "movimiento": return (t("type") == "income" ? "nuevo ingreso" : "nuevo gasto", "\(importe) €, \(t("concepto").isEmpty ? "sin concepto" : t("concepto"))", [t("fecha"), t("cuenta")].filter { !$0.isEmpty }.joined(separator: ", "))
         case "editar_movimiento": return ("corregir movimiento", "«\(t("resumen"))»", "")
         case "importar": return ("importar extracto", "\(max(0, t("csv").split(whereSeparator: \.isNewline).count - 1)) filas", t("cuenta"))

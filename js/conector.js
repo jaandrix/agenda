@@ -179,7 +179,7 @@
                 const sale = op.type !== 'income';
                 financePro.transactions.push({ id: ref, date: op.fecha, account: op.cuenta, type: sale ? 'expense' : 'income', amount: op.importe, note: op.concepto || undefined, ahorro: true, manual: true, needsReview: false });
                 let emergencia = 0;
-                if (op.emergencia) {
+                if (op.emergencia && !(financeProfile.emergencyFijadoEn && op.cuando && op.cuando < financeProfile.emergencyFijadoEn)) {
                     const antes = Number(financeProfile.emergency) || 0;
                     financeProfile.emergency = Math.max(0, Math.round((antes + (sale ? 1 : -1) * Number(op.importe)) * 100) / 100);
                     emergencia = Math.round((financeProfile.emergency - antes) * 100) / 100;
@@ -187,8 +187,10 @@
                 return linea('movimiento', `${sale ? 'ahorro' : 'vuelta de un ahorro'}: ${financeMoney(op.importe)}, ${corto(op.concepto)} (${op.fecha})${emergencia ? `, fondo de emergencia ${emergencia > 0 ? '+' : '−'}${financeMoney(Math.abs(emergencia))}` : ''}.`, { accion: 'quitar', coleccion: 'movimiento', id: ref, emergencia });
             }
             if (op.tipo === 'fondo') {
-                const antes = { emergency: financeProfile.emergency, emergencyName: financeProfile.emergencyName };
-                if (op.valor !== undefined && Number(op.valor) >= 0) financeProfile.emergency = Math.round(Number(op.valor) * 100) / 100;
+                // El valor fijado ya incluye lo ahorrado antes: un ahorro al fondo pedido antes de este momento no suma al
+                // validarse después (emergencyFijadoEn), así el orden de validación no cambia el resultado.
+                const antes = { emergency: financeProfile.emergency, emergencyName: financeProfile.emergencyName, emergencyFijadoEn: financeProfile.emergencyFijadoEn };
+                if (op.valor !== undefined && Number(op.valor) >= 0) { financeProfile.emergency = Math.round(Number(op.valor) * 100) / 100; if (op.cuando) financeProfile.emergencyFijadoEn = op.cuando; }
                 if (op.nombre !== undefined) { if (String(op.nombre).trim()) financeProfile.emergencyName = String(op.nombre).trim().slice(0, 40); else delete financeProfile.emergencyName; }
                 return linea('movimiento', `fondo de emergencia: ${financeMoney(Number(financeProfile.emergency) || 0)}${financeProfile.emergencyName ? `, «${financeProfile.emergencyName}»` : ''}.`, { accion: 'fondo', antes });
             }
@@ -599,8 +601,17 @@
                 const antes = JSON.parse(JSON.stringify(t));
                 Object.assign(t, op.cambios || {});
                 if (op.cambios?.category) { t.needsReview = false; delete t.categoriaAuto; }
+                (Array.isArray(op.quitar) ? op.quitar : []).forEach(k => delete t[k]);
+                if (t.type === 'transfer' && (!financePro.accounts[t.transferTo] || t.transferTo === t.account)) { financePro.transactions[financePro.transactions.indexOf(t)] = antes; return null; }
+                let emergencia = 0;
+                if (op.emergencia && !(financeProfile.emergencyFijadoEn && op.cuando && op.cuando < financeProfile.emergencyFijadoEn)) {
+                    const previo = Number(financeProfile.emergency) || 0;
+                    financeProfile.emergency = Math.max(0, Math.round((previo + Number(op.emergencia)) * 100) / 100);
+                    emergencia = Math.round((financeProfile.emergency - previo) * 100) / 100;
+                }
                 const cat = op.cambios?.category ? financeProCategoryById(op.cambios.category)?.name : '';
-                return linea('cambio', `corregido «${corto(op.resumen)}»${cat ? ' → ' + cat.toLowerCase() : ''}.`, { accion: 'reemplazar', id: t.id, antes });
+                const tipoTxt = op.tipoNuevo ? ` → ${String(op.tipoNuevo).replace('_', ' ')}${t.transferTo ? ' a ' + (financePro.accounts[t.transferTo]?.name || t.transferTo) : ''}` : '';
+                return linea('cambio', `corregido «${corto(op.resumen)}»${tipoTxt}${cat ? ' → ' + cat.toLowerCase() : ''}${emergencia ? `, fondo de emergencia ${emergencia > 0 ? '+' : '−'}${financeMoney(Math.abs(emergencia))}` : ''}.`, { accion: 'reemplazar', id: t.id, antes, emergencia });
             }
             if (op.tipo === 'editar_tarea') {
                 const loc = localizarTareaConector(op.id);
@@ -815,6 +826,7 @@
             } else if (d.accion === 'fondo') {
                 financeProfile.emergency = d.antes?.emergency;
                 if (d.antes?.emergencyName) financeProfile.emergencyName = d.antes.emergencyName; else delete financeProfile.emergencyName;
+                if (d.antes?.emergencyFijadoEn) financeProfile.emergencyFijadoEn = d.antes.emergencyFijadoEn; else delete financeProfile.emergencyFijadoEn;
             } else if (d.accion === 'nota') {
                 const n = notes.find(x => x.id === d.notaId);
                 const anadido = String(d.despues || '').slice(String(d.antes?.content || '').length);
@@ -856,6 +868,7 @@
             } else if (d.accion === 'reemplazar') {
                 const i = financePro.transactions.findIndex(t => t.id === d.id);
                 if (i >= 0) financePro.transactions[i] = d.antes;
+                if (d.emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
             } else if (d.accion === 'tarea') {
                 const loc = localizarTareaConector(d.id);
                 if (loc) {
@@ -1102,7 +1115,7 @@
                 case 'movimiento': if (op.clase === 'traspaso') return { tipo: 'traspaso', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta} a ${financePro.accounts[op.aCuenta]?.name || op.aCuenta}` };
                     if (op.clase === 'ahorro') return { tipo: op.type === 'income' ? 'vuelta de un ahorro' : 'ahorro', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.emergencia ? ', fondo de emergencia' : ''}` };
                     return { tipo: op.type === 'income' ? 'nuevo ingreso' : 'nuevo gasto', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.categoria ? ', ' + (financeProCategoryById(op.categoria)?.name || '').toLowerCase() : ', sin categoría'}` };
-                case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
+                case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [op.tipoNuevo ? `pasa a ${String(op.tipoNuevo).replace('_', ' ')}${c.transferTo ? ' a ' + (financePro.accounts[c.transferTo]?.name || c.transferTo) : ''}${op.emergencia ? ', fondo de emergencia' : ''}` : '', c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
                 case 'importar': {
                     const lineas = String(op.csv || '').split(/\r?\n/).filter(l => l.trim());
                     return { tipo: 'importar extracto', texto: `${lineas.length - 1} filas`, meta: op.cuenta ? financePro.accounts[op.cuenta]?.name || op.cuenta : 'última cuenta usada', detalle: lineas.slice(0, 6).join('\n') + (lineas.length > 6 ? '\n…' : '') };
