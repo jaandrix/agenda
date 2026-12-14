@@ -168,6 +168,30 @@
                 else dayPlanner.backlog.unshift(plazoPoner({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false }, op.fechaLimite, op.horaLimite));
                 return linea('tarea', `tarea «${corto(op.titulo)}»${op.fecha && op.hora ? ` el ${op.fecha} a las ${op.hora}` : ' en tareas pendientes'}${op.fechaLimite ? `, para entregar el ${op.fechaLimite}${op.horaLimite ? ' a las ' + op.horaLimite : ''}` : ''}.`, { accion: 'quitar', coleccion: 'tarea', id: ref });
             }
+            if (op.tipo === 'movimiento' && op.clase === 'traspaso') {
+                if (financePro.transactions.some(t => t.id === ref) || !financePro.accounts[op.cuenta] || !financePro.accounts[op.aCuenta] || op.cuenta === op.aCuenta) return null;
+                financePro.transactions.push({ id: ref, date: op.fecha, account: op.cuenta, type: 'transfer', transferTo: op.aCuenta, amount: op.importe, note: op.concepto || undefined, manual: true, needsReview: false });
+                return linea('movimiento', `traspaso de ${financeMoney(op.importe)} de ${financePro.accounts[op.cuenta].name} a ${financePro.accounts[op.aCuenta].name}, ${corto(op.concepto)} (${op.fecha}).`, { accion: 'quitar', coleccion: 'movimiento', id: ref });
+            }
+            // Ahorro: sale de una cuenta hacia algo que no es cuenta de Bitácora (bolsillo, cuenta remunerada); ni gasto ni ingreso.
+            if (op.tipo === 'movimiento' && op.clase === 'ahorro') {
+                if (financePro.transactions.some(t => t.id === ref) || !financePro.accounts[op.cuenta]) return null;
+                const sale = op.type !== 'income';
+                financePro.transactions.push({ id: ref, date: op.fecha, account: op.cuenta, type: sale ? 'expense' : 'income', amount: op.importe, note: op.concepto || undefined, ahorro: true, manual: true, needsReview: false });
+                let emergencia = 0;
+                if (op.emergencia) {
+                    const antes = Number(financeProfile.emergency) || 0;
+                    financeProfile.emergency = Math.max(0, Math.round((antes + (sale ? 1 : -1) * Number(op.importe)) * 100) / 100);
+                    emergencia = Math.round((financeProfile.emergency - antes) * 100) / 100;
+                }
+                return linea('movimiento', `${sale ? 'ahorro' : 'vuelta de un ahorro'}: ${financeMoney(op.importe)}, ${corto(op.concepto)} (${op.fecha})${emergencia ? `, fondo de emergencia ${emergencia > 0 ? '+' : '−'}${financeMoney(Math.abs(emergencia))}` : ''}.`, { accion: 'quitar', coleccion: 'movimiento', id: ref, emergencia });
+            }
+            if (op.tipo === 'fondo') {
+                const antes = { emergency: financeProfile.emergency, emergencyName: financeProfile.emergencyName };
+                if (op.valor !== undefined && Number(op.valor) >= 0) financeProfile.emergency = Math.round(Number(op.valor) * 100) / 100;
+                if (op.nombre !== undefined) { if (String(op.nombre).trim()) financeProfile.emergencyName = String(op.nombre).trim().slice(0, 40); else delete financeProfile.emergencyName; }
+                return linea('movimiento', `fondo de emergencia: ${financeMoney(Number(financeProfile.emergency) || 0)}${financeProfile.emergencyName ? `, «${financeProfile.emergencyName}»` : ''}.`, { accion: 'fondo', antes });
+            }
             if (op.tipo === 'movimiento') {
                 if (financePro.transactions.some(t => t.id === ref)) return null;
                 financePro.transactions.push({ id: ref, date: op.fecha, account: op.cuenta, type: op.type, amount: op.importe, category: op.categoria || undefined, note: op.concepto || undefined, manual: true, needsReview: !op.categoria });
@@ -787,6 +811,10 @@
             if (d.accion === 'quitar') {
                 const loc = localizarConector(d.coleccion, d.id);
                 if (loc) { const it = loc.lista.splice(loc.i, 1)[0]; if (d.coleccion === 'tarea' && it?.done && loc.dia) marcarTareaConector({ ...it }, true, false); }
+                if (d.emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
+            } else if (d.accion === 'fondo') {
+                financeProfile.emergency = d.antes?.emergency;
+                if (d.antes?.emergencyName) financeProfile.emergencyName = d.antes.emergencyName; else delete financeProfile.emergencyName;
             } else if (d.accion === 'nota') {
                 const n = notes.find(x => x.id === d.notaId);
                 const anadido = String(d.despues || '').slice(String(d.antes?.content || '').length);
@@ -1070,7 +1098,10 @@
             switch (op.tipo) {
                 case 'tarea': return { tipo: 'nueva tarea', texto: `«${op.titulo}»`, meta: op.fecha && op.hora ? `${fecha(op.fecha)}, ${op.hora}` : 'a tareas pendientes', detalle: op.notas };
                 case 'editar_tarea': return { tipo: 'cambio de tarea', texto: `«${op.resumen}»`, meta: [c.hecha === true ? 'marcar hecha' : c.hecha === false ? 'volver a pendiente' : '', c.sinFecha ? 'pasar a tareas pendientes' : (c.fecha || c.hora) ? `mover a ${fecha(c.fecha) || 'su día'}${c.hora ? ', ' + c.hora : ''}` : '', c.titulo ? `título: «${c.titulo}»` : '', c.notas !== undefined ? 'cambiar notas' : ''].filter(Boolean).join(', ') };
-                case 'movimiento': return { tipo: op.type === 'income' ? 'nuevo ingreso' : 'nuevo gasto', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.categoria ? ', ' + (financeProCategoryById(op.categoria)?.name || '').toLowerCase() : ', sin categoría'}` };
+                case 'fondo': return { tipo: 'fondo de emergencia', texto: [op.valor !== undefined ? financeMoney(Number(op.valor)) : '', op.nombre !== undefined ? `«${op.nombre || 'fondo de emergencia'}»` : ''].filter(Boolean).join(', '), meta: `ahora ${financeMoney(Number(financeProfile.emergency) || 0)}` };
+                case 'movimiento': if (op.clase === 'traspaso') return { tipo: 'traspaso', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta} a ${financePro.accounts[op.aCuenta]?.name || op.aCuenta}` };
+                    if (op.clase === 'ahorro') return { tipo: op.type === 'income' ? 'vuelta de un ahorro' : 'ahorro', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.emergencia ? ', fondo de emergencia' : ''}` };
+                    return { tipo: op.type === 'income' ? 'nuevo ingreso' : 'nuevo gasto', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.categoria ? ', ' + (financeProCategoryById(op.categoria)?.name || '').toLowerCase() : ', sin categoría'}` };
                 case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
                 case 'importar': {
                     const lineas = String(op.csv || '').split(/\r?\n/).filter(l => l.trim());

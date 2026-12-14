@@ -73,7 +73,7 @@
             if (emergencia) {
                 const hist = [...(financeProfile.history || [])].filter(h => h.month < financeMonthKey() && Number(h.emergency)).sort((a, b) => b.month.localeCompare(a.month));
                 const prev = hist[0] ? Number(hist[0].emergency) : null;
-                filas.push({ nombre: 'fondo de emergencia', valor: emergencia, pct: prev ? (emergencia - prev) / prev * 100 : null, nota: 'último mes' });
+                filas.push({ nombre: String(financeProfile.emergencyName || '').trim().toLowerCase() || 'fondo de emergencia', valor: emergencia, pct: prev ? (emergencia - prev) / prev * 100 : null, nota: 'último mes' });
             }
             return filas;
         }

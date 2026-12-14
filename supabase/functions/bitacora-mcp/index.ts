@@ -503,7 +503,7 @@ async function patrimonio(data: any) {
     });
     const liquido = claves.map(k => ({ cuenta: fp.accounts?.[k]?.name || k, saldo: euros(res[k]) }));
     const apartado = [
-        ['fondo de emergencia', pf.emergency], ['reserva de vacaciones', pf.vacation], ['reserva de estabilización', pf.estabilizacion?.saldo],
+        [String(pf.emergencyName || '').trim() || 'fondo de emergencia', pf.emergency], ['reserva de vacaciones', pf.vacation], ['reserva de estabilización', pf.estabilizacion?.saldo],
         ...(pf.customAccounts || []).map((a: any) => [a.name, a.balance]),
     ].filter(([, v]) => Number(v) > 0).map(([n, v]) => ({ nombre: n, saldo: euros(Number(v)), _v: Number(v) }));
     const inversiones = cuentasInv.map((acc: any) => {
@@ -1034,11 +1034,13 @@ const HERRAMIENTAS = [
     },
     {
         name: 'registrar_movimiento',
-        description: 'Registra un gasto o un ingreso (por ejemplo a partir de un ticket o una factura). Si el usuario no dice la cuenta, usa la de bancos. La categoría debe ser una de las del usuario; si no está claro, déjala vacía y Bitácora la marcará para revisar.',
+        description: 'Registra un movimiento de dinero. tipo gasto o ingreso: lo de siempre (por ejemplo a partir de un ticket o una factura); la categoría debe ser una de las del usuario, y si no está clara déjala vacía y Bitácora la marcará para revisar. tipo traspaso: dinero que pasa de una cuenta de Bitácora a otra (cuenta → a_cuenta); no es gasto ni ingreso. tipo ahorro: dinero que sale de una cuenta hacia un ahorro que no es una cuenta de Bitácora (un bolsillo, una cuenta remunerada, el fondo de emergencia); no cuenta como gasto. tipo sacar_ahorro: lo contrario, vuelve de un ahorro a una cuenta; no cuenta como ingreso. Con fondo_emergencia=true, el ahorro suma al fondo de emergencia de Bitácora y sacar_ahorro le resta. Si el usuario no dice la cuenta, usa la de bancos. Nunca registres un traspaso o un ahorro como gasto. Espera validación en la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
-                tipo: { type: 'string', enum: ['gasto', 'ingreso'] }, importe: { type: 'number' }, concepto: { type: 'string' },
+                tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro'] }, importe: { type: 'number' }, concepto: { type: 'string' },
+                a_cuenta: { type: 'string', enum: CUENTAS, description: 'traspaso: cuenta de destino (cuenta es la de origen)' },
+                fondo_emergencia: { type: 'boolean', description: 'ahorro y sacar_ahorro: también suma o resta ese importe en el fondo de emergencia' },
                 fecha: { type: 'string', description: 'AAAA-MM-DD, por defecto hoy' }, cuenta: { type: 'string', enum: CUENTAS }, categoria: { type: 'string' },
             },
             required: ['tipo', 'importe', 'concepto'],
@@ -1315,6 +1317,11 @@ const HERRAMIENTAS = [
             },
             required: ['accion', 'cuenta'],
         },
+    },
+    {
+        name: 'fondo_emergencia',
+        description: 'Cambia el fondo de emergencia de Finanzas (dentro de lo apartado): su valor actual y/o el nombre con el que se ve (por ejemplo «Emergencia (T.R.)»). Para mover dinero de una cuenta al fondo usa registrar_movimiento con tipo ahorro y fondo_emergencia=true; esto es para poner el valor real o renombrarlo. Espera validación en la bandeja.',
+        inputSchema: { type: 'object', properties: { valor: { type: 'number', description: 'Euros que hay ahora en el fondo' }, nombre: { type: 'string', description: 'Nombre que se ve; vacío vuelve a «fondo de emergencia»' } } },
     },
     {
         name: 'presupuesto',
@@ -1626,6 +1633,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
     posicion: a => [a.accion === 'compra' || a.accion === 'venta' ? 'anadir' : 'editar', 'dinero'],
     presupuesto: a => a.accion === 'ver' ? leerDinero() : ['editar', 'dinero'],
+    fondo_emergencia: () => ['editar', 'dinero'],
     editar_movimiento: () => ['editar', 'dinero'],
     suscripcion: a => [a.accion === 'alta' ? 'anadir' : 'editar', 'dinero'],
     deseo: a => [a.accion === 'anadir' ? 'anadir' : 'editar', 'dinero'],
@@ -1736,10 +1744,21 @@ async function llamar(userId: string, nombre: string, a: any) {
         case 'registrar_movimiento': {
             const importe = Math.abs(Number(a.importe));
             if (!(importe > 0)) throw new Error('Importe no válido');
-            const type = a.tipo === 'ingreso' ? 'income' : 'expense';
-            const cat = a.categoria ? categoriaPorNombre(data, a.categoria, type) : null;
             const cuenta = CUENTAS.includes(a.cuenta) ? a.cuenta : 'bancos';
             const fecha = esFecha(a.fecha) ? a.fecha : hoy;
+            const nombreCuenta = (k: string) => data.financePro?.accounts?.[k]?.name || k;
+            if (a.tipo === 'traspaso') {
+                if (!CUENTAS.includes(a.a_cuenta) || a.a_cuenta === cuenta) throw new Error(`a_cuenta tiene que ser otra de las cuentas (${CUENTAS.join(', ')})`);
+                await encolar(userId, { tipo: 'movimiento', clase: 'traspaso', type: 'transfer', importe, concepto: String(a.concepto || ''), fecha, cuenta, aCuenta: a.a_cuenta });
+                return `Traspaso de ${euros(importe)} de ${nombreCuenta(cuenta)} a ${nombreCuenta(a.a_cuenta)} el ${fecha} (${a.concepto}); no cuenta como gasto ni ingreso. Queda en la bandeja para validar.`;
+            }
+            if (a.tipo === 'ahorro' || a.tipo === 'sacar_ahorro') {
+                const sale = a.tipo === 'ahorro';
+                await encolar(userId, { tipo: 'movimiento', clase: 'ahorro', type: sale ? 'expense' : 'income', importe, concepto: String(a.concepto || ''), fecha, cuenta, emergencia: !!a.fondo_emergencia });
+                return `${sale ? 'Ahorro' : 'Vuelta de un ahorro'}: ${euros(importe)} ${sale ? 'sale de' : 'entra en'} ${nombreCuenta(cuenta)} el ${fecha} (${a.concepto}); no cuenta como ${sale ? 'gasto' : 'ingreso'}.${a.fondo_emergencia ? ` El fondo de emergencia ${sale ? 'sube' : 'baja'} ${euros(importe)}.` : ''} Queda en la bandeja para validar.`;
+            }
+            const type = a.tipo === 'ingreso' ? 'income' : 'expense';
+            const cat = a.categoria ? categoriaPorNombre(data, a.categoria, type) : null;
             await encolar(userId, { tipo: 'movimiento', type, importe, concepto: String(a.concepto || ''), fecha, cuenta, categoria: cat?.id || '' });
             return `Registrado: ${a.tipo === 'ingreso' ? 'ingreso' : 'gasto'} de ${euros(importe)} (${a.concepto}) el ${fecha} en ${data.financePro?.accounts?.[cuenta]?.name || cuenta}${cat ? ', categoría ' + cat.name : ', sin categoría (queda para revisar)'}. Si se importa luego el extracto del banco, se fusiona con el cargo real.${PENDIENTE}`;
         }
@@ -2120,6 +2139,14 @@ async function llamar(userId: string, nombre: string, a: any) {
         }
         case 'patrimonio':
             return await patrimonio(data);
+        case 'fondo_emergencia': {
+            const op: any = { tipo: 'fondo' };
+            if (a.valor !== undefined) { const v = Number(a.valor); if (!isFinite(v) || v < 0) throw new Error('Valor no válido'); op.valor = Math.round(v * 100) / 100; }
+            if (a.nombre !== undefined) op.nombre = String(a.nombre || '').trim().slice(0, 40);
+            if (op.valor === undefined && op.nombre === undefined) throw new Error('Di el valor, el nombre o los dos');
+            await encolar(userId, op);
+            return `Fondo de emergencia: ${[op.valor !== undefined && euros(op.valor), op.nombre !== undefined && `se llamará «${op.nombre || 'fondo de emergencia'}»`].filter(Boolean).join(', ')}. Queda en la bandeja para validar.`;
+        }
         case 'presupuesto': {
             const accion = String(a.accion || '');
             const mes = /^\d{4}-\d{2}$/.test(String(a.mes || '')) ? String(a.mes) : hoyISO().slice(0, 7);

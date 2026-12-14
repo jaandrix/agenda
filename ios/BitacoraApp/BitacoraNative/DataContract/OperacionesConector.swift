@@ -16,6 +16,8 @@ extension OperacionesExtra {
     static func sabeAplicar(_ op: [String: JSONValue]) -> Bool {
         guard let t = op["tipo"]?.texto, tiposConector.contains(t) || tiposConectorMas.contains(t) else { return false }
         if t == "entrada_crear" { return entradasCrear[op["entryType"]?.texto ?? ""] != nil }
+        // Traspasos y ahorros (clase) los aplica la web: aquí saldrían como gasto o ingreso.
+        if t == "movimiento", op["clase"] != nil { return false }
         return true
     }
 

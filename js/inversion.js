@@ -709,7 +709,7 @@
         // «fuera del patrimonio» suma en el total de activos pero no en el patrimonio del objetivo.
         function finPatrimonioGrupos() {
             const ahorro = [
-                ['fondo de emergencia', financeProfile.emergency, "openFinanceTargetEditor()"],
+                [String(financeProfile.emergencyName || '').trim().toLowerCase() || 'fondo de emergencia', financeProfile.emergency, "openFinanceTargetEditor()"],
                 ['reserva de vacaciones', financeProfile.vacation, null],
                 ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [['reserva de estabilización', financeProfile.estabilizacion.saldo, null]] : []),
                 ...(financeProfile.customAccounts || []).map(a => [String(a.name || 'cuenta').toLowerCase(), a.balance, null]),
