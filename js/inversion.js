@@ -513,6 +513,7 @@
                 </select>
                 ${sel('horizonte', INV_HORIZONTE, 'sin horizonte')}
                 ${sel('riesgo', INV_RIESGO, 'sin riesgo')}
+                <label class="inv-ajuste-tae">tae (%). <input type="number" step="0.01" min="0" max="100" value="${acc.tae != null && acc.tae !== '' ? escapeHtml(String(acc.tae)) : ''}" placeholder="ej. 2,5" onchange="invCambiarAjuste('${jsAttr(acc.id)}','tae',this.value)"></label>
                 ${acc.esEmergencia ? '' : `<label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${jsAttr(acc.id)}','enPatrimonio',this.checked)"> cuenta en tu patrimonio.</label>`}
             </div>`;
         }
@@ -532,6 +533,10 @@
                     }
                     syncInvestedTotal();
                     if (typeof refreshCurrentMonthSnapshot === 'function') refreshCurrentMonthSnapshot();
+                } else if (campo === 'tae') {
+                    const num = Number(String(valor || '').replace(',', '.'));
+                    if (Number.isFinite(num) && num > 0 && num <= 100) acc.tae = invRedondo(num);
+                    else delete acc.tae;
                 } else if (campo === 'enPatrimonio') { if (valor) delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
                 else if (valor) acc[campo] = valor; else delete acc[campo];
             }, { ok: () => invPintarPrecios() });
@@ -598,9 +603,18 @@
             const totBruto = invRedondo(delAnio.reduce((s, i) => s + (Number(i.bruto) || 0), 0));
             const totRet = invRedondo(delAnio.reduce((s, i) => s + (Number(i.retencion) || 0), 0));
             const totNeto = invRedondo(delAnio.reduce((s, i) => s + (Number(i.neto) || 0), 0));
+            const tae = Number(acc.tae) || 0;
+            const valActual = investmentAccountValue(acc);
+            const estAnualBruto = tae > 0 && valActual > 0 ? invRedondo(valActual * tae / 100) : 0;
+            const estMesBruto = estAnualBruto > 0 ? invRedondo(estAnualBruto / 12) : 0;
+            const estMesNeto = estMesBruto > 0 ? invRedondo(estMesBruto * 0.81) : 0;
+            const taeTxt = tae > 0
+                ? `<p class="inv-texto">Remuneración actual: <b>${String(tae).replace('.', ',')} % tae</b>${estAnualBruto > 0 ? ` (unos ${financeMoney(estAnualBruto)} brutos al año, ${financeMoney(estMesBruto)} al mes, ${financeMoney(estMesNeto)} netos estimados tras 19 % de retención).` : '.'}</p>`
+                : '';
             return `<section class="inv-bloque">
                 <div class="inv-bloque-cab"><h3>intereses.</h3>
                     <button class="vista-btn" onclick="openInvInteres('${jsAttr(acc.id)}')"><i class='ico ico-mas' aria-hidden=true></i>interés.</button></div>
+                ${taeTxt}
                 ${lista.length ? `${delAnio.length ? `<p class="inv-texto">En ${anio}: <b>+${financeMoney(totNeto)}</b> netos (${financeMoney(totBruto)} brutos, ${financeMoney(totRet)} de retención).</p>` : ''}
                 <div class="inv-tabla-caja"><table class="inv-tabla">
                     <thead><tr><th>fecha.</th><th>bruto.</th><th>retención.</th><th>neto.</th><th>nota.</th><th></th></tr></thead>

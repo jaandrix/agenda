@@ -761,6 +761,11 @@
                     } else if (op.esEmergencia === false) {
                         delete acc.esEmergencia;
                     }
+                    if (op.tae !== undefined) {
+                        const nTae = Number(op.tae);
+                        if (Number.isFinite(nTae) && nTae > 0 && nTae <= 100) acc.tae = Math.round(nTae * 100) / 100;
+                        else delete acc.tae;
+                    }
                     if (!acc.esEmergencia) {
                         if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio;
                     }

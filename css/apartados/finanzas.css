@@ -554,3 +554,15 @@ button.fin-cuenta-edit {
 button.fin-cuenta-edit:hover {
     background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }
+
+/* Campo TAE (%) en los ajustes de la ficha de cuenta remunerada */
+.inv-ajuste-tae {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: var(--fs-sub, 12.5px); color: var(--text-secondary);
+}
+.inv-ajuste-tae input {
+    width: 72px; height: 32px; padding: 0 8px; box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+    border-radius: 10px; background: var(--bg-input); color: var(--text-primary);
+    font: inherit; font-variant-numeric: tabular-nums;
+}

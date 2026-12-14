@@ -194,6 +194,11 @@ function aplicarOp(data: any, op: any, id: string) {
             if (['bajo', 'medio', 'alto'].includes(op.riesgo)) acc.riesgo = op.riesgo;
             if (op.esEmergencia === true) { acc.esEmergencia = true; delete acc.enPatrimonio; if (!acc.horizonte) acc.horizonte = 'corto'; if (!acc.riesgo) acc.riesgo = 'bajo'; }
             else if (op.esEmergencia === false) delete acc.esEmergencia;
+            if (op.tae !== undefined) {
+                const nTae = Number(op.tae);
+                if (Number.isFinite(nTae) && nTae > 0 && nTae <= 100) acc.tae = Math.round(nTae * 100) / 100;
+                else delete acc.tae;
+            }
             if (!acc.esEmergencia) { if (op.enPatrimonio === false) acc.enPatrimonio = false; else if (op.enPatrimonio === true) delete acc.enPatrimonio; }
         } else if (acc && op.accion === 'interes' && op.interes && Number(op.interes.neto) > 0) {
             const it = op.interes;
@@ -615,7 +620,7 @@ async function patrimonio(data: any) {
         posiciones.forEach((p: any) => { delete p._neto; delete p._valor; });
         const interesesAnio = (acc.intereses || []).filter((i: any) => String(i.fecha || '').startsWith(hoyISO().slice(0, 4)));
         return {
-            cuenta: acc.name, es_emergencia: acc.esEmergencia ? true : undefined, horizonte: acc.horizonte ? `${acc.horizonte} plazo` : 'sin definir', riesgo: acc.riesgo || 'sin definir',
+            cuenta: acc.name, es_emergencia: acc.esEmergencia ? true : undefined, tae: Number(acc.tae) > 0 ? Number(acc.tae) : undefined, horizonte: acc.horizonte ? `${acc.horizonte} plazo` : 'sin definir', riesgo: acc.riesgo || 'sin definir',
             cuenta_en_patrimonio: acc.enPatrimonio !== false, _valor: valor, _emergencia: !!acc.esEmergencia, valor: euros(valor), aportado: euros(aportado), ganancia: euros(valor - aportado),
             ganancia_pct: aportado > 0 ? Math.round((valor - aportado) / aportado * 10000) / 100 : undefined,
             intereses_anio: interesesAnio.length ? { bruto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.bruto) || 0), 0)), retencion: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.retencion) || 0), 0)), neto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.neto) || 0), 0)) } : undefined,
@@ -632,7 +637,7 @@ async function patrimonio(data: any) {
     const dentro = invNormales.filter((x: any) => x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
     const fuera = invNormales.filter((x: any) => !x.cuenta_en_patrimonio).reduce((s: number, x: any) => s + x._valor, 0);
     apartado.forEach((a: any) => delete a._v);
-    cuentasEmergencia.forEach((x: any) => { apartado.push({ nombre: x.cuenta, saldo: x.valor, es_emergencia: true, aportado: x.aportado, ganancia: x.ganancia, ganancia_pct: x.ganancia_pct, intereses_anio: x.intereses_anio }); });
+    cuentasEmergencia.forEach((x: any) => { apartado.push({ nombre: x.cuenta, saldo: x.valor, es_emergencia: true, tae: x.tae, aportado: x.aportado, ganancia: x.ganancia, ganancia_pct: x.ganancia_pct, intereses_anio: x.intereses_anio }); });
     inversiones.forEach((x: any) => { delete x._valor; delete x._emergencia; });
     const patrimonioObjetivo = sumLiq + dentro + emergencyTotal;
     const objetivo = Number(pf.cashTarget || 0) + Number(pf.investedTarget || 0) + Number(pf.emergencyTarget || 0);
@@ -1422,6 +1427,7 @@ const HERRAMIENTAS = [
                 riesgo: { type: 'string', enum: ['bajo', 'medio', 'alto'], description: 'cuenta: riesgo de la cuenta' },
                 en_patrimonio: { type: 'boolean', description: 'cuenta: false para que no cuente en el patrimonio del objetivo (sí en los activos)' },
                 es_emergencia: { type: 'boolean', description: 'cuenta: true para que esta cuenta remunerada cuente a todos los efectos como fondo de emergencia (apartado y colchón, no invertido)' },
+                tae: { type: 'number', description: 'cuenta: tipo de interés anual TAE en porcentaje (p. ej. 2.5 para 2,5 %; 0 para quitarlo)' },
                 neto: { type: 'number', description: 'interes: importe neto abonado en euros' },
                 bruto: { type: 'number', description: 'interes: importe bruto en euros (opcional)' },
                 retencion: { type: 'number', description: 'interes: retención fiscal en euros (opcional)' },
@@ -2400,8 +2406,9 @@ async function llamar(userId: string, nombre: string, a: any) {
                 if (a.riesgo) op.riesgo = a.riesgo;
                 if (typeof a.en_patrimonio === 'boolean') op.enPatrimonio = a.en_patrimonio;
                 if (typeof a.es_emergencia === 'boolean') op.esEmergencia = a.es_emergencia;
+                if (a.tae !== undefined && a.tae !== null && a.tae !== '') op.tae = Number(a.tae);
                 await encolar(userId, op);
-                return `«${op.cuenta}»: ${[op.esEmergencia === true ? 'fondo de emergencia' : op.esEmergencia === false ? 'inversión normal' : '', op.horizonte && op.horizonte + ' plazo', op.riesgo && 'riesgo ' + op.riesgo, op.enPatrimonio === false ? 'fuera del patrimonio' : op.enPatrimonio === true ? 'en el patrimonio' : ''].filter(Boolean).join(', ') || 'sin cambios'}.${SOLO}`;
+                return `«${op.cuenta}»: ${[op.esEmergencia === true ? 'fondo de emergencia' : op.esEmergencia === false ? 'inversión normal' : '', op.tae > 0 ? `${String(op.tae).replace('.', ',')} % tae` : op.tae === 0 ? 'sin tae' : '', op.horizonte && op.horizonte + ' plazo', op.riesgo && 'riesgo ' + op.riesgo, op.enPatrimonio === false ? 'fuera del patrimonio' : op.enPatrimonio === true ? 'en el patrimonio' : ''].filter(Boolean).join(', ') || 'sin cambios'}.${SOLO}`;
             }
             if (accion === 'interes') {
                 const neto = Math.round(Math.abs(Number(a.neto) || 0) * 100) / 100;
