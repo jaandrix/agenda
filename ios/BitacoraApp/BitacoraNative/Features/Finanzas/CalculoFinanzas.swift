@@ -244,7 +244,7 @@ final class CalculoFinanzas {
                       !(JS.cadena(t["id"] ?? "").hasPrefix("ptx_rec_") && !JS.verdad(t["conciliado"])),
                       abs(JS.numero(t["amount"]) - imp) <= 0.02 else { return false }
                 if dia <= 0 { return true }
-                let diaT = Int(JS.slice(JS.tx(t["date"]), 8, 10)) ?? 0
+                let diaT = Int(JS.slice(JS.tx(t["date"]), 8, 10) ?? "") ?? 0
                 return abs(diaT - dia) <= 4
             }
         }
