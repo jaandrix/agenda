@@ -1262,16 +1262,16 @@
             return `<section class="finance-panel finance-networth-compact" id="finance-networth-section">
                 <div class="finance-panel-head">
                     <div>
-                        <div class="finance-kicker">Patrimonio</div>
+                        <div class="finance-kicker">patrimonio operativo.</div>
                         <div class="finance-networth-compact-value">${financeMoney(total)}</div>
                     </div>
                     <button class="finance-networth-pct-btn ${pctBtnClass}" onclick="openFinanceYearlyChangeModal()" title="Ver variación mes a mes">
-                        ${totalChange === null ? 'Variación' : `${totalChange >= 0 ? '+' : ''}${totalChange.toFixed(1)}%`}
+                        ${totalChange === null ? 'variación.' : `${totalChange >= 0 ? '+' : '−'}${Math.abs(totalChange).toFixed(1).replace('.', ',')} %`}
                     </button>
                 </div>
                 <div class="finance-networth-compact-note">${escapeHtml(noteText)}</div>
                 <div class="finance-networth-compact-foot">
-                    <button class="finance-networth-action-btn" onclick="openFinanceTargetEditor()">Objetivo.</button>
+                    <button class="finance-networth-action-btn" onclick="openFinanceTargetEditor()">objetivo.</button>
                     <button class="finance-networth-action-btn" onclick="openFinanceMonthlyBalancesModal()">saldos.</button>
                     <div class="finance-networth-compact-icon">${FINANCE_ICON_ARROW_UP}</div>
                 </div>

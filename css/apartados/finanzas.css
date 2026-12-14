@@ -233,3 +233,81 @@
     .modal-sheet .presu-mes { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); border-radius: 0; background: none; }
     .modal-sheet .presu-fila { border-bottom: 0; }
 }
+
+/* 14-12 (captura de Alejandro: «está rota, importes descuadrados»). Pestaña cuentas del escritorio:
+   - todas las cifras del reparto a la derecha del todo, en la misma columna (cabeceras de grupo, cuentas, apartado
+     e inversiones); los botones de cada fila (lápiz, «+») van delante de la cifra y solo se ven al pasar el ratón;
+   - filas de la misma altura y grupos con el mismo aire;
+   - la tarjeta de patrimonio operativo bajo la gráfica, para no dejar un hueco a su lado;
+   - el pie de la gráfica en una línea y el aviso de presupuestos como una tarjeta más. */
+@media (min-width: 769px) {
+    @media (min-width: 1280px) {
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) { grid-template-rows: auto 1fr; }
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-patrimonio { grid-row: 1 / span 2; }
+        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .finance-networth-compact { grid-column: 1; grid-row: 2; }
+    }
+
+    .finance-dashboard .fin-patrimonio { gap: 0; }
+    .finance-dashboard .fin-pat-cab { margin-bottom: 18px; }
+    .finance-dashboard .fin-pat-cab b { display: block; margin-top: 2px; letter-spacing: -.6px; }
+    .finance-dashboard .fin-pat-reparto { margin-bottom: 12px; border-radius: 3px; overflow: hidden; gap: 2px; }
+    .finance-dashboard .fin-pat-leyenda { margin-bottom: 6px; }
+
+    .finance-dashboard .fin-pat-grupo { gap: 0; margin-top: 18px; }
+    .finance-dashboard .fin-pat-grupo-cab { gap: 6px; min-height: 30px; padding: 0 2px 6px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    .finance-dashboard .fin-pat-grupo-cab h4 { flex: 1; margin: 0; font-size: var(--fs-sub); font-weight: 600; color: var(--text-secondary); }
+    .finance-dashboard .fin-pat-grupo-cab > span { order: 2; margin: 0 !important; font-size: var(--fs-sub); font-weight: 700; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .finance-dashboard .fin-pat-grupo-cab .vista-icono-btn { order: 1; width: 26px; height: 26px; margin: -4px 0; border-radius: 8px; color: var(--text-secondary); }
+    .finance-dashboard .fin-pat-grupo-cab .vista-icono-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+    .finance-dashboard .fin-patrimonio .fin-cuenta,
+    .finance-dashboard .fin-patrimonio .fin-cuenta-simple,
+    .finance-dashboard .fin-patrimonio button.fin-cuenta-inv {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 4px;
+        min-height: 48px; padding: 8px 2px; box-sizing: border-box;
+        border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
+    }
+    .finance-dashboard .fin-patrimonio .fin-cuenta:last-child { border-bottom: 0; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-nombre { order: 0; min-width: 0; font-size: var(--fs-cuerpo); font-weight: 600; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta .vista-icono-btn { order: 1; width: 28px; height: 28px; border-radius: 8px; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-saldo {
+        order: 2; grid-column: 4; justify-self: end; padding-left: 12px; text-align: right;
+        font-size: var(--fs-cuerpo); font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+    .finance-dashboard .fin-patrimonio .fin-cuenta .vista-icono-btn:nth-of-type(1) { grid-column: 2; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta .vista-icono-btn:nth-of-type(2) { grid-column: 3; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .fin-cuenta-nombre small,
+    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .fin-cuenta-saldo small { margin-top: 2px; font-size: var(--fs-mini); font-weight: 500; line-height: 1.35; }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .fin-cuenta-nombre { overflow: hidden; }
+    .finance-dashboard .fin-patrimonio button.fin-cuenta-inv { border-radius: 0; transition: background-color .12s ease; }
+    .finance-dashboard .fin-patrimonio button.fin-cuenta-inv:hover { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .finance-negative { color: var(--rojo-stoic); }
+
+    .finance-dashboard .fin-graf-pie { flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
+    .finance-dashboard .fin-graf-extras { gap: 6px 16px; }
+    .finance-dashboard .fin-graf-extras .asig-enlace { text-decoration: none; color: var(--azul-texto); font-size: var(--fs-sub); font-weight: 600; }
+    .finance-dashboard .fin-graf-extras .asig-enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .finance-dashboard .fin-graf-desde { gap: 8px; }
+    .finance-dashboard .fin-graf-desde input { padding: 5px 9px; color: var(--text-primary); font: inherit; font-size: var(--fs-sub); }
+    .finance-dashboard .fin-graf-acciones { display: inline-flex; gap: 2px; margin-left: auto; }
+    .finance-dashboard .fin-graf-pie .vista-btn { padding: 7px 12px; border-radius: 10px; font-size: var(--fs-sub); font-weight: 600; }
+
+    .finance-dashboard .finance-networth-compact { grid-template-columns: minmax(0, 1fr) auto; padding: 22px 28px; }
+    .finance-dashboard .finance-networth-compact .finance-panel-head { display: flex; align-items: flex-end; gap: 14px; margin: 0; }
+    .finance-dashboard .finance-networth-compact .finance-kicker { margin-bottom: 4px; font-size: var(--fs-sub); font-weight: 600; color: var(--text-secondary); text-transform: none; letter-spacing: 0; }
+    .finance-dashboard .finance-networth-compact-value { line-height: 1.1; letter-spacing: -.6px; }
+    .finance-dashboard .finance-networth-pct-btn {
+        padding: 4px 9px; margin-bottom: 3px; border: 0; border-radius: 8px; font: inherit; font-size: var(--fs-sub); font-weight: 700; cursor: pointer;
+        background: color-mix(in srgb, var(--text-primary) 6%, transparent) !important; color: var(--text-secondary);
+    }
+    .finance-dashboard .finance-networth-pct-btn.positive { background: color-mix(in srgb, var(--verde-stoic) 14%, transparent) !important; color: var(--verde-stoic); }
+    .finance-dashboard .finance-networth-pct-btn.negative { background: color-mix(in srgb, var(--rojo-stoic) 12%, transparent) !important; color: var(--rojo-stoic); }
+    .finance-dashboard .finance-networth-compact-foot { display: flex; align-items: center; gap: 2px; }
+
+    .finance-dashboard .asist-presupuesto {
+        margin: 0; padding: 16px 28px; border: 0; border-radius: 16px; background: var(--bg-card);
+        font-size: var(--fs-cuerpo); color: var(--text-secondary);
+    }
+    .finance-dashboard .asist-presupuesto > div { display: flex; align-items: center; gap: 10px; }
+    .finance-dashboard .asist-presupuesto > div::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 3px; background: var(--ambar-stoic); }
+}
