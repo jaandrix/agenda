@@ -893,6 +893,9 @@
             const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
             const partes = [['líquido', g.liquido, 'liq'], ['apartado', g.sumaAhorro, 'aho'], ['invertido', g.dentro, 'inv'], ['fuera del patrimonio', g.fuera, 'fue']].filter(([, v]) => v > 0);
             if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            if (typeof cargarCuentasConjuntas === 'function' && !cuentasConjuntasCargadas) setTimeout(() => cargarCuentasConjuntas(), 0);
+            const conjLista = (typeof cuentasConjuntas !== 'undefined' ? cuentasConjuntas : []).filter(c => !c.archivada);
+            const conjTotal = typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0;
             const filaInv = x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
                         <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.<small>${escapeHtml(invEtiquetas(x.acc) || 'sin horizonte ni riesgo')}${x.vivo ? ', en directo' : ''}</small></span>
                         <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
@@ -905,6 +908,16 @@
                 ${total > 0 ? `<div class="fin-pat-reparto" role="img" aria-label="${escapeHtml(partes.map(([n, v]) => `${n} ${Math.round(v / total * 100)} %`).join(', '))}">${partes.map(([, v, c]) => `<i class="${c}" style="width:${(v / total * 100).toFixed(2)}%"></i>`).join('')}</div>
                 <div class="fin-pat-leyenda">${partes.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${Math.round(v / total * 100)} %</span>`).join('')}</div>` : ''}
                 <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span><button class="vista-icono-btn" aria-label="nueva cuenta" title="nueva cuenta" onclick="openNuevaCuentaProModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>${renderFinanceProCuentasFilas()}</div>
+                ${conjLista.length || typeof openNuevaCuentaConjunta === 'function' ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>conjuntas.</h4><span>${financeMoney(conjTotal)}</span><button class="vista-icono-btn" aria-label="nueva cuenta conjunta" title="nueva cuenta conjunta" onclick="openNuevaCuentaConjunta()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
+                    ${conjLista.length ? `<div class="finance-panel fin-cuentas">${conjLista.map(c => {
+                        const s = conjuntaSaldo(c), p = conjuntaMiParte(c);
+                        const otros = (c.miembros || []).filter(m => m.user_id !== currentUser?.id).map(m => m.nombre).join(', ');
+                        return `<button class="fin-cuenta fin-cuenta-inv" onclick="openCuentaConjunta('${jsAttr(c.id)}')">
+                            <span class="fin-cuenta-nombre">${escapeHtml(c.nombre.toLowerCase())}.<small>${otros ? 'con ' + escapeHtml(otros) : 'cuenta compartida'}</small></span>
+                            <span class="fin-cuenta-saldo">${financeMoney(p)}${Math.abs(p - s) >= 0.01 ? `<small>de ${financeMoney(s)}</small>` : ''}</span>
+                        </button>`;
+                    }).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas conjuntas.</div>'}
+                </div>` : ''}
                 <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span><button class="vista-icono-btn" aria-label="nueva cuenta remunerada de emergencia" title="nueva cuenta remunerada de emergencia" onclick="openAddInvestmentAccountModal(true)"><i class='ico ico-mas' aria-hidden=true></i></button></div>
                     ${g.ahorro.length || g.emergenciaCuentas.length ? `<div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}${g.emergenciaCuentas.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin dinero apartado.</div>'}
                 </div>

@@ -221,16 +221,136 @@
             </section>`;
         }
 
+        function finResRentabilidades() {
+            const anio = String(new Date().getFullYear());
+            const mesAct = financeMonthKey();
+            const items = [];
+            (financeProfile.investmentAccounts || []).forEach(acc => {
+                const pos = (acc.posiciones || []).filter(p => (p.operaciones || []).length);
+                if (pos.length && typeof invPosicionDatos === 'function') {
+                    pos.forEach(p => {
+                        const d = invPosicionDatos(p);
+                        const valor = d.valor === null ? d.coste : d.valor;
+                        const gan = d.ganancia === null ? 0 : d.ganancia;
+                        items.push({
+                            nombre: (p.nombre || p.simbolo || acc.name).toLowerCase(),
+                            sub: acc.name.toLowerCase(),
+                            valor, ganancia: gan,
+                            pctMes: d.precio?.cambio24h != null ? d.precio.cambio24h : d.pct,
+                            pctAnio: d.pct,
+                            pctAll: d.pct,
+                            ficha: acc.id,
+                            meses: []
+                        });
+                    });
+                    return;
+                }
+                const d = typeof invDatos === 'function' ? invDatos(acc) : null;
+                const valor = investmentAccountValue(acc);
+                const aportado = investmentAccountInvested(acc);
+                const gan = finRedondo(valor - aportado);
+                const pctAll = aportado > 0 ? (gan / aportado) * 100 : null;
+                let pctMes = null, pctAnio = pctAll;
+                if (d && d.meses.length) {
+                    const ultimoMes = [...d.meses].reverse().find(m => m.rent !== null);
+                    if (ultimoMes) pctMes = ultimoMes.rent;
+                    const delAnio = d.meses.filter(m => m.c.month.startsWith(anio) && m.rent !== null);
+                    if (delAnio.length) pctAnio = (delAnio.reduce((acc2, m) => acc2 * (1 + m.rent / 100), 1) - 1) * 100;
+                }
+                if (pctMes === null && (acc.intereses || []).length) {
+                    const intMes = (acc.intereses || []).filter(i => String(i.fecha || '').startsWith(mesAct)).reduce((s, i) => s + (Number(i.neto) || 0), 0);
+                    if (intMes > 0 && aportado > 0) pctMes = (intMes / aportado) * 100;
+                }
+                if (pctMes === null) pctMes = pctAll;
+                items.push({
+                    nombre: (acc.name || 'inversión').toLowerCase(),
+                    sub: acc.esEmergencia ? 'emergencia' : 'inversión',
+                    valor, ganancia: gan, pctMes, pctAnio, pctAll,
+                    ficha: acc.id,
+                    meses: d ? d.meses.map(m => ({ mes: m.c.month, valor: m.value, ganancia: m.ganancia, rent: m.rent })) : []
+                });
+            });
+            return items;
+        }
+
+        function finResFmtPct(v) {
+            if (v === null || v === undefined || !isFinite(v)) return '—';
+            return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;
+        }
+
         function finResPanelActivos() {
             const filas = finResActivos();
+            const rents = finResRentabilidades();
+            const liquidas = filas.filter(f => !f.ficha);
             const total = filas.reduce((s, f) => s + f.valor, 0);
             return `<section class="finance-panel fin-res-panel">
-                <div class="fin-res-cab"><h3>tus activos.</h3><span class="fin-res-sub">en directo.</span></div>
-                <div class="fin-res-activos">${filas.map(f => `
-                    <div class="fin-res-activo${f.ficha ? ' con-ficha' : ''}"${f.ficha ? ` role="button" tabindex="0" title="Abrir la ficha de ${escapeHtml(f.nombre)}" onclick="openFichaInversion('${f.ficha}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}"` : ''}><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b>${f.pct === null && f.cambio != null && Math.abs(f.cambio) >= 0.5 ? `<span class="fin-res-var ${f.cambio < 0 ? 'baja' : 'sube'}">${f.cambio >= 0 ? '+' : '−'}${financeMoney(Math.abs(f.cambio))}</span>` : finResVariacion(f.pct)}</div>`).join('')}
-                </div>
+                <div class="fin-res-cab"><h3>tus activos.</h3>${rents.length ? `<button class="vista-btn" onclick="openRentabilidadesHistorico()">histórico.</button>` : '<span class="fin-res-sub">en directo.</span>'}</div>
+                ${rents.length ? `<div class="fin-res-nota" style="margin-bottom:8px">rentabilidad del mes y entre paréntesis la acumulada del año.</div>
+                <div class="fin-res-activos">${rents.map(r => `
+                    <div class="fin-res-activo con-ficha" role="button" tabindex="0" title="Abrir ficha de ${escapeHtml(r.nombre)}" onclick="openFichaInversion('${jsAttr(r.ficha)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
+                        <span class="fin-res-activo-nombre">${escapeHtml(r.nombre)}.</span>
+                        <b>${financeMoney(r.valor)}</b>
+                        <span class="fin-res-var ${r.pctMes === null ? '' : r.pctMes < 0 ? 'baja' : 'sube'}" style="white-space:nowrap">${finResFmtPct(r.pctMes)} <small style="opacity:.78">(${finResFmtPct(r.pctAnio)})</small></span>
+                    </div>`).join('')}
+                </div>` : ''}
+                ${liquidas.length ? `<div class="fin-res-activos" style="${rents.length ? 'margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)' : ''}">${liquidas.map(f => `
+                    <div class="fin-res-activo"><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b>${f.pct === null && f.cambio != null && Math.abs(f.cambio) >= 0.5 ? `<span class="fin-res-var ${f.cambio < 0 ? 'baja' : 'sube'}">${f.cambio >= 0 ? '+' : '−'}${financeMoney(Math.abs(f.cambio))}</span>` : finResVariacion(f.pct)}</div>`).join('')}
+                </div>` : ''}
                 <div class="fin-res-pie"><span>total.</span><b>${financeMoney(total)}</b></div>
             </section>`;
+        }
+
+        function openRentabilidadesHistorico() {
+            const rents = finResRentabilidades();
+            const totVal = finRedondo(rents.reduce((s, r) => s + r.valor, 0));
+            const totGan = finRedondo(rents.reduce((s, r) => s + r.ganancia, 0));
+            const totCoste = finRedondo(totVal - totGan);
+            const pctAllTotal = totCoste > 0 ? (totGan / totCoste) * 100 : null;
+            const porMes = {};
+            rents.forEach(r => (r.meses || []).forEach(m => {
+                if (!porMes[m.mes]) porMes[m.mes] = [];
+                porMes[m.mes].push({ nombre: r.nombre, valor: m.valor, ganancia: m.ganancia, rent: m.rent });
+            }));
+            const meses = Object.keys(porMes).sort().reverse();
+            showModal(`<div class="inv-ficha">
+                <div class="inv-cab">
+                    <div class="modal-title">rentabilidades (all time).</div>
+                    <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                </div>
+                <div class="inv-cifras">
+                    <div><span>valor actual.</span><b>${financeMoney(totVal)}</b></div>
+                    <div><span>ganancia total.</span><b class="${totGan < 0 ? 'finance-negative' : ''}">${totGan >= 0 ? '+' : '−'}${financeMoney(Math.abs(totGan))}</b></div>
+                    <div><span>rentabilidad global.</span><b class="${pctAllTotal !== null && pctAllTotal < 0 ? 'finance-negative' : ''}">${finResFmtPct(pctAllTotal)}</b></div>
+                </div>
+                <section class="inv-bloque">
+                    <div class="inv-bloque-cab"><h3>resumen por activo.</h3></div>
+                    ${rents.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
+                        <thead><tr><th>activo.</th><th>valor.</th><th>mes.</th><th>año.</th><th>all time.</th><th>ganancia.</th></tr></thead>
+                        <tbody>${rents.map(r => `<tr onclick="openFichaInversion('${jsAttr(r.ficha)}')" style="cursor:pointer">
+                            <td><b>${escapeHtml(r.nombre)}.</b><small>${escapeHtml(r.sub)}</small></td>
+                            <td><b>${financeMoney(r.valor)}</b></td>
+                            <td class="${r.pctMes !== null && r.pctMes < 0 ? 'finance-negative' : ''}">${finResFmtPct(r.pctMes)}</td>
+                            <td class="${r.pctAnio !== null && r.pctAnio < 0 ? 'finance-negative' : ''}">${finResFmtPct(r.pctAnio)}</td>
+                            <td class="${r.pctAll !== null && r.pctAll < 0 ? 'finance-negative' : ''}"><b>${finResFmtPct(r.pctAll)}</b></td>
+                            <td class="${r.ganancia < 0 ? 'finance-negative' : ''}">${r.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(r.ganancia))}</td>
+                        </tr>`).join('')}</tbody>
+                    </table></div>` : '<div class="finance-empty-line">Todavía no tienes activos con rentabilidad registrados.</div>'}
+                </section>
+                ${meses.length ? `<section class="inv-bloque">
+                    <div class="inv-bloque-cab"><h3>registro mensual.</h3><span class="inv-sub">${meses.length} ${meses.length === 1 ? 'mes' : 'meses'}.</span></div>
+                    <div class="inv-tabla-caja"><table class="inv-tabla">
+                        <thead><tr><th>mes.</th><th>activo.</th><th>valor.</th><th>ganancia.</th><th>mes.</th></tr></thead>
+                        <tbody>${meses.flatMap(mk => porMes[mk].map(x => `<tr>
+                            <td>${escapeHtml(financeMonthLabel(mk).toLowerCase())}</td>
+                            <td>${escapeHtml(x.nombre)}.</td>
+                            <td>${x.valor === null ? '—' : financeMoney(x.valor)}</td>
+                            <td class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia === null ? '—' : `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}`}</td>
+                            <td class="${x.rent !== null && x.rent < 0 ? 'finance-negative' : ''}">${finResFmtPct(x.rent)}</td>
+                        </tr>`)).join('')}</tbody>
+                    </table></div>
+                </section>` : ''}
+            </div>`);
+            if (typeof modoCapa === 'function') modoCapa('detalle');
         }
 
         function finResPanelSuscripciones() {
@@ -293,8 +413,8 @@
                 ${finResPanelMes('este mes.', finResMes(0), true)}
                 ${finResPanelMes('mes anterior.', finResMes(-1), false)}
                 ${finResPanelAhorro()}
-                ${finResPanelObjetivo()}
                 ${finResPanelActivos()}
+                ${finResPanelObjetivo()}
                 ${finResPanelSuscripciones()}
                 ${finResPanelPrevision()}
             </div>`;

@@ -293,6 +293,7 @@
     .finance-dashboard .fin-graf-pie .vista-btn { padding: 7px 12px; border-radius: 10px; font-size: var(--fs-sub); font-weight: 600; }
 
     .finance-dashboard .finance-networth-compact { grid-template-columns: minmax(0, 1fr) auto; padding: 22px 28px; }
+    .finance-dashboard .finance-networth-compact .finance-networth-compact-note { display: block; grid-column: 1 / -1; grid-row: 2; margin-top: 8px; font-size: var(--fs-sub); color: var(--text-secondary); line-height: 1.45; }
     .finance-dashboard .finance-networth-compact .finance-panel-head { display: flex; align-items: flex-end; gap: 14px; margin: 0; }
     .finance-dashboard .finance-networth-compact .finance-kicker { margin-bottom: 4px; font-size: var(--fs-sub); font-weight: 600; color: var(--text-secondary); text-transform: none; letter-spacing: 0; }
     .finance-dashboard .finance-networth-compact-value { line-height: 1.1; letter-spacing: -.6px; }

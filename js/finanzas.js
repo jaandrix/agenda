@@ -46,7 +46,9 @@
         }
 
         function saldoLiquido() {
-            return typeof financeProSaldos === 'function' ? finRedondo(Object.values(financeProSaldos()).reduce((s, v) => s + v, 0)) : 0;
+            const pro = typeof financeProSaldos === 'function' ? Object.values(financeProSaldos()).reduce((s, v) => s + v, 0) : 0;
+            const conj = typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0;
+            return finRedondo(pro + conj);
         }
 
         function patrimonioOperativo() {
@@ -246,15 +248,40 @@
         //  CUENTAS (minimalista): Fondo indexado + Gastos recurrentes
         // ============================================================
         function openFinanceTargetEditor() {
+            const liq = saldoLiquido(), emer = fondoEmergenciaTotal(), inv = finRedondo(financeProfile.invested);
+            const actual = patrimonioOperativo();
+            const target = financeTargetTotal();
+            const pct = target > 0 ? Math.min(100, Math.round(actual / target * 100)) : 0;
+            const cam = typeof finResCaminoObjetivo === 'function' ? finResCaminoObjetivo() : null;
+            let diagnostico = 'Define tus metas por bloque para ver si tu ritmo actual te lleva a ellas.';
+            if (target > 0) {
+                if (actual >= target) diagnostico = `Objetivo alcanzado (${financeMoney(actual)} de ${financeMoney(target)}). Puedes subir tu meta para el próximo tramo.`;
+                else if (cam && cam.ritmo > 0) {
+                    const m = cam.mesesHasta;
+                    const sugerido12 = finRedondo(actual + cam.ritmo * 12);
+                    const tono = m <= 24 ? 'Objetivo bien ajustado a tu ritmo.' : m <= 48 ? 'Objetivo exigente pero alcanzable si mantienes el ritmo.' : `Objetivo muy largo plazo (${m} meses). A tu ritmo (+${financeMoney(cam.ritmo)}/mes), una meta realista a 1 año sería ${financeMoney(sugerido12)}.`;
+                    diagnostico = `A tu ritmo de los últimos meses (+${financeMoney(cam.ritmo)}/mes), llegarías en unos ${m} ${m === 1 ? 'mes' : 'meses'}. ${tono}`;
+                } else {
+                    diagnostico = `Te faltan ${financeMoney(target - actual)}. En los últimos meses tu patrimonio no ha crecido de media; revisa si la meta está ajustada o prioriza el ahorro mensual.`;
+                }
+            }
             showModal(`
-                <div class="modal-title">Editar objetivo del patrimonio operativo</div>
-                <div class="modal-label">Tus cuentas (€)</div>
+                <div class="modal-title">objetivo de patrimonio.</div>
+                <div style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--bg-main);border:1px solid var(--border-subtle)">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px">
+                        <span style="font-size:12px;color:var(--text-secondary)">progreso actual.</span>
+                        <b>${financeMoney(actual)}${target > 0 ? ` / ${financeMoney(target)} (${pct} %)` : ''}</b>
+                    </div>
+                    ${target > 0 ? `<div style="height:6px;border-radius:4px;background:var(--border-subtle);overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${pct}%;background:var(--text-primary)"></div></div>` : ''}
+                    <div style="font-size:12px;color:var(--text-secondary);line-height:1.45">${escapeHtml(diagnostico)}</div>
+                </div>
+                <div class="modal-label">Tus cuentas líquidas (€), hoy ${financeMoney(liq)}</div>
                 <input id="finance-target-cash" class="modal-input" type="number" min="0" step="0.01" value="${Number(financeProfile.cashTarget || 0)}">
-                <div class="modal-label">Fondo de emergencia (€)</div>
+                <div class="modal-label">Fondo de emergencia (€), hoy ${financeMoney(emer)}</div>
                 <input id="finance-target-emergency" class="modal-input" type="number" min="0" step="0.01" value="${Number(financeProfile.emergencyTarget || 0)}">
-                <div class="modal-label">Fondo indexado (€)</div>
+                <div class="modal-label">Inversión (€), hoy ${financeMoney(inv)}</div>
                 <input id="finance-target-invested" class="modal-input" type="number" min="0" step="0.01" value="${Number(financeProfile.investedTarget || 0)}">
-                <button class="btn-modal-primary" onclick="saveFinanceTargetEditor()">guardar.</button>
+                <button class="btn-modal-primary" style="margin-top:8px" onclick="saveFinanceTargetEditor()">guardar objetivo.</button>
             `);
         }
 

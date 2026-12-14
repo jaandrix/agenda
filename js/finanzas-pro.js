@@ -1339,7 +1339,7 @@
             if (!prevPoint && !prevSnap) return { total, change: null };
             const prevProBalance = prevPoint ? prevPoint.balance : 0;
             const prevInvested = prevSnap ? Number(prevSnap.invested || 0) : Number(financeProfile.invested || 0);
-            const prevEmergency = prevSnap ? Number(prevSnap.emergency || 0) : Number(financeProfile.emergency || 0);
+            const prevEmergency = prevSnap ? Number(prevSnap.emergency || 0) : fondoEmergenciaTotal();
             return { total, change: financePctChange(total, prevProBalance + prevInvested + prevEmergency) };
         }
 
@@ -1367,32 +1367,56 @@
         // en un popup con navegación por años — ya no una tarjeta fija en
         // el panel, se abre desde el botón de % en "Patrimonio operativo".
         let financeYearlyPctSelectedYear = null;
+        let financeYearlyPctDetalleMes = null;
 
         function financeProYearlyPctChanges(year) {
             const series = financeProMonthlyBalances(null);
             const balanceByMonth = {};
             series.forEach(p => { balanceByMonth[p.month] = p.balance; });
+            const snapByMonth = {};
+            (financeProfile.history || []).forEach(h => { if (h && h.month) snapByMonth[h.month] = h; });
+            const mesActual = financeMonthKey();
+            const totalDeMes = mk => {
+                if (mk === mesActual) return { total: patrimonioOperativo(), liq: saldoLiquido(), inv: finRedondo(financeProfile.invested), emer: fondoEmergenciaTotal(), conSnap: true };
+                const liq = balanceByMonth[mk];
+                const snap = snapByMonth[mk];
+                if (liq === undefined && !snap) return null;
+                const l = liq !== undefined ? liq : Number(snap.cash || 0);
+                const inv = snap ? Number(snap.invested || 0) : 0;
+                const emer = snap ? Number(snap.emergency || 0) : 0;
+                return { total: finRedondo(l + inv + emer), liq: finRedondo(l), inv: finRedondo(inv), emer: finRedondo(emer), conSnap: !!snap };
+            };
             const months = [];
             for (let m = 1; m <= 12; m++) {
                 const mk = `${year}-${String(m).padStart(2, '0')}`;
                 const prevKey = financeMonthKey(new Date(Number(year), m - 2, 1));
-                const cur = balanceByMonth[mk];
-                const prev = balanceByMonth[prevKey];
-                const pct = (cur !== undefined && prev !== undefined) ? financePctChange(cur, prev) : null;
-                months.push({ month: mk, pct });
+                const cur = totalDeMes(mk);
+                const prev = totalDeMes(prevKey);
+                const pct = (cur && prev) ? financePctChange(cur.total, prev.total) : null;
+                const diff = (cur && prev) ? finRedondo(cur.total - prev.total) : null;
+                const flujo = financeProMonthTotals(mk);
+                months.push({ month: mk, pct, cur, prev, diff, flujo });
             }
             return months;
         }
 
         function openFinanceYearlyChangeModal() {
             if (!financeYearlyPctSelectedYear) financeYearlyPctSelectedYear = new Date().getFullYear();
-            showModal(`<div class="modal-title">Variación mes a mes</div><div id="finance-yearly-pct-body">${renderFinanceYearlyPctBody()}</div>`);
+            financeYearlyPctDetalleMes = null;
+            showModal(`<div class="modal-title">variación mes a mes.</div><div id="finance-yearly-pct-body">${renderFinanceYearlyPctBody()}</div>`);
         }
 
         function financeShiftYearlyPctYear(delta) {
             const current = new Date().getFullYear();
             const next = (financeYearlyPctSelectedYear || current) + delta;
             financeYearlyPctSelectedYear = Math.min(current, next);
+            financeYearlyPctDetalleMes = null;
+            const el = document.getElementById('finance-yearly-pct-body');
+            if (el) el.outerHTML = `<div id="finance-yearly-pct-body">${renderFinanceYearlyPctBody()}</div>`;
+        }
+
+        function financeToggleYearlyPctDetalle(mk) {
+            financeYearlyPctDetalleMes = financeYearlyPctDetalleMes === mk ? null : mk;
             const el = document.getElementById('finance-yearly-pct-body');
             if (el) el.outerHTML = `<div id="finance-yearly-pct-body">${renderFinanceYearlyPctBody()}</div>`;
         }
@@ -1401,18 +1425,37 @@
             const year = financeYearlyPctSelectedYear || new Date().getFullYear();
             const months = financeProYearlyPctChanges(year);
             const atCurrentYear = year >= new Date().getFullYear();
+            const detalle = m => {
+                if (!m.cur) return '<div class="finance-modal-note" style="margin:6px 0 8px">Sin datos registrados en este mes.</div>';
+                const neto = finRedondo(m.flujo.income - m.flujo.expense);
+                const dInv = m.prev ? finRedondo((m.cur.inv + m.cur.emer) - (m.prev.inv + m.prev.emer)) : 0;
+                const partes = [];
+                if (m.flujo.income || m.flujo.expense) partes.push(`entraron ${financeMoney(m.flujo.income)} y gastaste ${financeMoney(m.flujo.expense)} (balance ${neto >= 0 ? '+' : '−'}${financeMoney(Math.abs(neto))})`);
+                if (m.prev && Math.abs(dInv) >= 0.5) partes.push(`inversión y emergencia variaron ${dInv >= 0 ? '+' : '−'}${financeMoney(Math.abs(dInv))}`);
+                const razon = partes.length ? partes.join('; ') + '.' : 'Sin movimientos suficientes para desglosar este mes.';
+                return `<div style="margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:var(--bg-main);border:1px solid var(--border-subtle);font-size:12px;color:var(--text-secondary);line-height:1.45">
+                    <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;color:var(--text-primary)">
+                        <span>cierre del mes: <b>${financeMoney(m.cur.total)}</b></span>
+                        ${m.diff !== null ? `<b class="${m.diff >= 0 ? 'finance-positive' : 'finance-negative'}">${m.diff >= 0 ? '+' : '−'}${financeMoney(Math.abs(m.diff))}</b>` : ''}
+                    </div>
+                    <div>líquido ${financeMoney(m.cur.liq)}, emergencia ${financeMoney(m.cur.emer)}, inversión ${financeMoney(m.cur.inv)}.</div>
+                    <div style="margin-top:4px">${razon}</div>
+                </div>`;
+            };
             return `
                 <div class="finance-year-summary-nav">
                     <button onclick="financeShiftYearlyPctYear(-1)" aria-label="Año anterior"><i class='ico ico-izq' aria-hidden=true></i></button>
                     <strong>${year}</strong>
                     <button onclick="financeShiftYearlyPctYear(1)" aria-label="Año siguiente" ${atCurrentYear ? 'disabled' : ''}><i class='ico ico-der' aria-hidden=true></i></button>
                 </div>
+                <div class="finance-modal-note" style="margin:6px 0 12px;text-align:center">Variación mensual de tu patrimonio operativo (cuentas líquidas, emergencia e inversión) frente al mes anterior. Pulsa en un mes para ver el motivo.</div>
                 <div class="finance-year-summary-list">
                     ${months.map(m => `
-                        <div class="finance-year-summary-row">
+                        <button type="button" class="finance-year-summary-row" style="width:100%;background:none;border:0;border-bottom:1px solid var(--border-subtle);cursor:pointer;text-align:left;font:inherit" onclick="financeToggleYearlyPctDetalle('${m.month}')">
                             <span>${FINANCE_PRO_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]}</span>
-                            <span class="${m.pct === null ? '' : m.pct >= 0 ? 'finance-positive' : 'finance-negative'}">${m.pct === null ? '—' : `${m.pct >= 0 ? '+' : ''}${m.pct.toFixed(1)}%`}</span>
-                        </div>`).join('')}
+                            <span class="${m.pct === null ? '' : m.pct >= 0 ? 'finance-positive' : 'finance-negative'}">${m.pct === null ? '—' : `${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(1).replace('.', ',')} %`}</span>
+                        </button>
+                        ${financeYearlyPctDetalleMes === m.month ? detalle(m) : ''}`).join('')}
                 </div>
             `;
         }
@@ -1425,12 +1468,13 @@
             const target = financeTargetTotal();
             const remainingToTarget = Math.max(0, target - total);
             const pctBtnClass = totalChange === null ? 'neutral' : totalChange >= 0 ? 'positive' : 'negative';
-            const composition = 'compuesto de la suma de tus cuentas principales, tu inversión y tu fondo de emergencia';
-            const noteText = target > 0
-                ? (remainingToTarget <= 0
-                    ? `Objetivo alcanzado. Esta cuenta es tu patrimonio operativo, ${composition}.`
-                    : `Faltan ${financeMoney(remainingToTarget)} para alcanzar tu meta de ${financeMoney(target)}. Esta cuenta es tu patrimonio operativo, ${composition}.`)
-                : `Define un objetivo para ver tu camino. Esta cuenta es tu patrimonio operativo, ${composition}.`;
+            const liq = saldoLiquido(), emer = fondoEmergenciaTotal(), inv = finRedondo(financeProfile.invested);
+            const desglose = `líquido ${financeMoney(liq)}, emergencia ${financeMoney(emer)}, inversión ${financeMoney(inv)}`;
+            const pctObj = target > 0 ? Math.min(100, Math.round(total / target * 100)) : 0;
+            const metaTxt = target > 0
+                ? (remainingToTarget <= 0 ? `objetivo de ${financeMoney(target)} alcanzado.` : `${pctObj} % de tu objetivo (${financeMoney(target)}), faltan ${financeMoney(remainingToTarget)}.`)
+                : 'pon un objetivo para seguir tu progreso.';
+            const noteText = `${desglose}. ${metaTxt}`;
             return `<section class="finance-panel finance-networth-compact" id="finance-networth-section">
                 <div class="finance-panel-head">
                     <div>
