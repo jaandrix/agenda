@@ -78,7 +78,7 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
 - `OperacionesConector.swift`: ya devuelve `false` en `sabeAplicar` para `movimiento` con `clase != nil` y para operaciones desconocidas, así que los movimientos de inversión quedan seguros para la web.
 
 ### 8. Versión y pruebas
-- `app/index.html`: subida la versión `?v=` a `20261214-finanzasv3` y añadido `<script src="js/conjuntas.js?v=20261214-finanzasv3"></script>`.
+- `app/index.html`: subida la versión `?v=` hasta `20261214-finanzasv7` y añadido `<script src="js/conjuntas.js?v=20261214-finanzasv7"></script>`.
 - **Variación mes a mes (`js/finanzas-pro.js`):** ahora calcula la variación sobre el **patrimonio operativo** (líquido + emergencia + inversión, en vez de solo el saldo líquido bancario que daba caídas falsas al mover dinero a inversión/emergencia), muestra una explicación clara bajo el año y permite **pulsar en cualquier mes** (`financeToggleYearlyPctDetalle`) para desplegar su cierre, desglose (líquido, emergencia, inversión) y el motivo de ese resultado.
 - **Tarjeta de patrimonio operativo y modal de objetivo (`js/finanzas-pro.js`, `js/finanzas.js`, `css/apartados/finanzas.css`):** la tarjeta ahora muestra siempre el desglose (`líquido, emergencia, inversión`) y el avance hacia el objetivo; el modal `objetivo.` (`openFinanceTargetEditor`) muestra barra de progreso, diagnóstico realista según tu ritmo real de los últimos meses (si está bien ajustado, exigente o muy largo plazo con sugerencia a 1 año) y el saldo actual junto a cada bloque.
 - **Panel «tus activos.» y rentabilidades all-time (`js/finanzas-resumen.js`):** movido justo al lado de `tasa de ahorro.` (eliminando el hueco vacío en *resumen.*), muestra cada activo con rentabilidad en formato **mes (acumulada año)** (ej. `+0,17 % (+0,17 %)`) y añade el botón **`histórico.`** (`openRentabilidadesHistorico`) con tabla global *all time* y registro mensual completo.
@@ -94,20 +94,20 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
 - **Selector deliberado de cuentas en la gráfica (`js/finanzas-pro.js`, `css/apartados/finanzas.css`):** botón `elegir cuentas.` en el pie de la gráfica que despliega un panel plano con atajos (`líquido.`, `patrimonio.`, `todo.`) y casillas por cuenta (`líquido.`, `apartado.`, `invertido.`), persistido en `localStorage` (`bitacora-fin-graf-sel`) y con cálculo diario exacto por cuenta (`financeExtraCuentaInvPorDia`).
 - **Resumen fiscal anual España (`js/inversion.js`, `js/finanzas-pro.js`, `js/nucleo.js`):** accesible desde `acciones.` → `resumen fiscal.` (`openResumenFiscal()`): intereses por cuenta con aviso si retención es 0 €, ventas del año calculadas por método **FIFO** (`invResumenFiscalDatos`), estimación orientativa por tramos IRPF del ahorro (`invIrpfAhorro`), y exportación a Markdown y CSV.
 - `js/finanzas-pro.js` (`financeExtrasPorDia`) y `CalculoFinanzas.swift` (`extrasPorDia`): corregido el pico fantasma en la gráfica diaria de patrimonio (`patrimonio.`).
-- `pruebas/finanzas.mjs`: añadidas 6 pruebas nuevas en total (76/76 en verde).
-- Comprobaciones ejecutadas:
-  - `node --test pruebas/finanzas.mjs` (73/73)
-  - `node --test pruebas/finanzas-ios.mjs` (71/71)
-  - `node pruebas/comprobar.mjs` (correcto)
-  - `esbuild` sobre `supabase/functions/bitacora-mcp/index.ts` (compila sin errores)
-  - Verificación visual en `bitacora-mirror` con Playwright en temas `papel` y `asfalto` (sin errores de consola).
+- `pruebas/finanzas.mjs`: añadidas 7 pruebas nuevas en total (77/77 en verde).
+- Comprobaciones ejecutadas tras el último commit:
+  - `node --test pruebas/finanzas.mjs` (77/77)
+  - `node --test pruebas/finanzas-ios.mjs` (78/78)
+  - `node pruebas/comprobar.mjs` (correcto: 58 archivos JS, sintaxis, globales, versiones y enlaces)
+  - `esbuild` sobre `supabase/functions/bitacora-mcp/index.ts` (compila sin errores; desplegado en Supabase)
+  - Verificación visual con Playwright en temas `papel` y `asfalto` sobre todas las pestañas de Finanzas y modal `variación mes a mes.`.
 
 ---
 
 ## Pulido UX, eliminación de redundancias y corrección de «fijos que quedan.» (14 dic 2026)
 
 - **Detección de gastos fijos ya pagados sin enlace directo** (`js/suscripciones.js`, `ios/BitacoraApp/BitacoraNative/Features/Finanzas/CalculoFinanzas.swift`):
-  - En `suscripcionCargoDelCiclo(e, mes)` (y su réplica `cargoDelCiclo` en Swift), cuando una entrada es `fixed_expense` y todavía no tiene un movimiento con `recurringEntryId`, se comprueba si existe ya en ese mes un movimiento `expense` sin `recurringEntryId` (incluyendo aportaciones a inversión como «Cartera Rock» de 130,00 €) con el mismo importe (±0,02 €) dentro de ±4 días de su `renewalDay`.
+  - En `suscripcionCargoDelCiclo(e, mes)` (y su réplica `cargoDelCiclo` en Swift), cuando una entrada es `fixed_expense` y todavía no tiene un movimiento con `recurringEntryId`, se comprueba si existe ya en ese mes un movimiento `expense` marcado como inversión o ahorro (`t.ahorro || financeProEsInversion(t)`, y en Swift `JS.verdad(t["ahorro"]) || esInversion(t)`) sin `recurringEntryId` (p. ej. «Cartera Rock» de 130,00 €) con el mismo importe (±0,02 €) dentro de ±4 días de su `renewalDay`. Los gastos normales sin `recurringEntryId` no se adivinan (mantiene intacto el test 3.2).
   - Con esto, en el caso real de diciembre 2026, «fijos que quedan.» pasa de `151,97 €` a `21,97 €` (solo Google One 5,49 € + DAZN 9,99 € + Spotify 6,49 €).
 - **Reducción de redundancias en Finanzas** (`js/finanzas-pro.js`):
   - Eliminados los botones `presupuestos.` y `estadísticas.` del pie de la gráfica en `cuentas.` (duplicaban las pestañas `planificación.` y `resumen.`).
@@ -134,3 +134,21 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
   - **Coherencia en «movimientos.»**: traspasos en minúscula con punto final (`de ibercaja a revolut.`), aportaciones a inversión con el nombre real de la cuenta destino cuando consta (`a trade republic (emergencia).`), y botón `ver todos los movimientos.` con estilo de botón secundario (`border-radius: 10px`).
   - **Barra de progreso al objetivo**: añadida en `patrimonio operativo.` (`.fin-obj-barra` en `--azul-stoic`) para dar peso visual al progreso real.
   - **Limpieza de `planificación.`**: retiradas las tarjetas duplicadas `fondo de emergencia.` y `vacaciones.` (sus saldos manuales se editan ahora pulsando directamente en su fila dentro de `apartado.` en `cuentas.`).
+
+---
+
+## Historial de commits en `main` y estado de despliegue
+
+1. `5e5927b` — Fondo de emergencia remunerado (`esEmergencia`), intereses mensuales, conciliación de traspasos manuales, arreglo bandeja↔Supabase, paridad Swift y `bitacora-mcp`.
+2. `19ef3e0` — Corrección del pico fantasma en la gráfica diaria de patrimonio (`financeExtrasPorDia` y `CalculoFinanzas.swift`).
+3. `305bf1a` — Finanzas v2: cuentas operativas ilimitadas, reglas de importación ampliadas, selector deliberado de cuentas en gráfica, resumen fiscal anual (FIFO + intereses + IRPF España) y mejoras en `bitacora-mcp`.
+4. `c121584` — Finanzas v3 + Fase 4: variación mes a mes sobre patrimonio operativo con desglose clicable, tarjeta de patrimonio operativo y modal de objetivo mejorados, `tus activos.` con rentabilidades mes/(año) e `histórico.`, y cuentas conjuntas (`supabase/sql/cuentas_conjuntas.sql` + `js/conjuntas.js`).
+5. `66e7b1f` — Pulido UX: corrección de `fijos que quedan.` (Cartera Rock 130 €), retirada de botones redundantes (`presupuestos.`, `estadísticas.`, `largo plazo.`), colores en `resumen.`, círculos pastel en `movimientos.`, `acciones.` azul junto al ojo y botones secundarios claros.
+6. `fbdc612` — Ajustes estéticos: columnas sin solapamientos en `tus activos.`, chips azules en `elegir cuentas.` y hover interactivo en `variación mes a mes.`.
+7. `f0a73ca` — Revisión estética final: botón sólido `nuevo movimiento.`, 2 columnas en `tus activos.` con contraste mejorado en `asfalto` y ocultar `conjuntas.` vacío en `todo tu dinero.`.
+8. `ab33f29` — Pulido integral: cabecera unificada en una sola fila en escritorio, cuentas líquidas alineadas sin `%` engañoso en `tus activos.`, barra de progreso en `patrimonio operativo.`, etiquetas coherentes en `movimientos.` y retirada de tarjetas duplicadas en `planificación.`.
+
+### Pendiente (para Alejandro / Claude Code)
+- **Supabase SQL:** ejecutar entero `supabase/sql/cuentas_conjuntas.sql` en Supabase SQL Editor para activar las tablas y políticas RLS de cuentas conjuntas (hasta entonces la web degrada de forma silenciosa y sin errores).
+- **Supabase Edge Function:** `bitacora-mcp` ya está desplegada en producción con todos estos cambios.
+- **Guía de la app (`js/bajo-demanda/guia.js`):** no se ha modificado; `comprobar.mjs` avisa de revisar si conviene actualizar el apartado «finanzas» de `GUIA` con las nuevas funciones (cuentas ilimitadas, cuentas conjuntas, selector de gráfica, resumen fiscal, cuenta remunerada de emergencia).
