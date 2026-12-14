@@ -904,9 +904,10 @@
                 </div>
                 ${total > 0 ? `<div class="fin-pat-reparto" role="img" aria-label="${escapeHtml(partes.map(([n, v]) => `${n} ${Math.round(v / total * 100)} %`).join(', '))}">${partes.map(([, v, c]) => `<i class="${c}" style="width:${(v / total * 100).toFixed(2)}%"></i>`).join('')}</div>
                 <div class="fin-pat-leyenda">${partes.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${Math.round(v / total * 100)} %</span>`).join('')}</div>` : ''}
-                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span></div>${renderFinanceProCuentasFilas()}</div>
-                ${g.ahorro.length || g.emergenciaCuentas.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span></div>
-                    <div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}${g.emergenciaCuentas.map(filaInv).join('')}</div></div>` : ''}
+                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span><button class="vista-icono-btn" aria-label="nueva cuenta" title="nueva cuenta" onclick="openNuevaCuentaProModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>${renderFinanceProCuentasFilas()}</div>
+                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span><button class="vista-icono-btn" aria-label="nueva cuenta remunerada de emergencia" title="nueva cuenta remunerada de emergencia" onclick="openAddInvestmentAccountModal(true)"><i class='ico ico-mas' aria-hidden=true></i></button></div>
+                    ${g.ahorro.length || g.emergenciaCuentas.length ? `<div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<div class="fin-cuenta fin-cuenta-simple"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></div>`).join('')}${g.emergenciaCuentas.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin dinero apartado.</div>'}
+                </div>
                 <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>invertido.</h4><span>${financeMoney(invRedondo(g.dentro + g.fuera))}</span><button class="vista-icono-btn" aria-label="nueva cuenta de inversión" title="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
                     ${g.inversiones.length ? `<div class="finance-panel fin-cuentas">${g.inversiones.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas de inversión.</div>'}
                 </div>
@@ -928,4 +929,154 @@
                     ${g.inversiones.map(filaInvMovil).join('')}
                 </div>
             </div>`;
+        }
+
+        // ---- resumen fiscal anual (IRPF del ahorro en España: intereses + ventas por método FIFO) ----
+        function invIrpfAhorro(base) {
+            let resto = Math.max(0, Number(base) || 0), cuota = 0;
+            const tramos = [[6000, 0.19], [44000, 0.21], [150000, 0.23], [100000, 0.27], [Infinity, 0.28]];
+            for (const [ancho, tipo] of tramos) {
+                if (resto <= 0) break;
+                const trozo = Math.min(resto, ancho);
+                cuota += trozo * tipo;
+                resto -= trozo;
+            }
+            return invRedondo(cuota);
+        }
+
+        function invResumenFiscalDatos(anio) {
+            const pref = String(anio || new Date().getFullYear());
+            const cuentas = financeProfile.investmentAccounts || [];
+            const interesesPorCuenta = [];
+            let totBruto = 0, totRet = 0, totNeto = 0;
+            cuentas.forEach(acc => {
+                const lista = (acc.intereses || []).filter(i => String(i.fecha || '').startsWith(pref));
+                if (!lista.length) return;
+                const bruto = invRedondo(lista.reduce((s, i) => s + (Number(i.bruto) || 0), 0));
+                const retencion = invRedondo(lista.reduce((s, i) => s + (Number(i.retencion) || 0), 0));
+                const neto = invRedondo(lista.reduce((s, i) => s + (Number(i.neto) || 0), 0));
+                totBruto = invRedondo(totBruto + bruto);
+                totRet = invRedondo(totRet + retencion);
+                totNeto = invRedondo(totNeto + neto);
+                interesesPorCuenta.push({ cuenta: acc.name, n: lista.length, bruto, retencion, neto, sinRetencion: bruto > 0 && retencion === 0 });
+            });
+            const ventas = [];
+            let totGanancia = 0;
+            cuentas.forEach(acc => {
+                (acc.posiciones || []).forEach(p => {
+                    const ops = [...(p.operaciones || [])].sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+                    const lotes = [];
+                    ops.forEach(o => {
+                        const q = Number(o.cantidad) || 0, pr = Number(o.precio) || 0, com = Number(o.comision) || 0;
+                        if (!(q > 0)) return;
+                        if (o.tipo !== 'venta') {
+                            lotes.push({ q, unit: (q * pr + com) / q });
+                        } else {
+                            let porVender = q, adq = 0;
+                            while (porVender > 1e-12 && lotes.length) {
+                                const l = lotes[0];
+                                const toma = Math.min(porVender, l.q);
+                                adq += toma * l.unit;
+                                l.q -= toma;
+                                porVender -= toma;
+                                if (l.q <= 1e-12) lotes.shift();
+                            }
+                            const trans = invRedondo(q * pr - com);
+                            const adqR = invRedondo(adq);
+                            const gan = invRedondo(trans - adqR);
+                            if (String(o.fecha || '').startsWith(pref)) {
+                                totGanancia = invRedondo(totGanancia + gan);
+                                ventas.push({ cuenta: acc.name, activo: p.nombre || p.simbolo, simbolo: p.simbolo || '', fecha: o.fecha, cantidad: q, adquisicion: adqR, transmision: trans, ganancia: gan });
+                            }
+                        }
+                    });
+                });
+            });
+            const baseAhorro = invRedondo(Math.max(0, totBruto + totGanancia));
+            const cuota = invIrpfAhorro(baseAhorro);
+            const resultado = invRedondo(cuota - totRet);
+            const anios = new Set([String(new Date().getFullYear())]);
+            cuentas.forEach(a => {
+                (a.intereses || []).forEach(i => { if (/^\d{4}/.test(i.fecha || '')) anios.add(i.fecha.slice(0, 4)); });
+                (a.posiciones || []).forEach(p => (p.operaciones || []).forEach(o => { if (o.tipo === 'venta' && /^\d{4}/.test(o.fecha || '')) anios.add(o.fecha.slice(0, 4)); }));
+            });
+            return { anio: pref, anios: [...anios].sort().reverse(), interesesPorCuenta, totBruto, totRet, totNeto, ventas, totGanancia, baseAhorro, cuota, resultado };
+        }
+
+        function openResumenFiscal(anio) {
+            const d = invResumenFiscalDatos(anio);
+            const haySinRet = d.interesesPorCuenta.some(x => x.sinRetencion);
+            showModal(`<div class="inv-ficha">
+                <div class="inv-cab">
+                    <div class="modal-title">resumen fiscal ${escapeHtml(d.anio)}.</div>
+                    <div class="inv-cab-acciones">
+                        <select class="inv-mes-sel" onchange="openResumenFiscal(this.value)" aria-label="Año fiscal">
+                            ${d.anios.map(a => `<option value="${escapeHtml(a)}" ${a === d.anio ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
+                        </select>
+                        <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                    </div>
+                </div>
+                <div class="inv-cifras">
+                    <div><span>intereses brutos.</span><b>${financeMoney(d.totBruto)}</b><small>${financeMoney(d.totRet)} retenidos.</small></div>
+                    <div><span>ventas (fifo).</span><b class="${d.totGanancia < 0 ? 'finance-negative' : ''}">${d.totGanancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(d.totGanancia))}</b><small>${d.ventas.length} ${d.ventas.length === 1 ? 'operación' : 'operaciones'}.</small></div>
+                    <div><span>base del ahorro.</span><b>${financeMoney(d.baseAhorro)}</b><small>tramos irpf españa.</small></div>
+                    <div><span>estimación irpf.</span><b>${d.resultado >= 0 ? '+' : '−'}${financeMoney(Math.abs(d.resultado))}</b><small>${d.resultado >= 0 ? 'a pagar tras retenciones.' : 'a devolver.'}</small></div>
+                </div>
+                ${haySinRet ? `<div class="inv-aviso">Alguna cuenta tiene intereses con 0,00 € de retención (habitual en brókeres con IBAN extranjero): conviene revisarlos en el borrador de la Renta.</div>` : ''}
+                <section class="inv-bloque">
+                    <div class="inv-bloque-cab"><h3>rendimientos del capital mobiliario (intereses).</h3></div>
+                    ${d.interesesPorCuenta.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
+                        <thead><tr><th>cuenta.</th><th>abonos.</th><th>bruto.</th><th>retención.</th><th>neto.</th></tr></thead>
+                        <tbody>${d.interesesPorCuenta.map(x => `<tr><td><b>${escapeHtml(x.cuenta)}</b></td><td>${x.n}</td><td>${financeMoney(x.bruto)}</td><td>${financeMoney(x.retencion)}</td><td><b>${financeMoney(x.neto)}</b></td></tr>`).join('')}</tbody>
+                    </table></div>` : '<div class="finance-empty-line">Sin intereses registrados en este año.</div>'}
+                </section>
+                <section class="inv-bloque">
+                    <div class="inv-bloque-cab"><h3>ganancias y pérdidas patrimoniales (fifo).</h3></div>
+                    ${d.ventas.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
+                        <thead><tr><th>fecha.</th><th>activo.</th><th>cuenta.</th><th>adquisición.</th><th>transmisión.</th><th>ganancia.</th></tr></thead>
+                        <tbody>${d.ventas.map(v => `<tr><td>${invFechaCorta(v.fecha)}</td><td><b>${escapeHtml(v.activo)}</b></td><td>${escapeHtml(v.cuenta)}</td><td>${financeMoney(v.adquisicion)}</td><td>${financeMoney(v.transmision)}</td><td class="${v.ganancia < 0 ? 'finance-negative' : ''}"><b>${v.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(v.ganancia))}</b></td></tr>`).join('')}</tbody>
+                    </table></div>` : '<div class="finance-empty-line">Sin ventas registradas en este año.</div>'}
+                </section>
+                <p class="finance-modal-note" style="margin-top:8px">Cálculo orientativo según tramos estatales del ahorro en España (19 % a 28 %) y método FIFO. No sustituye a un asesor fiscal ni a los datos fiscales de la Agencia Tributaria.</p>
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+                    <button class="vista-btn" onclick="copiarResumenFiscalMd('${jsAttr(d.anio)}')">copiar resumen.</button>
+                    <button class="vista-btn" onclick="exportarResumenFiscalCSV('${jsAttr(d.anio)}')">exportar csv.</button>
+                </div>
+            </div>`);
+            if (typeof modoCapa === 'function') modoCapa('detalle');
+        }
+
+        async function copiarResumenFiscalMd(anio) {
+            const d = invResumenFiscalDatos(anio);
+            const lines = [
+                `# Resumen fiscal ${d.anio} (Bitácora)`,
+                '',
+                `- Intereses brutos: ${financeMoney(d.totBruto)} (retención: ${financeMoney(d.totRet)}, neto: ${financeMoney(d.totNeto)})`,
+                `- Ganancias/pérdidas patrimoniales (FIFO): ${financeMoney(d.totGanancia)}`,
+                `- Base del ahorro estimada: ${financeMoney(d.baseAhorro)}`,
+                `- Cuota orientativa IRPF ahorro: ${financeMoney(d.cuota)}`,
+                `- Diferencia tras retenciones: ${financeMoney(d.resultado)} (${d.resultado >= 0 ? 'a ingresar' : 'a devolver'})`,
+                '',
+                '## Intereses por cuenta',
+                ...(d.interesesPorCuenta.length ? d.interesesPorCuenta.map(x => `- ${x.cuenta}: bruto ${financeMoney(x.bruto)}, retención ${financeMoney(x.retencion)}, neto ${financeMoney(x.neto)}`) : ['- Sin intereses.']),
+                '',
+                '## Ventas (FIFO)',
+                ...(d.ventas.length ? d.ventas.map(v => `- ${v.fecha}, ${v.activo} (${v.cuenta}): adquisición ${financeMoney(v.adquisicion)}, transmisión ${financeMoney(v.transmision)}, ganancia ${financeMoney(v.ganancia)}`) : ['- Sin ventas.'])
+            ];
+            try { await navigator.clipboard.writeText(lines.join('\n')); showToast('Resumen fiscal copiado'); }
+            catch (_) { showToast('No se pudo copiar al portapapeles', true); }
+        }
+
+        function exportarResumenFiscalCSV(anio) {
+            const d = invResumenFiscalDatos(anio);
+            const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const filas = [['Tipo', 'Fecha/Año', 'Cuenta', 'Concepto/Activo', 'Bruto/Adquisicion', 'Retencion/Transmision', 'Neto/Ganancia']];
+            d.interesesPorCuenta.forEach(x => filas.push(['Intereses', d.anio, x.cuenta, `${x.n} abonos`, x.bruto.toFixed(2), x.retencion.toFixed(2), x.neto.toFixed(2)]));
+            d.ventas.forEach(v => filas.push(['Venta FIFO', v.fecha, v.cuenta, v.activo, v.adquisicion.toFixed(2), v.transmision.toFixed(2), v.ganancia.toFixed(2)]));
+            const blob = new Blob(['\uFEFF' + filas.map(r => r.map(esc).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `resumen-fiscal-${d.anio}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         }

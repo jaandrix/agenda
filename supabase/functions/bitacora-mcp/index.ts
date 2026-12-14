@@ -660,10 +660,22 @@ function nombreCategoria(data: any, id: string) {
     return (data.financePro?.categories || []).find((c: any) => c.id === id)?.name || 'sin categoría';
 }
 
+function cuentasUsuario(data: any): string[] {
+    return [...new Set([...CUENTAS, ...Object.keys(data.financePro?.accounts || {})])];
+}
+function resolverCuenta(data: any, raw: unknown): string | null {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const keys = cuentasUsuario(data);
+    if (keys.includes(s)) return s;
+    const n = norm(s);
+    return keys.find(k => norm(data.financePro?.accounts?.[k]?.name || k) === n) || null;
+}
+
 function saldosCuenta(data: any): Record<string, number> {
     const fp = data.financePro || {};
     const res: Record<string, number> = {};
-    CUENTAS.forEach(k => { res[k] = Number(fp.accounts?.[k]?.balance0 || 0); });
+    cuentasUsuario(data).forEach(k => { res[k] = Number(fp.accounts?.[k]?.balance0 || 0); });
     (fp.transactions || []).forEach((t: any) => {
         if (t.pendiente && t.type === 'income') return;
         const v = Number(t.amount) || 0;
@@ -675,15 +687,8 @@ function saldosCuenta(data: any): Record<string, number> {
 
 function saldos(data: any) {
     const fp = data.financePro || {};
-    const res: Record<string, number> = {};
-    CUENTAS.forEach(k => { res[k] = Number(fp.accounts?.[k]?.balance0 || 0); });
-    (fp.transactions || []).forEach((t: any) => {
-        if (t.pendiente && t.type === 'income') return;
-        const v = Number(t.amount) || 0;
-        if (t.type === 'transfer') { res[t.account] = (res[t.account] || 0) - v; res[t.transferTo] = (res[t.transferTo] || 0) + v; }
-        else if (t.account in res) res[t.account] += t.type === 'income' ? v : -v;
-    });
-    return Object.fromEntries(CUENTAS.map(k => [fp.accounts?.[k]?.name || k, euros(res[k])]));
+    const res = saldosCuenta(data);
+    return Object.fromEntries(cuentasUsuario(data).map(k => [fp.accounts?.[k]?.name || k, euros(res[k])]));
 }
 
 // Lo que va o viene de los ahorros, los ajustes de saldo y la categoría «Inversiones» mueven el saldo, pero no son
@@ -1140,10 +1145,10 @@ const HERRAMIENTAS = [
             type: 'object',
             properties: {
                 tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, importe: { type: 'number' }, concepto: { type: 'string' },
-                a_cuenta: { type: 'string', enum: CUENTAS, description: 'traspaso: cuenta de destino (cuenta es la de origen)' },
+                a_cuenta: { type: 'string', description: 'traspaso: clave o nombre de la cuenta de destino (cuenta es la de origen)' },
                 cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión o remunerada de Bitácora (ej. Trade Republic (Emergencia))' },
                 fondo_emergencia: { type: 'boolean', description: 'ahorro y sacar_ahorro: también suma o resta ese importe en el fondo de emergencia manual' },
-                fecha: { type: 'string', description: 'AAAA-MM-DD, por defecto hoy' }, cuenta: { type: 'string', enum: CUENTAS }, categoria: { type: 'string' },
+                fecha: { type: 'string', description: 'AAAA-MM-DD, por defecto hoy' }, cuenta: { type: 'string', description: 'Clave o nombre de la cuenta (efectivo, bancos, online o cualquier cuenta creada)' }, categoria: { type: 'string' },
             },
             required: ['tipo', 'importe', 'concepto'],
         },
@@ -1161,7 +1166,7 @@ const HERRAMIENTAS = [
     {
         name: 'editar_movimiento',
         description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta), un ahorro (tipo ahorro/sacar_ahorro; con fondo_emergencia=true suma o resta en el fondo manual) o una aportación/retirada de una cuenta de inversión o remunerada (tipo inversion/sacar_inversion con cuenta_inversion). Busca antes su id con movimientos.',
-        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string', enum: CUENTAS }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string', enum: CUENTAS } }, required: ['id'] },
+        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string' }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string' } }, required: ['id'] },
     },
     {
         name: 'envio',
@@ -1851,16 +1856,19 @@ async function llamar(userId: string, nombre: string, a: any) {
         case 'registrar_movimiento': {
             const importe = Math.abs(Number(a.importe));
             if (!(importe > 0)) throw new Error('Importe no válido');
-            const cuenta = CUENTAS.includes(a.cuenta) ? a.cuenta : 'bancos';
+            const cuenta = resolverCuenta(data, a.cuenta) || 'bancos';
             const fecha = esFecha(a.fecha) ? a.fecha : hoy;
             const nombreCuenta = (k: string) => data.financePro?.accounts?.[k]?.name || k;
             const sale = a.tipo === 'traspaso' || a.tipo === 'ahorro' || a.tipo === 'inversion' || a.tipo === 'gasto' || !a.tipo;
-            const quedaria = Math.round((saldosCuenta(data)[cuenta] - (sale ? importe : 0)) * 100) / 100;
-            const aviso = sale && quedaria < 0 ? ` Ojo: ${nombreCuenta(cuenta)} quedaría en ${euros(quedaria)}. Si su saldo ya recoge este movimiento (por un extracto o un ajuste), dile al usuario que lo descarte en la bandeja.` : '';
+            const quedaria = Math.round(((saldosCuenta(data)[cuenta] || 0) - (sale ? importe : 0)) * 100) / 100;
+            const dup = (data.financePro?.transactions || []).find((t: any) => t.account === cuenta && Math.abs((Number(t.amount) || 0) - importe) < 0.005 && t.date && Math.abs((new Date(t.date).getTime() - new Date(fecha).getTime()) / 86400000) <= 2);
+            const avisoDup = dup ? ` Ojo: ya existe un movimiento parecido de ${euros(importe)} en ${nombreCuenta(cuenta)} el ${dup.date} (${dup.note || dup.bankNote || 'sin concepto'}); revisa que no esté duplicado.` : '';
+            const aviso = (sale && quedaria < 0 ? ` Ojo: ${nombreCuenta(cuenta)} quedaría en ${euros(quedaria)}. Si su saldo ya recoge este movimiento (por un extracto o un ajuste), dile al usuario que lo descarte en la bandeja.` : '') + avisoDup;
             if (a.tipo === 'traspaso') {
-                if (!CUENTAS.includes(a.a_cuenta) || a.a_cuenta === cuenta) throw new Error(`a_cuenta tiene que ser otra de las cuentas (${CUENTAS.join(', ')})`);
-                await encolar(userId, { tipo: 'movimiento', clase: 'traspaso', type: 'transfer', importe, concepto: String(a.concepto || ''), fecha, cuenta, aCuenta: a.a_cuenta, cuando: new Date().toISOString() });
-                return `Traspaso de ${euros(importe)} de ${nombreCuenta(cuenta)} a ${nombreCuenta(a.a_cuenta)} el ${fecha} (${a.concepto}); no cuenta como gasto ni ingreso. Queda en la bandeja para validar.${aviso}`;
+                const dest = resolverCuenta(data, a.a_cuenta);
+                if (!dest || dest === cuenta) throw new Error(`a_cuenta tiene que ser otra de las cuentas (${cuentasUsuario(data).join(', ')})`);
+                await encolar(userId, { tipo: 'movimiento', clase: 'traspaso', type: 'transfer', importe, concepto: String(a.concepto || ''), fecha, cuenta, aCuenta: dest, cuando: new Date().toISOString() });
+                return `Traspaso de ${euros(importe)} de ${nombreCuenta(cuenta)} a ${nombreCuenta(dest)} el ${fecha} (${a.concepto}); no cuenta como gasto ni ingreso. Queda en la bandeja para validar.${aviso}`;
             }
             if (a.tipo === 'ahorro' || a.tipo === 'sacar_ahorro') {
                 const aFondo = a.tipo === 'ahorro';
@@ -1923,8 +1931,8 @@ async function llamar(userId: string, nombre: string, a: any) {
             let tipoFinal = t.type;
             if (a.tipo) {
                 if (a.tipo === 'traspaso') {
-                    const destino = CUENTAS.includes(a.a_cuenta) ? a.a_cuenta : t.transferTo;
-                    if (!destino || destino === (a.cuenta || t.account)) throw new Error('Para un traspaso hace falta a_cuenta, distinta de la cuenta del movimiento');
+                    const destino = resolverCuenta(data, a.a_cuenta) || t.transferTo;
+                    if (!destino || destino === (resolverCuenta(data, a.cuenta) || t.account)) throw new Error('Para un traspaso hace falta a_cuenta, distinta de la cuenta del movimiento');
                     Object.assign(cambios, { type: 'transfer', transferTo: destino, needsReview: false });
                     extra.quitar = ['ahorro', 'category', 'categoriaAuto'];
                 } else if (a.tipo === 'ahorro' || a.tipo === 'sacar_ahorro') {
@@ -1957,7 +1965,8 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (a.concepto) cambios.note = String(a.concepto);
             if (Number(a.importe) > 0) cambios.amount = Math.abs(Number(a.importe));
             if (esFecha(a.fecha)) cambios.date = a.fecha;
-            if (CUENTAS.includes(a.cuenta)) cambios.account = a.cuenta;
+            const ctaEdit = resolverCuenta(data, a.cuenta);
+            if (ctaEdit) cambios.account = ctaEdit;
             if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
             await encolar(userId, { tipo: 'editar_movimiento', id: t.id, cambios, ...extra, ...(a.tipo ? { tipoNuevo: a.tipo } : {}), cuando: new Date().toISOString(), resumen: `${t.note || t.bankNote || 'movimiento'} (${euros(Number(t.amount) || 0)})` });
             return `Corrección propuesta para «${t.note || t.bankNote || ''}» del ${t.date}${a.tipo ? ', pasa a ' + a.tipo.replace('_', ' ') + (cambios.transferTo ? ' hacia ' + (data.financePro?.accounts?.[cambios.transferTo]?.name || cambios.transferTo) : '') + (extra.emergencia ? `, fondo de emergencia ${extra.emergencia > 0 ? '+' : '−'}${euros(Math.abs(extra.emergencia))}` : '') : ''}${cambios.category ? ', categoría ' + nombreCategoria(data, cambios.category) : ''}.${PENDIENTE}`;

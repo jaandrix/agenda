@@ -588,7 +588,7 @@
                     <div class="modal-label">Cuenta PRO a la que se carga</div>
                     <select id="modal-recurring-account" class="modal-input">
                         ${type === 'subscription' ? '' : '<option value="">No registrar como movimiento PRO</option>'}
-                        ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${(isEdit ? entry.proAccount || (type === 'subscription' ? 'bancos' : '') : (type === 'subscription' ? 'bancos' : '')) === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                        ${financeProCuentasVisibles().map(k => `<option value="${escapeHtml(k)}" ${(isEdit ? entry.proAccount || (type === 'subscription' ? 'bancos' : '') : (type === 'subscription' ? 'bancos' : '')) === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                     </select>
                     <div class="finance-modal-note">${type === 'subscription'
                         ? 'Se registra sola como gasto el día de cargo de cada mes. Si luego importas el extracto del banco, el cargo real sustituye a este en vez de duplicarse.'

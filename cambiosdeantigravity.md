@@ -78,9 +78,17 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
 - `OperacionesConector.swift`: ya devuelve `false` en `sabeAplicar` para `movimiento` con `clase != nil` y para operaciones desconocidas, así que los movimientos de inversión quedan seguros para la web.
 
 ### 8. Versión y pruebas
-- `app/index.html`: subida la versión `?v=` a `20261214-emergencia2`.
-- `js/finanzas-pro.js` (`financeExtrasPorDia`) y `CalculoFinanzas.swift` (`extrasPorDia`): corregido el pico fantasma en la gráfica diaria de patrimonio (`patrimonio.`). Antes se sumaba la foto de fin de mes (`invested + emergency`) entera a los días previos del mismo mes, contando dos veces cualquier aportación a inversión o emergencia hecha a mitad de mes (en el banco los días 1–13 y ya en la foto del mes). Ahora se resta el flujo neto posterior dentro del mismo mes (`movsExtra`, excluyendo cuentas `enPatrimonio: false`).
-- `pruebas/finanzas.mjs`: añadidas 4 pruebas nuevas (74/74 en verde) que cubren el caso completo del 14 de diciembre, los intereses con retención, la conciliación de traspasos manuales con extractos de dos bancos y la eliminación del pico fantasma en la gráfica diaria.
+- `app/index.html`: subida la versión `?v=` a `20261214-finanzasv2`.
+- **Cuentas operativas ilimitadas (`js/finanzas-pro.js`, `js/entradas.js`, `js/inversion.js`, `bitacora-mcp`):**
+  - Añadidas `financeProCuentasVisibles()`, `financeProCuentaIcono()`, `openNuevaCuentaProModal()`, `saveNuevaCuentaPro()`, `toggleOcultarCuentaPro()` y `eliminarCuentaPro()`.
+  - Sustituidas las referencias fijas a `FINANCE_PRO_ACCOUNT_KEYS` en formularios, filtros, registro rápido, saldos tras movimiento, suscripciones y reglas por `financeProCuentas()` / `financeProCuentasVisibles()`.
+  - Añadido botón `+` en la cabecera de `líquido.` (nueva cuenta operativa) y en la cabecera de `apartado.` (nueva cuenta remunerada de emergencia preseleccionada en `openAddInvestmentAccountModal(true)`).
+  - En `bitacora-mcp/index.ts`: `cuentasUsuario()` y `resolverCuenta()` admiten cualquier cuenta operativa creada por el usuario, y `registrar_movimiento` avisa si detecta un posible duplicado (±2 días, misma cuenta e importe).
+- **Reglas de importación ampliadas (`js/finanzas-pro.js`):** `openFinanceProRulesModal()` y `confirmFinanceProImport()` soportan ahora 4 acciones (`traspaso`, `inversion` con `investmentAccountId`, `ahorro` neutro y `categoria` fija), manteniendo 100 % compatibilidad con las reglas anteriores.
+- **Selector deliberado de cuentas en la gráfica (`js/finanzas-pro.js`, `css/apartados/finanzas.css`):** botón `elegir cuentas.` en el pie de la gráfica que despliega un panel plano con atajos (`líquido.`, `patrimonio.`, `todo.`) y casillas por cuenta (`líquido.`, `apartado.`, `invertido.`), persistido en `localStorage` (`bitacora-fin-graf-sel`) y con cálculo diario exacto por cuenta (`financeExtraCuentaInvPorDia`).
+- **Resumen fiscal anual España (`js/inversion.js`, `js/finanzas-pro.js`, `js/nucleo.js`):** accesible desde `acciones.` → `resumen fiscal.` (`openResumenFiscal()`): intereses por cuenta con aviso si retención es 0 €, ventas del año calculadas por método **FIFO** (`invResumenFiscalDatos`), estimación orientativa por tramos IRPF del ahorro (`invIrpfAhorro`), y exportación a Markdown y CSV.
+- `js/finanzas-pro.js` (`financeExtrasPorDia`) y `CalculoFinanzas.swift` (`extrasPorDia`): corregido el pico fantasma en la gráfica diaria de patrimonio (`patrimonio.`).
+- `pruebas/finanzas.mjs`: añadidas 6 pruebas nuevas en total (76/76 en verde).
 - Comprobaciones ejecutadas:
   - `node --test pruebas/finanzas.mjs` (73/73)
   - `node --test pruebas/finanzas-ios.mjs` (71/71)

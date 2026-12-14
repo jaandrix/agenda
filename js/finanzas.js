@@ -1220,18 +1220,18 @@
             </div>`;
         }
 
-        function openAddInvestmentAccountModal() {
+        function openAddInvestmentAccountModal(esEmergenciaDefecto) {
             showModal(`
-                <div class="modal-title">+ Nueva cuenta de inversión</div>
+                <div class="modal-title">${esEmergenciaDefecto ? '+ nueva cuenta remunerada.' : '+ nueva cuenta de inversión.'}</div>
                 <div class="modal-label">Nombre</div>
-                <input id="inv-acc-name" class="modal-input" placeholder="Ej. Fondo indexado MSCI World, MyInvestor...">
+                <input id="inv-acc-name" class="modal-input" placeholder="${esEmergenciaDefecto ? 'Ej. Trade Republic (Emergencia), MyInvestor remunerada...' : 'Ej. Fondo indexado MSCI World, MyInvestor...'}">
                 <div class="modal-label">Tipo</div>
                 <select id="inv-acc-tipo" class="modal-input">
-                    <option value="inversion">Inversión</option>
-                    <option value="emergencia">Fondo de emergencia (remunerado)</option>
+                    <option value="inversion" ${esEmergenciaDefecto ? '' : 'selected'}>Inversión</option>
+                    <option value="emergencia" ${esEmergenciaDefecto ? 'selected' : ''}>Fondo de emergencia (remunerado)</option>
                 </select>
                 <div class="modal-label">Notas (opcional)</div>
-                <input id="inv-acc-notes" class="modal-input" placeholder="Ej. ISIN, bróker...">
+                <input id="inv-acc-notes" class="modal-input" placeholder="Ej. ISIN, bróker, TAE...">
                 <button class="btn-modal-primary" onclick="saveNewInvestmentAccount()">crear cuenta.</button>
             `);
             enfocarSiTeclado(() => document.getElementById('inv-acc-name'));

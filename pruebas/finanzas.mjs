@@ -1165,3 +1165,72 @@ test('gráfica de patrimonio: una aportación a inversión o emergencia a mitad 
     })()`));
     assert.deepEqual(r, { dia2: 1393.97, dia14: 1393.97 });
 });
+
+test('cuentas operativas ilimitadas y selector de cuentas en la gráfica', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        const hoyOrig = todayISO;
+        todayISO = () => '2026-12-14';
+        financePro.accounts = {
+            efectivo: { name: 'Efectivo', balance0: 50 },
+            bancos: { name: 'Ibercaja', balance0: 1000 },
+            online: { name: 'Revolut', balance0: 100 },
+            cta_n26: { name: 'N26', balance0: 500, icono: 'online' }
+        };
+        financePro.transactions = [
+            { id: 't1', date: '2026-12-10', account: 'bancos', type: 'transfer', transferTo: 'cta_n26', amount: 200 }
+        ];
+        financeProfile.emergency = 0;
+        financeProfile.investmentAccounts = [{ id: 'inv_tr', name: 'TR', esEmergencia: true, contributions: [{ month: '2026-12', amount: 300, value: 305, guardado: true }] }];
+        syncInvestedTotal();
+        invalidarCachesDerivadas();
+        const soloN26 = financeSerieDiaria(1, false, { cuentas: ['cta_n26'], emergencia: false, inv: [] });
+        const n26YTr = financeSerieDiaria(1, false, { cuentas: ['cta_n26'], emergencia: false, inv: ['inv_tr'] });
+        todayISO = hoyOrig;
+        return JSON.stringify({
+            cuentas: financeProCuentas().length,
+            n26Saldo: financeProAccountBalance('cta_n26'),
+            liquido: saldoLiquido(),
+            soloN26Hoy: soloN26[soloN26.length - 1]?.v,
+            n26YTrHoy: n26YTr[n26YTr.length - 1]?.v
+        });
+    })()`));
+    assert.deepEqual(r, { cuentas: 4, n26Saldo: 700, liquido: 1650, soloN26Hoy: 700, n26YTrHoy: 1005 });
+});
+
+test('resumen fiscal anual: método FIFO en ventas, intereses con retención y tramos IRPF España', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        financeProfile.investmentAccounts = [
+            {
+                id: 'inv_tr', name: 'Trade Republic (Emergencia)', esEmergencia: true,
+                contributions: [{ month: '2026-12', amount: 1100, value: 1120 }],
+                intereses: [
+                    { id: 'i1', fecha: '2026-11-01', bruto: 10, retencion: 1.9, neto: 8.1 },
+                    { id: 'i2', fecha: '2026-12-01', bruto: 10, retencion: 0, neto: 10 }
+                ]
+            },
+            {
+                id: 'inv_btc', name: 'Bróker',
+                contributions: [],
+                posiciones: [{
+                    id: 'p1', nombre: 'ETF World', simbolo: 'VWCE', tipo: 'etf',
+                    operaciones: [
+                        { id: 'o1', fecha: '2025-01-10', tipo: 'compra', cantidad: 10, precio: 100, comision: 0 },
+                        { id: 'o2', fecha: '2025-06-10', tipo: 'compra', cantidad: 10, precio: 120, comision: 0 },
+                        { id: 'o3', fecha: '2026-05-15', tipo: 'venta', cantidad: 15, precio: 150, comision: 5 }
+                    ]
+                }]
+            }
+        ];
+        // FIFO: vende 10 a 100 (1000) + 5 a 120 (600) = 1600 adquisición; transmisión = 15*150 - 5 = 2245; ganancia = 645.
+        // Base ahorro = 20 (intereses brutos) + 645 (venta FIFO) = 665; cuota 19 % = 126,35; resultado = 126,35 - 1,90 = 124,45.
+        const d = invResumenFiscalDatos(2026);
+        return JSON.stringify({
+            totBruto: d.totBruto, totRet: d.totRet, totGanancia: d.totGanancia,
+            baseAhorro: d.baseAhorro, cuota: d.cuota, resultado: d.resultado,
+            avisoSinRet: d.interesesPorCuenta[0]?.sinRetencion
+        });
+    })()`));
+    assert.deepEqual(r, { totBruto: 20, totRet: 1.9, totGanancia: 645, baseAhorro: 665, cuota: 126.35, resultado: 124.45, avisoSinRet: false });
+});

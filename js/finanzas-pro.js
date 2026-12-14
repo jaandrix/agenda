@@ -362,7 +362,7 @@
         }
 
         function financeProCuentaRecurrente(e) {
-            if (e.proAccount && FINANCE_PRO_ACCOUNT_KEYS.includes(e.proAccount)) return e.proAccount;
+            if (e.proAccount && financeProCuentas().includes(e.proAccount)) return e.proAccount;
             return e.type === 'subscription' ? 'bancos' : null;
         }
 
@@ -513,6 +513,13 @@
         // las tres fijas y una cuarta, o una clave antigua, se quedaba fuera sin avisar).
         function financeProCuentas() {
             return [...new Set([...FINANCE_PRO_ACCOUNT_KEYS, ...Object.keys(financePro.accounts || {})])];
+        }
+        function financeProCuentasVisibles() {
+            return financeProCuentas().filter(k => !financePro.accounts[k]?.oculta);
+        }
+        function financeProCuentaIcono(k) {
+            const ic = financePro.accounts?.[k]?.icono || k;
+            return FINANCE_PRO_ACCOUNT_ICONO[ic] || FINANCE_ICON_CARD;
         }
 
         function financeProCategoryById(id) {
@@ -758,25 +765,121 @@
             financeDibujarGrafica();
         }
 
+        let financeGrafSeleccion = (() => {
+            try { const s = JSON.parse(localStorage.getItem('bitacora-fin-graf-sel') || 'null'); return s && typeof s === 'object' ? s : null; }
+            catch (_) { return null; }
+        })();
+        let financeGrafSelAbierto = false;
+
+        function financeGrafSeleccionActual() {
+            const cuentas = financeProCuentas();
+            const invs = financeProfile.investmentAccounts || [];
+            if (!financeGrafSeleccion) {
+                return {
+                    cuentas: [...cuentas],
+                    emergencia: !!financeGrafExtras && Number(financeProfile.emergency || 0) > 0,
+                    inv: financeGrafExtras ? invs.filter(a => a.enPatrimonio !== false).map(a => a.id) : []
+                };
+            }
+            const c = Array.isArray(financeGrafSeleccion.cuentas) ? financeGrafSeleccion.cuentas.filter(k => cuentas.includes(k)) : [...cuentas];
+            const inv = Array.isArray(financeGrafSeleccion.inv) ? financeGrafSeleccion.inv.filter(id => invs.some(a => a.id === id)) : [];
+            return { cuentas: c, emergencia: !!financeGrafSeleccion.emergencia, inv };
+        }
+
+        function financeGrafGuardarSeleccion(sel) {
+            financeGrafSeleccion = sel;
+            try {
+                if (sel) localStorage.setItem('bitacora-fin-graf-sel', JSON.stringify(sel));
+                else localStorage.removeItem('bitacora-fin-graf-sel');
+            } catch (_) { /* sin almacenamiento */ }
+            financeSaldosCache = null;
+            render();
+        }
+
+        function financeGrafPreset(modo) {
+            const cuentas = financeProCuentas();
+            const invs = financeProfile.investmentAccounts || [];
+            if (modo === 'liquido') {
+                financeGrafExtras = false;
+                try { localStorage.setItem('bitacora-fin-extras', '0'); } catch (_) {}
+                financeGrafGuardarSeleccion(null);
+            } else if (modo === 'patrimonio') {
+                financeGrafExtras = true;
+                try { localStorage.setItem('bitacora-fin-extras', '1'); } catch (_) {}
+                financeGrafGuardarSeleccion(null);
+            } else if (modo === 'todo') {
+                financeGrafExtras = true;
+                try { localStorage.setItem('bitacora-fin-extras', '1'); } catch (_) {}
+                financeGrafGuardarSeleccion({ cuentas: [...cuentas], emergencia: Number(financeProfile.emergency || 0) > 0, inv: invs.map(a => a.id) });
+            }
+        }
+
+        function financeGrafToggleCuenta(grupo, id, activo) {
+            const cur = financeGrafSeleccionActual();
+            const sel = { cuentas: [...cur.cuentas], emergencia: cur.emergencia, inv: [...cur.inv] };
+            if (grupo === 'cuenta') sel.cuentas = activo ? [...new Set([...sel.cuentas, id])] : sel.cuentas.filter(x => x !== id);
+            else if (grupo === 'emergencia') sel.emergencia = !!activo;
+            else if (grupo === 'inv') sel.inv = activo ? [...new Set([...sel.inv, id])] : sel.inv.filter(x => x !== id);
+            financeGrafGuardarSeleccion(sel);
+        }
+
+        function financeExtraCuentaInvPorDia(acc) {
+            const filas = [...(acc.contributions || [])].sort((a, b) => String(a.month).localeCompare(String(b.month)));
+            if (!filas.length) return () => 0;
+            const hoy = todayISO();
+            const movs = (financePro.transactions || []).filter(t => t && t.date && t.date <= hoy && financeProEsInversion(t)
+                && (typeof invCuentaDeMovimiento === 'function' ? invCuentaDeMovimiento(t) : t.investmentAccountId) === acc.id)
+                .map(t => ({ date: t.date, mes: t.date.slice(0, 7), delta: (t.type === 'income' ? -1 : 1) * (Number(t.amount) || 0) }));
+            const primerMes = filas[0].month;
+            const ultimoMes = filas[filas.length - 1].month;
+            const valorEnMes = mes => {
+                if (mes < primerMes) return 0;
+                const hasta = filas.filter(c => c.month <= mes);
+                const conVal = hasta.filter(c => c.value !== undefined && c.value !== null && c.value !== '');
+                if (!conVal.length) return hasta.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+                const ult = conVal[conVal.length - 1];
+                const desp = hasta.filter(c => c.month > ult.month).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+                return (Number(ult.value) || 0) + desp;
+            };
+            const valHoy = investmentAccountValue(acc);
+            return f => {
+                const mes = f.slice(0, 7);
+                if (mes < primerMes) return 0;
+                const base = mes > ultimoMes ? valHoy : valorEnMes(mes);
+                if (!(base > 0)) return 0;
+                let posterior = 0;
+                for (const m of movs) { if (m.mes === mes && m.date > f) posterior += m.delta; }
+                return Math.max(0, base - posterior);
+            };
+        }
+
         // Lo que dicen las cuentas sin las transferencias entre ellas, con el resto del patrimonio (inversión y
-        // emergencia, que se apuntan a mano una vez al mes) sumado si se pide.
-        function financeSerieDiaria(meses, conExtras) {
+        // emergencia, que se apuntan a mano una vez al mes) sumado si se pide, o la selección exacta elegida.
+        function financeSerieDiaria(meses, conExtras, seleccion) {
             const txs = financePro.transactions;
-            if (!txs.length) return [];
+            if (!txs.length && !seleccion) return [];
             financeProSaldos();
             if (!financeSaldosCache.ordenados) financeSaldosCache.ordenados = [...txs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
             const memo = financeSaldosCache.diaria || (financeSaldosCache.diaria = {});
-            const clave = `${meses || ''}|${conExtras ? 1 : 0}`;
+            const selKey = seleccion ? JSON.stringify(seleccion) : '';
+            const clave = `${meses || ''}|${conExtras ? 1 : 0}|${selKey}`;
             if (memo[clave]) return memo[clave];
             const ord = financeSaldosCache.ordenados;
-            const keys = financeProCuentas();
+            const keys = seleccion ? seleccion.cuentas : financeProCuentas();
             const hoy = todayISO();
             const fin = hoy;
-            const extraDe = financeExtrasPorDia();
+            const extraDe = seleccion
+                ? (() => {
+                    const invFns = (financeProfile.investmentAccounts || []).filter(a => seleccion.inv.includes(a.id)).map(financeExtraCuentaInvPorDia);
+                    const emerManual = seleccion.emergencia ? Number(financeProfile.emergency || 0) : 0;
+                    return f => emerManual + invFns.reduce((s, fn) => s + fn(f), 0);
+                })()
+                : (conExtras ? financeExtrasPorDia() : null);
             let bal = keys.reduce((n, k) => n + Number(financePro.accounts[k]?.balance0 || 0), 0);
             const serie = [];
             let idx = 0;
-            for (let d = new Date(ord[0].date + 'T12:00:00'); isoLocal(d) <= fin; d.setDate(d.getDate() + 1)) {
+            const inicio = ord.length ? ord[0].date : hoy;
+            for (let d = new Date(inicio + 'T12:00:00'); isoLocal(d) <= fin; d.setDate(d.getDate() + 1)) {
                 const f = isoLocal(d);
                 let delta = 0;
                 for (; idx < ord.length && ord[idx].date <= f; idx++) {
@@ -789,7 +892,7 @@
                     } else if (keys.includes(t.account)) delta += (t.type === 'income' ? 1 : -1) * imp;
                 }
                 bal += delta;
-                serie.push({ f, v: bal + (conExtras ? extraDe(f) : 0), delta });
+                serie.push({ f, v: bal + (extraDe ? extraDe(f) : 0), delta });
             }
             let res = serie;
             if (meses) {
@@ -803,16 +906,26 @@
 
         function renderFinanzasGrafica(movil) {
             const rango = FINANCE_PRO_CHART_RANGES.find(r => r.key === financeProChartRange) || FINANCE_PRO_CHART_RANGES[2];
-            const serie = financeSerieDiaria(rango.months, financeGrafExtras);
+            const selAct = financeGrafSeleccionActual();
+            const esCustom = !!financeGrafSeleccion;
+            const serie = financeSerieDiaria(rango.months, financeGrafExtras, financeGrafSeleccion);
             const total = serie.length ? serie[serie.length - 1].v : saldoLiquido();
             const cambio = serie.length > 1 ? total - serie[0].v : 0;
             const tieneExtras = Number(financeProfile.invested || 0) + fondoEmergenciaTotal() > 0 || (financeProfile.history || []).some(h => Number(h.invested || 0) + Number(h.emergency || 0) > 0);
+            const todasCuentas = financeProCuentas();
+            const todasInv = financeProfile.investmentAccounts || [];
+            const nTotal = todasCuentas.length + (Number(financeProfile.emergency || 0) > 0 ? 1 : 0) + todasInv.length;
+            const nSel = selAct.cuentas.length + (selAct.emergencia && Number(financeProfile.emergency || 0) > 0 ? 1 : 0) + selAct.inv.length;
+            const titulo = esCustom ? 'selección.' : financeGrafExtras ? 'patrimonio.' : 'tus cuentas.';
+            const sub = esCustom ? `${nSel} de ${nTotal} cuentas elegidas.` : financeGrafExtras ? 'tus cuentas, la inversión y la emergencia.' : 'lo que tienes hoy entre todas.';
             window._finGraf = { serie, rango };
             const periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? `en los últimos ${rango.months} meses` : 'desde el primer movimiento';
             const delta = c => `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b>`;
+            const emerInv = todasInv.filter(a => a.esEmergencia);
+            const normInv = todasInv.filter(a => !a.esEmergencia);
             return `<section class="${movil ? '' : 'finance-panel '}fin-grafica ${movil ? 'movil' : ''}" ${movil ? '' : 'id="finance-pro-chart-panel"'}>
                 <div class="fin-graf-cab">
-                    <div><h3>${financeGrafExtras ? 'patrimonio.' : 'tus cuentas.'}</h3><small class="fin-graf-sub">${financeGrafExtras ? 'tus cuentas, la inversión y la emergencia.' : 'lo que tienes hoy entre todas.'}</small></div>
+                    <div><h3>${titulo}</h3><small class="fin-graf-sub">${sub}</small></div>
                     <div class="vista-seg fin-graf-rango" role="tablist" aria-label="Periodo">${FINANCE_PRO_CHART_RANGES.map(r => `<button role="tab" aria-selected="${r.key === rango.key}" onclick="financeProSetChartRange('${r.key}')"><span class="largo">${r.label}</span><span class="corto">${r.corto}</span></button>`).join('')}</div>
                 </div>
                 <div class="fin-graf-cifra" data-value="${total}">${financeMoney(total)}</div>
@@ -821,9 +934,37 @@
                     ? `<div class="fin-graf" role="img" aria-label="Evolución del patrimonio ${periodo}: de ${financeMoney(serie[0].v)} a ${financeMoney(total)}, diferencia ${cambio >= 0 ? 'positiva' : 'negativa'} de ${financeMoney(Math.abs(cambio))}." onpointermove="financeGrafScrub(event)" onpointerdown="financeGrafScrub(event)" onpointerleave="financeGrafSoltar()"></div>`
                     : `<p class="asig-vacio fin-graf-vacio">La gráfica empieza en cuanto apuntes o importes tu primer movimiento.</p>`}
                 <div class="fin-graf-pie">
-                    ${tieneExtras ? `<span class="fin-graf-extras"><button class="asig-enlace" onclick="alternarExtrasGrafica()">${financeGrafExtras ? 'solo las cuentas.' : 'con inversión y emergencia.'}</button>${financeGrafExtras ? `<label class="fin-graf-desde">inversión desde. <input type="date" value="${escapeHtml(financeProfile.inversionDesde || '')}" onchange="ponerInversionDesde(this.value)"></label>` : ''}</span>` : '<span></span>'}
+                    <span class="fin-graf-extras">
+                        <button class="asig-enlace" onclick="financeGrafSelAbierto=!financeGrafSelAbierto;render()">${esCustom ? `cuentas (${nSel} de ${nTotal}).` : 'elegir cuentas.'}</button>
+                        ${!esCustom && tieneExtras ? `<button class="asig-enlace" onclick="alternarExtrasGrafica()">${financeGrafExtras ? 'solo las cuentas.' : 'con inversión y emergencia.'}</button>${financeGrafExtras ? `<label class="fin-graf-desde">inversión desde. <input type="date" value="${escapeHtml(financeProfile.inversionDesde || '')}" onchange="ponerInversionDesde(this.value)"></label>` : ''}` : ''}
+                    </span>
                     ${movil ? '' : `<span class="fin-graf-acciones"><button class="vista-btn" onclick="openHistorialPresupuestos()">presupuestos.</button><button class="vista-btn" onclick="openFinanceProStatsModal()">estadísticas.</button></span>`}
                 </div>
+                ${financeGrafSelAbierto ? `<div class="fin-graf-sel" id="fin-graf-sel-panel">
+                    <div class="fin-graf-sel-cab">
+                        <div class="vista-seg">
+                            <button aria-selected="${!esCustom && !financeGrafExtras}" onclick="financeGrafPreset('liquido')">líquido.</button>
+                            <button aria-selected="${!esCustom && financeGrafExtras}" onclick="financeGrafPreset('patrimonio')">patrimonio.</button>
+                            <button aria-selected="${esCustom && nSel === nTotal}" onclick="financeGrafPreset('todo')">todo.</button>
+                        </div>
+                        <button class="vista-btn" onclick="financeGrafSelAbierto=false;render()">listo.</button>
+                    </div>
+                    <div class="fin-graf-sel-grupos">
+                        <div>
+                            <div class="fin-graf-sel-tit">líquido.</div>
+                            ${todasCuentas.map(k => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.cuentas.includes(k) ? 'checked' : ''} onchange="financeGrafToggleCuenta('cuenta','${jsAttr(k)}',this.checked)"><span>${escapeHtml((financePro.accounts[k]?.name || k).toLowerCase())}.</span></label>`).join('')}
+                        </div>
+                        ${Number(financeProfile.emergency || 0) > 0 || emerInv.length ? `<div>
+                            <div class="fin-graf-sel-tit">apartado.</div>
+                            ${Number(financeProfile.emergency || 0) > 0 ? `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.emergencia ? 'checked' : ''} onchange="financeGrafToggleCuenta('emergencia','',this.checked)"><span>${escapeHtml((financeProfile.emergencyName || 'fondo de emergencia').toLowerCase())}.</span></label>` : ''}
+                            ${emerInv.map(a => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.inv.includes(a.id) ? 'checked' : ''} onchange="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',this.checked)"><span>${escapeHtml(a.name.toLowerCase())}.</span></label>`).join('')}
+                        </div>` : ''}
+                        ${normInv.length ? `<div>
+                            <div class="fin-graf-sel-tit">invertido.</div>
+                            ${normInv.map(a => `<label class="fin-graf-sel-opt"><input type="checkbox" ${selAct.inv.includes(a.id) ? 'checked' : ''} onchange="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',this.checked)"><span>${escapeHtml(a.name.toLowerCase())}.</span></label>`).join('')}
+                        </div>` : ''}
+                    </div>
+                </div>` : ''}
             </section>`;
         }
 
@@ -1053,16 +1194,15 @@
         // Las cuentas en filas: antes eran tres tarjetas con su minigráfica en verde azulado, azul y morado fijos, que
         // repetían lo que ya cuenta la gráfica de arriba y no salían del tema.
         function renderFinanceProCuentasFilas() {
-            // También las cuentas que no son de las tres fijas: cuentan en el total y tienen que verse (F-10). Los
-            // formularios de movimientos solo ofrecen las tres fijas, así que a esas no se les ofrece el «+».
-            return `<div class="finance-panel fin-cuentas">${financeProCuentas().map(k => {
+            const visibles = financeProCuentas().filter(k => !financePro.accounts[k]?.oculta || Math.abs(financeProAccountBalance(k)) >= 0.005);
+            return `<div class="finance-panel fin-cuentas">${visibles.map(k => {
                 const nombre = financePro.accounts[k]?.name || k;
                 return `<div class="fin-cuenta">
-                    <span class="fin-cuenta-icono" aria-hidden="true">${FINANCE_PRO_ACCOUNT_ICONO[k] || ''}</span>
+                    <span class="fin-cuenta-icono" aria-hidden="true">${financeProCuentaIcono(k)}</span>
                     <span class="fin-cuenta-nombre">${escapeHtml(nombre.toLowerCase())}.</span>
                     <span class="fin-cuenta-saldo">${financeMoney(financeProAccountBalance(k))}</span>
                     <button class="vista-icono-btn" title="ajustar el saldo de ${escapeHtml(nombre)}" aria-label="ajustar el saldo de ${escapeHtml(nombre)}" onclick="openFinanceProBalanceAdjustModal('${jsAttr(k)}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
-                    ${FINANCE_PRO_ACCOUNT_KEYS.includes(k) ? `<button class="vista-icono-btn" title="movimiento en ${escapeHtml(nombre)}" aria-label="movimiento en ${escapeHtml(nombre)}" onclick="openFinanceProTransactionModal(null,'${k}')"><i class='ico ico-mas' aria-hidden=true></i></button>` : ''}
+                    <button class="vista-icono-btn" title="movimiento en ${escapeHtml(nombre)}" aria-label="movimiento en ${escapeHtml(nombre)}" onclick="openFinanceProTransactionModal(null,'${jsAttr(k)}')"><i class='ico ico-mas' aria-hidden=true></i></button>
                 </div>`;
             }).join('')}</div>`;
         }
@@ -1586,7 +1726,7 @@
         }
 
         function openHistoricosModal() {
-            const nombres = FINANCE_PRO_ACCOUNT_KEYS.map(k => financePro.accounts[k]?.name).filter(Boolean);
+            const nombres = financeProCuentas().map(k => financePro.accounts[k]?.name).filter(Boolean);
             window._historico = { archivos: [], fuente: financePro.historico?.ultimaFuente || nombres[0] || 'banco' };
             showModal(`
                 <div class="modal-title">añadir históricos.</div>
@@ -2052,6 +2192,7 @@
                 ['cuentas y saldos iniciales.', openFinanceProAccountsSettings],
                 ['categorías.', openFinanceProCategoriesModal],
                 ['reglas de importación.', openFinanceProRulesModal],
+                ['resumen fiscal.', () => openResumenFiscal()],
                 ['corregir registros.', openFinanceHistoryCorrectionModal],
                 ['exportar para tu ia.', exportFinanceMarkdown],
                 ['deshacer importación.', openDeshacerImportacion],
@@ -2087,18 +2228,82 @@
         //  FINANZAS PRO — cuentas (renombrar / saldo inicial)
         // ============================================================
         function openFinanceProAccountsSettings() {
+            const cuentas = financeProCuentas();
             showModal(`
-                <div class="modal-title">Cuentas PRO</div>
+                <div class="modal-title">cuentas.</div>
                 <div class="finance-modal-note" style="margin-bottom:12px">El saldo inicial es el punto de partida de cada cuenta antes de tus movimientos registrados: útil si no vas a importar todo tu historial.</div>
-                ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `
-                    <div class="modal-label">Nombre</div>
-                    <input class="modal-input" id="pro-acc-name-${k}" value="${escapeHtml(financePro.accounts[k].name)}">
-                    <div class="modal-label">Saldo inicial (€)</div>
-                    <input class="modal-input" id="pro-acc-balance0-${k}" type="number" step="0.01" value="${Number(financePro.accounts[k].balance0 || 0)}" style="margin-bottom:16px">
-                `).join('')}
+                ${cuentas.map(k => {
+                    const acc = financePro.accounts[k] || { name: k, balance0: 0 };
+                    const fija = FINANCE_PRO_ACCOUNT_KEYS.includes(k);
+                    const nMovs = (financePro.transactions || []).filter(t => t.account === k || t.transferTo === k).length;
+                    return `<div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                            <div class="modal-label" style="margin:0">Nombre${acc.oculta ? ' (oculta)' : ''}</div>
+                            ${fija ? '' : `<div style="display:flex;gap:6px">
+                                <button class="vista-btn" onclick="toggleOcultarCuentaPro('${jsAttr(k)}')">${acc.oculta ? 'mostrar.' : 'ocultar.'}</button>
+                                ${nMovs ? '' : `<button class="vista-btn" style="color:var(--c-dc2626)" onclick="eliminarCuentaPro('${jsAttr(k)}')">eliminar.</button>`}
+                            </div>`}
+                        </div>
+                        <input class="modal-input" id="pro-acc-name-${escapeHtml(k)}" value="${escapeHtml(acc.name || k)}">
+                        <div class="modal-label">Saldo inicial (€)</div>
+                        <input class="modal-input" id="pro-acc-balance0-${escapeHtml(k)}" type="number" step="0.01" value="${Number(acc.balance0 || 0)}">
+                    </div>`;
+                }).join('')}
+                <button class="btn-secondary" style="margin-bottom:10px" onclick="openNuevaCuentaProModal()">+ nueva cuenta.</button>
                 <button class="btn-modal-primary" onclick="saveFinanceProAccountsSettings()">guardar.</button>
                 <button class="btn-secondary" style="margin-top:14px;color:var(--c-dc2626)" onclick="openRestablecerFinanzas()">restablecer finanzas.</button>
             `);
+        }
+
+        function openNuevaCuentaProModal() {
+            showModal(`
+                <div class="modal-title">nueva cuenta.</div>
+                <div class="finance-modal-note" style="margin-bottom:12px">Una cuenta operativa más (otro banco, tarjeta, cuenta secundaria) con sus movimientos, traspasos e importación de extractos.</div>
+                <div class="modal-label">Nombre</div>
+                <input class="modal-input" id="nueva-cta-nombre" placeholder="Ej. BBVA, N26, Tarjeta crédito...">
+                <div class="modal-label">Saldo inicial (€)</div>
+                <input class="modal-input" id="nueva-cta-saldo0" type="number" step="0.01" value="0">
+                <div class="modal-label">Icono</div>
+                <select class="modal-input" id="nueva-cta-icono">
+                    <option value="bancos">banco / tarjeta</option>
+                    <option value="online">cuenta online</option>
+                    <option value="efectivo">efectivo</option>
+                </select>
+                <button class="btn-modal-primary" style="margin-top:10px" onclick="saveNuevaCuentaPro(this)">crear cuenta.</button>
+            `);
+            enfocarSiTeclado(() => document.getElementById('nueva-cta-nombre'));
+        }
+
+        async function saveNuevaCuentaPro(boton) {
+            const name = (document.getElementById('nueva-cta-nombre')?.value || '').trim();
+            if (!name) { showToast('Ponle un nombre a la cuenta', true); return; }
+            const balance0 = Number(document.getElementById('nueva-cta-saldo0')?.value) || 0;
+            const icono = document.getElementById('nueva-cta-icono')?.value || 'bancos';
+            const id = 'cta_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+            const ok = await commitFinanceChange(() => {
+                financePro.accounts[id] = { name, balance0, icono };
+            }, { boton, ok: `Cuenta «${name}» creada` });
+            if (!ok) return;
+            closeModal();
+            repintarTrasModal();
+        }
+
+        async function toggleOcultarCuentaPro(k) {
+            if (!financePro.accounts[k] || FINANCE_PRO_ACCOUNT_KEYS.includes(k)) return;
+            const ok = await commitFinanceChange(() => {
+                if (financePro.accounts[k].oculta) delete financePro.accounts[k].oculta;
+                else financePro.accounts[k].oculta = true;
+            }, { ok: 'Cuenta actualizada' });
+            if (ok) openFinanceProAccountsSettings();
+        }
+
+        async function eliminarCuentaPro(k) {
+            if (!financePro.accounts[k] || FINANCE_PRO_ACCOUNT_KEYS.includes(k)) return;
+            const nMovs = (financePro.transactions || []).filter(t => t.account === k || t.transferTo === k).length;
+            if (nMovs) { showToast('Tiene movimientos; ocúltala en vez de borrarla', true); return; }
+            if (!confirm(`¿Eliminar la cuenta «${financePro.accounts[k].name}»?`)) return;
+            const ok = await commitFinanceChange(() => { delete financePro.accounts[k]; }, { ok: 'Cuenta eliminada' });
+            if (ok) openFinanceProAccountsSettings();
         }
 
         // Borra todo el histórico de Finanzas PRO (cuentas, movimientos,
@@ -2150,10 +2355,11 @@
         }
 
         async function saveFinanceProAccountsSettings() {
-            FINANCE_PRO_ACCOUNT_KEYS.forEach(k => {
+            financeProCuentas().forEach(k => {
                 const name = document.getElementById('pro-acc-name-' + k)?.value.trim();
-                if (name) financePro.accounts[k].name = name;
-                financePro.accounts[k].balance0 = Number(document.getElementById('pro-acc-balance0-' + k)?.value) || 0;
+                if (name && financePro.accounts[k]) financePro.accounts[k].name = name;
+                const b0 = document.getElementById('pro-acc-balance0-' + k);
+                if (b0 && financePro.accounts[k]) financePro.accounts[k].balance0 = Number(b0.value) || 0;
             });
             closeModal();
             render();
@@ -2187,7 +2393,7 @@
                 <input class="modal-input finance-quick-amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${escapeHtml(String(d.amount))}" oninput="financeProQuickSet('amount', this.value)" autofocus>
                 <div class="modal-label" style="margin-top:12px">Toca la cuenta para guardar</div>
                 <div class="finance-quick-account-row">
-                    ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<button class="finance-quick-account-btn" onclick="financeProQuickSave('${k}')">${FINANCE_PRO_ACCOUNT_ICONO[k] || ''}<span>${escapeHtml(financePro.accounts[k].name)}</span></button>`).join('')}
+                    ${financeProCuentasVisibles().map(k => `<button class="finance-quick-account-btn" onclick="financeProQuickSave('${jsAttr(k)}')">${financeProCuentaIcono(k)}<span>${escapeHtml(financePro.accounts[k].name)}</span></button>`).join('')}
                 </div>
             `;
         }
@@ -2248,7 +2454,7 @@
                         <span class="finance-metric-note">${financeDateLabelShort(t.date)}</span>
                     </div>
                     <select class="modal-input" style="margin:6px 0" onchange="financeProReviewSetAccount('${t.id}', this.value)">
-                        ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${t.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                        ${financeProCuentas().map(k => `<option value="${escapeHtml(k)}" ${t.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                     </select>
                     <select class="modal-input" onchange="financeProReviewSetCategory('${t.id}', this.value)">
                         <option value="">Sin categoría</option>
@@ -2345,7 +2551,7 @@
                 <div class="finance-correction-inputs">
                     <div><div class="modal-label">Cuenta</div>
                         <select class="modal-input" onchange="financeProProgramadoSet('account',this.value)">
-                            ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${d.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                            ${financeProCuentasVisibles().map(k => `<option value="${escapeHtml(k)}" ${d.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                         </select></div>
                     <div><div class="modal-label">Categoría</div>
                         <select class="modal-input" onchange="financeProProgramadoSet('category',this.value)">
@@ -2426,7 +2632,7 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('account',this.value)">
                     <option value="">Todas las cuentas</option>
-                    ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${financeProTxFilter.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                    ${financeProCuentas().map(k => `<option value="${escapeHtml(k)}" ${financeProTxFilter.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                 </select>
                 <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('month',this.value)">
                     <option value="">Todos los meses</option>
@@ -2525,7 +2731,7 @@
             financeProSaldos();
             if (financeSaldosCache.trasMov) return financeSaldosCache.trasMov;
             const saldo = {};
-            FINANCE_PRO_ACCOUNT_KEYS.forEach(k => { saldo[k] = Number(financePro.accounts[k]?.balance0 || 0); });
+            financeProCuentas().forEach(k => { saldo[k] = Number(financePro.accounts[k]?.balance0 || 0); });
             const porId = {};
             [...financePro.transactions]
                 .sort(financeProCompararMov)
@@ -2618,13 +2824,13 @@
                 ${edSec('cuenta y categoría.', `
                 <div class="modal-label">${d.type === 'transfer' ? 'de qué cuenta' : 'cuenta'}</div>
                 <select class="modal-input" onchange="financeProDraftSet('account',this.value)">
-                    ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}" ${d.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                    ${financeProCuentasVisibles().map(k => `<option value="${escapeHtml(k)}" ${d.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                 </select>
                 ${d.type === 'transfer' ? `
                 <div class="modal-label">a qué cuenta</div>
                 <select class="modal-input" onchange="financeProDraftSet('transferTo',this.value)">
                     <option value="">elige una cuenta.</option>
-                    ${FINANCE_PRO_ACCOUNT_KEYS.filter(k => k !== d.account).map(k => `<option value="${k}" ${d.transferTo === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                    ${financeProCuentasVisibles().filter(k => k !== d.account).map(k => `<option value="${escapeHtml(k)}" ${d.transferTo === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                 </select>` : `
                 <div id="finance-tx-categoria" ${d.ahorro || financeProEsAjuste(d) ? 'hidden' : ''}>
                 <div class="modal-label">categoría</div>
@@ -2941,32 +3147,76 @@
         //  cuenta", y la importación (confirmFinanceProImport) resta de un
         //  lado y suma en el otro en vez de crear un ingreso/gasto.
         // ============================================================
-        function openFinanceProRulesModal() {
+        function openFinanceProRulesModal(textoInicial) {
+            const cuentas = financeProCuentasVisibles();
+            const invs = financeProfile.investmentAccounts || [];
+            const cats = financePro.categories || [];
             showModal(`
-                <div class="modal-title">Reglas de traspaso</div>
-                <div class="finance-modal-note" style="margin-bottom:12px">Para movimientos recurrentes que en realidad son traspasos entre tus propias cuentas (traer saldo de un banco a otro, por ejemplo): al importar, si el concepto contiene el texto de una regla activa, se registra como traspaso en vez de como ingreso o gasto.</div>
+                <div class="modal-title">reglas de importación.</div>
+                <div class="finance-modal-note" style="margin-bottom:12px">Cuando importes un extracto, si el concepto contiene este texto se clasificará solo: traspaso entre cuentas, aportación a inversión o emergencia, ahorro neutro o categoría fija.</div>
                 <div id="finance-pro-rules-list">${renderFinanceProRulesList()}</div>
                 <div class="finance-panel" style="margin-top:14px">
                     <div class="modal-label">El concepto contiene</div>
-                    <input class="modal-input" id="new-rule-text" placeholder="p. ej. Top-up by *1185">
-                    <div class="modal-label">Es un traspaso con</div>
-                    <select class="modal-input" id="new-rule-account">
-                        ${FINANCE_PRO_ACCOUNT_KEYS.map(k => `<option value="${k}">${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                    <input class="modal-input" id="new-rule-text" value="${escapeHtml(textoInicial || '')}" placeholder="p. ej. Trade Republic, Top-up by *1185, Pocket">
+                    <div class="modal-label">Qué hacer al importar</div>
+                    <select class="modal-input" id="new-rule-accion" onchange="financeProRuleCampos()">
+                        <option value="traspaso">traspaso entre cuentas</option>
+                        <option value="inversion">aportación / retirada de inversión o emergencia</option>
+                        <option value="ahorro">ahorro neutro (pocket, hucha)</option>
+                        <option value="categoria">asignar categoría fija</option>
                     </select>
-                    <div class="finance-modal-note" style="margin:4px 0 10px">Si el importe del movimiento importado es positivo, se suma aquí y se resta de esa otra cuenta; si es negativo, al revés.</div>
-                    <button class="btn-modal-primary" onclick="addFinanceProRule()">+ Añadir regla</button>
+                    <div id="new-rule-dest-traspaso">
+                        <div class="modal-label">Otra cuenta</div>
+                        <select class="modal-input" id="new-rule-account">
+                            ${cuentas.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div id="new-rule-dest-inversion" hidden>
+                        <div class="modal-label">Cuenta de inversión o emergencia</div>
+                        <select class="modal-input" id="new-rule-inv">
+                            <option value="">sin elegir (automática)</option>
+                            ${invs.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div id="new-rule-dest-categoria" hidden>
+                        <div class="modal-label">Categoría</div>
+                        <select class="modal-input" id="new-rule-cat">
+                            ${cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.type === 'income' ? 'ingreso' : 'gasto'})</option>`).join('')}
+                        </select>
+                    </div>
+                    <button class="btn-modal-primary" style="margin-top:10px" onclick="addFinanceProRule()">+ añadir regla.</button>
                 </div>
             `);
         }
 
+        function financeProRuleCampos() {
+            const a = document.getElementById('new-rule-accion')?.value || 'traspaso';
+            const dTr = document.getElementById('new-rule-dest-traspaso');
+            const dInv = document.getElementById('new-rule-dest-inversion');
+            const dCat = document.getElementById('new-rule-dest-categoria');
+            if (dTr) dTr.hidden = a !== 'traspaso';
+            if (dInv) dInv.hidden = a !== 'inversion';
+            if (dCat) dCat.hidden = a !== 'categoria';
+        }
+
         function renderFinanceProRulesList() {
             if (!financePro.rules.length) return `<div class="finance-empty-state">Todavía no tienes reglas. Los movimientos importados se registran como ingreso o gasto normal.</div>`;
+            const desc = r => {
+                const a = r.accion || 'traspaso';
+                if (a === 'inversion') {
+                    const inv = (financeProfile.investmentAccounts || []).find(x => x.id === r.investmentAccountId);
+                    return `Inversión / emergencia${inv ? ' → ' + inv.name : ''}`;
+                }
+                if (a === 'ahorro') return 'Ahorro neutro (ni gasto ni ingreso)';
+                if (a === 'categoria') return `Categoría → ${financeProCategoryById(r.categoryId)?.name || 'sin categoría'}`;
+                return `Traspaso con ${financePro.accounts[r.otherAccount]?.name || r.otherAccount}`;
+            };
             return financePro.rules.map(r => `
                 <div class="finance-rule-row">
                     <button class="finance-pro-switch ${r.enabled ? 'on' : ''}" onclick="toggleFinanceProRule('${r.id}')" title="${r.enabled ? 'Desactivar' : 'Activar'}"><span class="finance-pro-switch-knob"></span></button>
                     <div class="finance-rule-info">
                         <div class="finance-rule-text">"${escapeHtml(r.matchText)}"</div>
-                        <div class="finance-rule-sub">Traspaso con ${escapeHtml(financePro.accounts[r.otherAccount]?.name || r.otherAccount)}</div>
+                        <div class="finance-rule-sub">${escapeHtml(desc(r))}</div>
                     </div>
                     <button class="finance-icon-btn" title="Eliminar" onclick="deleteFinanceProRule('${r.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>`).join('');
@@ -2975,11 +3225,15 @@
         async function addFinanceProRule() {
             const text = document.getElementById('new-rule-text').value.trim();
             if (!text) { showToast('Escribe el texto a buscar en el concepto', true); return; }
-            const otherAccount = document.getElementById('new-rule-account').value;
-            financePro.rules.push({ id: 'prule_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), enabled: true, matchText: text, otherAccount });
+            const accion = document.getElementById('new-rule-accion')?.value || 'traspaso';
+            const regla = { id: 'prule_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), enabled: true, matchText: text, accion };
+            if (accion === 'traspaso') regla.otherAccount = document.getElementById('new-rule-account').value;
+            else if (accion === 'inversion') { const invId = document.getElementById('new-rule-inv')?.value; if (invId) regla.investmentAccountId = invId; }
+            else if (accion === 'categoria') regla.categoryId = document.getElementById('new-rule-cat')?.value || '';
+            financePro.rules.push(regla);
             document.getElementById('finance-pro-rules-list').innerHTML = renderFinanceProRulesList();
             document.getElementById('new-rule-text').value = '';
-            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); showToast('Regla guardada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         async function toggleFinanceProRule(id) {
@@ -3882,8 +4136,9 @@
                 // como movimiento entre m.account y la otra cuenta de la
                 // regla — restando de un lado y sumando en el otro, sin
                 // contar como ingreso o gasto real en las estadísticas.
-                const rule = activeRules.find(rl => description.toLowerCase().includes(rl.matchText.toLowerCase()) && rl.otherAccount !== m.account)
+                const rule = activeRules.find(rl => (!rl.accion || rl.accion === 'traspaso') && description.toLowerCase().includes(rl.matchText.toLowerCase()) && rl.otherAccount !== m.account)
                     || financeProTraspasoAprendido(m.account, type, description);
+                const ruleOtra = !rule ? activeRules.find(rl => rl.accion && rl.accion !== 'traspaso' && description.toLowerCase().includes(rl.matchText.toLowerCase())) : null;
                 const effectiveAccount = rule ? (type === 'income' ? rule.otherAccount : m.account) : m.account;
                 const dedupeKey = `${effectiveAccount}|${date}|${amount}|${description}`;
                 // Con una regla de traspaso, la fila puede estar ya conciliada con un traspaso apuntado (financeProTraspasoCercano),
@@ -4001,6 +4256,27 @@
                         pendiente: esPendiente || undefined, ...marcaDia, ...marcaLote(fila, r)
                     });
                     pendientesUsados.add(financePro.transactions[financePro.transactions.length - 1]);
+                    added++;
+                    return;
+                }
+                if (ruleOtra) {
+                    const tx = {
+                        id: 'ptx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + added,
+                        date, type, account: m.account, amount,
+                        note: description || undefined,
+                        needsReview: false,
+                        pendiente: esPendiente || undefined, ...marcaDia, ...marcaLote(fila, r)
+                    };
+                    if (ruleOtra.accion === 'inversion') {
+                        tx.category = type === 'income' ? 'cat_inversion_ing' : 'cat_inversion_gasto';
+                        if (ruleOtra.investmentAccountId) tx.investmentAccountId = ruleOtra.investmentAccountId;
+                    } else if (ruleOtra.accion === 'ahorro') {
+                        tx.ahorro = true;
+                    } else if (ruleOtra.accion === 'categoria' && ruleOtra.categoryId) {
+                        tx.category = ruleOtra.categoryId;
+                    }
+                    financePro.transactions.push(tx);
+                    pendientesUsados.add(tx);
                     added++;
                     return;
                 }
@@ -4945,7 +5221,7 @@ async function leerArchivoCategorias(ev) {
     const col = n => cab.indexOf(n);
     if (['fecha', 'cuenta', 'tipo', 'importe', 'concepto', 'categoria'].some(n => col(n) < 0)) return showToast('El archivo no tiene las columnas fecha, cuenta, tipo, importe, concepto y categoria', true);
     const usados = new Set();
-    const cuentaDe = nombre => FINANCE_PRO_ACCOUNT_KEYS.find(k => financeProNormalizar(financePro.accounts[k]?.name || '') === financeProNormalizar(nombre));
+    const cuentaDe = nombre => financeProCuentas().find(k => financeProNormalizar(financePro.accounts[k]?.name || '') === financeProNormalizar(nombre));
     importarCats = { filas: filas.slice(1).map((r, i) => {
         const f = { i, fecha: financeProParseDate(r[col('fecha')]), cuenta: cuentaDe(r[col('cuenta')]), tipo: /^ing/i.test(r[col('tipo')]) ? 'income' : 'expense',
             importe: Math.abs(financeProParseEuroAmount(r[col('importe')])), concepto: String(r[col('concepto')] || '').trim(), categoria: String(r[col('categoria')] || '').trim() };

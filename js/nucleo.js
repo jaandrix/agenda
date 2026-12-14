@@ -1913,6 +1913,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ['ajustar el saldo de una cuenta.', openFinanceProBalanceAdjustModal],
                 ['categorías.', openFinanceProCategoriesModal],
                 ['reglas de importación.', openFinanceProRulesModal],
+                ['resumen fiscal.', () => openResumenFiscal()],
                 ['posibles duplicados.', openFinanceProDuplicatesModal],
                 ['deshacer importación.', openDeshacerImportacion],
             ]);
