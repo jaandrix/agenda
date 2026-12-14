@@ -1317,6 +1317,25 @@ const HERRAMIENTAS = [
         },
     },
     {
+        name: 'presupuesto',
+        description: 'Lee o cambia la planificación del mes en Finanzas (Finanzas → planificación): el sueldo, las aportaciones y las casillas de presupuesto, cada una con su categoría de gasto y su importe (el límite de gasto de esa categoría en el mes). Llama antes a accion=ver: devuelve las casillas con su id, las categorías de gasto que existen y si el mes está cerrado. Después: poner (crea una casilla o cambia el importe de la que ya hay para esa categoría; con varias casillas en la misma categoría, di cuál con casilla_id; casillas sirve para poner varias de una vez), quitar (una casilla por casilla_id o por su categoría), sueldo (sueldo y/o aportaciones del mes) y copiar_mes_anterior (hereda la planificación del mes de antes). Un mes cerrado no se toca: el usuario tiene que reabrirlo en la app. Se aplica sola y se puede deshacer.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                accion: { type: 'string', enum: ['ver', 'poner', 'quitar', 'sueldo', 'copiar_mes_anterior'] },
+                mes: { type: 'string', description: 'AAAA-MM. Por defecto, el mes actual' },
+                categoria: { type: 'string', description: 'poner y quitar: nombre de la categoría de gasto (como las da ver)' },
+                importe: { type: 'number', description: 'poner: euros para el mes' },
+                nombre: { type: 'string', description: 'poner: nombre de la casilla (opcional; por defecto, el de la categoría)' },
+                casilla_id: { type: 'string', description: 'poner y quitar: id de una casilla concreta (de ver)' },
+                casillas: { type: 'array', description: 'poner: varias a la vez', items: { type: 'object', properties: { categoria: { type: 'string' }, importe: { type: 'number' }, nombre: { type: 'string' }, casilla_id: { type: 'string' } } } },
+                sueldo: { type: 'number', description: 'sueldo: sueldo del mes en euros' },
+                aportaciones: { type: 'number', description: 'sueldo: otros ingresos o aportaciones del mes en euros' },
+            },
+            required: ['accion'],
+        },
+    },
+    {
         name: 'analisis',
         description: 'Lo que la propia Bitácora calcula sobre el usuario: ritmo de gasto del mes frente a lo normal en él (veredicto, proyección a fin de mes, categorías que se desvían), patrones entre apartados (gasto, hábitos, esfuerzo, planes, exámenes) y los avisos que le está mostrando. Úsalo para preguntas de cómo va y por qué.',
         inputSchema: { type: 'object', properties: {} },
@@ -1606,6 +1625,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     borrar: a => a.tipo === 'movimiento' ? ['editar', 'dinero'] : ['editar'],
     registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
     posicion: a => [a.accion === 'compra' || a.accion === 'venta' ? 'anadir' : 'editar', 'dinero'],
+    presupuesto: a => a.accion === 'ver' ? leerDinero() : ['editar', 'dinero'],
     editar_movimiento: () => ['editar', 'dinero'],
     suscripcion: a => [a.accion === 'alta' ? 'anadir' : 'editar', 'dinero'],
     deseo: a => [a.accion === 'anadir' ? 'anadir' : 'editar', 'dinero'],
@@ -2100,6 +2120,75 @@ async function llamar(userId: string, nombre: string, a: any) {
         }
         case 'patrimonio':
             return await patrimonio(data);
+        case 'presupuesto': {
+            const accion = String(a.accion || '');
+            const mes = /^\d{4}-\d{2}$/.test(String(a.mes || '')) ? String(a.mes) : hoyISO().slice(0, 7);
+            const fp = data.financeProfile || {};
+            const cats = (data.financePro?.categories || []).filter((c: any) => c.type === 'expense');
+            const cerrado = (fp.budgetHistory || []).find((h: any) => h.month === mes);
+            const plan = cerrado || fp.budgetPlans?.[mes] || { salary: 0, contributions: 0, allocations: [] };
+            const casillasDe = (p: any) => (p.allocations || []).map((x: any) => ({
+                id: x.id, nombre: x.label || '', importe: euros(Number(x.amount) || 0),
+                categoria: x.auto ? (x.auto === 'subscription' ? 'suscripciones (automática)' : 'gastos fijos (automática)') : x.categoryId ? nombreCategoria(data, x.categoryId) : 'sin categoría',
+            }));
+            if (accion === 'ver') {
+                const casillas = casillasDe(plan);
+                return {
+                    mes, cerrado: !!cerrado, sueldo: euros(Number(plan.salary) || 0), aportaciones: euros(Number(plan.contributions) || 0),
+                    casillas, total_casillas: euros((plan.allocations || []).reduce((s2: number, x: any) => s2 + (Number(x.amount) || 0), 0)),
+                    categorias_de_gasto: cats.map((c: any) => c.name),
+                    notas: 'Las casillas automáticas (suscripciones y gastos fijos) se calculan solas; poner su casilla_id fija el importe a mano. Lo gastado de cada categoría está en la herramienta finanzas.',
+                };
+            }
+            if (cerrado) throw new Error(`${mes} está cerrado. Pide al usuario que lo reabra en Finanzas → planificación («reabrir mes.»).`);
+            const op: any = { tipo: 'presupuesto', mes };
+            if (accion === 'copiar_mes_anterior') {
+                op.accion = 'copiar';
+                await encolar(userId, op);
+                return `Planificación de ${mes} copiada del mes anterior.${SOLO}`;
+            }
+            if (accion === 'sueldo') {
+                const sueldo = Number(a.sueldo), aport = Number(a.aportaciones);
+                if (!(isFinite(sueldo) && a.sueldo !== undefined) && !(isFinite(aport) && a.aportaciones !== undefined)) throw new Error('Falta sueldo o aportaciones');
+                Object.assign(op, { accion: 'sueldo', ...(a.sueldo !== undefined && isFinite(sueldo) && sueldo >= 0 ? { sueldo } : {}), ...(a.aportaciones !== undefined && isFinite(aport) && aport >= 0 ? { aportaciones: aport } : {}) });
+                await encolar(userId, op);
+                return `${mes}: ${[op.sueldo !== undefined && `sueldo ${op.sueldo} €`, op.aportaciones !== undefined && `aportaciones ${op.aportaciones} €`].filter(Boolean).join(', ')}.${SOLO}`;
+            }
+            const casillasPlan = plan.allocations || [];
+            const listaCats = () => cats.map((c: any) => c.name).join(', ') || 'ninguna';
+            const resolver = (x: any, paraQuitar: boolean) => {
+                if (x.casilla_id) {
+                    const c = casillasPlan.find((y: any) => y.id === x.casilla_id);
+                    if (!c) throw new Error(`No hay ninguna casilla ${x.casilla_id} en ${mes}. Llama a accion=ver.`);
+                    return { casillaId: c.id, categoriaId: c.categoryId || '', nombreCat: c.auto ? c.label : nombreCategoria(data, c.categoryId) };
+                }
+                const q = norm(x.categoria).trim();
+                if (!q) throw new Error('Falta la categoría o casilla_id');
+                const cat = cats.find((c: any) => norm(c.name).trim() === q) || cats.find((c: any) => norm(c.name).includes(q) || q.includes(norm(c.name)));
+                if (!cat) throw new Error(`No hay ninguna categoría de gasto «${x.categoria}». Las que hay: ${listaCats()}.`);
+                const suyas = casillasPlan.filter((y: any) => !y.auto && y.categoryId === cat.id);
+                if (suyas.length > 1) throw new Error(`${cat.name} tiene ${suyas.length} casillas en ${mes} (${suyas.map((y: any) => `${y.id}: ${y.label || 'sin nombre'}, ${y.amount} €`).join('; ')}). Di cuál con casilla_id.`);
+                if (paraQuitar && !suyas.length) throw new Error(`${cat.name} no tiene casilla en ${mes}.`);
+                return { casillaId: suyas[0]?.id || null, categoriaId: cat.id, nombreCat: cat.name };
+            };
+            if (accion === 'quitar') {
+                const r = resolver(a, true);
+                Object.assign(op, { accion: 'quitar', casillaId: r.casillaId });
+                await encolar(userId, op);
+                return `Casilla de ${r.nombreCat} quitada de ${mes}.${SOLO}`;
+            }
+            if (accion !== 'poner') throw new Error('accion: ver, poner, quitar, sueldo o copiar_mes_anterior');
+            const pedidas = Array.isArray(a.casillas) && a.casillas.length ? a.casillas : [a];
+            const cambios = pedidas.slice(0, 40).map((x: any) => {
+                const importe = Number(x.importe);
+                if (!isFinite(importe) || importe < 0) throw new Error(`Falta el importe${x.categoria ? ' de ' + x.categoria : ''}`);
+                const r = resolver(x, false);
+                return { casillaId: r.casillaId, categoriaId: r.categoriaId, importe: Math.round(importe * 100) / 100, ...(x.nombre ? { nombre: String(x.nombre).slice(0, 60) } : {}), _cat: r.nombreCat };
+            });
+            Object.assign(op, { accion: 'poner', cambios: cambios.map(({ _cat, ...c }: any) => c) });
+            await encolar(userId, op);
+            return `${mes}: ${cambios.map((c: any) => `${c._cat} ${c.importe} €${c.casillaId ? '' : ' (nueva)'}`).join(', ')}.${SOLO}`;
+        }
         case 'posicion': {
             const accion = String(a.accion || '');
             const cuentas = (data.financeProfile?.investmentAccounts || []);

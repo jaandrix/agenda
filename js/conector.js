@@ -605,6 +605,61 @@
                 if (typeof syncInvestedTotal === 'function') syncInvestedTotal();
                 return linea('inversion', `${acc.name}, ${op.mes}: cartera ${financeMoney(Number(op.correo.valor))}${i >= 0 && antes?.guardado ? ' (lo tuyo se queda)' : ''}.`, { accion: 'inversion', cuentaId: acc.id, mes: op.mes, antes, creada });
             }
+            // Planificación del mes de Finanzas (herramienta presupuesto). Un mes cerrado no se toca.
+            if (op.tipo === 'presupuesto') {
+                const mes = String(op.mes || '');
+                if (!/^\d{4}-\d{2}$/.test(mes) || (financeProfile.budgetHistory || []).some(h => h.month === mes)) return null;
+                financeProfile.budgetPlans = financeProfile.budgetPlans || {};
+                const guardado = financeProfile.budgetPlans[mes];
+                const antes = guardado ? JSON.parse(JSON.stringify(guardado)) : null;
+                let texto;
+                if (op.accion === 'copiar') {
+                    const prev = longtermMonthOffset(mes, -1);
+                    const f = (financeProfile.budgetHistory || []).find(h => h.month === prev) || financeProfile.budgetPlans[prev];
+                    if (!f || (!f.salary && !f.contributions && !(f.allocations || []).length)) return null;
+                    financeProfile.budgetPlans[mes] = { salary: Number(f.salary) || 0, contributions: Number(f.contributions) || 0,
+                        allocations: (f.allocations || []).map(a => ({ ...a, id: 'ba_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) })), autoQuitadas: { ...(f.autoQuitadas || {}) } };
+                    getBudgetPlanForMonth(mes);
+                    texto = `planificación de ${financeMonthLabel(mes)} copiada de ${financeMonthLabel(prev)}.`;
+                } else {
+                    const plan = getBudgetPlanForMonth(mes);
+                    if (op.accion === 'sueldo') {
+                        if (Number.isFinite(Number(op.sueldo)) && op.sueldo !== undefined) plan.salary = Math.max(0, Number(op.sueldo));
+                        if (Number.isFinite(Number(op.aportaciones)) && op.aportaciones !== undefined) plan.contributions = Math.max(0, Number(op.aportaciones));
+                        texto = `${financeMonthLabel(mes)}: sueldo ${financeMoney(plan.salary)}${plan.contributions ? `, aportaciones ${financeMoney(plan.contributions)}` : ''}.`;
+                    } else if (op.accion === 'quitar') {
+                        const c = plan.allocations.find(a => a.id === op.casillaId);
+                        if (!c) return null;
+                        if (c.auto) plan.autoQuitadas = { ...(plan.autoQuitadas || {}), [c.auto]: true };
+                        plan.allocations = plan.allocations.filter(a => a.id !== c.id);
+                        texto = `${financeMonthLabel(mes)}: quitada la casilla ${String(c.label || financeProCategoryById(c.categoryId)?.name || '').toLowerCase()}.`;
+                    } else if (op.accion === 'poner') {
+                        const hechos = [];
+                        (op.cambios || []).forEach(x => {
+                            const importe = Math.round((Number(x.importe) || 0) * 100) / 100;
+                            if (!(importe >= 0)) return;
+                            let c = x.casillaId ? plan.allocations.find(a => a.id === x.casillaId) : null;
+                            if (!c && x.categoriaId) {
+                                const suyas = plan.allocations.filter(a => !a.auto && a.categoryId === x.categoriaId);
+                                if (suyas.length === 1) c = suyas[0];
+                            }
+                            if (!c) {
+                                if (!x.categoriaId || !financeProCategoryById(x.categoriaId)) return;
+                                c = { id: 'ba_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), label: '', amount: 0, categoryId: x.categoriaId };
+                                plan.allocations.push(c);
+                            }
+                            c.amount = importe;
+                            if (c.auto) c.limiteManual = true;
+                            if (x.nombre) c.label = String(x.nombre).slice(0, 60);
+                            hechos.push(`${String(c.label || financeProCategoryById(c.categoryId)?.name || 'casilla').toLowerCase()} ${financeMoney(importe)}`);
+                        });
+                        if (!hechos.length) return null;
+                        texto = `${financeMonthLabel(mes)}: ${hechos.join(', ')}.`;
+                    } else return null;
+                }
+                if (typeof actualizarHistorialPresupuestos === 'function') actualizarHistorialPresupuestos();
+                return linea('presupuesto', texto, { accion: 'presupuesto', mes, antes });
+            }
             // Compras, ventas, plan de una posición y horizonte o riesgo de una cuenta de inversión (herramienta posicion).
             if (op.tipo === 'posicion') {
                 const n = x => stripAccents(String(x || '').toLowerCase()).trim();
@@ -740,6 +795,9 @@
             } else if (d.accion === 'entrada') {
                 const ev = entries.find(e => e.id === d.eventoId);
                 if (ev?.entradas) ev.entradas = ev.entradas.filter(x => x.id !== d.id);
+            } else if (d.accion === 'presupuesto') {
+                if (d.antes) financeProfile.budgetPlans[d.mes] = d.antes; else delete financeProfile.budgetPlans[d.mes];
+                if (typeof actualizarHistorialPresupuestos === 'function') actualizarHistorialPresupuestos();
             } else if (d.accion === 'posicion') {
                 const cuentas = financeProfile.investmentAccounts || [];
                 const i = cuentas.findIndex(c => c.id === d.cuentaId);
@@ -900,7 +958,7 @@
         // en la bandeja sin tocar sus datos hasta que pulse "validar".
         // Desde el 23-10 casi todo se aplica solo (con deshacer en el historial). En la bandeja quedan el dinero
         // (movimientos, correcciones, extractos) y los borrados, donde un error de la IA cuesta más.
-        const OPS_AUTOMATICAS = ['evento', 'inversion', 'posicion', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
+        const OPS_AUTOMATICAS = ['evento', 'inversion', 'posicion', 'presupuesto', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
             'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar', 'cambiar', 'coleccionable', 'plato'];
         // Filas ya validadas o descartadas aquí que el servidor quizá aún no
         // ha borrado (se borran después de guardar): sin esto, una lectura
@@ -992,7 +1050,7 @@
             if (op.tipo === 'clase') return 'estudios';
             if (op.tipo === 'objetivo') return 'objetivos';
             if (op.tipo === 'listas') return 'panorama';
-            if (op.tipo === 'inversion' || op.tipo === 'posicion') return 'finanzas';
+            if (op.tipo === 'inversion' || op.tipo === 'posicion' || op.tipo === 'presupuesto') return 'finanzas';
             if (op.tipo === 'laboral' || op.tipo === 'carrera') return 'empleo';
             if (op.tipo === 'profe') return 'profesorado';
             if (op.tipo === 'test') return 'estudios';
@@ -1055,6 +1113,7 @@
                 case 'proyecto': return { tipo: 'proyecto', texto: op.accion === 'crear' ? op.titulo : op.accion === 'tareas' ? (op.tareas || []).join(', ') : op.tarea || op.fase || op.texto || '', meta: op.accion };
                 case 'inversion': return { tipo: 'foto de inversión', texto: `${op.cuenta || 'cuenta'}, ${op.mes}`, meta: op.correo ? `cartera ${financeMoney(Number(op.correo.valor))}` : '' };
                 case 'posicion': return { tipo: 'inversión', texto: `${op.cuenta || 'cuenta'}${op.activo?.nombre ? `, ${op.activo.nombre}` : ''}`, meta: op.operacion ? `${op.accion} de ${op.operacion.cantidad} a ${financeMoney(Number(op.operacion.precio))}` : op.accion };
+                case 'presupuesto': return { tipo: 'presupuesto', texto: op.mes, meta: op.accion === 'poner' ? `${(op.cambios || []).length} casilla${(op.cambios || []).length === 1 ? '' : 's'}` : op.accion };
                 case 'listas': return { tipo: 'listas de panorama', texto: op.resumen || op.accion, meta: '' };
                 case 'objetivo': return { tipo: 'objetivo', texto: op.hito || (op.hitos || []).join(', ') || (op.actual ?? ''), meta: op.accion };
                 case 'laboral': return { tipo: 'agenda laboral', texto: op.cita?.titulo || op.accion, meta: op.cita?.fecha ? fecha(op.cita.fecha) : '' };

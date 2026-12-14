@@ -27,7 +27,7 @@ final class EstadoBandeja {
 enum BandejaConector {
     static let automaticas: Set<String> = ["evento", "inversion", "editar_evento", "entrada", "ocio", "tarjetas", "compra", "ticket", "receta", "proyecto",
                                            "apuntar", "correo", "pedido", "objetivo", "laboral", "profe", "test", "tarea", "editar_tarea", "tarea_recurrente",
-                                           "estudio_crear", "estudio_editar", "clase", "nota", "habito", "dia", "enlace", "deseo", "entrada_crear", "entrada_editar"]
+                                           "estudio_crear", "estudio_editar", "clase", "nota", "habito", "dia", "enlace", "deseo", "entrada_crear", "entrada_editar", "posicion", "presupuesto"]
     private static let claveVistas = "bitacora.bandeja.avisadas"
 
     static func ahoraISO() -> String {
