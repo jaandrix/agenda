@@ -227,10 +227,28 @@ final class CalculoFinanzas {
 
     func cargoDelCiclo(_ e: ObjJS, _ mes: String) -> Bool {
         let id = JS.clave(e["id"])
-        return txs.contains { t in
+        if txs.contains(where: { t in
             JS.clave(t["recurringEntryId"]) == id && (JS.verdad(t["cicloMes"]) ? JS.cadena(t["cicloMes"]) : JS.slice(JS.tx(t["date"]), 0, 7)) == mes
                 && !(JS.cadena(t["id"] ?? "").hasPrefix("ptx_rec_") && !JS.verdad(t["conciliado"]))
+        }) {
+            return true
         }
+        if (e["type"] as? String) == "fixed_expense" && JS.numero(e["amount"]) > 0 {
+            let imp = JS.numero(e["amount"])
+            let dia = Int(JS.numero(e["renewalDay"]))
+            return txs.contains { t in
+                guard (t["type"] as? String) == "expense",
+                      JS.slice(JS.tx(t["date"]), 0, 7) == mes,
+                      (JS.verdad(t["ahorro"]) || esInversion(t)),
+                      !JS.verdad(t["recurringEntryId"]),
+                      !(JS.cadena(t["id"] ?? "").hasPrefix("ptx_rec_") && !JS.verdad(t["conciliado"])),
+                      abs(JS.numero(t["amount"]) - imp) <= 0.02 else { return false }
+                if dia <= 0 { return true }
+                let diaT = Int(JS.slice(JS.tx(t["date"]), 8, 10)) ?? 0
+                return abs(diaT - dia) <= 4
+            }
+        }
+        return false
     }
 
     func activa(_ e: ObjJS) -> Bool { !(JS.esBool(e["active"]) && (e["active"] as? Bool) == false) }

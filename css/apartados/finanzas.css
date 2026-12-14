@@ -322,3 +322,80 @@
 .fin-graf-sel-tit { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 .fin-graf-sel-opt { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; color: var(--text-primary); cursor: pointer; }
 .fin-graf-sel-opt input { accent-color: var(--text-primary); margin: 0; }
+
+/* Colores de cifras en Resumen ("este mes." y "mes anterior.") */
+.fin-res-cifra.finance-positive { color: var(--verde-stoic, #4E8A68); }
+.fin-res-cifra.finance-negative { color: #c2455c; }
+body:not(.papel) .fin-res-cifra.finance-negative { color: #df7a8e; }
+
+/* Fondo circular pastel en flechas de inversión, ahorro y traspaso */
+.finance-dashboard .finance-pro-tx-icon.fin-ico-inversion,
+.finance-pro-tx-icon.fin-ico-inversion {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 18%, transparent);
+    color: var(--azul-texto, #4A6496);
+    border-radius: 50%;
+}
+.finance-dashboard .finance-pro-tx-icon.fin-ico-ahorro,
+.finance-pro-tx-icon.fin-ico-ahorro {
+    background: color-mix(in srgb, var(--verde-stoic, #4E8A68) 18%, transparent);
+    color: var(--verde-stoic, #4E8A68);
+    border-radius: 50%;
+}
+.finance-dashboard .finance-pro-tx-icon.fin-ico-traspaso,
+.finance-pro-tx-icon.fin-ico-traspaso {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    color: var(--text-secondary);
+    border-radius: 50%;
+}
+
+/* 14-12 (pulido visual): «acciones.» en azul suave junto al ojo y botones claros en movimientos */
+.finance-dashboard .finance-toolbar-row {
+    justify-content: flex-end; align-items: center; gap: 8px;
+}
+.finance-dashboard .finance-toolbar-row .vista-btn {
+    border: 1px solid color-mix(in srgb, var(--azul-stoic, #7A94C7) 34%, transparent);
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 16%, transparent);
+    box-shadow: none; color: var(--azul-texto, #4A6496); border-radius: 10px;
+    height: 36px; min-height: 36px; padding: 0 14px; font-weight: 600;
+    box-sizing: border-box;
+    display: inline-flex; align-items: center; gap: 7px;
+}
+.finance-dashboard .finance-toolbar-row .vista-btn:hover {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
+    color: var(--azul-texto, #4A6496);
+}
+.finance-dashboard .finance-blur-toggle {
+    border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+    background: var(--bg-card); box-shadow: none; color: var(--text-secondary);
+    border-radius: 10px; width: 36px; height: 36px; min-height: 36px;
+    box-sizing: border-box;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.finance-dashboard .finance-blur-toggle:hover {
+    background: var(--bg-card-hover); color: var(--text-primary);
+}
+@media (min-width: 769px) {
+    .finance-dashboard .finance-section-head {
+        align-items: center; gap: 8px;
+    }
+    .finance-dashboard .finance-section-head .finance-oneoff-btn {
+        background: var(--bg-card);
+        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        box-shadow: none; color: var(--text-primary); border-radius: 10px;
+        min-height: 36px; padding: 0 14px; font-weight: 600;
+    }
+    .finance-dashboard .finance-section-head .finance-oneoff-btn:hover {
+        background: var(--bg-card-hover); color: var(--text-primary);
+    }
+    .finance-dashboard .finance-section-head .finance-chart-config-btn {
+        border-radius: 10px; min-height: 36px; padding: 0 15px; font-weight: 600;
+    }
+    .finance-dashboard .finance-section-head .vista-icono-btn {
+        border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+        background: var(--bg-card); color: var(--text-secondary); border-radius: 10px;
+        width: 36px; height: 36px;
+    }
+    .finance-dashboard .finance-section-head .vista-icono-btn:hover {
+        background: var(--bg-card-hover); color: var(--text-primary);
+    }
+}

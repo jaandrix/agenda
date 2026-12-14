@@ -101,3 +101,22 @@ Permitir que el fondo de emergencia pueda vivir en una cuenta remunerada (creada
   - `node pruebas/comprobar.mjs` (correcto)
   - `esbuild` sobre `supabase/functions/bitacora-mcp/index.ts` (compila sin errores)
   - Verificación visual en `bitacora-mirror` con Playwright en temas `papel` y `asfalto` (sin errores de consola).
+
+---
+
+## Pulido UX, eliminación de redundancias y corrección de «fijos que quedan.» (14 dic 2026)
+
+- **Detección de gastos fijos ya pagados sin enlace directo** (`js/suscripciones.js`, `ios/BitacoraApp/BitacoraNative/Features/Finanzas/CalculoFinanzas.swift`):
+  - En `suscripcionCargoDelCiclo(e, mes)` (y su réplica `cargoDelCiclo` en Swift), cuando una entrada es `fixed_expense` y todavía no tiene un movimiento con `recurringEntryId`, se comprueba si existe ya en ese mes un movimiento `expense` sin `recurringEntryId` (incluyendo aportaciones a inversión como «Cartera Rock» de 130,00 €) con el mismo importe (±0,02 €) dentro de ±4 días de su `renewalDay`.
+  - Con esto, en el caso real de diciembre 2026, «fijos que quedan.» pasa de `151,97 €` a `21,97 €` (solo Google One 5,49 € + DAZN 9,99 € + Spotify 6,49 €).
+- **Reducción de redundancias en Finanzas** (`js/finanzas-pro.js`):
+  - Eliminados los botones `presupuestos.` y `estadísticas.` del pie de la gráfica en `cuentas.` (duplicaban las pestañas `planificación.` y `resumen.`).
+  - Eliminada la tarjeta `largo plazo.` de `renderFinancePlanRow` en `planificación.` (duplicaba el bloque de inversiones de `cuentas.` y la propia pestaña).
+- **Colores y pulido visual** (`js/finanzas-resumen.js`, `js/finanzas-pro.js`, `css/apartados/finanzas.css`):
+  - Cifras principales de `este mes.` y `mes anterior.` en `resumen.` coloreadas en verde pastel (`var(--verde-stoic)`) si son positivas y en el mismo granate pastel de movimientos (`#c2455c` en `papel`, `#df7a8e` en `asfalto`) si son negativas.
+  - Fondo circular pastel en el icono de flechas de movimientos neutros y traspasos (`fin-ico-inversion` azul suave, `fin-ico-ahorro` verde suave, `fin-ico-traspaso` gris neutro suave).
+  - Botón `acciones.` movido a la izquierda del ojo de privacidad, ambos alineados a la derecha con la misma altura (`36px`), con relleno azul suave acorde a la gráfica (`--azul-stoic` / `--azul-texto`, `border-radius: 10px`).
+  - Botones secundarios de `movimientos.` (`importar extracto.`, `programar gastos.`, `...`) estilados con fondo de tarjeta y borde sutil (`border-radius: 10px`) para distinguirse claramente como botones junto a `nuevo movimiento.`.
+- **Cache-busting y pruebas**:
+  - Subido `?v=20261214-finanzasv4` en `app/index.html`.
+  - Añadida prueba unitaria en `pruebas/finanzas.mjs` para `suscripcionesPorCobrarMes()` con gasto fijo ya abonado como aportación a inversión.

@@ -938,7 +938,6 @@
                         <button class="asig-enlace" onclick="financeGrafSelAbierto=!financeGrafSelAbierto;render()">${esCustom ? `cuentas (${nSel} de ${nTotal}).` : 'elegir cuentas.'}</button>
                         ${!esCustom && tieneExtras ? `<button class="asig-enlace" onclick="alternarExtrasGrafica()">${financeGrafExtras ? 'solo las cuentas.' : 'con inversión y emergencia.'}</button>${financeGrafExtras ? `<label class="fin-graf-desde">inversión desde. <input type="date" value="${escapeHtml(financeProfile.inversionDesde || '')}" onchange="ponerInversionDesde(this.value)"></label>` : ''}` : ''}
                     </span>
-                    ${movil ? '' : `<span class="fin-graf-acciones"><button class="vista-btn" onclick="openHistorialPresupuestos()">presupuestos.</button><button class="vista-btn" onclick="openFinanceProStatsModal()">estadísticas.</button></span>`}
                 </div>
                 ${financeGrafSelAbierto ? `<div class="fin-graf-sel" id="fin-graf-sel-panel">
                     <div class="fin-graf-sel-cab">
@@ -1969,7 +1968,6 @@
             const recurring = financeRecurringTotal();
             const cards = [
                 renderFinanceBitacoraCard('ritmo.', FINANCE_ICON_PULSE, 'solid', 'openFinanceRitmoModal()'),
-                renderFinanceBitacoraCard('largo plazo.', FINANCE_ICON_GROWTH_BARS, 'outline', 'openFinanceLargoPlazoModal()'),
                 renderFinanceBitacoraCard('metas.', FINANCE_ICON_CROSSHAIR, 'solid', 'openFinanceMetasModal()'),
                 renderFinanceBitacoraCard('fondo de emergencia.', FINANCE_ICON_ASTERISK_BOLD, 'outline', 'openMonthlyFinanceUpdate()', Number(financeProfile.emergency || 0)),
                 renderFinanceBitacoraCard('vacaciones.', FINANCE_ICON_FAN_BOLD, 'solid', 'openMonthlyFinanceUpdate()', Number(financeProfile.vacation || 0)),
@@ -2809,7 +2807,7 @@
         function renderFinanceProTxRow(t, saldos) {
             if (t.type === 'transfer') {
                 return `<div class="finance-pro-tx-row" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                    <div class="finance-metric-icon fin-slate finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>
+                    <div class="finance-metric-icon fin-ico-traspaso finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>
                     <div class="finance-pro-tx-main">
                         <div class="finance-pro-tx-title">de ${escapeHtml(financePro.accounts[t.account]?.name || t.account)} a ${escapeHtml(financePro.accounts[t.transferTo]?.name || t.transferTo)}</div>
                         <div class="finance-pro-tx-sub">${t.note ? escapeHtml(t.note) + ', ' : ''}${financeDateLabelShort(t.date)}${t.pendiente ? ', pendiente.' : ''}</div>
@@ -2819,8 +2817,10 @@
             }
             const neutro = financeProNeutro(t);
             const cat = neutro ? null : financeProCategoryById(t.category);
+            const neutroClase = financeProEsInversion(t) ? 'fin-ico-inversion'
+                : (t.ahorro ? 'fin-ico-ahorro' : 'fin-ico-traspaso');
             return `<div class="finance-pro-tx-row" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                ${neutro ? `<div class="finance-metric-icon fin-slate finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>` : financeProCategoryBadge(cat)}
+                ${neutro ? `<div class="finance-metric-icon ${neutroClase} finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>` : financeProCategoryBadge(cat)}
                 <div class="finance-pro-tx-main">
                     <div class="finance-pro-tx-title">${neutro ? financeProEtiquetaNeutro(t) : escapeHtml(cat ? cat.name : 'Sin categoría')}${!neutro && cat && t.categoriaAuto ? '<span class="finance-cat-auto" title="Puesta por bitácora a partir de movimientos parecidos. Ábrelo y guarda para confirmarla.">auto.</span>' : ''}</div>
                     <div class="finance-pro-tx-sub">${escapeHtml(financePro.accounts[t.account]?.name || t.account)}, ${financeDateLabelShort(t.date)}${t.pendiente ? ', pendiente.' : ''}${t.viaje ? ', <span class="finance-marca">viaje.</span>' : ''}</div>

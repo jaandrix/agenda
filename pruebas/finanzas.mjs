@@ -1234,3 +1234,18 @@ test('resumen fiscal anual: método FIFO en ventas, intereses con retención y t
     })()`));
     assert.deepEqual(r, { totBruto: 20, totRet: 1.9, totGanancia: 645, baseAhorro: 665, cuota: 126.35, resultado: 124.45, avisoSinRet: false });
 });
+
+test('fijos que quedan: reconoce un gasto fijo ya pagado como aportación a inversión sin recurringEntryId', () => {
+    const { run } = cargarApp({ hoy: '2026-12-14' });
+    run(`__vaciar();
+        entries = [
+            { id: 'f1', type: 'fixed_expense', title: 'Cartera Rock', amount: 130, renewalDay: 3, active: true },
+            { id: 's1', type: 'subscription', title: 'Google One', amount: 5.49, renewalDay: 18, active: true },
+            { id: 's2', type: 'subscription', title: 'DAZN', amount: 9.99, renewalDay: 25, active: true },
+            { id: 's3', type: 'subscription', title: 'Spotify', amount: 6.49, renewalDay: 26, active: true }
+        ];
+        financePro.transactions = [
+            { id: 't1', date: '2026-12-03', type: 'expense', amount: 130, account: 'online', category: 'cat_inversion_gasto', note: 'To Alejandro Pascual' }
+        ];`);
+    assert.equal(run('Math.round(suscripcionesPorCobrarMes() * 100)'), 2197);
+});

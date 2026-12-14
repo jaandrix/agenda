@@ -19,7 +19,22 @@ function suscripcionEsProvisional(t) {
 }
 
 function suscripcionCargoDelCiclo(e, mes) {
-    return (financePro.transactions || []).find(t => t.recurringEntryId === e.id && financeProCicloMes(t) === mes && !suscripcionEsProvisional(t)) || null;
+    const txs = financePro.transactions || [];
+    const directo = txs.find(t => t.recurringEntryId === e.id && financeProCicloMes(t) === mes && !suscripcionEsProvisional(t));
+    if (directo) return directo;
+    // Un gasto fijo (p. ej. aportación mensual a un fondo) puede llegar del banco con otro concepto y marcado como inversión:
+    // si ya hay una salida del mismo importe (±0,02 €) cerca de su día de cobro (±4 días) ese mes, ya está pagado.
+    if (e.type === 'fixed_expense' && Number(e.amount) > 0) {
+        const imp = Number(e.amount);
+        const diaObj = Number(e.renewalDay) || 1;
+        return txs.find(t => t.type === 'expense'
+            && (t.ahorro || (typeof financeProEsInversion === 'function' && financeProEsInversion(t)))
+            && !t.recurringEntryId && !suscripcionEsProvisional(t)
+            && String(t.date || '').startsWith(mes)
+            && Math.abs((Number(t.amount) || 0) - imp) <= 0.02
+            && Math.abs(Number(String(t.date).slice(8, 10)) - diaObj) <= 4) || null;
+    }
+    return null;
 }
 
 // Los cargos previstos de los próximos `dias` días y, de este mes, los que el banco aún no ha cobrado (faltan < 0).

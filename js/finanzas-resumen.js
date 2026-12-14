@@ -146,7 +146,7 @@
             const neto = income - expense;
             return `<section class="finance-panel fin-res-panel">
                 <div class="fin-res-cab"><h3>${titulo}</h3><span class="fin-res-sub">${mes.nombre}.</span></div>
-                <div class="fin-res-cifra ${neto < 0 ? 'finance-negative' : ''}">${neto >= 0 ? '+' : '−'}${financeMoney(Math.abs(neto))}</div>
+                <div class="fin-res-cifra ${neto > 0 ? 'finance-positive' : neto < 0 ? 'finance-negative' : ''}">${neto >= 0 ? '+' : '−'}${financeMoney(Math.abs(neto))}</div>
                 <div class="fin-res-nota">${neto >= 0 ? 'te queda' : 'has gastado más de lo que ha entrado'}${falta ? `, y aún falta por entrar ${financeMoney(falta)} del sueldo previsto` : ''}.</div>
                 ${finResBarras(income, expense, sueldo, falta)}
                 ${conSueldo && sueldo ? `<div class="fin-res-pie"><span>sueldo previsto.</span><b>${financeMoney(sueldo)}</b></div>` : ''}
