@@ -399,6 +399,7 @@
         // «eliminar» va al final, separada y en rojo. Se cierra al elegir, al tocar fuera, con Escape o al hacer scroll.
         let menuAccionesAbierto = null;
         function abrirMenuAcciones(boton, acciones) {
+            if (menuAccionesAbierto && menuAccionesAbierto.boton === boton) { cerrarMenuAcciones(); return; }
             cerrarMenuAcciones();
             vtCortar();
             const menu = document.createElement('div');
@@ -427,7 +428,11 @@
                 addEventListener('scroll', cerrarMenuAcciones, { capture: true, once: true });
             }, 0);
         }
-        function cerrarMenuFuera(e) { if (menuAccionesAbierto && !menuAccionesAbierto.menu.contains(e.target)) cerrarMenuAcciones(); }
+        function cerrarMenuFuera(e) {
+            if (!menuAccionesAbierto) return;
+            if (menuAccionesAbierto.menu.contains(e.target) || menuAccionesAbierto.boton.contains(e.target)) return;
+            cerrarMenuAcciones();
+        }
         function cerrarMenuAcciones() {
             if (!menuAccionesAbierto) return;
             menuAccionesAbierto.boton.setAttribute('aria-expanded', 'false');

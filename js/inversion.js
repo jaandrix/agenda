@@ -897,7 +897,7 @@
             const conjLista = (typeof cuentasConjuntas !== 'undefined' ? cuentasConjuntas : []).filter(c => !c.archivada);
             const conjTotal = typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0;
             const filaInv = x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
-                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.<small>${escapeHtml(invEtiquetas(x.acc) || 'sin horizonte ni riesgo')}${x.vivo ? ', en directo' : ''}</small></span>
+                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.</span>
                         <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
                     </button>`;
             return `<section class="fin-patrimonio" id="fin-patrimonio">

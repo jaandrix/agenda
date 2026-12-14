@@ -524,6 +524,16 @@
     .finance-dashboard .finance-pro-tx-expand-btn:hover {
         background: var(--bg-card-hover); color: var(--text-primary);
     }
+
+    /* 14-12: títulos de grupo de todo tu dinero en azul y presupuestos más proporcionales a ancho completo */
+    .finance-dashboard .fin-pat-grupo-cab h4 { color: var(--azul-texto); }
+    .finance-dashboard .pres { padding: 20px 24px; margin-bottom: 16px; gap: 14px; }
+    .finance-dashboard .pres-resumen { gap: 10px; }
+    .finance-dashboard .pres-cifra { padding: 0 14px; }
+    .finance-dashboard .pres-cifra b { font-size: var(--fs-titulo); font-weight: 700; letter-spacing: -.3px; }
+    .finance-dashboard .pres-fila { padding: 7px 0; min-height: 40px; box-sizing: border-box; }
+    .finance-dashboard .pres-compromiso { padding: 7px 0; }
+    .finance-dashboard .pres-compromiso b { font-size: var(--fs-cuerpo); font-weight: 700; }
 }
 
 /* Barra de progreso hacia el objetivo en Patrimonio operativo */
