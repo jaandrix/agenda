@@ -239,6 +239,10 @@ struct CabeceraPagina<Derecha: View>: View {
 
     // 3.7 (STOIC): el título grande y centrado con su línea gris debajo; las acciones, en círculos centrados bajo el
     // título (sin volver) o arriba a la derecha junto a «volver».
+    // 15-12: en páginas abiertas desde el menú (delMenu && volver == nil) el título va en la barra de navegación
+    // (.principal) junto al botón de volver del sistema, sin desplazamientos negativos que lo tapen.
+    private var enBarra: Bool { delMenu && volver == nil }
+
     var body: some View {
         VStack(spacing: Medida.xs) {
             if let volver {
@@ -248,19 +252,20 @@ struct CabeceraPagina<Derecha: View>: View {
                     derecha()
                 }
             }
-            VStack(spacing: 4) {
-                Text(titulo).font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.7)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitulo, !subtitulo.isEmpty {
-                    Text(subtitulo).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria)
-                        .multilineTextAlignment(.center).lineLimit(2)
+            if !enBarra || (subtitulo != nil && !(subtitulo?.isEmpty ?? true)) {
+                VStack(spacing: 4) {
+                    if !enBarra {
+                        Text(titulo).font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.7)
+                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    if let subtitulo, !subtitulo.isEmpty {
+                        Text(subtitulo).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria)
+                            .multilineTextAlignment(.center).lineLimit(2)
+                    }
                 }
+                .padding(.top, volver == nil ? Medida.xs : 0)
             }
-            // 3.8.4 (Despensa, captura de Alejandro): en las páginas del menú el título sube a la altura del botón de volver
-            // de la barra del sistema (antes quedaba debajo, en su propia franja), con margen a los lados para no pisarlo.
-            .padding(.horizontal, delMenu && volver == nil ? 52 : 0)
-            .padding(.top, volver == nil ? (delMenu ? -42 : Medida.xs) : 0)
             if volver == nil, Derecha.self != EmptyView.self {
                 HStack(spacing: Medida.xs) { derecha() }.padding(.top, Medida.xxs)
             }
@@ -268,6 +273,19 @@ struct CabeceraPagina<Derecha: View>: View {
         .frame(maxWidth: .infinity)
         .padding(.bottom, Medida.xxs)
         .subirConPestana()
+        .toolbar {
+            if enBarra {
+                ToolbarItem(placement: .principal) {
+                    Text(titulo)
+                        .font(Tipo.poppins(22, .bold, estilo: .title2))
+                        .foregroundStyle(Lienzo.tinta)
+                        .kerning(-0.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+        }
     }
 }
 
