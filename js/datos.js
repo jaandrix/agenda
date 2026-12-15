@@ -1013,12 +1013,29 @@
 
         function renderSelectorTema() {
             const actual = temaActual();
-            const muestras = { asfalto: ['#302f2c', '#3a3934', '#efede3'], papel: ['#FAF8F5', '#ffffff', '#302f2c'], acuarela: ['#E7E2D9', '#8A2233', '#161514'], pizarra: ['#C0C8CA', '#2E4156', '#1A2D42'], oliva: ['#F7F5EE', '#667447', '#8B4F70'], fundador: ['#1a1916', '#d4b06a', '#f1ead8'] };
-            return `<div class="tema-selector">${temasDisponibles().map(t => `
-                <button class="tema-opcion ${t === actual ? 'active' : ''}" data-tema="${t}" onclick="setTheme('${t}')">
-                    <span class="tema-muestra">${muestras[t].map(c => `<span style="background:${colorTema(c)}"></span>`).join('')}</span>
-                    <span>${THEME_LABELS[t]}.</span>
-                </button>`).join('')}</div>`;
+            // Colores copiados de styles.css y css/escritorio.css (fondo, tarjeta, tinta, acento) para previsualizar cada tema sin depender de las variables del tema activo.
+            const paletas = {
+                papel: { bg: '#F2F2F0', card: '#FFFFFF', ink: '#161616', accent: '#7A94C7' },
+                asfalto: { bg: '#1E1D1B', card: '#2B2A27', ink: '#EFEDE3', accent: '#8CA3D1' },
+                acuarela: { bg: '#E7E2D9', card: '#F6F3EC', ink: '#161514', accent: '#8A2233' },
+                pizarra: { bg: '#C0C8CA', card: '#DDE3E5', ink: '#1A2D42', accent: '#2E4156' },
+                oliva: { bg: '#F7F5EE', card: '#FFFFFF', ink: '#2E3524', accent: '#667447' },
+                fundador: { bg: '#1A1916', card: '#262420', ink: '#F1EAD8', accent: '#D4B06A' }
+            };
+            return `<div class="tema-selector">${temasDisponibles().map(t => {
+                const p = paletas[t] || paletas.papel;
+                const activo = t === actual;
+                return `<button type="button" class="tema-card ${activo ? 'active' : ''}" data-tema="${t}" aria-pressed="${activo}" onclick="setTheme('${t}')">
+                    <span class="tema-mini" style="background:${p.bg}" aria-hidden="true">
+                        <span class="tema-mini-tarjeta" style="background:${p.card}">
+                            <span class="tema-mini-punto" style="background:${p.accent}"></span>
+                            <span class="tema-mini-linea" style="background:${p.ink}"></span>
+                            <span class="tema-mini-linea corta" style="background:${p.ink}"></span>
+                        </span>
+                    </span>
+                    <span class="tema-card-nombre">${THEME_LABELS[t]}.</span>
+                </button>`;
+            }).join('')}</div>`;
         }
 
         // ============================================================

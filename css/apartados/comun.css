@@ -352,3 +352,75 @@
     .cal-sem-ahora { position: absolute; left: -4px; right: 0; height: 2px; margin-top: -1px; background: var(--ahora); border-radius: 2px; pointer-events: none; z-index: 2; }
     .cal-sem-ahora::before { content: ''; position: absolute; left: 0; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ahora); }
 }
+
+/* 15-12: selector visual de tema (miniaturas de cuaderno, radio 10 px, borde activo en --azul-stoic). */
+.tema-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 124px));
+    gap: 12px;
+}
+.tema-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-family: var(--font-family);
+    color: var(--text-secondary);
+}
+.tema-mini {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 84px;
+    padding: 12px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 2px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+.tema-card:hover .tema-mini {
+    border-color: color-mix(in srgb, var(--text-primary) 26%, transparent);
+}
+.tema-card.active .tema-mini {
+    border-color: var(--azul-stoic, #7A94C7);
+}
+.tema-mini-tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    padding: 10px;
+    box-sizing: border-box;
+    border-radius: 8px;
+}
+.tema-mini-punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+}
+.tema-mini-linea {
+    display: block;
+    width: 78%;
+    height: 4px;
+    border-radius: 2px;
+    opacity: .78;
+}
+.tema-mini-linea.corta {
+    width: 48%;
+    opacity: .34;
+}
+.tema-card-nombre {
+    font-size: var(--fs-sub, 12.5px);
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding-left: 2px;
+}
+.tema-card.active .tema-card-nombre {
+    color: var(--text-primary);
+    font-weight: 600;
+}
