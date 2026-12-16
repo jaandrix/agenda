@@ -758,6 +758,47 @@
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 35%, transparent);
     border-radius: 3px;
 }
+.pdf-studio-barra-edicion {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    background: var(--bg-app);
+    flex-shrink: 0;
+}
+.pdf-edicion-guardar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+.pdf-firma-panel {
+    padding: 12px 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    background: var(--bg-card);
+    flex-shrink: 0;
+}
+.pdf-firma-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: var(--fs-sub, 12.5px);
+    color: var(--text-secondary);
+}
+#pdf-firma-canvas {
+    display: block;
+    width: min(420px, 100%);
+    height: 140px;
+    background: #FFFFFF;
+    border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
+    border-radius: 10px;
+    touch-action: none;
+    cursor: crosshair;
+}
 @media (max-width: 720px) {
     .pdf-studio-thumbs { display: none; }
     .pdf-buscar-input { width: 110px; }

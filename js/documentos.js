@@ -762,9 +762,38 @@
                             </div>
                         </div>
                         <div class="pdf-studio-der">
+                            <button type="button" class="pdf-btn" id="pdf-btn-editar" onclick="pdfEstudioAlternarEdicion()">editar.</button>
                             ${opts.bytes ? '' : `<button type="button" class="pdf-btn" onclick="downloadDocument('${jsAttr(name)}')">descargar.</button>`}
                             <button type="button" class="pdf-btn" onclick="cerrarPdfEstudio()">cerrar.</button>
                         </div>
+                    </div>
+                    <div class="pdf-studio-barra-edicion" id="pdf-barra-edicion" style="display:none">
+                        <button type="button" class="pdf-btn" onclick="pdfEditarMover(-1)">subir pág.</button>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarMover(1)">bajar pág.</button>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarGirar()">girar 90.</button>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarBorrarPagina()">borrar pág.</button>
+                        <span class="pdf-sep" aria-hidden="true"></span>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarExtraer()">extraer.</button>
+                        <button type="button" class="pdf-btn" onclick="document.getElementById('pdf-unir-input').click()">unir pdf.</button>
+                        <input type="file" id="pdf-unir-input" accept="application/pdf" style="display:none" onchange="pdfEditarUnir(event)">
+                        <span class="pdf-sep" aria-hidden="true"></span>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarTexto()">añadir texto.</button>
+                        <button type="button" class="pdf-btn" onclick="pdfEditarAbrirFirma()">firmar.</button>
+                        <span class="pdf-edicion-guardar" id="pdf-edicion-guardar" style="display:none">
+                            <button type="button" class="pdf-btn" onclick="pdfEditarGuardar(false)">guardar copia.</button>
+                            ${opts.bytes ? '' : `<button type="button" class="pdf-btn pdf-btn-principal" onclick="pdfEditarGuardar(true)">sustituir original.</button>`}
+                        </span>
+                    </div>
+                    <div class="pdf-firma-panel" id="pdf-firma-panel" style="display:none">
+                        <div class="pdf-firma-cab">
+                            <span>dibuja tu firma.</span>
+                            <div class="pdf-studio-der">
+                                <button type="button" class="pdf-btn" onclick="pdfFirmaLimpiar()">borrar.</button>
+                                <button type="button" class="pdf-btn pdf-btn-principal" onclick="pdfFirmaEstampar()">poner en esta página.</button>
+                                <button type="button" class="pdf-btn" onclick="pdfFirmaCerrar()">cancelar.</button>
+                            </div>
+                        </div>
+                        <canvas id="pdf-firma-canvas" width="420" height="140"></canvas>
                     </div>
                     <div class="pdf-studio-cuerpo">
                         <aside class="pdf-studio-thumbs" id="pdf-studio-thumbs" aria-label="Miniaturas de páginas"></aside>
@@ -995,5 +1024,241 @@
                 boxes.push(`<span class="pdf-buscar-marca" style="left:${left}px;top:${top}px;width:${w}px;height:${h + 2}px"></span>`);
             }
             capa.innerHTML = boxes.join('');
+        }
+
+        // ============================================================
+        //  EDITOR DE PDF (pdf-lib bajo demanda)
+        //  Reordenar, girar, borrar, extraer, unir, añadir texto y firmar.
+        // ============================================================
+        function pdfEstudioAlternarEdicion() {
+            if (!pdfEstudio) return;
+            pdfEstudio.editando = !pdfEstudio.editando;
+            const barra = document.getElementById('pdf-barra-edicion');
+            const btn = document.getElementById('pdf-btn-editar');
+            if (barra) barra.style.display = pdfEstudio.editando ? 'flex' : 'none';
+            if (btn) btn.classList.toggle('activo', !!pdfEstudio.editando);
+            if (!pdfEstudio.editando) pdfFirmaCerrar();
+        }
+
+        async function asegurarPdfLib() {
+            if (typeof PDFLib === 'undefined') await cargarPdfLib();
+            if (typeof PDFLib === 'undefined') throw new Error('No se pudo cargar pdf-lib');
+        }
+
+        async function pdfEstudioRecargarBytes(nuevosBytes, irAPagina) {
+            if (!pdfEstudio) return;
+            const anterior = pdfEstudio.pdfDoc;
+            pdfEstudio.bytes = nuevosBytes instanceof Uint8Array ? nuevosBytes : new Uint8Array(nuevosBytes);
+            pdfEstudio.modificado = true;
+            pdfEstudio.textos = {};
+            const copia = new Uint8Array(pdfEstudio.bytes);
+            pdfEstudio.pdfDoc = await pdfjsLib.getDocument({ data: copia }).promise;
+            pdfEstudio.total = pdfEstudio.pdfDoc.numPages;
+            const destino = Math.max(1, Math.min(pdfEstudio.total, irAPagina || pdfEstudio.pagina));
+            if (anterior) { try { anterior.destroy(); } catch (_) {} }
+            const g = document.getElementById('pdf-edicion-guardar');
+            if (g) g.style.display = 'inline-flex';
+            await pdfEstudioPintarPagina(destino);
+            pdfEstudioPintarMiniaturas();
+        }
+
+        async function pdfEditarMover(delta) {
+            if (!pdfEstudio) return;
+            const idx = pdfEstudio.pagina - 1;
+            const destino = idx + delta;
+            if (destino < 0 || destino >= pdfEstudio.total) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const orden = doc.getPageIndices();
+                const [movida] = orden.splice(idx, 1);
+                orden.splice(destino, 0, movida);
+                const nuevo = await PDFLib.PDFDocument.create();
+                const copiadas = await nuevo.copyPages(doc, orden);
+                copiadas.forEach(p => nuevo.addPage(p));
+                await pdfEstudioRecargarBytes(await nuevo.save(), destino + 1);
+                showToast('Página movida');
+            } catch (e) { console.error(e); showToast('No se pudo mover la página', true); }
+        }
+
+        async function pdfEditarGirar() {
+            if (!pdfEstudio) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const page = doc.getPage(pdfEstudio.pagina - 1);
+                const actual = page.getRotation().angle || 0;
+                page.setRotation(PDFLib.degrees((actual + 90) % 360));
+                await pdfEstudioRecargarBytes(await doc.save(), pdfEstudio.pagina);
+                showToast('Página girada');
+            } catch (e) { console.error(e); showToast('No se pudo girar la página', true); }
+        }
+
+        async function pdfEditarBorrarPagina() {
+            if (!pdfEstudio) return;
+            if (pdfEstudio.total <= 1) { showToast('El PDF solo tiene una página', true); return; }
+            if (!confirm(`¿Quitar la página ${pdfEstudio.pagina}?`)) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                doc.removePage(pdfEstudio.pagina - 1);
+                await pdfEstudioRecargarBytes(await doc.save(), Math.min(pdfEstudio.pagina, pdfEstudio.total - 1));
+                showToast('Página quitada');
+            } catch (e) { console.error(e); showToast('No se pudo quitar la página', true); }
+        }
+
+        async function pdfEditarExtraer() {
+            if (!pdfEstudio) return;
+            const entrada = prompt(`Páginas a extraer (de 1 a ${pdfEstudio.total}, por ejemplo 1-2, 4):`, String(pdfEstudio.pagina));
+            if (!entrada) return;
+            const indices = [];
+            entrada.split(',').forEach(trozo => {
+                const m = trozo.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+                if (!m) return;
+                const a = Math.max(1, Number(m[1]));
+                const b = Math.min(pdfEstudio.total, Number(m[2] || m[1]));
+                for (let k = a; k <= b; k++) if (!indices.includes(k - 1)) indices.push(k - 1);
+            });
+            if (!indices.length) { showToast('No se entendió el rango de páginas', true); return; }
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const nuevo = await PDFLib.PDFDocument.create();
+                const copiadas = await nuevo.copyPages(doc, indices);
+                copiadas.forEach(p => nuevo.addPage(p));
+                const bytes = await nuevo.save();
+                pdfDescargarBytes(bytes, `extracto-${pdfEstudio.nombreVisible}`);
+                showToast(`Extraídas ${indices.length} ${indices.length === 1 ? 'página' : 'páginas'}`);
+            } catch (e) { console.error(e); showToast('No se pudieron extraer páginas', true); }
+        }
+
+        async function pdfEditarUnir(event) {
+            const file = event.target?.files?.[0];
+            if (event.target) event.target.value = '';
+            if (!file || !pdfEstudio) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const extraBytes = new Uint8Array(await file.arrayBuffer());
+                const extra = await PDFLib.PDFDocument.load(extraBytes);
+                const copiadas = await doc.copyPages(extra, extra.getPageIndices());
+                copiadas.forEach(p => doc.addPage(p));
+                await pdfEstudioRecargarBytes(await doc.save(), pdfEstudio.pagina);
+                showToast(`PDF unido (${copiadas.length} páginas añadidas)`);
+            } catch (e) { console.error(e); showToast('No se pudo unir ese PDF', true); }
+        }
+
+        async function pdfEditarTexto() {
+            if (!pdfEstudio) return;
+            const texto = prompt('Texto a escribir en esta página:');
+            if (!texto || !texto.trim()) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+                const page = doc.getPage(pdfEstudio.pagina - 1);
+                const { height } = page.getSize();
+                page.drawText(texto.trim(), { x: 48, y: Math.max(36, height - 56), size: 12, font, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+                await pdfEstudioRecargarBytes(await doc.save(), pdfEstudio.pagina);
+                showToast('Texto añadido a la página');
+            } catch (e) { console.error(e); showToast('No se pudo añadir el texto', true); }
+        }
+
+        let pdfFirmaDibujando = false;
+        function pdfEditarAbrirFirma() {
+            const panel = document.getElementById('pdf-firma-panel');
+            const c = document.getElementById('pdf-firma-canvas');
+            if (!panel || !c) return;
+            panel.style.display = 'block';
+            if (!c.dataset.listo) {
+                c.dataset.listo = '1';
+                const ctx = c.getContext('2d');
+                ctx.lineWidth = 2.4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#161616';
+                const pt = ev => {
+                    const r = c.getBoundingClientRect();
+                    return [(ev.clientX - r.left) * (c.width / r.width), (ev.clientY - r.top) * (c.height / r.height)];
+                };
+                c.addEventListener('pointerdown', ev => {
+                    pdfFirmaDibujando = true;
+                    c.setPointerCapture(ev.pointerId);
+                    const [x, y] = pt(ev);
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                });
+                c.addEventListener('pointermove', ev => {
+                    if (!pdfFirmaDibujando) return;
+                    const [x, y] = pt(ev);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                });
+                const fin = () => { pdfFirmaDibujando = false; };
+                c.addEventListener('pointerup', fin);
+                c.addEventListener('pointercancel', fin);
+            }
+        }
+        function pdfFirmaLimpiar() {
+            const c = document.getElementById('pdf-firma-canvas');
+            if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        }
+        function pdfFirmaCerrar() {
+            const panel = document.getElementById('pdf-firma-panel');
+            if (panel) panel.style.display = 'none';
+        }
+        async function pdfFirmaEstampar() {
+            if (!pdfEstudio) return;
+            const c = document.getElementById('pdf-firma-canvas');
+            if (!c) return;
+            try {
+                await asegurarPdfLib();
+                const pngData = c.toDataURL('image/png');
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const img = await doc.embedPng(pngData);
+                const page = doc.getPage(pdfEstudio.pagina - 1);
+                const { width } = page.getSize();
+                const w = 150;
+                const h = (c.height / c.width) * w;
+                page.drawImage(img, { x: Math.max(36, width - w - 42), y: 42, width: w, height: h });
+                await pdfEstudioRecargarBytes(await doc.save(), pdfEstudio.pagina);
+                pdfFirmaCerrar();
+                showToast('Firma añadida a la página');
+            } catch (e) { console.error(e); showToast('No se pudo añadir la firma', true); }
+        }
+
+        function pdfDescargarBytes(bytes, nombre) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = nombre.endsWith('.pdf') ? nombre : nombre + '.pdf';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function pdfEditarGuardar(sustituir) {
+            if (!pdfEstudio) return;
+            if (sustituir && !confirm('¿Sustituir el PDF original por esta versión editada?')) return;
+            try {
+                const { data: { user } } = await sb.auth.getUser();
+                if (!user) { pdfDescargarBytes(pdfEstudio.bytes, pdfEstudio.nombreVisible); showToast('PDF descargado'); return; }
+                const blob = new Blob([pdfEstudio.bytes], { type: 'application/pdf' });
+                const path = sustituir
+                    ? `${user.id}/${pdfEstudio.name}`
+                    : `${user.id}/${Date.now()}_${sanitizeStorageFilename('editado_' + pdfEstudio.nombreVisible)}`;
+                const { error } = await sb.storage.from('documents').upload(path, blob, { upsert: !!sustituir, contentType: 'application/pdf' });
+                if (error) throw error;
+                pdfEstudio.modificado = false;
+                const g = document.getElementById('pdf-edicion-guardar');
+                if (g) g.style.display = 'none';
+                await loadDocuments();
+                showToast(sustituir ? 'PDF original actualizado' : 'Copia guardada en Documentos');
+            } catch (e) {
+                console.error(e);
+                showToast('Error al guardar el PDF: ' + (e?.message || 'desconocido'), true);
+            }
         }
 
