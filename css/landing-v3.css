@@ -458,12 +458,23 @@ html:has(body.lp3) { scroll-padding-top: 88px; }
 .l3-frag-rejilla b { font-size: 18px; letter-spacing: -.02em; }
 .l3-piezas { min-height: 196px; }
 
+/* En el ordenador: el nombre a la izquierda y la frase a su lado; el cuaderno debajo, a todo lo ancho, y cada hoja
+   abierta en dos columnas (lo que es a la izquierda, el trozo de la app a la derecha). */
 @media (min-width: 1100px) {
-    .l3-hero { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: end; column-gap: 32px; padding-top: 0; }
-    .l3-hero-txt { align-self: start; padding-top: 136px; }
-    .l3-cuaderno { margin-top: 0; padding: 120px var(--m) 0 0; }
+    .l3-hero-txt { max-width: 1336px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: auto minmax(0, 440px); justify-content: space-between; align-items: end; column-gap: 64px; }
+    .l3-hero-txt h1 { grid-row: 1 / span 2; }
+    .l3-hero .landing-sub { margin: 0; }
+    .l3-hero-accion { margin-top: 24px; }
+    .l3-cuaderno { width: 100%; max-width: 1336px; margin: auto auto 0; padding: 48px var(--m) 0; }
+    .l3-pista { margin-bottom: 54px; }
     .l3-carpetas { --paso: 38px; }
-    .l3-hero h1 { font-size: clamp(88px, 8.4vw, 136px); }
+    .l3-hero h1 { font-size: clamp(96px, 9vw, 148px); }
+    .l3-carpeta.abierta .l3-hoja { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-content: start; min-height: 340px; padding: 36px 40px 40px; }
+    .l3-hoja > h3, .l3-hoja > p, .l3-hoja > .l3-hoja-mas { grid-column: 1; }
+    .l3-hoja > .l3-frag { grid-column: 2; grid-row: 1 / span 3; align-self: start; width: 100%; }
+    .l3-hoja > .l3-hoja-mas { justify-self: start; }
+    #l3-h-apunta.l3-hoja { grid-template-columns: minmax(0, 1fr); }
+    #l3-h-apunta > * { grid-column: 1; }
 }
 @media (max-width: 640px) {
     .l3-carpetas { --paso: 32px; --solapa: 14px; }
