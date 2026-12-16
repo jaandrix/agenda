@@ -991,11 +991,16 @@
         }
 
         function setTheme(tema) {
+            if (!temasDisponibles().includes(tema)) return;
             const enGrisesAntes = temaEnGrises() + '' + temaPapelNativo();
             aplicarClasesTema(tema);
             if (enGrisesAntes !== temaEnGrises() + '' + temaPapelNativo() && typeof appInitialized !== 'undefined' && appInitialized) repintarTrasModal();
             localStorage.setItem('bitacora_theme', tema);
-            document.querySelectorAll('.tema-opcion').forEach(b => b.classList.toggle('active', b.dataset.tema === tema));
+            document.querySelectorAll('.tema-opcion, .tema-card').forEach(b => {
+                const on = b.dataset.tema === tema;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             showToast('Tema cambiado a ' + THEME_LABELS[tema]);
         }
 
@@ -1013,27 +1018,47 @@
 
         function renderSelectorTema() {
             const actual = temaActual();
-            // Colores copiados de styles.css y css/escritorio.css (fondo, tarjeta, tinta, acento) para previsualizar cada tema sin depender de las variables del tema activo.
+            const disponibles = temasDisponibles();
+            // Colores exactos de styles.css y css/escritorio.css (fondo, barra lateral, borde, tarjeta, tinta, acento).
             const paletas = {
-                papel: { bg: '#F2F2F0', card: '#FFFFFF', ink: '#161616', accent: '#7A94C7' },
-                asfalto: { bg: '#1E1D1B', card: '#2B2A27', ink: '#EFEDE3', accent: '#8CA3D1' },
-                acuarela: { bg: '#E7E2D9', card: '#F6F3EC', ink: '#161514', accent: '#8A2233' },
-                pizarra: { bg: '#C0C8CA', card: '#DDE3E5', ink: '#1A2D42', accent: '#2E4156' },
-                oliva: { bg: '#F7F5EE', card: '#FFFFFF', ink: '#2E3524', accent: '#667447' },
-                fundador: { bg: '#1A1916', card: '#262420', ink: '#F1EAD8', accent: '#D4B06A' }
+                papel:    { bg: '#F3F3F3', sidebar: '#EAEAEA', border: '#E4E4E2', card: '#FFFFFF', ink: '#161616', accent: '#7A94C7' },
+                asfalto:  { bg: '#1E1D1B', sidebar: '#171614', border: '#353430', card: '#2B2A27', ink: '#EFEDE3', accent: '#8CA3D1' },
+                acuarela: { bg: '#E7E2D9', sidebar: '#EDE9E2', border: '#D5CFC3', card: '#F2EFE9', ink: '#161514', accent: '#8A2233' },
+                pizarra:  { bg: '#C0C8CA', sidebar: '#B4BEC1', border: '#A3AFB3', card: '#DDE3E5', ink: '#1A2D42', accent: '#2E4156' },
+                oliva:    { bg: '#F7F5EE', sidebar: '#ECE9DE', border: '#DDD8C8', card: '#FFFFFF', ink: '#2E3524', accent: '#667447' },
+                fundador: { bg: '#1A1916', sidebar: '#141310', border: '#33302A', card: '#262420', ink: '#F1EAD8', accent: '#D4B06A' }
             };
-            return `<div class="tema-selector">${temasDisponibles().map(t => {
+            const comoConseguir = {
+                oliva: 'invita a un amigo.',
+                fundador: 'solo cuenta fundador.'
+            };
+            const checkSvg = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.8"/></svg>';
+            return `<div class="tema-selector">${THEMES.map(t => {
                 const p = paletas[t] || paletas.papel;
-                const activo = t === actual;
-                return `<button type="button" class="tema-card ${activo ? 'active' : ''}" data-tema="${t}" aria-pressed="${activo}" onclick="setTheme('${t}')">
+                const libre = disponibles.includes(t);
+                const activo = libre && t === actual;
+                const nota = !libre && comoConseguir[t] ? `<span class="tema-card-bloqueo">${comoConseguir[t]}</span>` : '';
+                return `<button type="button" class="tema-card ${activo ? 'active' : ''} ${libre ? '' : 'bloqueado'}" data-tema="${t}" aria-pressed="${activo}" ${libre ? `onclick="setTheme('${t}')"` : 'disabled aria-disabled="true"'}>
                     <span class="tema-mini" style="background:${p.bg}" aria-hidden="true">
-                        <span class="tema-mini-tarjeta" style="background:${p.card}">
-                            <span class="tema-mini-punto" style="background:${p.accent}"></span>
-                            <span class="tema-mini-linea" style="background:${p.ink}"></span>
-                            <span class="tema-mini-linea corta" style="background:${p.ink}"></span>
+                        <span class="tema-mini-barra" style="background:${p.sidebar};border-right-color:${p.border}">
+                            <span class="tema-mini-nav" style="background:${p.accent}"></span>
+                            <span class="tema-mini-nav" style="background:${p.ink}"></span>
+                            <span class="tema-mini-nav" style="background:${p.ink}"></span>
                         </span>
+                        <span class="tema-mini-pagina">
+                            <span class="tema-mini-tarjeta" style="background:${p.card};border-color:${p.border}">
+                                <span class="tema-mini-cab">
+                                    <span class="tema-mini-titulo" style="background:${p.ink}"></span>
+                                    <span class="tema-mini-punto" style="background:${p.accent}"></span>
+                                </span>
+                                <span class="tema-mini-linea" style="background:${p.ink}"></span>
+                                <span class="tema-mini-linea corta" style="background:${p.ink}"></span>
+                            </span>
+                        </span>
+                        <span class="tema-mini-elegido">${checkSvg}</span>
                     </span>
                     <span class="tema-card-nombre">${THEME_LABELS[t]}.</span>
+                    ${nota}
                 </button>`;
             }).join('')}</div>`;
         }

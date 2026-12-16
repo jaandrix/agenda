@@ -353,17 +353,17 @@
     .cal-sem-ahora::before { content: ''; position: absolute; left: 0; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ahora); }
 }
 
-/* 15-12: selector visual de tema (miniaturas de cuaderno, radio 10 px, borde activo en --azul-stoic). */
+/* 16-12: selector visual de tema (mini-página con barra lateral y tarjeta, borde activo 2 px en --azul-stoic y círculo elegido). */
 .tema-selector {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 124px));
+    grid-template-columns: repeat(auto-fill, minmax(124px, 138px));
     gap: 12px;
 }
 .tema-card {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 5px;
     padding: 0;
     border: 0;
     background: none;
@@ -372,57 +372,149 @@
     font-family: var(--font-family);
     color: var(--text-secondary);
 }
+.tema-card.bloqueado {
+    cursor: not-allowed;
+}
+.tema-card.bloqueado .tema-mini {
+    opacity: .4;
+}
 .tema-mini {
+    position: relative;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: stretch;
     width: 100%;
-    height: 84px;
-    padding: 12px;
+    height: 86px;
     box-sizing: border-box;
     border-radius: 10px;
+    overflow: hidden;
     border: 2px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+    transition: border-color .16s ease, transform .12s var(--ease-out);
 }
-.tema-card:hover .tema-mini {
-    border-color: color-mix(in srgb, var(--text-primary) 26%, transparent);
+.tema-card:not(.bloqueado):hover .tema-mini {
+    border-color: color-mix(in srgb, var(--azul-stoic, #7A94C7) 45%, transparent);
+}
+.tema-card:not(.bloqueado):active .tema-mini {
+    transform: scale(.97);
 }
 .tema-card.active .tema-mini {
     border-color: var(--azul-stoic, #7A94C7);
 }
+.tema-mini-barra {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 26%;
+    padding: 10px 6px;
+    box-sizing: border-box;
+    border-right: 1px solid transparent;
+    flex-shrink: 0;
+}
+.tema-mini-nav {
+    display: block;
+    width: 100%;
+    height: 3.5px;
+    border-radius: 2px;
+    opacity: .24;
+}
+.tema-mini-nav:first-child {
+    width: 72%;
+    opacity: .95;
+}
+.tema-mini-pagina {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 9px;
+    min-width: 0;
+}
 .tema-mini-tarjeta {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     width: 100%;
-    padding: 10px;
+    padding: 8px;
     box-sizing: border-box;
-    border-radius: 8px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+}
+.tema-mini-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 1px;
+}
+.tema-mini-titulo {
+    display: block;
+    width: 56%;
+    height: 4.5px;
+    border-radius: 2px;
+    opacity: .84;
 }
 .tema-mini-punto {
-    width: 8px;
-    height: 8px;
-    border-radius: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
 }
 .tema-mini-linea {
     display: block;
-    width: 78%;
-    height: 4px;
+    width: 88%;
+    height: 3.5px;
     border-radius: 2px;
-    opacity: .78;
+    opacity: .36;
 }
 .tema-mini-linea.corta {
-    width: 48%;
-    opacity: .34;
+    width: 58%;
+    opacity: .22;
+}
+.tema-mini-elegido {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--azul-stoic, #7A94C7);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transform: scale(.7);
+    transition: opacity .15s ease, transform .15s var(--ease-out);
+    pointer-events: none;
+}
+.tema-mini-elegido svg {
+    width: 10px;
+    height: 10px;
+    display: block;
+}
+.tema-card.active .tema-mini-elegido {
+    opacity: 1;
+    transform: scale(1);
 }
 .tema-card-nombre {
     font-size: var(--fs-sub, 12.5px);
     font-weight: 500;
     color: var(--text-secondary);
     padding-left: 2px;
+    line-height: 1.25;
 }
 .tema-card.active .tema-card-nombre {
     color: var(--text-primary);
     font-weight: 600;
+}
+.tema-card.bloqueado .tema-card-nombre {
+    opacity: .6;
+}
+.tema-card-bloqueo {
+    font-size: var(--fs-mini, 11px);
+    color: var(--text-muted);
+    padding-left: 2px;
+    line-height: 1.25;
+}
+@media (prefers-reduced-motion: reduce) {
+    .tema-mini, .tema-mini-elegido { transition: none; }
 }
 
 /* 15-12: desplegables animados en Ajustes (solo transform y opacity, respetando prefers-reduced-motion). */
