@@ -373,6 +373,39 @@ function novedadesMas(btn) {
     // Las carpetas de atrás, algo más estrechas: el montón se lee como un montón.
     const lasCarpetas = [...document.querySelectorAll('#l3-carpetas .l3-carpeta')];
     lasCarpetas.forEach((c, i) => c.style.setProperty('--hondo', lasCarpetas.length - 1 - i));
+    // Entrada: las letras del nombre suben desde su renglón, el punto cae y bota hasta quedarse en su sitio y
+    // luego se colocan las carpetas, de la de atrás a la de delante, como quien las deja una sobre otra.
+    const marca = hero.querySelector('.l3-marca-h');
+    const puntoH = marca?.querySelector('.l3-punto-h');
+    if (marca && marca.firstChild?.nodeType === 3) {
+        const palabra = marca.firstChild.textContent.trim();
+        const letras = document.createElement('span');
+        letras.className = 'l3-letras';
+        letras.setAttribute('aria-hidden', 'true');
+        letras.innerHTML = [...palabra].map(l => '<span>' + l + '</span>').join('');
+        const sr = document.createElement('span');
+        sr.className = 'l3-sr';
+        sr.textContent = palabra;
+        marca.firstChild.replaceWith(sr, letras);
+        if (!reducido) {
+            [...letras.children].forEach((l, i) => l.animate(
+                [{ transform: 'translateY(105%)' }, { transform: 'none' }],
+                { duration: 900, delay: 80 + i * 45, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+            const caer = 'cubic-bezier(.5, 0, .9, .5)', subir = 'cubic-bezier(.15, .7, .4, 1)';
+            puntoH?.animate([
+                { transform: 'translateY(-3.2em) scale(.9, 1.12)', opacity: 0, easing: caer },
+                { transform: 'translateY(-1.6em) scale(.9, 1.12)', opacity: 1, offset: .18, easing: caer },
+                { transform: 'translateY(0) scale(.92, 1.1)', offset: .34, easing: 'linear' },
+                { transform: 'translateY(0) scale(1.32, .7)', offset: .39, easing: subir },
+                { transform: 'translateY(-.8em) scale(.98, 1.03)', offset: .58, easing: caer },
+                { transform: 'translateY(0) scale(1.04, .96)', offset: .74, easing: 'linear' },
+                { transform: 'translateY(0) scale(1.16, .86)', offset: .78, easing: subir },
+                { transform: 'translateY(-.2em) scale(1)', offset: .88, easing: caer },
+                { transform: 'translateY(0) scale(1.05, .95)', offset: .95, easing: 'ease-out' },
+                { transform: 'none', opacity: 1 },
+            ], { duration: 1300, delay: 520, fill: 'backwards' });
+        }
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('listo')));
 
     // Sin el intérprete (aún sin bajar o sin red), estas tres frases ya vienen partidas.
@@ -393,6 +426,7 @@ function novedadesMas(btn) {
         piezas.forEach(([tipo, titulo, cuando], i) => {
             const li = document.createElement('li');
             li.className = 'l3-pieza';
+            li.dataset.sep = DESTINO[tipo] || 'hoy';
             li.innerHTML = '<span class="l3-pieza-punto"></span><span><b></b>, <span class="l3-pieza-c"></span></span><span class="l3-pieza-a">va a <em></em></span>';
             li.querySelector('b').textContent = titulo;
             li.querySelector('.l3-pieza-c').textContent = cuando;
@@ -415,6 +449,7 @@ function novedadesMas(btn) {
         if (b.bottom < 0 || a.top > innerHeight) return;
         const p = document.createElement('span');
         p.className = 'l3-volando';
+        p.style.background = getComputedStyle(destino).getPropertyValue('--sc') || '';
         p.style.left = a.left + 'px';
         p.style.top = a.top + 'px';
         document.body.appendChild(p);
@@ -519,6 +554,7 @@ function novedadesMas(btn) {
         li.querySelector('.l3-pieza-c').textContent = cuando;
         li.querySelector('em').textContent = NOMBRE[tipo] || 'planificador.';
         li.dataset.tipo = tipo;
+        li.dataset.sep = DESTINO[tipo] || 'hoy';
     }
     function pintarVivo(piezas) {
         ++tanda;
@@ -594,7 +630,7 @@ function novedadesMas(btn) {
     if (pestas) {
         pestas.innerHTML = ORDEN.map(sep => {
             const c = carpetaDe(sep);
-            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}" style="${c.getAttribute('style')}">${c.querySelector('.l3-pesta').textContent}</button>`;
+            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}">${c.querySelector('.l3-pesta').textContent}</button>`;
         }).join('');
         pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (b) mostrar(b.dataset.sep, true); });
     }
@@ -624,8 +660,6 @@ function novedadesMas(btn) {
         c.style.minHeight = c.offsetHeight + 'px';
         cajon.appendChild(hoja);
         cajon.scrollTop = 0;
-        marco.style.setProperty('--c', c.style.getPropertyValue('--c'));
-        marco.style.setProperty('--t', c.style.getPropertyValue('--t') || 'var(--ink)');
         marco.dataset.sep = sep;
         abierta = sep;
         return hoja;
@@ -688,6 +722,10 @@ function novedadesMas(btn) {
             pestas.querySelector(`[data-sep="${ORDEN[j]}"]`)?.focus({ preventScroll: true });
         }
     });
+    // Con el recorrido, cortar el scroll de la página soltaba la portada fija (se veía la página de debajo): en su
+    // lugar, la rueda sobre el velo y las solapas no mueve nada; dentro de la hoja sigue funcionando.
+    archivo?.addEventListener('wheel', e => { if (!e.target.closest('.l3-arch-hoja')) e.preventDefault(); }, { passive: false });
+    archivo?.addEventListener('touchmove', e => { if (!e.target.closest('.l3-arch-hoja, .l3-arch-pestas')) e.preventDefault(); }, { passive: false });
     // Los enlaces de una hoja a su bloque de más abajo: primero baja la carpeta y luego se va allí.
     cajon?.addEventListener('click', e => {
         const a = e.target.closest('a[href^="#"]');
@@ -700,22 +738,18 @@ function novedadesMas(btn) {
         const c = e.target.closest('.l3-carpeta');
         if (!c) return;
         if (c.classList.contains('abierta') && !e.target.closest('.l3-pesta')) return;
-        if (recorre) { tocadoCuaderno = true; irACarpeta(c.dataset.sep); return; }
         l3Abrir(c.dataset.sep);
     });
-    // Entrada: las carpetas suben una a una desde abajo.
-    if (monton && !reducido) [...monton.children].forEach((c, i) => c.animate(
-        [{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-        { duration: 1100, delay: 380 + i * 55, easing: sube, fill: 'backwards' }));
-    // Pista: hasta que se toca alguna, las pestañas se asoman por turnos, de delante hacia atrás.
-    let turno = 0;
-    const ola = setInterval(() => {
-        if (tocadoCuaderno || reducido) return clearInterval(ola);
-        if (scrollY > hero.offsetHeight || !archivo.hidden || document.hidden) return;
-        const cerradas = [...monton.querySelectorAll('.l3-carpeta:not(.abierta)')].reverse();
-        const c = cerradas[turno++ % cerradas.length];
-        c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.45, 0, .2, 1)' });
-    }, 1700);
+    // Entrada: cada carpeta baja un poco ladeada y se asienta sobre la anterior; la hoja abierta llega la última.
+    if (monton && !reducido) {
+        [...monton.children].forEach((c, i) => c.animate([
+            { transform: `translateY(-46px) rotate(${i % 2 ? .9 : -.9}deg)`, opacity: 0 },
+            { opacity: 1, offset: .35 },
+            { transform: 'translateY(3px) rotate(0deg)', offset: .72 },
+            { transform: 'none', opacity: 1 },
+        ], { duration: 760, delay: 640 + i * 62, easing: 'cubic-bezier(.3, .7, .3, 1)', fill: 'backwards' }));
+        entrarHoja(monton.querySelector('.l3-carpeta.abierta .l3-hoja'), 640 + monton.children.length * 62 + 260);
+    }
 
     // Recorrido: en el ordenador con pantalla de sobra, la portada se queda quieta mientras se baja. El primer
     // tramo sube el titular y deja el cuaderno a pantalla completa; cada tramo siguiente abre la carpeta de
@@ -741,12 +775,12 @@ function novedadesMas(btn) {
         if (!animar || reducido) return;
         cs.forEach((c, i) => {
             const d = antes[i] - c.getBoundingClientRect().top;
-            if (Math.abs(d) > 1) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 640, easing: sube });
+            if (Math.abs(d) > 1) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 700, easing: sube });
         });
-        entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 140);
+        entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 120);
     }
     function recorreMedir() {
-        const puede = false;
+        const puede = !!heroPista && !reducido && innerWidth >= 900 && innerHeight >= 720;
         document.documentElement.classList.toggle('l3-recorre', puede);
         txt.style.transform = cuaderno.style.transform = txt.style.opacity = '';
         if (!puede) {
@@ -763,11 +797,12 @@ function novedadesMas(btn) {
         const arriba = 64 + 44;
         const alto = Math.max(300, innerHeight - arriba - cerrado - 20);
         hero.style.setProperty('--hoja-alto', alto + 'px');
+        document.documentElement.classList.toggle('l3-justo', alto < 400);
         alzada = Math.max(0, monton.getBoundingClientRect().top - hero.getBoundingClientRect().top - arriba);
         subir = innerHeight * .45;
-        tramo = innerHeight * .5;
+        tramo = innerHeight * .42;
         heroPista.style.height = (innerHeight + subir + ORDEN.length * tramo) + 'px';
-        if (pista) pista.innerHTML = '<span class="l3-pista-punto" aria-hidden="true"></span>Baja para pasar de carpeta, o toca una pestaña.';
+        if (pista) pista.innerHTML = '<span class="l3-pista-punto" aria-hidden="true"></span>Baja para ir abriendo carpetas, o toca una pestaña para verla en grande.';
         recorreScroll();
     }
     function recorreScroll() {
@@ -787,17 +822,32 @@ function novedadesMas(btn) {
         avance.style.setProperty('--p', Math.max(0, Math.min(1, (s - subir) / (ORDEN.length * tramo))).toFixed(3));
         if (s > 40) tocadoCuaderno = true;
     }
-    function irACarpeta(sep) {
-        const k = ORDEN.indexOf(sep);
-        if (k < 0) return;
-        const destino = heroPista.offsetTop + subir + k * tramo + tramo * .35;
-        scrollTo({ top: destino, behavior: 'smooth' });
-    }
     addEventListener('scroll', recorreScroll, { passive: true });
     let medirPend = 0;
     addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(recorreMedir, 150); });
     if (document.fonts?.ready) document.fonts.ready.then(recorreMedir); else recorreMedir();
     recorreMedir();
+
+    // Cómo funciona: la primera figura escribe la frase al verla y después aparece dónde va.
+    const figTexto = document.querySelector('.l3-fig-texto');
+    if (figTexto) {
+        const frase = figTexto.dataset.texto, fig = figTexto.closest('.l3-fig');
+        if (reducido || !('IntersectionObserver' in window)) { figTexto.textContent = frase; fig.classList.add('lista'); }
+        else {
+            const ver = new IntersectionObserver(es => {
+                if (!es[0].isIntersecting) return;
+                ver.disconnect();
+                let i = 0;
+                const paso = () => {
+                    figTexto.textContent = frase.slice(0, ++i);
+                    if (i < frase.length) setTimeout(paso, 38 + Math.random() * 30);
+                    else setTimeout(() => fig.classList.add('lista'), 260);
+                };
+                setTimeout(paso, 500);
+            }, { threshold: .6 });
+            ver.observe(fig);
+        }
+    }
 
     // Pantallas del ordenador: dos capturas que se funden al elegir.
     const ventana = document.querySelector('.l3-ventana');
@@ -883,7 +933,7 @@ function novedadesMas(btn) {
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-ia, .l3-como').forEach(s => {
+    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
         [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
