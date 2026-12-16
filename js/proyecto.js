@@ -17,6 +17,20 @@
 let proyectoAbierto = null;
 let proyectoPestana = 'resumen';
 let proyectoVerHechas = false;
+let proyectoTableroAgrupar = 'estado';
+
+function proyectoVistaTareas() {
+    try { return localStorage.getItem('bitacora-proyecto-vista') === 'tablero' ? 'tablero' : 'lista'; }
+    catch (_) { return 'lista'; }
+}
+function proyectoSetVistaTareas(vista) {
+    try { localStorage.setItem('bitacora-proyecto-vista', vista === 'tablero' ? 'tablero' : 'lista'); } catch (_) {}
+    render();
+}
+function proyectoSetAgruparTablero(modo) {
+    proyectoTableroAgrupar = modo === 'fase' ? 'fase' : 'estado';
+    render();
+}
 
 const PROYECTO_ESTADOS = { pendiente: 'pendiente.', curso: 'en marcha.', hecha: 'hecha.' };
 const PROYECTO_COLINA = [[0.08, 'pensando.'], [0.28, 'probando.'], [0.5, 'decidido.'], [0.72, 'haciendo.'], [0.93, 'rematando.']];
@@ -100,12 +114,38 @@ function proyectoAnadirTareas(texto, faseId) {
     setTimeout(() => document.querySelector('#mobile-shell #proy-nueva, #content #proy-nueva')?.focus(), 0);
 }
 
+function proyectoSincronizarConPlanner(tid, hecha) {
+    if (typeof dayPlanner !== 'object' || !dayPlanner?.days) return;
+    Object.values(dayPlanner.days).forEach(lista => {
+        if (!Array.isArray(lista)) return;
+        lista.forEach(it => { if (it.proyectoTareaId === tid) it.done = !!hecha; });
+    });
+}
+
 function proyectoCambiarEstado(tid) {
     const p = proyectoActual();
     const t = p?.tareas.find(x => x.id === tid);
     if (!t) return;
     t.estado = t.estado === 'pendiente' ? 'curso' : t.estado === 'curso' ? 'hecha' : 'pendiente';
     if (t.estado === 'hecha' && p.siguienteId === tid) delete p.siguienteId;
+    proyectoSincronizarConPlanner(tid, t.estado === 'hecha');
+    guardarProyecto(p);
+}
+
+function proyectoMoverEnTablero(tid, tipo, valor) {
+    const p = proyectoActual();
+    const t = p?.tareas.find(x => x.id === tid);
+    if (!t) return;
+    if (tipo === 'estado') {
+        if (!PROYECTO_ESTADOS[valor] || t.estado === valor) return;
+        t.estado = valor;
+        if (valor === 'hecha' && p.siguienteId === tid) delete p.siguienteId;
+        proyectoSincronizarConPlanner(tid, valor === 'hecha');
+    } else if (tipo === 'fase') {
+        const nuevaFase = valor || null;
+        if ((t.faseId || null) === nuevaFase) return;
+        t.faseId = nuevaFase;
+    }
     guardarProyecto(p);
 }
 
@@ -277,7 +317,119 @@ function renderProyectoResumen(p) {
         ${p.diario[0] ? `<div class="proy-bloque"><div class="proy-etiqueta">último apunte. <span>${proyectoFechaCorta(p.diario[0].fecha)}</span></div><p class="proy-desc">${escapeHtml(p.diario[0].texto)}</p></div>` : ''}`;
 }
 
+function renderProyectoTablero(p) {
+    const hoyItems = plannerItemsForOffset(0);
+    const hoyIso = todayISO();
+    const porFase = proyectoTableroAgrupar === 'fase' && p.fases.length > 0;
+    const columnas = porFase
+        ? [
+            ...p.fases.map(f => ({ tipo: 'fase', valor: f.id, titulo: f.nombre.toLowerCase() + '.', tareas: p.tareas.filter(t => t.faseId === f.id) })),
+            { tipo: 'fase', valor: '', titulo: 'sin fase.', tareas: p.tareas.filter(t => !t.faseId) }
+        ]
+        : [
+            { tipo: 'estado', valor: 'pendiente', titulo: 'pendiente.', tareas: p.tareas.filter(t => t.estado === 'pendiente') },
+            { tipo: 'estado', valor: 'curso', titulo: 'en curso.', tareas: p.tareas.filter(t => t.estado === 'curso') },
+            { tipo: 'estado', valor: 'hecha', titulo: 'hecho.', tareas: p.tareas.filter(t => t.estado === 'hecha') }
+        ];
+    return `
+        <div class="proy-tablero" id="proy-tablero">
+            ${columnas.map(col => `
+                <div class="proy-tab-col" data-col-tipo="${col.tipo}" data-col-valor="${escapeHtml(col.valor)}">
+                    <div class="proy-tab-cab">
+                        <span>${escapeHtml(col.titulo)}</span>
+                        <span class="proy-tab-cuenta">${col.tareas.length}</span>
+                    </div>
+                    <div class="proy-tab-lista">
+                        ${col.tareas.length ? col.tareas.map(t => {
+                            const vencida = t.fecha && t.fecha < hoyIso && t.estado !== 'hecha';
+                            const enHoy = hoyItems.some(it => it.proyectoTareaId === t.id);
+                            return `
+                            <div class="proy-tab-card estado-${t.estado}" data-tid="${escapeHtml(t.id)}" onpointerdown="proyTableroPointerDown(event, '${jsAttr(t.id)}')">
+                                <div class="proy-tab-card-tit">${escapeHtml(t.texto)}</div>
+                                <div class="proy-tab-card-pie">
+                                    ${t.fecha ? `<span class="proy-tab-fecha ${vencida ? 'vencida' : ''}">${proyectoFechaCorta(t.fecha)}</span>` : '<span></span>'}
+                                    ${enHoy ? '<span class="proy-tab-hoy">en hoy.</span>' : (t.estado !== 'hecha' ? `<button type="button" class="proy-tab-btn-hoy" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();proyectoAHoy('${jsAttr(p.id)}','${jsAttr(t.id)}')">a hoy.</button>` : '')}
+                                </div>
+                            </div>`;
+                        }).join('') : '<div class="proy-tab-vacio">sin tareas.</div>'}
+                    </div>
+                </div>
+            `).join('')}
+        </div>`;
+}
+
+// Arrastre con puntero (funciona en escritorio y móvil, sin API HTML5 drag).
+let _proyArrastre = null;
+function proyTableroPointerDown(ev, tid) {
+    if (ev.button && ev.button !== 0) return;
+    if (ev.target.closest('button')) return;
+    const card = ev.currentTarget;
+    _proyArrastre = {
+        tid,
+        card,
+        x0: ev.clientX,
+        y0: ev.clientY,
+        movido: false,
+        fantasma: null,
+        colActual: null
+    };
+    window.addEventListener('pointermove', proyTableroPointerMove, { passive: false });
+    window.addEventListener('pointerup', proyTableroPointerUp);
+    window.addEventListener('pointercancel', proyTableroPointerUp);
+}
+function proyTableroPointerMove(ev) {
+    const a = _proyArrastre;
+    if (!a) return;
+    const dx = ev.clientX - a.x0, dy = ev.clientY - a.y0;
+    if (!a.movido) {
+        if (Math.hypot(dx, dy) < 7) return;
+        a.movido = true;
+        a.card.classList.add('arrastrando');
+        const r = a.card.getBoundingClientRect();
+        const g = a.card.cloneNode(true);
+        g.className = 'proy-tab-card proy-tab-fantasma';
+        g.style.width = r.width + 'px';
+        g.style.left = r.left + 'px';
+        g.style.top = r.top + 'px';
+        a.offX = ev.clientX - r.left;
+        a.offY = ev.clientY - r.top;
+        document.body.appendChild(g);
+        a.fantasma = g;
+    }
+    ev.preventDefault();
+    if (a.fantasma) {
+        a.fantasma.style.left = (ev.clientX - a.offX) + 'px';
+        a.fantasma.style.top = (ev.clientY - a.offY) + 'px';
+    }
+    const bajo = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.proy-tab-col') || null;
+    if (a.colActual !== bajo) {
+        a.colActual?.classList.remove('destino');
+        a.colActual = bajo;
+        a.colActual?.classList.add('destino');
+    }
+}
+function proyTableroPointerUp() {
+    const a = _proyArrastre;
+    _proyArrastre = null;
+    window.removeEventListener('pointermove', proyTableroPointerMove);
+    window.removeEventListener('pointerup', proyTableroPointerUp);
+    window.removeEventListener('pointercancel', proyTableroPointerUp);
+    if (!a) return;
+    a.card?.classList.remove('arrastrando');
+    a.fantasma?.remove();
+    const destino = a.colActual;
+    destino?.classList.remove('destino');
+    if (!a.movido) {
+        openProyectoTarea(a.tid);
+        return;
+    }
+    if (destino) {
+        proyectoMoverEnTablero(a.tid, destino.dataset.colTipo, destino.dataset.colValor);
+    }
+}
+
 function renderProyectoTareas(p) {
+    const vista = proyectoVistaTareas();
     const grupos = [...p.fases.map(f => ({ id: f.id, nombre: f.nombre })), { id: null, nombre: p.fases.length ? 'sin fase' : '' }];
     const hechas = p.tareas.filter(t => t.estado === 'hecha');
     const visibles = t => proyectoVerHechas || t.estado !== 'hecha';
@@ -287,6 +439,18 @@ function renderProyectoTareas(p) {
             ${p.fases.length ? `<select id="proy-nueva-fase" class="modal-input proy-select"><option value="">sin fase.</option>${p.fases.filter(f => !f.hecha).map(f => `<option value="${f.id}">${escapeHtml(f.nombre)}</option>`).join('')}</select>` : ''}
             <button class="btn-modal-primary" onclick="proyectoAnadirTareas(document.getElementById('proy-nueva').value, document.getElementById('proy-nueva-fase')?.value)">añadir.</button>
         </div>
+        <div class="proy-vista-bar">
+            <div class="proy-vista-seg" role="tablist" aria-label="Vista de tareas">
+                <button type="button" class="${vista === 'lista' ? 'activo' : ''}" onclick="proyectoSetVistaTareas('lista')">lista.</button>
+                <button type="button" class="${vista === 'tablero' ? 'activo' : ''}" onclick="proyectoSetVistaTareas('tablero')">tablero.</button>
+            </div>
+            ${vista === 'tablero' && p.fases.length ? `
+            <div class="proy-vista-seg" role="tablist" aria-label="Agrupar tablero">
+                <button type="button" class="${proyectoTableroAgrupar === 'estado' ? 'activo' : ''}" onclick="proyectoSetAgruparTablero('estado')">por estado.</button>
+                <button type="button" class="${proyectoTableroAgrupar === 'fase' ? 'activo' : ''}" onclick="proyectoSetAgruparTablero('fase')">por fase.</button>
+            </div>` : ''}
+        </div>
+        ${vista === 'tablero' ? renderProyectoTablero(p) : `
         <div class="proy-leyenda"><span class="proy-estado-mini estado-pendiente"></span>pendiente. <span class="proy-estado-mini estado-curso"></span>en marcha. <span class="proy-estado-mini estado-hecha"></span>hecha. Toca el círculo para avanzarla.</div>
         ${grupos.map(g => {
             const ts = p.tareas.filter(t => (t.faseId || null) === g.id && visibles(t));
@@ -294,7 +458,8 @@ function renderProyectoTareas(p) {
             return `<div class="proy-grupo">${g.nombre ? `<div class="proy-grupo-cab">${escapeHtml(g.nombre.toLowerCase())}.</div>` : ''}${ts.map(t => renderProyectoTarea(p, t)).join('') || '<div class="proy-vacio">Nada pendiente en esta fase.</div>'}</div>`;
         }).join('')}
         ${!p.tareas.length ? '<div class="compra-vacio"><b>parte el proyecto en pasos.</b>Cada tarea, algo que se pueda hacer en una sentada. Agrúpalas en fases si el proyecto es largo, y marca con ★ la siguiente.</div>' : ''}
-        ${hechas.length ? `<button class="est-enlace proy-ver-hechas" onclick="proyectoVerHechas=!proyectoVerHechas;render()">${proyectoVerHechas ? 'ocultar' : 'ver'} ${hechas.length === 1 ? 'la hecha' : `las ${hechas.length} hechas`}.</button>` : ''}`;
+        ${hechas.length ? `<button class="est-enlace proy-ver-hechas" onclick="proyectoVerHechas=!proyectoVerHechas;render()">${proyectoVerHechas ? 'ocultar' : 'ver'} ${hechas.length === 1 ? 'la hecha' : `las ${hechas.length} hechas`}.</button>` : ''}
+        `}`;
 }
 
 function renderProyectoFases(p) {

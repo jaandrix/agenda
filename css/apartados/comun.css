@@ -899,3 +899,150 @@
     color: var(--azul-texto, #4A6496);
     font-weight: 500;
 }
+
+/* 16-12: tablero de tareas en Proyectos (arrastre por puntero, carrusel en móvil, sin sombras ni hover). */
+.proy-vista-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+.proy-vista-seg {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+.proy-vista-seg button {
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-family: var(--font-family);
+    font-size: var(--fs-sub, 12.5px);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.proy-vista-seg button.activo {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+.proy-tablero {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+.proy-tab-col {
+    background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+    border: 1.5px solid transparent;
+    border-radius: 16px;
+    padding: 12px;
+    min-height: 180px;
+}
+.proy-tab-col.destino {
+    border: 1.5px dashed var(--azul-stoic, #7A94C7);
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 6%, transparent);
+}
+.proy-tab-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--fs-sub, 12.5px);
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    padding: 0 2px;
+}
+.proy-tab-cuenta {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+.proy-tab-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.proy-tab-card {
+    background: var(--bg-card);
+    border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+.proy-tab-card.estado-hecha .proy-tab-card-tit {
+    text-decoration: line-through;
+    color: var(--text-muted);
+}
+.proy-tab-card.arrastrando {
+    opacity: .35;
+}
+.proy-tab-fantasma {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: .88;
+    border-color: var(--azul-stoic, #7A94C7);
+}
+.proy-tab-card-tit {
+    font-size: var(--fs-cuerpo, 14px);
+    color: var(--text-primary);
+    line-height: 1.35;
+    word-break: break-word;
+}
+.proy-tab-card-pie {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: var(--fs-mini, 11px);
+    color: var(--text-secondary);
+}
+.proy-tab-fecha.vencida {
+    color: var(--c-dc2626, #B5483D);
+    font-weight: 600;
+}
+.proy-tab-hoy {
+    color: var(--azul-texto, #4A6496);
+    font-weight: 600;
+}
+.proy-tab-btn-hoy {
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-family: var(--font-family);
+    font-size: var(--fs-mini, 11px);
+    padding: 2px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.proy-tab-btn-hoy:hover {
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+    color: var(--text-primary);
+}
+.proy-tab-vacio {
+    font-size: var(--fs-sub, 12.5px);
+    color: var(--text-muted);
+    padding: 16px 4px;
+    text-align: center;
+}
+@media (max-width: 760px) {
+    .proy-tablero {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 12px;
+        padding-bottom: 8px;
+    }
+    .proy-tab-col {
+        flex: 0 0 86%;
+        scroll-snap-align: start;
+    }
+}

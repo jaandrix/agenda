@@ -435,6 +435,7 @@ const GUIA = [
             [guiaBoton('la colina.'), 'Dónde está el proyecto: cuesta arriba (pensando, probando) aún no sabes cómo hacerlo; pasada la cima (decidido), cuesta abajo, ya solo es hacer. Muévela según lo sientas: dice más que un porcentaje.'],
             [guiaBoton('○ ◐ ●'), 'El círculo de cada tarea: pendiente, en marcha y hecha. Tócalo para avanzarla; toca el nombre para ponerle fecha, fase o notas.'],
             [guiaBoton('diario.'), 'La bitácora del proyecto: apunta decisiones y avances con su fecha.'],
+            [guiaBoton('lista. / tablero.'), 'Dentro de las tareas de un proyecto: alterna entre lista por fases y tablero de columnas («pendiente.», «en curso.» y «hecho.», o agrupado por fase). Arrastra tarjetas entre columnas en escritorio y móvil; al completarlas se sincronizan con el planificador.'],
             [guiaBoton('Lista, Tablero'), 'Todos tus proyectos en lista (con su siguiente paso) o en tablero por estado, arrastrándolos de columna.'],
         ],
         trucos: ['Una tarea pequeña y concreta se empieza; «hacer la web» no. Si llevas días sin tocar una, pártela.', 'Claude puede añadir tareas a un proyecto; aparecen en el gestor.'],
