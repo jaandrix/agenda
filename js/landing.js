@@ -49,7 +49,38 @@ function landingIr(id) {
         if (!d.open) return;
         pantalla.querySelectorAll('.lp-faq details[open]').forEach(o => { if (o !== d) o.open = false; });
     }));
+
+    // Animación única de «apunta y ya.» en el hero: escribe la frase letra a letra y luego revela las 3 piezas.
+    const txtEl = document.getElementById('lp2-apunta-txt');
+    const chips = pantalla.querySelectorAll('#lp-apunta-hero .lp2-apunta-chip');
+    if (txtEl && !reducido) {
+        const frase = txtEl.dataset.frase || txtEl.textContent || '';
+        txtEl.textContent = '';
+        chips.forEach(c => c.classList.remove('listo'));
+        let idx = 0;
+        const escribir = () => {
+            idx++;
+            txtEl.textContent = frase.slice(0, idx);
+            if (idx < frase.length) setTimeout(escribir, 22);
+            else chips.forEach((c, i) => setTimeout(() => c.classList.add('listo'), 120 + i * 110));
+        };
+        setTimeout(escribir, 260);
+    }
 })();
+
+function lp2CambiarPerfilFig(modo) {
+    const esTrabajo = modo === 'trabajo';
+    const eBtn = document.getElementById('lp2-tab-estudios');
+    const tBtn = document.getElementById('lp2-tab-trabajo');
+    const ePan = document.getElementById('lp2-fig-estudios');
+    const tPan = document.getElementById('lp2-fig-trabajo');
+    const pie = document.getElementById('lp2-fig-perfil-pie');
+    if (eBtn) eBtn.classList.toggle('activo', !esTrabajo);
+    if (tBtn) tBtn.classList.toggle('activo', esTrabajo);
+    if (ePan) ePan.style.display = esTrabajo ? 'none' : 'block';
+    if (tPan) tPan.style.display = esTrabajo ? 'block' : 'none';
+    if (pie) pie.textContent = esTrabajo ? 'fig. 4, tu trabajo.' : 'fig. 4, tus estudios.';
+}
 
 // ============================================================
 //  LANDING — el cerebro de la portada. Bitácora como segundo cerebro:
@@ -180,6 +211,7 @@ function aplicarPortadaPerfil() {
     if (!hero) return;
     hero.querySelector('.landing-title').innerHTML = p.titulo;
     hero.querySelector('.landing-sub').textContent = p.sub;
+    if (perfil === 'trabajo') lp2CambiarPerfilFig('trabajo');
     const bloques = document.querySelectorAll('#lp-funciones .lp-bloque');
     const elegido = bloques[p.bloque];
     if (elegido && p.bloque > 0) {
