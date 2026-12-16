@@ -178,6 +178,7 @@
                                 <div class="planner-backlog-row ${t.completadas?.[today] ? 'done' : ''}">
                                     <input type="checkbox" class="planner-item-check" ${t.completadas?.[today] ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${t.id}')" aria-label="${escapeHtml(t.texto)}: hecha">
                                     <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div>${!t.completadas?.[today] && recurrenteAtrasadaDesde(t, today) ? `<div class="planner-item-notes">pendiente desde el ${new Date(recurrenteAtrasadaDesde(t, today) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}.</div>` : ''}</div>
+                                    <button type="button" class="pl-enlace" style="font-size:11px;flex-shrink:0" onclick="pasarRecurrenteARutina('${t.id}')" title="Convertir en rutina">pasar a rutina.</button>
                                 </div>`).join('') : `<div class="pl-vacio-linea">nada que se repita hoy.</div>`}
                         </div>
                         ${typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : ''}
@@ -783,7 +784,8 @@
                 return `
                     <div class="friend-list-item">
                         <span class="friend-list-name" style="${t.activo ? '' : 'opacity:.5;text-decoration:line-through'}">${escapeHtml(t.texto)} <span style="color:var(--text-secondary);font-weight:400">— ${detalle}</span></span>
-                        <span style="display:flex;gap:6px">
+                        <span style="display:flex;gap:6px;flex-wrap:wrap">
+                            <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="pasarRecurrenteARutina('${t.id}')">pasar a rutina.</button>
                             <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="editarRecurrente('${t.id}')">editar.</button>
                             <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="toggleRecurringTaskActiveState('${t.id}')">${t.activo ? 'Pausar' : 'Reactivar'}</button>
                             <button class="friend-remove-btn" title="Eliminar" onclick="deleteRecurringTask('${t.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
@@ -967,6 +969,78 @@
             return streak;
         }
 
+        // Mejor racha histórica (respeta días que no tocan y semanas en frecuencia «semana»).
+        function habitMejorRacha(habit, dateStr = todayISO()) {
+            const hechas = Object.keys(habit.completadas || {}).filter(k => habit.completadas[k] && /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+            if (!hechas.length) return 0;
+            const f = rutinaFrecuencia(habit);
+            if (f.tipo === 'semana') {
+                const veces = Number(f.veces) || 1;
+                const porSem = {};
+                hechas.forEach(iso => { const lun = rutinaLunes(iso); porSem[lun] = (porSem[lun] || 0) + 1; });
+                const lunes = Object.keys(porSem).filter(l => porSem[l] >= veces).sort();
+                let mejor = 0, cur = 0, prev = null;
+                for (const l of lunes) {
+                    if (prev) {
+                        const diff = Math.round((new Date(l + 'T12:00:00') - new Date(prev + 'T12:00:00')) / 86400000);
+                        cur = diff === 7 ? cur + 1 : 1;
+                    } else cur = 1;
+                    if (cur > mejor) mejor = cur;
+                    prev = l;
+                }
+                return Math.max(mejor, habitStreak(habit, dateStr));
+            }
+            const inicio = new Date(hechas[0] + 'T12:00:00');
+            const fin = new Date((hechas[hechas.length - 1] > dateStr ? hechas[hechas.length - 1] : dateStr) + 'T12:00:00');
+            let mejor = 0, cur = 0;
+            for (const d = new Date(inicio); d <= fin; d.setDate(d.getDate() + 1)) {
+                const iso = isoLocal(d);
+                if (habit.completadas?.[iso]) {
+                    cur++;
+                    if (cur > mejor) mejor = cur;
+                } else if (rutinaToca(habit, iso)) {
+                    cur = 0;
+                }
+            }
+            return Math.max(mejor, habitStreak(habit, dateStr));
+        }
+
+        // Porcentaje de cumplimiento en lo que va de mes (sobre los días en los que toca).
+        function habitPorcentajeMes(habit, dateStr = todayISO()) {
+            const [y, m, dia] = dateStr.split('-').map(Number);
+            if (!y || !m || !dia) return null;
+            const f = rutinaFrecuencia(habit);
+            let hechas = 0, tocan = 0;
+            for (let d = 1; d <= dia; d++) {
+                const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const h = !!habit.completadas?.[iso];
+                if (f.tipo === 'semana') {
+                    if (h) hechas++;
+                } else {
+                    if (rutinaToca(habit, iso)) { tocan++; if (h) hechas++; }
+                    else if (h) { tocan++; hechas++; }
+                }
+            }
+            if (f.tipo === 'semana') {
+                const veces = Number(f.veces) || 1;
+                const esperado = Math.max(1, Math.round((dia / 7) * veces));
+                return Math.min(100, Math.round((hechas / esperado) * 100));
+            }
+            if (!tocan) return null;
+            return Math.min(100, Math.round((hechas / tocan) * 100));
+        }
+
+        function rutinaResumenMetricas(h, hoy = todayISO()) {
+            const racha = habitStreak(h, hoy);
+            const mejor = habitMejorRacha(h, hoy);
+            const pct = habitPorcentajeMes(h, hoy);
+            const partes = [];
+            if (racha > 0) partes.push(`racha ${racha}`);
+            if (mejor > 0 && (mejor > racha || racha > 0)) partes.push(`mejor ${mejor}`);
+            if (pct !== null && (racha > 0 || mejor > 0 || pct > 0)) partes.push(`${pct} % este mes`);
+            return partes.length ? `<b>${partes.join(', ')}.</b>` : '';
+        }
+
         function rutinaTextoFrecuencia(h) {
             const f = rutinaFrecuencia(h);
             if (f.tipo === 'dias' && (f.dias || []).length) return [1, 2, 3, 4, 5, 6, 0].filter(d => f.dias.includes(d)).map(d => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d]).join(', ') + '.';
@@ -997,7 +1071,7 @@
                 ${objetivo ? `<button class="rutina-check ${on ? 'on' : ''}" style="--p:${Math.round(parcial * 100)}" onclick="rutinaToque('${h.id}')" onpointerdown="rutinaApretar('${h.id}')" onpointerup="rutinaSoltar()" onpointerleave="rutinaSoltar()" oncontextmenu="event.preventDefault();openRutinaCuenta('${h.id}')" aria-label="Sumar uno; mantén para poner el valor"></button>` : `<button class="rutina-check ${on ? 'on' : ''}" style="--p:${Math.round(parcial * 100)}" onclick="toggleHabitToday('${h.id}')" aria-label="${on ? 'Desmarcar' : 'Hecha hoy'}"></button>`}
                 <div class="rutina-cuerpo">
                     <button class="rutina-nombre" onclick="openHabitMenu('${h.id}')">${escapeHtml(h.texto)}</button>
-                    <div class="rutina-meta">${objetivo ? `<button class="rutina-cuenta" onclick="openRutinaCuenta('${h.id}')">${rutinaTextoCuenta(h)}</button> ` : ''}${rutinaTextoFrecuencia(h)} ${racha ? `<b>racha de ${racha} ${f.tipo === 'semana' ? (racha === 1 ? 'semana' : 'semanas') : (racha === 1 ? 'día' : 'días')}.</b>` : ''}</div>
+                    <div class="rutina-meta">${objetivo ? `<button class="rutina-cuenta" onclick="openRutinaCuenta('${h.id}')">${rutinaTextoCuenta(h)}</button> ` : ''}${rutinaTextoFrecuencia(h)} ${rutinaResumenMetricas(h, hoy)}</div>
                     ${pasos.length ? `<div class="rutina-pasos">${pasos.map((p, i) => `<button class="rutina-paso ${on || hechos.has(i) ? 'on' : ''}" onclick="rutinaMarcarPaso('${h.id}',${i})"><span></span>${escapeHtml(p)}</button>`).join('')}</div>` : ''}
                     <div class="rutina-semana">${semana}</div>
                     ${h.objetivoId && entries.find(g => g.id === h.objetivoId) ? `<div class="rutina-objetivo">${h.kaizen ? 'paso kaizen' : 'rutina'} para «${escapeHtml(entries.find(g => g.id === h.objetivoId).title)}».</div>` : ''}
@@ -1160,20 +1234,95 @@
             showToast(`«${i.texto}» añadida. Tócala para ajustarla.`);
         }
 
+        function showToastConDeshacer(msg, alDeshacer) {
+            const t = document.getElementById('toast');
+            if (!t) { showToast(msg); return; }
+            window._toastDeshacerFn = alDeshacer;
+            t.innerHTML = `${escapeHtml(msg)} <button type="button" style="margin-left:10px;border:0;background:rgba(255,255,255,.18);color:inherit;font-family:inherit;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;cursor:pointer" onclick="ejecutarToastDeshacer()">deshacer.</button>`;
+            t.setAttribute('role', 'status');
+            t.setAttribute('aria-live', 'polite');
+            t.className = 'show';
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => { t.classList.remove('show'); window._toastDeshacerFn = null; }, 6500);
+        }
+        function ejecutarToastDeshacer() {
+            const fn = window._toastDeshacerFn;
+            window._toastDeshacerFn = null;
+            const t = document.getElementById('toast');
+            if (t) { clearTimeout(t._timer); t.classList.remove('show'); }
+            if (typeof fn === 'function') fn();
+        }
+
+        function pasarRecurrenteARutina(id) {
+            const t = recurringTasks.find(x => x.id === id);
+            if (!t) return;
+            let frecuencia = { tipo: 'diaria' };
+            let avisoFreq = '';
+            if (t.frecuencia === 'diaria') {
+                frecuencia = { tipo: 'diaria' };
+            } else if (t.frecuencia === 'semanal') {
+                const dias = Array.isArray(t.diasSemana) && t.diasSemana.length ? [...t.diasSemana] : [t.diaSemana ?? 1];
+                frecuencia = { tipo: 'dias', dias };
+            } else {
+                const desc = t.frecuencia === 'mensual' ? `mensual (día ${t.diaMes || 1})` : `cada ${t.intervaloDias || 2} días`;
+                avisoFreq = `Esta tarea era ${desc}; elige cada cuánto quieres repetir la rutina.`;
+            }
+            let momento = '';
+            const horaStr = String(t.hora || t.time || '').trim();
+            const mh = horaStr.match(/^(\d{1,2}):/);
+            if (mh) {
+                const hh = Number(mh[1]);
+                momento = hh < 13 ? 'manana' : (hh < 20 ? 'tarde' : 'noche');
+            }
+            const nota = String(t.notas || t.notes || '').trim();
+            openRutina(null, {
+                texto: t.texto || '',
+                momento,
+                frecuencia,
+                pasos: nota ? [nota] : [],
+                quitarRecurrenteId: t.id,
+                avisoFreq
+            });
+        }
+
+        function deshacerRecurrenteARutina() {
+            const u = window._ultimaRecurrenteARutina;
+            if (!u) return;
+            window._ultimaRecurrenteARutina = null;
+            if (u.habitId) habits = habits.filter(h => h.id !== u.habitId);
+            if (u.recurrente && !recurringTasks.some(r => r.id === u.recurrente.id)) {
+                const pos = Math.max(0, Math.min(recurringTasks.length, u.indice ?? recurringTasks.length));
+                recurringTasks.splice(pos, 0, u.recurrente);
+            }
+            render();
+            guardarRutinas();
+            showToast('Tarea recurrente restaurada');
+        }
+
         function openAddHabit() { openRutina(null); }
         function openHabitMenu(id) { openRutina(id); }
 
-        function openRutina(id) {
+        function openRutina(id, pre = null) {
             const h = id ? habits.find(x => x.id === id) : null;
-            const f = h ? rutinaFrecuencia(h) : { tipo: 'diaria' };
-            window._rutinaBorrador = { momento: h?.momento || '', tipo: f.tipo, dias: [...(f.dias || [])], veces: f.veces || 3, contador: !!rutinaObjetivo(h) };
+            const f = h ? rutinaFrecuencia(h) : (pre?.frecuencia || { tipo: 'diaria' });
+            window._rutinaBorrador = {
+                momento: h ? (h.momento || '') : (pre?.momento || ''),
+                tipo: f.tipo,
+                dias: [...(f.dias || [])],
+                veces: f.veces || 3,
+                contador: !!rutinaObjetivo(h),
+                quitarRecurrenteId: pre?.quitarRecurrenteId || null
+            };
             const b = window._rutinaBorrador;
+            const textoInicial = h ? (h.texto || '') : (pre?.texto || '');
+            const pasosIniciales = h ? (h.pasos || []) : (pre?.pasos || []);
             const chip = (grupo, valor, texto, activo) => `<button type="button" class="profe-chip ${activo ? 'activa' : ''}" onclick="rutinaElegir('${grupo}','${valor}',this)">${texto}</button>`;
             showModal(`
-                <div class="modal-title">${h ? 'rutina.' : 'nueva rutina.'}</div>
+                <div class="modal-title">${h ? 'rutina.' : (pre?.quitarRecurrenteId ? 'pasar a rutina.' : 'nueva rutina.')}</div>
+                ${pre?.avisoFreq ? `<div class="rutina-contador-nota" style="margin-bottom:10px">${escapeHtml(pre.avisoFreq)}</div>` : ''}
                 ${edSec('lo principal.', `
                 <div class="modal-label">qué</div>
-                <input id="rutina-texto" class="modal-input" value="${escapeHtml(h?.texto || '')}" placeholder="Leer 10 minutos, rutina de mañana...">
+                <input id="rutina-texto" class="modal-input" value="${escapeHtml(textoInicial)}" placeholder="Leer 10 minutos, rutina de mañana...">
                 `)}
                 ${edSec('cuándo.', `
                 <div class="modal-label">cuándo, más o menos</div>
@@ -1192,13 +1341,14 @@
                     <div class="rutina-contador-nota">cada toque suma uno; mantén pulsado para poner el valor. Cuenta como hecha al llegar.</div>
                 </div>
                 <div class="modal-label">pasos (opcional, uno por línea)</div>
-                <textarea id="rutina-pasos" class="modal-input" rows="3" placeholder="Beber agua&#10;Estirar 5 minutos&#10;Hacer la cama">${escapeHtml((h?.pasos || []).join('\n'))}</textarea>`)}
+                <textarea id="rutina-pasos" class="modal-input" rows="3" placeholder="Beber agua&#10;Estirar 5 minutos&#10;Hacer la cama">${escapeHtml(pasosIniciales.join('\n'))}</textarea>`)}
+                ${b.quitarRecurrenteId ? `<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin:10px 0 12px;cursor:pointer"><input type="checkbox" id="rutina-quitar-recurrente" checked> ¿quitar la tarea recurrente?</label>` : ''}
                 <button class="btn-modal-primary" onclick="guardarRutina('${h?.id || ''}')">guardar.</button>
                 ${h ? `<button class="btn-secondary" style="margin-top:8px" onclick="toggleHabitActiveState('${h.id}')">${h.activo === false ? 'reactivar.' : 'poner en pausa.'}</button>
                 <button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="deleteHabit('${h.id}')">eliminar rutina.</button>` : ''}
             `);
             modoCapa('editor');
-            if (!h) enfocarSiTeclado(() => document.getElementById('rutina-texto'));
+            if (!h && !pre?.quitarRecurrenteId) enfocarSiTeclado(() => document.getElementById('rutina-texto'));
         }
 
         function rutinaElegir(grupo, valor, btn) {
@@ -1228,11 +1378,26 @@
             const unidad = b.contador ? (document.getElementById('rutina-unidad')?.value || '').trim().slice(0, 30) : '';
             const datos = { texto, momento: b.momento || '', frecuencia, pasos: pasos.length ? pasos : undefined, objetivoDia: objetivoDia || undefined, unidad: unidad || undefined };
             const h = id && habits.find(x => x.id === id);
+            let nuevoId = h?.id || null;
             if (h) Object.assign(h, datos);
-            else habits.push({ id: 'habit_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), activo: true, completadas: {}, ...datos });
+            else {
+                nuevoId = 'habit_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                habits.push({ id: nuevoId, activo: true, completadas: {}, ...datos });
+            }
+            const quitarId = !h && b.quitarRecurrenteId && document.getElementById('rutina-quitar-recurrente')?.checked ? b.quitarRecurrenteId : null;
+            if (quitarId) {
+                const idx = recurringTasks.findIndex(r => r.id === quitarId);
+                if (idx >= 0) {
+                    const copia = JSON.parse(JSON.stringify(recurringTasks[idx]));
+                    recurringTasks.splice(idx, 1);
+                    window._ultimaRecurrenteARutina = { habitId: nuevoId, recurrente: copia, indice: idx };
+                }
+            }
             closeModal();
             render();
             guardarRutinas();
+            if (quitarId) showToastConDeshacer('Rutina creada y tarea recurrente quitada', deshacerRecurrenteARutina);
+            else if (!h && b.quitarRecurrenteId) showToast('Rutina creada (se mantiene la tarea recurrente)');
         }
 
         async function toggleHabitActiveState(id) {
