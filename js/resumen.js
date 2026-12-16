@@ -586,20 +586,43 @@
                 [financeMoney(fixedTotal), 'gastos fijos/mes']
             ];
 
+            const estancia90 = (() => {
+                const hoy = new Date();
+                let activos = 0;
+                for (let i = 89; i >= 0; i--) {
+                    const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i);
+                    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    if (bitacoraActivityCount(iso) > 0) activos++;
+                }
+                return { activos, pct: Math.round(activos / 90 * 100) };
+            })();
+            const tonoStat = txt => /gasto|suscrip|cotiz/.test(txt) ? 'granate'
+                : /rutin|tarea|hábit|esfuerz/.test(txt) ? 'verde'
+                : /viaj|event|cumple/.test(txt) ? 'ambar' : 'azul';
+
             showModal(`
                 <div class="modal-title">estadísticas.</div>
-                <div class="home-stats-headline">
-                    <div class="home-stats-headline-item"><div class="num" id="home-stats-days" data-value="${activeDays}">0</div><div class="txt">días</div></div>
-                    <div class="home-stats-headline-item"><div class="num" id="home-stats-entries" data-value="${entradasPropias}">0</div><div class="txt">entradas</div></div>
-                    <div class="home-stats-headline-item"><div class="num" id="home-stats-actions" data-value="${totalActions}">0</div><div class="txt">acciones</div></div>
+                <div class="home-stats-headline pano-stats-head">
+                    <div class="home-stats-headline-item"><div class="num acento" id="home-stats-days" data-value="${activeDays}">0</div><div class="txt">días.</div></div>
+                    <div class="home-stats-headline-item"><div class="num" id="home-stats-entries" data-value="${entradasPropias}">0</div><div class="txt">entradas.</div></div>
+                    <div class="home-stats-headline-item"><div class="num" id="home-stats-actions" data-value="${totalActions}">0</div><div class="txt">acciones.</div></div>
                 </div>
-                <div class="home-stats-chart-label">actividad de los últimos 30 días.</div>
-                <div id="home-stats-chart">${renderHomeStatsChart(30)}</div>
-                <div class="home-stats-chart-label">tu estancia en bitácora.</div>
-                <div class="home-stats-estancia">${renderBitacoraActivityRadial(90)}</div>
-                <div class="home-stats-breakdown-label">por categoría</div>
-                <div class="summary-stat-list">
-                    ${stats.map(([num, txt]) => `<div class="summary-stat"><div class="num">${num}</div><div class="txt">${txt}</div></div>`).join('')}
+                <div class="pano-stats-bloque">
+                    <div class="home-stats-chart-label">actividad de los últimos 30 días.</div>
+                    <div id="home-stats-chart">${renderHomeStatsChart(30)}</div>
+                </div>
+                <div class="pano-stats-bloque">
+                    <div class="pano-stats-estancia-cab">
+                        <span class="home-stats-chart-label" style="margin:0">tu estancia en bitácora.</span>
+                        <span class="pano-stats-estancia-cifra">${estancia90.activos} de 90 días (${estancia90.pct} %)</span>
+                    </div>
+                    <div class="pano-stats-barra"><span style="width:${Math.max(2, estancia90.pct)}%"></span></div>
+                </div>
+                <div class="pano-stats-bloque">
+                    <div class="home-stats-breakdown-label">por categoría.</div>
+                    <div class="summary-stat-list pano-stats-lista">
+                        ${stats.map(([num, txt]) => `<div class="summary-stat pano-stat-fila tono-${tonoStat(txt)}"><span class="txt">${escapeHtml(txt)}.</span><b class="num">${num}</b></div>`).join('')}
+                    </div>
                 </div>
             `);
             ['home-stats-days', 'home-stats-entries', 'home-stats-actions'].forEach(id => {
@@ -952,8 +975,17 @@
             </div>`;
         }
 
+        function patronTono(h) {
+            const t = String((h.frase || '') + ' ' + (h.etqCon || '')).toLowerCase();
+            if (/gast|€|compr|diner/.test(t)) return 'granate';
+            if (/rutin|tarea|hábit|esfuerz/.test(t)) return 'verde';
+            if (/viaj|plan|event|finde|sábad|doming/.test(t)) return 'ambar';
+            return 'azul';
+        }
+
         function renderPatronItem(h) {
             const max = Math.max(h.con, h.sin) || 1;
+            const tono = patronTono(h);
             const barra = (etq, v, on) => `
                 <div class="pattern-bar-row">
                     <span class="pattern-bar-label">${escapeHtml(etq)}</span>
@@ -961,7 +993,7 @@
                     <span class="pattern-bar-value">${h.fmt(v)}</span>
                 </div>`;
             return `
-                <div class="pattern-item">
+                <div class="pattern-item pano-patron tono-${tono}">
                     <div class="pattern-text">${h.frase}</div>
                     ${barra(h.etqCon, h.con, true)}
                     ${barra(h.etqSin, h.sin, false)}
@@ -974,14 +1006,12 @@
             showModal(`
                 <div class="modal-title">patrones.</div>
                 <div class="finance-modal-note" style="margin-bottom:14px">Cruces entre tus apartados en los últimos ${PATRONES_DIAS} días. Solo aparece lo que difícilmente es casualidad.</div>
-                ${hallazgos.length ? hallazgos.map(renderPatronItem).join('') : `
-                    <div style="font-size:12px;color:var(--text-secondary);line-height:1.5">Todavía no hay datos suficientes para ver patrones claros. Cuantos más gastos, rutinas, planes y puntuaciones de esfuerzo registres, más cosas aparecerán aquí.</div>`}
+                ${hallazgos.length ? `<div class="pano-patrones-lista">${hallazgos.map(renderPatronItem).join('')}</div>` : `
+                    <div class="finance-modal-note">Todavía no hay datos suficientes para ver patrones claros. Cuantos más gastos, rutinas, planes y puntuaciones de esfuerzo registres, más cosas aparecerán aquí.</div>`}
             `);
         }
 
-        // Línea de actividad diaria de los últimos `days` — mismo dato que
-        // el óvalo radial de "tu estancia en bitácora." pero en formato
-        // lineal, a juego con el resto de gráficas PRO de la app.
+        // Línea de actividad diaria de los últimos `days`, estilo Finanzas: línea azul limpia sin relleno ni rejilla.
         function renderHomeStatsChart(days) {
             const today = new Date();
             const counts = [];
@@ -990,7 +1020,7 @@
                 const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 counts.push(bitacoraActivityCount(iso));
             }
-            const W = 400, H = 90, padX = 4, padT = 8, padB = 4;
+            const W = 400, H = 88, padX = 4, padT = 8, padB = 8;
             const innerW = W - padX * 2, innerH = H - padT - padB;
             const maxC = Math.max(1, ...counts);
             const n = counts.length;
@@ -998,11 +1028,12 @@
             const y = c => padT + innerH - (c / maxC) * innerH;
             const pathPts = counts.map((c, i) => [x(i), y(c)]);
             const path = pathPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-            const area = `${path} L${x(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${x(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
-            return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
-                <defs><linearGradient id="homeStatsGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:var(--text-primary);stop-opacity:.22"/><stop offset="100%" style="stop-color:var(--text-primary);stop-opacity:0"/></linearGradient></defs>
-                <path d="${area}" fill="url(#homeStatsGrad)" stroke="none"/>
-                <path d="${path}" fill="none" stroke="var(--text-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            const baseY = (padT + innerH).toFixed(1);
+            const ult = pathPts[pathPts.length - 1];
+            return `<svg class="pano-stats-svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+                <line x1="${padX}" y1="${baseY}" x2="${W - padX}" y2="${baseY}" stroke="var(--text-muted)" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 3"/>
+                <path d="${path}" fill="none" stroke="var(--azul-stoic, #7A94C7)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="${ult[0].toFixed(1)}" cy="${ult[1].toFixed(1)}" r="3.5" fill="var(--azul-stoic, #7A94C7)"/>
             </svg>`;
         }
 
