@@ -566,19 +566,18 @@
         const AJUSTES_CLAVES = {
             'tu cuenta.': 'gratis beta tester código app iphone android tienda',
             'invita a un amigo.': 'invitar amigo código enlace recomendar tema amigos oliva',
-            'tus datos.': 'exportar importar copia seguridad json backup ics calendario',
+            'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
-            'claude y chatgpt.': 'ia inteligencia artificial conector mcp token bandeja propuestas',
+            'claude y chatgpt.': 'ia inteligencia artificial conector mcp token bandeja propuestas tareas myinvestor',
             'siri y tu correo.': 'atajo atajos iphone dictar email reenviar',
             'lo que bitácora sabe sola.': 'festivos puentes luz precio equipos fútbol series ciudad',
             'tu calendario en otras apps.': 'google icloud outlook suscribir ics enlace',
             'correo de los domingos.': 'email correo semanal resumen domingo boletín',
             'notificaciones.': 'avisos push recordatorios resumen mañana',
-            'tema y letra.': 'apariencia tema oscuro claro modo color tipografía fuente tamaño letra ancho',
+            'tema y letra.': 'apariencia tema oscuro claro modo color tipografía fuente tamaño letra',
             'semana de ejemplo.': 'ejemplo demo prueba datos inventados empezar',
             'qué es bitácora.': 'instalar app legal privacidad condiciones cookies aviso',
-            'prompts guardados.': 'ia textos copiar',
-            'solucionador de errores.': 'corregir arreglar fallo títulos inglés ocio exportar archivo corrección',
+            'solucionador de errores.': 'corregir arreglar fallo títulos inglés ocio finanzas calendario estudios viajes notas despensa exportar apartado archivo corrección',
             'modo desarrollador.': 'oculto desarrollador',
             'tus sesiones.': 'cerrar sesión dispositivos otros móvil iphone navegador sesiones',
             'zona de riesgo.': 'borrar eliminar cuenta cerrar sesión dispositivos',
@@ -611,6 +610,32 @@
                 </section>`;
         }
 
+        function ajustesDespAbiertos() {
+            try { return JSON.parse(localStorage.getItem('bitacora-ajustes-abiertos') || '{}') || {}; }
+            catch (_) { return {}; }
+        }
+
+        function ajustesToggleDesplegable(clave, abierto) {
+            try {
+                const st = ajustesDespAbiertos();
+                if (abierto) st[clave] = true; else delete st[clave];
+                localStorage.setItem('bitacora-ajustes-abiertos', JSON.stringify(st));
+            } catch (_) { /* sin almacenamiento */ }
+        }
+
+        function bloqueAjusteDesplegable(id, icono, titulo, texto, cuerpo, claveGuardar, clase = '') {
+            const abierto = !!ajustesDespAbiertos()[claveGuardar];
+            return `
+                <details class="ajuste ajuste-desplegable ${clase}" ${id ? `id="${id}"` : ''} ${abierto ? 'open' : ''} data-claves="${escapeHtml(AJUSTES_CLAVES[titulo] || '')}" ontoggle="ajustesToggleDesplegable('${jsAttr(claveGuardar)}', this.open)">
+                    <summary class="ajuste-cab ajuste-desp-cab">
+                        <span class="ajuste-icono">${AJUSTES_ICONOS[icono]}</span>
+                        <div class="ajuste-desp-txt"><div class="ajuste-titulo">${titulo}</div>${texto ? `<div class="ajuste-texto">${texto}</div>` : ''}</div>
+                        <i class="ico ico-der ajuste-desp-flecha" aria-hidden="true"></i>
+                    </summary>
+                    <div class="ajuste-cuerpo ajuste-desp-cuerpo">${cuerpo}</div>
+                </details>`;
+        }
+
         function renderSettings() {
             const nombre = (nombrePublico || userName || '').trim();
             return `
@@ -624,18 +649,18 @@
                     <button class="ajustes-guia" onclick="openGuia()">
                         <span class="ajuste-icono">${AJUSTES_ICONOS.guia}</span>
                         <span><b>guía de bitácora.</b><small>Cada apartado y cada botón, explicado.</small></span>
-                        <span class="ajustes-guia-flecha" aria-hidden="true">→</span>
+                        <span class="ajustes-guia-flecha" aria-hidden="true"><i class="ico ico-der"></i></span>
                     </button>` : ''}
                     ${typeof descargarGuiaIA === 'function' ? `
                     <button class="ajustes-guia ajustes-guia-ia" onclick="descargarGuiaIA()">
                         <span class="ajuste-icono"><i class='ico ico-bajar' aria-hidden=true></i></span>
                         <span><b>guía para tu ia.</b><small>Descárgala y pásasela a ChatGPT, Claude o Gemini: te enseña Bitácora paso a paso y te resuelve dudas.</small></span>
-                        <span class="ajustes-guia-flecha" aria-hidden="true">→</span>
+                        <span class="ajustes-guia-flecha" aria-hidden="true"><i class="ico ico-der"></i></span>
                     </button>` : ''}
                     <button class="ajustes-guia ajustes-guia-ia" onclick="openVengoDe()">
                         <span class="ajuste-icono"><i class='ico ico-abrir' aria-hidden=true></i></span>
                         <span><b>vengo de otra app.</b><small>Trae tu calendario, tus libros y pelis, el extracto del banco o tus tarjetas de estudio.</small></span>
-                        <span class="ajustes-guia-flecha" aria-hidden="true">→</span>
+                        <span class="ajustes-guia-flecha" aria-hidden="true"><i class="ico ico-der"></i></span>
                     </button>
 
                     <div class="ajustes-buscador">
@@ -644,16 +669,30 @@
                         <div class="ajustes-sin-resultados" id="ajustes-sin-resultados" hidden></div>
                     </div>
 
+                    <div class="ajustes-seccion" data-grupo="apariencia"><div class="ajustes-grupo" id="ajg-apariencia">apariencia.</div>
+                    ${bloqueAjuste('settings-appearance-section', 'apariencia', 'tema y letra.', 'Se guarda en este dispositivo.', `
+                        <div class="ajuste-subtitulo">tema.</div>
+                        ${renderSelectorTema()}
+                        <div class="ajuste-subtitulo">tipografía.</div>
+                        <div id="font-options-container">${renderFontOptionsList()}</div>
+                        <div class="ajuste-subtitulo">tamaño de letra en el móvil.</div>
+                        ${renderSelectorTamanoLetra()}`, 'ajuste-ancho')}
+
+                    </div>
+                    <div class="ajustes-seccion" data-grupo="apartados"><div class="ajustes-grupo" id="ajg-apartados">apartados.</div>
+                    ${bloqueAjuste('settings-apartados-section', 'apartados', 'qué quieres ver.', 'Tu perfil decide qué apartados salen arriba en la barra de serie. Luego, ordénala a tu gusto.', renderAjustesApartados(), 'ajuste-ancho')}
+
+                    </div>
                     <div class="ajustes-seccion" data-grupo="cuenta"><div class="ajustes-grupo" id="ajg-cuenta">cuenta.</div>
                     <div class="ajustes-rejilla">
                         ${bloqueAjuste('settings-subscription-section', 'suscripcion', 'tu cuenta.', 'Gratis en la web, con todas las funciones.', `<div id="settings-subscription-body" class="ajuste-cargando">Cargando...</div>`)}
                         ${bloqueAjuste('settings-invitar-section', 'amigos', 'invita a un amigo.', 'Pásale tu enlace a quien quieras que pruebe la beta. Cuando entre, los dos desbloqueáis el tema «oliva.».', `<div id="settings-invitar-body" class="ajuste-cargando">Cargando...</div>`)}
-                        ${bloqueAjuste('settings-account-section', 'datos', 'tus datos.', 'Todo lo que hay en Bitácora (entradas, notas, finanzas...) en un archivo JSON: para guardarlo aparte o traerlo de vuelta.', `
+                        ${bloqueAjuste('settings-account-section', 'datos', 'tus datos.', 'Todo lo que hay en Bitácora (entradas, notas, finanzas...) en un archivo JSON, y copias semanales para restaurar.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="exportData()">exportar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="document.getElementById('import-input').click()">importar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
-                                <button class="btn-secondary" style="width:auto" onclick="openHomeBackupModal()">copias.</button>
+                                <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias semanales.</button>
                             </div>`)}
                         ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
                             <div class="ajuste-botones">
@@ -662,14 +701,15 @@
                     </div>
 
                     </div>
-                    <div class="ajustes-seccion" data-grupo="apartados"><div class="ajustes-grupo" id="ajg-apartados">apartados.</div>
-                    ${bloqueAjuste('settings-apartados-section', 'apartados', 'qué quieres ver.', 'Tu perfil decide qué apartados salen arriba en la barra de serie. Luego, ordénala a tu gusto.', renderAjustesApartados(), 'ajuste-ancho')}
-
-                    </div>
                     <div class="ajustes-seccion" data-grupo="conexiones"><div class="ajustes-grupo" id="ajg-conexiones">conexiones.</div>
                     <div class="ajustes-rejilla">
-                        ${bloqueAjuste('settings-conector-section', 'conector', 'claude y chatgpt.', '', `<div id="settings-conector-body" class="ajuste-cargando">Cargando...</div>`)}
-                        ${bloqueAjuste('settings-claude-section', 'conector', 'tareas con claude.', 'Un botón y Claude se pone a ello: abre claude.ai con la tarea escrita, revisa lo que falta con tus conectores y lo hace. Solo tienes que enviar el mensaje.', `<div class="ajuste-acciones"><button class="finance-oneoff-btn" onclick="abrirTareaClaude('inversion')">revisar el correo de myinvestor.</button></div>`)}
+                        ${bloqueAjusteDesplegable('settings-conector-section', 'conector', 'claude y chatgpt.', 'Conector MCP, claves de acceso y tareas rápidas con Claude.', `
+                            <div id="settings-conector-body" class="ajuste-cargando">Cargando...</div>
+                            <div id="settings-claude-section" class="ajuste-subbloque">
+                                <div class="ajuste-subtitulo">tareas con claude.</div>
+                                <div class="ajuste-texto" style="margin-bottom:10px">Un botón y Claude se pone a ello: abre claude.ai con la tarea escrita, revisa lo que falta con tus conectores y lo hace. Solo tienes que enviar el mensaje.</div>
+                                <div class="ajuste-acciones"><button class="finance-oneoff-btn" onclick="abrirTareaClaude('inversion')">revisar el correo de myinvestor.</button></div>
+                            </div>`, 'conector', 'ajuste-ancho')}
                         ${bloqueAjuste('settings-atajos-section', 'atajos', 'siri y tu correo.', 'Apunta cosas sin abrir Bitácora: dictándolas o reenviando un correo.', renderAjustesAtajos())}
                         ${bloqueAjuste('settings-servicios-section', 'lugar', 'lo que bitácora sabe sola.', 'Festivos, puentes, la luz, tus equipos y los estrenos de tus series, sin apuntar nada.', renderAjustesServicios())}
                         ${bloqueAjuste('', 'calendario', 'tu calendario en otras apps.', 'Suscríbete a Bitácora desde Google Calendar, el Calendario del iPhone u Outlook: tus eventos, cumpleaños, viajes y fechas límite, siempre al día.', `<button class="btn-secondary" style="width:auto" onclick="openCalendarioFeed()">obtener enlace.</button>`)}
@@ -679,17 +719,28 @@
                     </div>
 
                     </div>
-                    <div class="ajustes-seccion" data-grupo="apariencia"><div class="ajustes-grupo" id="ajg-apariencia">apariencia.</div>
-                    ${bloqueAjuste('settings-appearance-section', 'apariencia', 'tema y letra.', 'Se guarda en este dispositivo.', `
-                        <div class="ajuste-subtitulo">tema.</div>
-                        ${renderSelectorTema()}
-                        <div class="ajuste-subtitulo">tipografía.</div>
-                        <div id="font-options-container">${renderFontOptionsList()}</div>
-                        <div class="ajuste-subtitulo">tamaño de letra en el móvil.</div>
-                        ${renderSelectorTamanoLetra()}
-                        <div class="solo-escritorio"><div class="ajuste-subtitulo">ancho.</div>
-                        <button class="btn-secondary" style="width:auto" onclick="toggleMode()">alternar modo ancho.</button></div>`, 'ajuste-ancho')}
-
+                    <div class="ajustes-seccion" data-grupo="herramientas"><div class="ajustes-grupo" id="ajg-herramientas">herramientas.</div>
+                    <div class="ajustes-rejilla">
+                        ${bloqueAjusteDesplegable('settings-solucionador', 'solucionador', 'solucionador de errores.', 'Exporta cualquier apartado para revisarlo con una IA y aplica aquí su archivo de corrección.', `
+                            <div class="ajuste-sol-fila">
+                                <label class="ajuste-subtitulo" for="sol-apartado-sel" style="margin:0">apartado a exportar.</label>
+                                <div class="ajuste-botones" style="align-items:center">
+                                    <select id="sol-apartado-sel" class="modal-input" style="width:auto;margin:0;min-width:210px">
+                                        ${AJUSTES_APARTADOS_EXPORT.map(a => `<option value="${a.id}">${escapeHtml(a.nombre)}</option>`).join('')}
+                                    </select>
+                                    <button class="btn-secondary" style="width:auto" onclick="exportarApartadoParaCorregir()">exportar apartado.</button>
+                                </div>
+                            </div>
+                            <div class="ajuste-botones" style="margin-top:12px">
+                                <button class="btn-secondary" style="width:auto" onclick="proponerTitulosEspanol()">películas en español.</button>
+                                <button class="btn-secondary" style="width:auto" onclick="document.getElementById('archivo-correccion').click()">aplicar una corrección.</button>
+                                ${correccionDeshacible() ? `<button class="btn-secondary" style="width:auto" onclick="deshacerUltimaCorreccion()">deshacer la última corrección.</button>` : ''}
+                            </div>
+                            <input type="file" id="archivo-correccion" accept=".json,.bitfix,application/json" style="display:none" onchange="leerCorreccion(event)">`, 'solucionador', 'ajuste-ancho')}
+                        ${bloqueAjuste('settings-advanced-section', 'avanzado', 'modo desarrollador.', 'Enseña funciones ocultas.', `
+                            <button class="finance-pro-switch ${devModeActive ? 'on' : ''}" onclick="toggleDeveloperMode()" aria-label="Modo desarrollador"><span class="finance-pro-switch-knob"></span></button>
+                            ${devModeActive ? `<div class="ajuste-botones" style="margin-top:12px"><button class="btn-secondary" style="width:auto" onclick="openAjustesAdmin()">más ajustes.</button><button class="btn-secondary" style="width:auto" onclick="openMedidasModales()">medidas de los modales.</button><button class="btn-secondary" style="width:auto" onclick="alternarFranjaEstable()">${franjaEstable() ? 'quitar la franja estable.' : 'probar la franja estable.'}</button><button class="btn-secondary" style="width:auto" onclick="alternarBordeABorde()">${bordeABordeActivo() ? 'quitar la prueba de pantalla completa.' : 'probar pantalla completa en el iPhone.'}</button></div>` : ''}`)}
+                    </div>
                     </div>
                     <div class="ajustes-seccion" data-grupo="ayuda"><div class="ajustes-grupo" id="ajg-ayuda">ayuda.</div>
                     <div class="ajustes-rejilla">
@@ -707,30 +758,6 @@
                                 <a href="legal.html#aviso-legal" target="_blank" rel="noopener">aviso legal.</a>
                                 <a href="legal.html#cookies" target="_blank" rel="noopener">cookies.</a>
                             </div>`)}
-                    </div>
-                    </div>
-                    <div class="ajustes-seccion" data-grupo="herramientas"><div class="ajustes-grupo" id="ajg-herramientas">herramientas.</div>
-                    <div class="ajustes-rejilla">
-                        ${bloqueAjuste('settings-prompts-section', 'prompts', 'prompts guardados.', 'Textos que usas a menudo con una IA, a mano para copiarlos.', `
-                            <button class="btn-secondary" style="width:auto;margin-bottom:10px" onclick="openNewPrompt()">+ prompt.</button>
-                            <div class="prompts-list">
-                                ${prompts.length ? prompts.map(p => `
-                                    <div class="prompt-card" onclick="openPromptDetail('${p.id}')">
-                                        <span class="prompt-icon">&gt;</span>
-                                        <span class="prompt-title">${escapeHtml(p.title)}</span>
-                                    </div>`).join('') : '<div class="ajuste-texto">Sin prompts guardados.</div>'}
-                            </div>`)}
-                        ${bloqueAjuste('settings-solucionador', 'solucionador', 'solucionador de errores.', 'Para arreglar un error de tus datos: exporta lo que te pida Claude, mándaselo y aplica aquí el archivo de corrección que te devuelva. Antes de cambiar nada verás cada cambio, y se puede deshacer.', `
-                            <div class="ajuste-botones">
-                                <button class="btn-secondary" style="width:auto" onclick="exportarOcioParaCorregir()">exportar ocio.</button>
-                                <button class="btn-secondary" style="width:auto" onclick="proponerTitulosEspanol()">películas en español.</button>
-                                <button class="btn-secondary" style="width:auto" onclick="document.getElementById('archivo-correccion').click()">aplicar una corrección.</button>
-                                ${correccionDeshacible() ? `<button class="btn-secondary" style="width:auto" onclick="deshacerUltimaCorreccion()">deshacer la última corrección.</button>` : ''}
-                            </div>
-                            <input type="file" id="archivo-correccion" accept=".json,.bitfix,application/json" style="display:none" onchange="leerCorreccion(event)">`)}
-                        ${bloqueAjuste('settings-advanced-section', 'avanzado', 'modo desarrollador.', 'Enseña funciones ocultas.', `
-                            <button class="finance-pro-switch ${devModeActive ? 'on' : ''}" onclick="toggleDeveloperMode()" aria-label="Modo desarrollador"><span class="finance-pro-switch-knob"></span></button>
-                            ${devModeActive ? `<div class="ajuste-botones" style="margin-top:12px"><button class="btn-secondary" style="width:auto" onclick="openAjustesAdmin()">más ajustes.</button><button class="btn-secondary" style="width:auto" onclick="openMedidasModales()">medidas de los modales.</button><button class="btn-secondary" style="width:auto" onclick="alternarFranjaEstable()">${franjaEstable() ? 'quitar la franja estable.' : 'probar la franja estable.'}</button><button class="btn-secondary" style="width:auto" onclick="alternarBordeABorde()">${bordeABordeActivo() ? 'quitar la prueba de pantalla completa.' : 'probar pantalla completa en el iPhone.'}</button></div>` : ''}`)}
                     </div>
                     </div>
                     <div class="ajustes-seccion" data-grupo="riesgo"><div class="ajustes-grupo" id="ajg-riesgo">zona de riesgo.</div>
@@ -761,7 +788,7 @@
             loadCorreoSemanalAjustes();
         }
 
-        const AJUSTES_GRUPOS = [['cuenta', 'cuenta.'], ['apartados', 'apartados.'], ['conexiones', 'conexiones.'], ['apariencia', 'apariencia.'], ['ayuda', 'ayuda.'], ['herramientas', 'herramientas.'], ['riesgo', 'riesgo.']];
+        const AJUSTES_GRUPOS = [['apariencia', 'apariencia.'], ['apartados', 'apartados.'], ['cuenta', 'cuenta.'], ['conexiones', 'conexiones.'], ['herramientas', 'herramientas.'], ['ayuda', 'ayuda.'], ['riesgo', 'riesgo.']];
 
         // Buscador de Ajustes: filtra los bloques por su título, su texto, lo que ya han cargado y sus palabras clave
         // (AJUSTES_CLAVES), sin repintar, y esconde los grupos que se quedan vacíos.
@@ -946,12 +973,57 @@ async function canjearCodigoBeta() {
         }
 
 
-        // Solucionador de errores (23-11): una corrección a medida para la cuenta de Alejandro sin tocar el código. Claude
-        // genera un archivo .bitfix con cambios campo a campo; cada uno lleva el valor de antes y solo se aplica si sigue
-        // igual, así que reaplicarlo o aplicarlo tarde no pisa nada. Nació de un problema real: títulos de Ocio en inglés.
+        // Solucionador de errores: permite exportar cualquier apartado (desde DATOS_SINCRONIZADOS, sin secretos ni Vault)
+        // para revisarlo con una IA, y aplicar correcciones campo a campo (.bitfix) o por apartado completo con deshacer.
         const CORRECCION_CAMPOS = ['title', 'author', 'tituloOriginal'];
         const CORRECCION_TIPOS_OCIO = ['movie', 'series', 'book', 'game'];
+        const AJUSTES_APARTADOS_EXPORT = [
+            { id: 'finanzas', nombre: 'finanzas.', claves: ['financePro', 'financeProfile', 'financeIncome', 'investmentData', 'blurFinances'] },
+            { id: 'calendario', nombre: 'calendario y entradas.', claves: ['entries', 'categories'] },
+            { id: 'ocio', nombre: 'ocio (pelis, series, libros, juegos).', claves: ['cultureLists'], soloOcio: true },
+            { id: 'planificador', nombre: 'planificador y tareas.', claves: ['dayPlanner', 'recurringTasks', 'weeklyTasks', 'dailyEffort', 'inbox', 'listasPanorama'] },
+            { id: 'rutinas', nombre: 'rutinas.', claves: ['habits', 'hansei'] },
+            { id: 'estudios', nombre: 'estudios.', claves: ['studies', 'estudiar'] },
+            { id: 'notas', nombre: 'notas.', claves: ['notes'] },
+            { id: 'despensa', nombre: 'despensa y compra.', claves: ['listaCompra'] },
+            { id: 'enlaces', nombre: 'enlaces.', claves: ['links', 'linkCategories'] },
+            { id: 'coleccionables', nombre: 'coleccionables.', claves: ['collectibles', 'collectibleCategories'] },
+            { id: 'trabajo', nombre: 'empleo y agenda laboral.', claves: ['perfilLaboral', 'agendaLaboral', 'centroCarrera'] },
+            { id: 'profesorado', nombre: 'profesorado.', claves: ['profesorado'] },
+            { id: 'pedidos', nombre: 'pedidos.', claves: ['pedidos'] },
+            { id: 'servicios', nombre: 'servicios y preferencias.', claves: ['servicios', 'ciudadTiempo', 'preferenciasAvisos', 'apartadosConfig', 'perfilPersonal'] },
+            { id: 'todo', nombre: 'todos los apartados (sin claves privadas).', claves: null }
+        ];
         let correccionPendiente = null;
+
+        function limpiarSecretosExport(clave, valor) {
+            const copia = clonarDatos(valor);
+            if (clave === 'servicios' && copia && typeof copia === 'object') {
+                delete copia.siriToken;
+                delete copia.correoToken;
+            }
+            return copia;
+        }
+
+        function exportarApartadoParaCorregir(apartadoId) {
+            const id = apartadoId || document.getElementById('sol-apartado-sel')?.value || 'finanzas';
+            const def = AJUSTES_APARTADOS_EXPORT.find(a => a.id === id) || AJUSTES_APARTADOS_EXPORT[0];
+            if (def.soloOcio) {
+                exportarOcioParaCorregir();
+                return;
+            }
+            const claves = (def.claves || Object.keys(DATOS_SINCRONIZADOS)).filter(k => DATOS_SINCRONIZADOS[k] && k !== 'prompts');
+            const datosClaves = {};
+            claves.forEach(k => { datosClaves[k] = limpiarSecretosExport(k, DATOS_SINCRONIZADOS[k][0]()); });
+            const payload = { bitacora: 'apartado', apartado: def.id, nombre: def.nombre, exportado: new Date().toISOString(), claves: datosClaves };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `bitacora_${def.id}_${todayISO()}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+            showToast(`Exportado: ${def.nombre}`);
+        }
 
         function exportarOcioParaCorregir() {
             const ocio = entries.filter(e => CORRECCION_TIPOS_OCIO.includes(e.type)).map(e => ({
@@ -976,10 +1048,26 @@ async function canjearCodigoBeta() {
             reader.onload = () => {
                 let c;
                 try { c = JSON.parse(reader.result); } catch (_) { showToast('Ese archivo no es una corrección de Bitácora', true); return; }
+                if (c?.bitacora === 'apartado' && c.claves && typeof c.claves === 'object') {
+                    mostrarCorreccionApartado(c);
+                    return;
+                }
                 if (c?.bitacora !== 'correccion' || !Array.isArray(c.cambios)) { showToast('Ese archivo no es una corrección de Bitácora', true); return; }
                 mostrarCorreccion(c);
             };
             reader.readAsText(file);
+        }
+
+        function mostrarCorreccionApartado(c) {
+            const clavesValidas = Object.keys(c.claves || {}).filter(k => !!DATOS_SINCRONIZADOS[k]);
+            if (!clavesValidas.length) { showToast('Ese archivo no trae claves válidas de Bitácora', true); return; }
+            correccionPendiente = { tipo: 'apartado', nombre: String(c.nombre || c.apartado || 'apartado'), claves: clavesValidas.map(k => ({ clave: k, valor: c.claves[k] })) };
+            showModal(`
+                <div class="modal-title">aplicar corrección de ${escapeHtml(correccionPendiente.nombre)}</div>
+                <p class="finance-modal-note">Solo se sustituirán estas ${clavesValidas.length} ${clavesValidas.length === 1 ? 'clave' : 'claves'}; el resto de tu Bitácora no se toca y podrás deshacerlo después.</p>
+                <div class="finance-viaje-lista">${clavesValidas.map(k => `<div class="finance-viaje-fila"><span></span><b>${escapeHtml(k)}</b><i>se sustituirá.</i></div>`).join('')}</div>
+                <button class="btn-modal-primary" onclick="aplicarCorreccion()">aplicar corrección.</button>
+                <p class="finance-modal-note">Se puede deshacer desde Ajustes, solucionador de errores.</p>`);
         }
 
         function mostrarCorreccion(c) {
@@ -995,8 +1083,8 @@ async function canjearCodigoBeta() {
                     if (x.antes !== undefined && actual !== (x.antes ?? '')) { yaEstaban.push(x); return; }
                     aplicables.push({ ...x, entrada: e, actual });
                 });
-                correccionPendiente = { nombre: String(c.nombre || 'corrección'), aplicables };
-                const fila = x => `<div class="finance-viaje-fila"><span></span><b>${escapeHtml(String(x.actual || 'vacío'))}<small style="display:block;font-weight:400;opacity:.75">→ ${escapeHtml(String(x.despues ?? 'vacío'))}</small></b><i>${escapeHtml(x.campo === 'title' ? 'título' : x.campo === 'author' ? 'autor' : 'título original')}</i></div>`;
+                correccionPendiente = { tipo: 'campos', nombre: String(c.nombre || 'corrección'), aplicables };
+                const fila = x => `<div class="finance-viaje-fila"><span></span><b>${escapeHtml(String(x.actual || 'vacío'))}<small style="display:block;font-weight:400;opacity:.75">pasa a: ${escapeHtml(String(x.despues ?? 'vacío'))}</small></b><i>${escapeHtml(x.campo === 'title' ? 'título' : x.campo === 'author' ? 'autor' : 'título original')}</i></div>`;
                 showModal(`
                     <div class="modal-title">${escapeHtml(correccionPendiente.nombre)}.</div>
                     ${c.descripcion ? `<p class="finance-modal-note">${escapeHtml(String(c.descripcion))}</p>` : ''}
@@ -1004,19 +1092,42 @@ async function canjearCodigoBeta() {
                     ${aplicables.length ? `<div class="finance-viaje-lista">${aplicables.slice(0, 200).map(fila).join('')}</div>` : ''}
                     ${aplicables.length > 200 ? `<p class="finance-modal-note">y ${aplicables.length - 200} más.</p>` : ''}
                     ${aplicables.length ? `<button class="btn-modal-primary" onclick="aplicarCorreccion()">aplicar ${aplicables.length} ${aplicables.length === 1 ? 'cambio' : 'cambios'}.</button>` : `<button class="btn-modal-primary" onclick="closeModal()">cerrar.</button>`}
-                    <p class="finance-modal-note">Se puede deshacer desde Ajustes → solucionador de errores.</p>`);
+                    <p class="finance-modal-note">Se puede deshacer desde Ajustes, solucionador de errores.</p>`);
             }
         }
 
         async function aplicarCorreccion() {
             const c = correccionPendiente;
-            if (!c?.aplicables.length) return;
+            if (!c) return;
+            if (c.tipo === 'apartado' && c.claves?.length) {
+                const previo = {};
+                c.claves.forEach(({ clave, valor }) => {
+                    const [leer, escribir] = DATOS_SINCRONIZADOS[clave];
+                    const actual = leer();
+                    previo[clave] = clonarDatos(actual);
+                    let nuevo = clonarDatos(valor);
+                    // Conservar tokens privados locales de servicios si se importa ese bloque
+                    if (clave === 'servicios' && actual && typeof actual === 'object' && nuevo && typeof nuevo === 'object') {
+                        if (actual.siriToken) nuevo.siriToken = actual.siriToken;
+                        if (actual.correoToken) nuevo.correoToken = actual.correoToken;
+                    }
+                    escribir(nuevo);
+                });
+                try { localStorage.setItem('bitacora-ultima-correccion', JSON.stringify({ tipo: 'apartado', nombre: c.nombre, fecha: new Date().toISOString(), previo })); } catch (_) { /* sin almacenamiento */ }
+                correccionPendiente = null;
+                closeModal();
+                render();
+                showToast(`Corrección aplicada en ${c.nombre}`);
+                try { await saveData(); } catch (err) { console.error('Error guardando la corrección:', err); showToast('No se pudo guardar en la nube', true); }
+                return;
+            }
+            if (!c.aplicables?.length) return;
             const deshacer = c.aplicables.map(x => ({ id: x.entrada.id, campo: x.campo, antes: x.actual, despues: x.despues ?? '' }));
             c.aplicables.forEach(x => {
                 if (x.despues === undefined || x.despues === null || x.despues === '') delete x.entrada[x.campo];
                 else x.entrada[x.campo] = x.despues;
             });
-            try { localStorage.setItem('bitacora-ultima-correccion', JSON.stringify({ nombre: c.nombre, fecha: new Date().toISOString(), cambios: deshacer })); } catch (_) { /* sin almacenamiento: no se podrá deshacer */ }
+            try { localStorage.setItem('bitacora-ultima-correccion', JSON.stringify({ tipo: 'campos', nombre: c.nombre, fecha: new Date().toISOString(), cambios: deshacer })); } catch (_) { /* sin almacenamiento: no se podrá deshacer */ }
             correccionPendiente = null;
             closeModal();
             render();
@@ -1025,13 +1136,28 @@ async function canjearCodigoBeta() {
         }
 
         function correccionDeshacible() {
-            try { return !!JSON.parse(localStorage.getItem('bitacora-ultima-correccion') || 'null')?.cambios?.length; } catch (_) { return false; }
+            try {
+                const u = JSON.parse(localStorage.getItem('bitacora-ultima-correccion') || 'null');
+                return !!(u && ((u.tipo === 'apartado' && u.previo && Object.keys(u.previo).length) || u.cambios?.length));
+            } catch (_) { return false; }
         }
 
         async function deshacerUltimaCorreccion() {
             let u = null;
             try { u = JSON.parse(localStorage.getItem('bitacora-ultima-correccion') || 'null'); } catch (_) { /* nada que deshacer */ }
-            if (!u?.cambios?.length) return;
+            if (!u) return;
+            if (u.tipo === 'apartado' && u.previo) {
+                const claves = Object.keys(u.previo).filter(k => !!DATOS_SINCRONIZADOS[k]);
+                if (!claves.length) return;
+                if (!confirm(`¿Deshacer la corrección de «${u.nombre}» (${claves.length} ${claves.length === 1 ? 'clave' : 'claves'})?`)) return;
+                claves.forEach(k => DATOS_SINCRONIZADOS[k][1](clonarDatos(u.previo[k])));
+                try { localStorage.removeItem('bitacora-ultima-correccion'); } catch (_) { /* nada */ }
+                render();
+                showToast(`Corrección deshecha en ${u.nombre}`);
+                try { await saveData(); } catch (err) { console.error('Error guardando:', err); showToast('No se pudo guardar en la nube', true); }
+                return;
+            }
+            if (!u.cambios?.length) return;
             if (!confirm(`¿Deshacer «${u.nombre}» (${u.cambios.length} cambios)? Lo que hayas cambiado a mano después se respeta.`)) return;
             const porId = new Map(entries.map(e => [String(e.id), e]));
             let n = 0;

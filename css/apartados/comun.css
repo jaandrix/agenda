@@ -424,3 +424,44 @@
     color: var(--text-primary);
     font-weight: 600;
 }
+
+/* 15-12: desplegables animados en Ajustes (solo transform y opacity, respetando prefers-reduced-motion). */
+.ajuste-desplegable > summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    align-items: center;
+}
+.ajuste-desplegable > summary::-webkit-details-marker { display: none; }
+.ajuste-desp-txt { flex: 1; min-width: 0; }
+.ajuste-desp-flecha {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--text-secondary);
+    transition: transform .18s var(--ease-suave, ease), color .18s var(--ease-suave, ease);
+}
+.ajuste-desplegable[open] .ajuste-desp-flecha {
+    transform: rotate(90deg);
+    color: var(--text-primary);
+}
+.ajuste-desplegable[open] .ajuste-desp-cuerpo {
+    animation: ajuste-desp-entra .16s var(--ease-suave, ease) both;
+}
+@keyframes ajuste-desp-entra {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ajuste-desp-flecha { transition: none; }
+    .ajuste-desplegable[open] .ajuste-desp-cuerpo { animation: none; }
+}
+.ajuste-subbloque {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.ajuste-sol-fila {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}

@@ -1121,13 +1121,6 @@
             return `<div class="tamano-letra">${TAMANOS_LETRA.map(([id, texto, z]) => `<button class="profe-chip ${id === actual ? 'activa' : ''}" style="font-size:${Math.round(12 * z)}px" onclick="setTamanoLetra('${id}')">${texto}</button>`).join('')}</div>`;
         }
 
-        let modeWide = false;
-
-        function toggleMode() {
-            modeWide = !modeWide;
-            document.getElementById('app').style.maxWidth = modeWide ? '100%' : '1200px';
-        }
-
         // ============================================================
         //  TOAST
         // ============================================================

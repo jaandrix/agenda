@@ -2238,7 +2238,6 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             { view: 'settings', text: 'Apariencia', anchor: 'settings-appearance-section' },
             { view: 'settings', text: 'Guía de Bitácora', action: 'openGuia' },
             { view: 'settings', text: 'Modo desarrollador', anchor: 'settings-advanced-section' },
-            { view: 'settings', text: 'Prompts guardados', anchor: 'settings-prompts-section' },
             { view: 'settings', text: 'Cerrar sesión en todos los dispositivos', anchor: 'settings-danger-section' },
             { view: 'friends', text: 'Tu perfil y foto', anchor: 'friends-name-section' },
             { view: 'friends', text: 'Mis amigos', anchor: 'friends-list-section' },
