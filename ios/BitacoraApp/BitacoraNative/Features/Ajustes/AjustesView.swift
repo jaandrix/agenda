@@ -100,8 +100,9 @@ struct AjustesView: View {
                         Text("grafito, blanco y un azul suave. claro, oscuro o como el iphone.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                     }
                 }
-                OpcionesAjuste(opciones: Apariencia.allCases.map { ($0, $0.nombre) },
-                               elegida: Apariencia(rawValue: aparienciaGuardada) ?? .sistema) { aparienciaGuardada = $0.rawValue }
+                SelectorAparienciaVisual(elegida: Apariencia(rawValue: aparienciaGuardada) ?? .sistema) {
+                    aparienciaGuardada = $0.rawValue
+                }
             }
             .padding(Medida.rellenoTarjeta)
             SeparadorMenu()
@@ -326,5 +327,107 @@ struct CabeceraPerfil: View {
         }
         .tarjeta()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Selector visual de apariencia (como el iPhone, claro, oscuro) usando los colores reales de `Lienzo.Hex` y `Lienzo.HexOscuro`.
+private struct SelectorAparienciaVisual: View {
+    let elegida: Apariencia
+    let alElegir: (Apariencia) -> Void
+
+    var body: some View {
+        HStack(spacing: Medida.s) {
+            ForEach(Apariencia.allCases) { opcion in
+                let activa = opcion == elegida
+                Button {
+                    Haptica.suave()
+                    alElegir(opcion)
+                } label: {
+                    VStack(spacing: Medida.xxs) {
+                        miniatura(opcion)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 76)
+                            .clipShape(RoundedRectangle(cornerRadius: Medida.radioControl, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: Medida.radioControl, style: .continuous)
+                                    .strokeBorder(activa ? Lienzo.naranja : Lienzo.filo, lineWidth: activa ? 2 : 1)
+                            }
+                        Text(opcion.nombre)
+                            .font(activa ? Letra.pieFuerte : Letra.pie)
+                            .foregroundStyle(activa ? Lienzo.tinta : Lienzo.tintaSecundaria)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(activa ? .isSelected : [])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func miniatura(_ opcion: Apariencia) -> some View {
+        switch opcion {
+        case .claro:
+            cuaderno(oscuro: false)
+        case .oscuro:
+            cuaderno(oscuro: true)
+        case .sistema:
+            ZStack {
+                cuaderno(oscuro: false)
+                cuaderno(oscuro: true)
+                    .clipShape(TrianguloDiagonalApariencia())
+            }
+        }
+    }
+
+    private func cuaderno(oscuro: Bool) -> some View {
+        let fondo = oscuro
+            ? Color(claro: Lienzo.HexOscuro.fondo, oscuro: Lienzo.HexOscuro.fondo)
+            : Color(claro: Lienzo.Hex.fondo, oscuro: Lienzo.Hex.fondo)
+        let tarjeta = oscuro
+            ? Color(claro: Lienzo.HexOscuro.tarjeta, oscuro: Lienzo.HexOscuro.tarjeta)
+            : Color(claro: Lienzo.Hex.tarjeta, oscuro: Lienzo.Hex.tarjeta)
+        let tinta = oscuro
+            ? Color(claro: Lienzo.HexOscuro.tinta, oscuro: Lienzo.HexOscuro.tinta)
+            : Color(claro: Lienzo.Hex.tinta, oscuro: Lienzo.Hex.tinta)
+        let acento = oscuro
+            ? Color(claro: Lienzo.HexOscuro.naranja, oscuro: Lienzo.HexOscuro.naranja)
+            : Color(claro: Lienzo.Hex.naranja, oscuro: Lienzo.Hex.naranja)
+
+        return ZStack {
+            fondo
+            VStack(alignment: .leading, spacing: 5) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(acento)
+                    .frame(width: 7, height: 7)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(tinta.opacity(0.8))
+                    .frame(height: 4)
+                    .frame(maxWidth: .infinity)
+                    .padding(.trailing, 10)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(tinta.opacity(0.32))
+                    .frame(height: 4)
+                    .frame(maxWidth: .infinity)
+                    .padding(.trailing, 24)
+            }
+            .padding(8)
+            .background(tarjeta, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .padding(8)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct TrianguloDiagonalApariencia: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }
