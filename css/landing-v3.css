@@ -561,3 +561,111 @@ body.lp3 .novedad, body.lp3 .novedad * { outline: 0; }
     .l3-dia { padding-bottom: 72px; }
     .l3-movil { padding-top: 88px; padding-bottom: 88px; }
 }
+
+/* ============================================================
+   v6 (17-12): tono más sobrio. Letra más pequeña, el punto menos
+   dominante, carpetas más anchas con esquinas redondeadas y el
+   archivador: la carpeta abierta a casi toda la pantalla.
+   ============================================================ */
+body.lp3 { font-size: 16px; }
+.l3-hero h1 { font-size: clamp(56px, 14vw, 96px); letter-spacing: -.06em; }
+.l3-hero-sub { font-size: clamp(16px, 1.25vw, 18px); max-width: 38ch; }
+.l3-cta { min-height: 48px; padding: 0 22px; font-size: 16px; }
+.l3-punto-gigante { width: 78vmax; height: 78vmax; right: -30vmax; top: -38vmax; }
+@media (max-width: 899px) { .l3-punto-gigante { width: 120vw; height: 120vw; right: -72vw; top: -18vw; } }
+.l3-dia h2, .l3-apartados h2, .l3-faq h2, .l3-movil h2 { font-size: clamp(26px, 2.8vw, 40px); }
+.l3-dia-txt p, .l3-puntos, .l3-ia-sub, .l3-ap-pie { font-size: 16px; }
+.l3-banda p { font-size: clamp(20px, 2.2vw, 28px); }
+.l3-banda small { font-size: 15px; }
+.l3-ia-frase { font-size: clamp(28px, 3.2vw, 46px); }
+.l3-hueco { font-size: clamp(30px, 4.4vw, 64px); }
+.l3-tel-fecha b { font-size: 80px; }
+.l3-ficha-q { font-size: clamp(17px, 1.5vw, 20px); }
+.l3-fichas details p { font-size: 16px; }
+.l3-marca-grande { height: 18svh; }
+.l3-marca-grande span { font-size: clamp(24px, 5vw, 76px); }
+.l3-celda { min-height: 56px; font-size: 16px; }
+.l3-apunta input { font-size: clamp(17px, 1.8vw, 24px); }
+.l3-boton-punto { width: 56px; height: 56px; }
+.l3-pista { font-size: 15px; }
+.l3-carpeta.asoma { animation: l3-asoma .8s var(--ease); }
+@keyframes l3-asoma { 0%, 100% { transform: none; } 40% { transform: translateY(-7px); } }
+
+/* El montón: casi de borde a borde y con las esquinas redondeadas */
+.l3-hero { padding-bottom: 20px; }
+.l3-cuaderno { max-width: none !important; width: 100%; padding-left: clamp(10px, 1.6vw, 24px) !important; padding-right: clamp(10px, 1.6vw, 24px) !important; }
+.l3-pista { padding: 0 calc(var(--m) - clamp(10px, 1.6vw, 24px)); }
+.l3-carpeta { border-radius: 16px 16px 0 0; }
+.l3-carpeta.abierta { border-radius: 16px; }
+.l3-pesta { left: clamp(18px, var(--x), calc(100% - 132px)); font-size: 14px; }
+.l3-hoja h3 { font-size: clamp(22px, 2vw, 30px); }
+.l3-hoja > p { font-size: 16px; }
+.l3-carpeta.abierta .l3-hoja { min-height: 0; }
+.l3-carpeta:not(.abierta) { cursor: pointer; }
+.l3-carpeta:not(.abierta):hover { transform: translateY(-6px); }
+.l3-carpeta.abierta > .l3-pesta { cursor: pointer; }
+@media (min-width: 1100px) {
+    .l3-hero h1 { font-size: clamp(80px, 7vw, 116px); }
+    .l3-carpeta.abierta .l3-hoja { min-height: 300px; padding: 32px clamp(28px, 3vw, 48px) 36px; }
+}
+
+/* El archivador */
+html.l3-archivando { overflow: hidden; }
+.l3-archivo { position: fixed; inset: 0; z-index: 70; }
+.l3-archivo[hidden] { display: none; }
+.l3-arch-velo { position: absolute; inset: 0; background: rgba(12, 22, 38, .62); }
+.l3-arch-marco {
+    position: absolute; inset: clamp(8px, 1.6vw, 22px); top: clamp(14px, 2vw, 26px);
+    display: flex; flex-direction: column;
+    --c: var(--bg); --t: var(--ink);
+}
+.l3-arch-pestas { display: flex; align-items: flex-end; gap: 4px; padding: 0 clamp(8px, 1.5vw, 20px); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.l3-arch-pestas::-webkit-scrollbar { display: none; }
+.l3-arch-pesta, .l3-arch-salir {
+    flex-shrink: 0; height: 38px; padding: 0 16px; border: 0; border-radius: 10px 10px 0 0;
+    background: var(--c); color: var(--t, var(--ink)) !important; font: 600 14px/1 'Poppins', sans-serif; white-space: nowrap;
+    transform: translateY(5px); opacity: .9;
+    transition: transform .3s var(--ease), opacity .2s ease;
+}
+.l3-arch-pesta:hover { transform: translateY(1px); opacity: 1; }
+.l3-arch-pesta.on { transform: none; opacity: 1; height: 42px; }
+.l3-arch-salir { margin-left: auto; background: var(--paper-ink); color: var(--ink) !important; border-radius: 10px; height: 36px; transform: translateY(-4px); opacity: 1; display: inline-flex; align-items: center; gap: 8px; }
+.l3-arch-salir::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transition: transform .25s var(--ease); }
+.l3-arch-salir:hover::before { transform: translateX(-3px) scale(1.3); }
+.l3-arch-hoja {
+    flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+    background: var(--c); color: var(--t, var(--ink)); border-radius: 16px;
+    transition: background-color .45s var(--ease), color .3s ease;
+}
+.l3-arch-hoja .l3-hoja {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-content: center;
+    min-height: 100%; max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 4vw, 56px);
+}
+.l3-arch-hoja .l3-hoja h3 { font-size: clamp(26px, 3vw, 44px); max-width: 16ch; }
+.l3-arch-hoja .l3-hoja > p { font-size: clamp(16px, 1.2vw, 18px); max-width: 46ch; }
+.l3-arch-hoja .l3-frag { max-width: none; font-size: 15px; padding: 18px 22px; }
+.l3-arch-hoja #l3-h-apunta.l3-hoja, .l3-arch-hoja .l3-hoja#l3-h-apunta { max-width: 820px; }
+@media (min-width: 900px) {
+    .l3-arch-hoja .l3-hoja:not(#l3-h-apunta) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(40px, 6vw, 96px); }
+    .l3-arch-hoja .l3-hoja:not(#l3-h-apunta) > h3, .l3-arch-hoja .l3-hoja:not(#l3-h-apunta) > p, .l3-arch-hoja .l3-hoja:not(#l3-h-apunta) > .l3-hoja-mas { grid-column: 1; }
+    .l3-arch-hoja .l3-hoja:not(#l3-h-apunta) > .l3-frag { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+    .l3-arch-hoja .l3-hoja > .l3-hoja-mas { justify-self: start; }
+}
+@media (max-width: 640px) { .l3-arch-salir { font-size: 0; width: 36px; padding: 0; justify-content: center; } .l3-arch-salir::before { width: 10px; height: 10px; } }
+
+/* Novedades: el mes no se monta sobre las tarjetas; la hoja entra y sale como una carpeta */
+body.lp3 .novedades-mes { position: static; font-size: 13px; margin: 22px 0 8px; padding: 0; }
+body.lp3 .modal-title { font-size: clamp(24px, 2.6vw, 34px); }
+body.lp3 .finance-modal-note { font-size: 15px; }
+body.lp3 .novedad { padding: 16px 18px; }
+body.lp3 .novedad h3 { font-size: 18px; }
+body.lp3 .novedad p { font-size: 15px; }
+body.lp3 .novedad-cab, body.lp3 .novedad-nuevo, body.lp3 .novedad-para { font-size: 13px; }
+body.lp3 .modal-close { width: 40px; height: 40px; }
+body.lp3 .modal-sheet { width: min(860px, calc(100% - 16px)); animation: l3-hoja-sube .7s cubic-bezier(.32, .72, 0, 1) both; }
+body.lp3 .modal-overlay.cierra .modal-sheet { animation: l3-hoja-baja .42s cubic-bezier(.6, 0, .4, 1) both; }
+body.lp3 .modal-overlay { background: rgba(12, 22, 38, .62); animation-duration: .4s; }
+body.lp3 .modal-overlay.cierra { animation: l3-velo .42s ease reverse both; }
+@keyframes l3-hoja-sube { from { transform: translateY(100%); } }
+@keyframes l3-hoja-baja { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .l3-arch-pesta, .l3-arch-hoja { transition: none; } }

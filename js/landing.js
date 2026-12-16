@@ -392,7 +392,8 @@ function novedadesMas(btn) {
     }
 
     function volar(li, sep) {
-        const destino = document.querySelector(`.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
+        const enArchivo = !document.getElementById('l3-archivo')?.hidden;
+        const destino = document.querySelector(enArchivo ? `.l3-arch-pesta[data-sep="${sep}"]` : `.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
         const origen = li.querySelector('.l3-pieza-punto');
         if (!destino || !origen || reducido || !li.offsetParent) return;
         const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
@@ -410,8 +411,8 @@ function novedadesMas(btn) {
         ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
         anim.onfinish = () => {
             p.remove();
-            const c = destino.parentElement;
-            if (c.classList.contains('abierta')) return;
+            const c = enArchivo ? destino : destino.parentElement;
+            if (c.classList.contains('abierta') || c.classList.contains('on')) return;
             c.classList.remove('asoma');
             void c.offsetWidth;
             c.classList.add('asoma');
@@ -494,69 +495,136 @@ function novedadesMas(btn) {
     campo.addEventListener('pointerdown', parar);
     setTimeout(() => escribir(0), reducido ? 0 : 1500);
 
-    // El cuaderno: tocar una carpeta la saca del montón y la pone delante (FLIP: se mide antes y
-    // después de moverla en el DOM y se anima la diferencia, solo con transform y clip-path).
+    // El archivador: tocar una pestaña abre su carpeta a casi toda la pantalla. La carpeta crece desde su
+    // solapa (clip-path, sin escalar el texto), arriba quedan las demás solapas para saltar entre ellas y
+    // «volver al inicio.» la devuelve a su sitio. La hoja es la misma del montón: se mueve, no se copia.
     const monton = document.getElementById('l3-carpetas');
     const pista = document.getElementById('l3-pista');
-    const curva = 'cubic-bezier(.16, 1, .3, 1)';
-    let tocadoCuaderno = false;
-    function abrirCarpeta(c) {
-        if (!c || c.classList.contains('abierta')) return;
+    const archivo = document.getElementById('l3-archivo');
+    const marco = archivo?.querySelector('.l3-arch-marco');
+    const velo = archivo?.querySelector('.l3-arch-velo');
+    const pestas = document.getElementById('l3-arch-pestas');
+    const cajon = document.getElementById('l3-arch-hoja');
+    const curva = 'cubic-bezier(.32, .72, 0, 1)';
+    const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia'];
+    let tocadoCuaderno = false, abierta = null, cerrando = false;
+    const carpetaDe = sep => monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
+
+    if (pestas) {
+        pestas.innerHTML = ORDEN.map(sep => {
+            const c = carpetaDe(sep);
+            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}" style="${c.getAttribute('style')}">${c.querySelector('.l3-pesta').textContent}</button>`;
+        }).join('') + '<button type="button" class="l3-arch-salir" onclick="l3Cerrar()">volver al inicio.</button>';
+        pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (b) mostrar(b.dataset.sep, true); });
+    }
+
+    function entrarHoja(hoja, retraso) {
+        if (reducido) return;
+        [...hoja.children].forEach((el, j) => el.animate(
+            [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 560, delay: retraso + j * 60, easing: curva, fill: 'backwards' }));
+    }
+    function mostrar(sep, animar) {
+        if (sep === abierta) return;
+        const c = carpetaDe(sep);
+        const poner = () => {
+            const vieja = cajon.querySelector('.l3-hoja');
+            if (vieja) { carpetaDe(abierta).appendChild(vieja); carpetaDe(abierta).style.minHeight = ''; }
+            const hoja = c.querySelector('.l3-hoja');
+            c.style.minHeight = c.offsetHeight + 'px';
+            cajon.appendChild(hoja);
+            cajon.scrollTop = 0;
+            marco.style.setProperty('--c', c.style.getPropertyValue('--c'));
+            marco.style.setProperty('--t', c.style.getPropertyValue('--t') || 'var(--ink)');
+            marco.dataset.sep = sep;
+            abierta = sep;
+            pestas.querySelectorAll('.l3-arch-pesta').forEach(b => { const on = b.dataset.sep === sep; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+            if (animar) entrarHoja(hoja, 40);
+        };
+        const vieja = cajon.querySelector('.l3-hoja');
+        if (animar && vieja && !reducido) {
+            vieja.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' })
+                .onfinish = () => { vieja.getAnimations().forEach(a => a.cancel()); poner(); };
+        } else poner();
+    }
+    // El rectángulo de la solapa en la pantalla, como recorte del marco (para crecer desde ahí o volver ahí).
+    function recorteDesde(sep) {
+        const c = carpetaDe(sep);
+        if (!c) return null;
+        const r = c.getBoundingClientRect(), m = marco.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return null;
+        const alto = Math.min(r.height + 34, 120);
+        return `inset(${Math.max(0, r.top - 34 - m.top)}px ${Math.max(0, m.right - r.right)}px ${Math.max(0, m.bottom - (r.top - 34 + alto))}px ${Math.max(0, r.left - m.left)}px round 14px)`;
+    }
+    window.l3Abrir = function (sep) {
+        if (!archivo || cerrando) return;
         tocadoCuaderno = true;
         pista?.classList.add('fuera');
-        const enfocada = c.contains(document.activeElement);
-        const todas = [...monton.children];
-        const arriba = new Map(todas.map(x => [x, x.getBoundingClientRect().top]));
-        const vieja = monton.querySelector('.abierta');
-        if (vieja) { vieja.classList.remove('abierta'); vieja.querySelector('.l3-pesta').setAttribute('aria-expanded', 'false'); }
-        c.classList.remove('asoma');
-        c.classList.add('abierta');
-        c.querySelector('.l3-pesta').setAttribute('aria-expanded', 'true');
-        monton.appendChild(c);
-        if (enfocada) c.querySelector('.l3-pesta').focus({ preventScroll: true });
+        if (!archivo.hidden) { mostrar(sep, true); return; }
+        archivo.hidden = false;
+        document.documentElement.classList.add('l3-archivando');
+        abierta = null;
+        mostrar(sep, false);
+        pestas.querySelector('.on')?.focus({ preventScroll: true });
         if (reducido) return;
-        const paso = parseFloat(getComputedStyle(monton).getPropertyValue('--paso')) || 36;
-        todas.forEach((x, i) => {
-            x.getAnimations().forEach(a => a.cancel());
-            const dy = arriba.get(x) - x.getBoundingClientRect().top;
-            if (x === c) {
-                const resto = Math.max(0, x.offsetHeight - paso - 16);
-                const cerrada = `inset(-44px -24px ${resto}px -24px)`;
-                x.animate([
-                    { transform: `translateY(${dy}px)`, clipPath: cerrada },
-                    { transform: `translateY(${dy - 52}px) rotate(-1.4deg)`, clipPath: cerrada, offset: .28 },
-                    { transform: 'none', clipPath: 'inset(-44px -24px 0 -24px)' },
-                ], { duration: 820, easing: curva });
-                [...x.querySelectorAll('.l3-hoja > *')].forEach((el, j) => el.animate(
-                    [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
-                    { duration: 520, delay: 360 + j * 70, easing: curva, fill: 'backwards' }));
-            } else if (Math.abs(dy) > 1) {
-                x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 640, delay: Math.min(i, 8) * 12, easing: curva });
-            }
-        });
-        const r = c.getBoundingClientRect();
-        if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .3, behavior: 'smooth' });
-    }
+        const desde = recorteDesde(sep) || 'inset(100% 0 0 0 round 14px)';
+        velo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        marco.animate([{ clipPath: desde }, { clipPath: 'inset(0 0 0 0 round 18px)' }], { duration: 720, easing: curva });
+        pestas.querySelectorAll('.l3-arch-pesta, .l3-arch-salir').forEach((b, i) => b.animate(
+            [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+            { duration: 520, delay: 160 + i * 28, easing: curva, fill: 'backwards' }));
+        entrarHoja(cajon.querySelector('.l3-hoja'), 260);
+    };
+    window.l3Cerrar = function (luego) {
+        if (!archivo || archivo.hidden || cerrando) return;
+        cerrando = true;
+        const acabar = () => {
+            const hoja = cajon.querySelector('.l3-hoja');
+            if (hoja) { carpetaDe(abierta).appendChild(hoja); carpetaDe(abierta).style.minHeight = ''; }
+            archivo.hidden = true;
+            document.documentElement.classList.remove('l3-archivando');
+            marco.getAnimations().forEach(a => a.cancel());
+            velo.getAnimations().forEach(a => a.cancel());
+            const sep = abierta;
+            abierta = null; cerrando = false;
+            carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
+            if (typeof luego === 'function') luego();
+        };
+        if (reducido) return acabar();
+        const hasta = recorteDesde(abierta) || 'inset(100% 0 0 0 round 14px)';
+        velo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+        marco.animate([{ clipPath: 'inset(0 0 0 0 round 18px)' }, { clipPath: hasta }], { duration: 480, easing: 'cubic-bezier(.6, 0, .4, 1)', fill: 'forwards' }).onfinish = acabar;
+    };
+    addEventListener('keydown', e => { if (e.key === 'Escape' && archivo && !archivo.hidden) l3Cerrar(); });
+    // Los enlaces de una hoja a su bloque de más abajo: primero se cierra la carpeta y luego se baja.
+    cajon?.addEventListener('click', e => {
+        const a = e.target.closest('a[href^="#"]');
+        if (!a) return;
+        e.preventDefault();
+        l3Cerrar(() => document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth' }));
+    });
     monton?.addEventListener('click', e => {
-        if (e.target.closest('a, form, input')) return;
+        if (e.target.closest('a, form, input, .l3-pieza')) return;
         const c = e.target.closest('.l3-carpeta');
-        if (c && !c.classList.contains('abierta')) abrirCarpeta(c);
+        if (!c) return;
+        if (c.classList.contains('abierta') && !e.target.closest('.l3-pesta')) return;
+        l3Abrir(c.dataset.sep);
     });
     // Entrada: las carpetas suben una a una desde abajo.
     if (monton && !reducido) [...monton.children].forEach((c, i) => c.animate(
-        [{ transform: 'translateY(110px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-        { duration: 1000, delay: 450 + i * 65, easing: curva, fill: 'backwards' }));
+        [{ transform: 'translateY(90px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 1000, delay: 420 + i * 60, easing: curva, fill: 'backwards' }));
     // Pista: hasta que se toca alguna, las pestañas se asoman por turnos, de delante hacia atrás.
     let turno = 0;
     const ola = setInterval(() => {
         if (tocadoCuaderno || reducido) return clearInterval(ola);
-        if (scrollY > hero.offsetHeight) return;
+        if (scrollY > hero.offsetHeight || !archivo.hidden) return;
         const cerradas = [...monton.querySelectorAll('.l3-carpeta:not(.abierta)')].reverse();
         const c = cerradas[turno++ % cerradas.length];
         c.classList.remove('asoma');
         void c.offsetWidth;
         c.classList.add('asoma');
-    }, 1400);
+    }, 1600);
     monton?.addEventListener('animationend', e => e.target.classList?.remove('asoma'));
 
     // El día: hoy / mañana
