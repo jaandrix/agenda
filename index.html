@@ -22,7 +22,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261217-lp8">
+    <meta name="bitacora-build" content="20261217-lp9">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
@@ -43,8 +43,8 @@
     <meta name="twitter:description" content="Calendario, tareas, finanzas, estudios y planes en un solo cuaderno conectado.">
     <meta name="twitter:image" content="https://appbitacora.es/og-image.png">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="styles.css?v=20261217-lp8">
-    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp8">
+    <link rel="stylesheet" href="styles.css?v=20261217-lp9">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp9">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="lp3">
@@ -62,20 +62,16 @@
 
 <main>
 <!-- PORTADA: el nombre con su punto enorme y un cuaderno de separadores. Cada pestaña saca su hoja al frente. -->
+<div class="l3-hero-pista" id="l3-hero-pista">
 <section class="l3-hero lp-hero-texto" aria-labelledby="l3-titulo">
     <div class="l3-hero-txt">
         <h1 id="l3-titulo" class="landing-title"><span class="l3-marca-h">bitácora<span class="l3-punto-h" aria-hidden="true"></span><span class="l3-sr">.</span></span> <span class="l3-h1-sub">la agenda para tu vida entera.</span></h1>
         <p class="landing-sub l3-hero-sub">Calendario, tareas, dinero, estudios y rutinas en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio.</p>
         <div class="l3-hero-accion">
             <button type="button" class="l3-cta" onclick="goToSignup()">empieza gratis.</button>
-            <button type="button" class="l3-cta-2" onclick="openPromoVideo()"><span class="l3-cta-2-punto" aria-hidden="true"></span>verla en 40 segundos.</button>
         </div>
         <p class="l3-seguro">Gratis en el navegador, sin anuncios ni tarjeta. Tus datos, en la Unión Europea y tuyos para llevártelos cuando quieras.</p>
     </div>
-    <figure class="l3-esfera-caja" aria-hidden="true">
-        <canvas class="l3-esfera" id="l3-esfera"></canvas>
-        <figcaption class="l3-esfera-pie" id="l3-esfera-pie"><b>cada punto es algo que has apuntado.</b><span>412 cosas este mes, en 10 apartados.</span></figcaption>
-    </figure>
 
     <div class="l3-cuaderno">
         <p class="l3-pista" id="l3-pista"><span class="l3-pista-punto" aria-hidden="true"></span>Toca una pestaña para abrir su carpeta.</p>
@@ -309,6 +305,7 @@
         </div>
     </div>
 </section>
+</div>
 
 <!-- CÓMO FUNCIONA: la idea en tres pasos y las palabras que usa la app -->
 <section class="l3-como" id="l3-como" aria-labelledby="l3-como-t">
@@ -508,7 +505,6 @@
         <a href="legal.html#aviso-legal">aviso legal.</a>
         <a href="legal.html#cookies">cookies.</a>
         <button type="button" onclick="openNovedades()">novedades.</button>
-        <button type="button" onclick="openPromoVideo()">el vídeo.</button>
     </div>
     <div class="l3-pie-fin"><span>Hecho por una persona en Zaragoza, sin anuncios y mejorando cada semana.</span><a class="l3-cta peque" href="/app/">entrar.</a></div>
 </footer>
@@ -551,7 +547,7 @@
         showModal('<div class="modal-title">Bitácora en 40 segundos<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class="ico ico-x" aria-hidden="true"></i></button></div><div class="promo-video-modal"><video src="promo.mp4" controls autoplay playsinline></video></div>');
     }
 </script>
-<script src="js/landing.js?v=20261217-lp8"></script>
-<script src="js/invitar.js?v=20261217-lp8"></script>
+<script src="js/landing.js?v=20261217-lp9"></script>
+<script src="js/invitar.js?v=20261217-lp9"></script>
 </body>
 </html>

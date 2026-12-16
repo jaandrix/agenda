@@ -426,7 +426,6 @@ function novedadesMas(btn) {
         ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
         anim.onfinish = () => {
             p.remove();
-            window.l3EsferaLatir?.(sep);
             const c = enArchivo ? destino : destino.parentElement;
             if (c.classList.contains('abierta') || c.classList.contains('on')) return;
             c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45, 0, .2, 1)' });
@@ -607,7 +606,6 @@ function novedadesMas(btn) {
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
     function marcar(sep) {
-        window.l3EsferaFoco?.(sep);
         pestas.querySelectorAll('.l3-arch-pesta').forEach(b => {
             const on = b.dataset.sep === sep;
             b.classList.toggle('on', on);
@@ -674,7 +672,6 @@ function novedadesMas(btn) {
             [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
             const sep = abierta;
             abierta = null; cerrando = false;
-            window.l3EsferaFoco?.(null);
             if (conTeclado) carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
             if (typeof luego === 'function') luego();
         };
@@ -703,6 +700,7 @@ function novedadesMas(btn) {
         const c = e.target.closest('.l3-carpeta');
         if (!c) return;
         if (c.classList.contains('abierta') && !e.target.closest('.l3-pesta')) return;
+        if (recorre) { tocadoCuaderno = true; irACarpeta(c.dataset.sep); return; }
         l3Abrir(c.dataset.sep);
     });
     // Entrada: las carpetas suben una a una desde abajo.
@@ -718,6 +716,88 @@ function novedadesMas(btn) {
         const c = cerradas[turno++ % cerradas.length];
         c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.45, 0, .2, 1)' });
     }, 1700);
+
+    // Recorrido: en el ordenador con pantalla de sobra, la portada se queda quieta mientras se baja. El primer
+    // tramo sube el titular y deja el cuaderno a pantalla completa; cada tramo siguiente abre la carpeta de
+    // detrás. Abrir es un FLIP: se apunta dónde estaba cada carpeta, se cambia cuál está abierta y las que se han
+    // movido vuelven desde su sitio anterior (solo transform). La hoja abierta tiene siempre la misma altura,
+    // así el montón no cambia de alto y la página no salta. En el móvil sigue el archivador al tocar.
+    const heroPista = document.getElementById('l3-hero-pista');
+    const txt = hero.querySelector('.l3-hero-txt');
+    const cuaderno = hero.querySelector('.l3-cuaderno');
+    const avance = document.createElement('div');
+    avance.className = 'l3-avance';
+    avance.setAttribute('aria-hidden', 'true');
+    avance.innerHTML = '<span></span><i></i>';
+    hero.appendChild(avance);
+    let recorre = false, enMonton = 'apunta', subir = 0, tramo = 0, alzada = 0;
+    const pistaTexto = pista?.innerHTML;
+    function abrirEnMonton(sep, animar) {
+        if (sep === enMonton) return;
+        const cs = [...monton.children];
+        const antes = cs.map(c => c.getBoundingClientRect().top);
+        cs.forEach(c => c.classList.toggle('abierta', c.dataset.sep === sep));
+        enMonton = sep;
+        if (!animar || reducido) return;
+        cs.forEach((c, i) => {
+            const d = antes[i] - c.getBoundingClientRect().top;
+            if (Math.abs(d) > 1) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 640, easing: sube });
+        });
+        entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 140);
+    }
+    function recorreMedir() {
+        const puede = !!heroPista && !reducido && innerWidth >= 900 && innerHeight >= 680;
+        document.documentElement.classList.toggle('l3-recorre', puede);
+        txt.style.transform = cuaderno.style.transform = txt.style.opacity = '';
+        if (!puede) {
+            recorre = false;
+            heroPista && (heroPista.style.height = '');
+            abrirEnMonton('apunta', false);
+            if (pista && pistaTexto) pista.innerHTML = pistaTexto;
+            return;
+        }
+        recorre = true;
+        // La altura de la hoja: lo que queda de pantalla bajo la barra, con todas las solapas cerradas encima.
+        hero.style.setProperty('--hoja-alto', '0px');
+        const cerrado = monton.offsetHeight;
+        const arriba = 64 + 44;
+        const alto = Math.max(300, innerHeight - arriba - cerrado - 20);
+        hero.style.setProperty('--hoja-alto', alto + 'px');
+        alzada = Math.max(0, monton.getBoundingClientRect().top - hero.getBoundingClientRect().top - arriba);
+        subir = innerHeight * .45;
+        tramo = innerHeight * .5;
+        heroPista.style.height = (innerHeight + subir + ORDEN.length * tramo) + 'px';
+        if (pista) pista.innerHTML = '<span class="l3-pista-punto" aria-hidden="true"></span>Baja para pasar de carpeta, o toca una pestaña.';
+        recorreScroll();
+    }
+    function recorreScroll() {
+        if (!recorre) return;
+        const s = -heroPista.getBoundingClientRect().top;
+        const t = Math.max(0, Math.min(1, s / subir));
+        const e = 1 - Math.pow(1 - t, 2);
+        txt.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
+        txt.style.opacity = String(Math.max(0, 1 - t * 1.6));
+        cuaderno.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
+        pista?.classList.toggle('fuera', t > .2);
+        const k = Math.max(0, Math.min(ORDEN.length - 1, Math.floor((s - subir) / tramo)));
+        if (t >= 1 || ORDEN[k] !== 'apunta') abrirEnMonton(ORDEN[k], true);
+        else abrirEnMonton('apunta', true);
+        avance.classList.toggle('ve', t >= 1 && s < subir + ORDEN.length * tramo);
+        avance.firstChild.textContent = `${k + 1} de ${ORDEN.length}`;
+        avance.style.setProperty('--p', Math.max(0, Math.min(1, (s - subir) / (ORDEN.length * tramo))).toFixed(3));
+        if (s > 40) tocadoCuaderno = true;
+    }
+    function irACarpeta(sep) {
+        const k = ORDEN.indexOf(sep);
+        if (k < 0) return;
+        const destino = heroPista.offsetTop + subir + k * tramo + tramo * .35;
+        scrollTo({ top: destino, behavior: 'smooth' });
+    }
+    addEventListener('scroll', recorreScroll, { passive: true });
+    let medirPend = 0;
+    addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(recorreMedir, 150); });
+    if (document.fonts?.ready) document.fonts.ready.then(recorreMedir); else recorreMedir();
+    recorreMedir();
 
     // Pantallas del ordenador: dos capturas que se funden al elegir.
     const ventana = document.querySelector('.l3-ventana');
@@ -835,8 +915,9 @@ function novedadesMas(btn) {
         pend = true;
         requestAnimationFrame(() => {
             pend = false;
-            const y = scrollY, h = hero.offsetHeight;
+            const y = scrollY, h = heroPista ? heroPista.offsetTop + heroPista.offsetHeight : hero.offsetHeight;
             barra?.classList.toggle('claro', y > h - 64);
+            barra?.classList.toggle('lleno', y > 20);
             // La barra se esconde al bajar y vuelve al subir: así no tapa los títulos mientras se lee.
             if (y > antes + 6 && y > 160 && !document.documentElement.classList.contains('l3-desde-app')) barra?.classList.add('oculta');
             else if (y < antes - 6 || y < 160) barra?.classList.remove('oculta');
@@ -847,157 +928,4 @@ function novedadesMas(btn) {
             }
         });
     }, { passive: true });
-})();
-
-// ============================================================
-//  LA ESFERA: cada punto es algo apuntado y cada mancha de color, un
-//  apartado. Gira sola, se inclina con el puntero, se arrastra con
-//  inercia y, al pasar por una mancha (o por una pestaña del cuaderno),
-//  esa parte se separa y el pie dice qué hay ahí. Tocarla abre su carpeta.
-//  Canvas 2D sin librerías; se para fuera de pantalla y con «reducir
-//  movimiento» se dibuja quieta.
-// ============================================================
-(function () {
-    const lienzo = document.getElementById('l3-esfera');
-    const pie = document.getElementById('l3-esfera-pie');
-    if (typeof HTMLCanvasElement === 'undefined' || !(lienzo instanceof HTMLCanvasElement)) return;
-    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const ctx = lienzo.getContext('2d');
-    const GRUPOS = [
-        ['apunta', '#F4F5F2', 'apuntes.', '412 cosas este mes, dichas como hablas.'],
-        ['hoy', '#6E8FC9', 'hoy.', '4 tareas y 2 citas, en una sola línea.'],
-        ['panorama', '#C9D4E6', 'panorama.', 'lo importante de todo, en una página.'],
-        ['dinero', '#8DB39A', 'finanzas.', '41 movimientos este mes, y cuadra.'],
-        ['estudios', '#EEDDE0', 'estudios.', '3 asignaturas y un examen el viernes.'],
-        ['despensa', '#C9A27E', 'despensa.', '12 cosas en la lista, por pasillos.'],
-        ['social', '#7A94C7', 'social.', '2 grupos de gastos y una quedada.'],
-        ['rutinas', '#DCE3D6', 'rutinas.', '3 rutinas, la mejor racha de 12 días.'],
-        ['ia', '#A9BCE0', 'tu ia.', '18 cosas apuntadas desde Claude.'],
-        ['pronto', '#E6CFA8', 'próximamente.', 'la app de iPhone y la de Android.'],
-    ];
-    const PIE_BASE = pie ? pie.innerHTML : '';
-    const fib = (i, n) => { const y = 1 - (i + .5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996323; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
-    let puntos = [];
-    function sembrar(n) {
-        const semillas = GRUPOS.map((_, k) => fib(k, GRUPOS.length));
-        puntos = Array.from({ length: n }, (_, i) => {
-            const p = fib(i, n);
-            let g = 0, mejor = -2;
-            semillas.forEach((s, k) => { const d = s[0] * p[0] + s[1] * p[1] + s[2] * p[2]; if (d > mejor) { mejor = d; g = k; } });
-            return { x: p[0], y: p[1], z: p[2], g, fase: Math.random() * 6.28, nace: Math.random(), extra: 0, tam: .55 + Math.random() * .9 };
-        });
-    }
-    let w = 0, h = 0, dpr = 1, radio = 0;
-    function medir() {
-        const r = lienzo.getBoundingClientRect();
-        dpr = Math.min(2, devicePixelRatio || 1);
-        w = r.width; h = r.height;
-        lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr);
-        radio = Math.min(w, h) * .4;
-        if (!puntos.length) sembrar(w < 420 ? 240 : 380);
-        if (reducido) dibujar(0);
-    }
-    let rotY = .6, rotX = -.32, velY = reducido ? 0 : .0028, inclX = 0, inclY = 0, metaX = 0, metaY = 0;
-    let foco = -1, fuerza = 0, t0 = performance.now(), arrastre = null;
-    const separa = GRUPOS.map(() => 0);
-    function dibujar(ahora) {
-        const t = (ahora - t0) / 1000;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-        const cy = Math.cos(rotY), sy = Math.sin(rotY), ax = rotX + inclX, cx = Math.cos(ax), sx = Math.sin(ax);
-        const nacer = reducido ? 1 : Math.min(1, t / 1.6);
-        const lista = [];
-        for (const p of puntos) {
-            const llega = Math.max(0, Math.min(1, (nacer - p.nace * .45) / .55));
-            const e = 1 - Math.pow(1 - llega, 3);
-            const resp = reducido ? 1 : 1 + Math.sin(t * 1.1 + p.fase) * .012;
-            const r = radio * e * resp * (1 + separa[p.g] * .16 + p.extra * .2);
-            let x = p.x * cy - p.z * sy, z = p.x * sy + p.z * cy, y = p.y;
-            const y2 = y * cx - z * sx; z = y * sx + z * cx; y = y2;
-            const prof = (z + 1) / 2;
-            const persp = 1 / (1.9 - z * .55);
-            lista.push({ px: w / 2 + x * r * persp * 1.35, py: h / 2 + y * r * persp * 1.35, z, prof, g: p.g, extra: p.extra, tam: p.tam });
-        }
-        lista.sort((a, b) => a.z - b.z);
-        const base = Math.max(2.4, radio / 40);
-        for (const q of lista) {
-            const apagado = foco >= 0 && q.g !== foco ? 1 - fuerza * .7 : 1;
-            ctx.globalAlpha = (.28 + q.prof * .72) * apagado;
-            ctx.fillStyle = GRUPOS[q.g][1];
-            const s = base * q.tam * (.4 + q.prof * .7) * (1 + q.extra * 1.4);
-            ctx.beginPath(); ctx.arc(q.px, q.py, s, 0, 6.2832); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        dibujar.ultima = lista;
-    }
-    let visible = true, corriendo = false;
-    function bucle(ahora) {
-        corriendo = false;
-        if (!visible || document.hidden) return;
-        if (!arrastre) { rotY += velY; velY += ((reducido ? 0 : .0028) - velY) * .02; }
-        inclX += (metaX - inclX) * .06; inclY += (metaY - inclY) * .06;
-        rotY += inclY * .02;
-        separa.forEach((v, k) => { separa[k] += ((k === foco ? 1 : 0) - v) * .12; });
-        fuerza += ((foco >= 0 ? 1 : 0) - fuerza) * .12;
-        puntos.forEach(p => { if (p.extra) p.extra = Math.max(0, p.extra - .012); });
-        dibujar(ahora);
-        pedir();
-    }
-    function pedir() { if (!corriendo && !reducido) { corriendo = true; requestAnimationFrame(bucle); } }
-    function enfocar(k) {
-        if (k === foco) return;
-        foco = k;
-        if (pie) pie.innerHTML = k < 0 ? PIE_BASE : `<b>${GRUPOS[k][2]}</b><span>${GRUPOS[k][3]}</span>`;
-        if (reducido) { separa.forEach((_, i) => { separa[i] = i === k ? 1 : 0; }); fuerza = k >= 0 ? 1 : 0; dibujar(performance.now()); }
-    }
-    // Lo que se apunta en el cuaderno nace como un punto más en su apartado.
-    window.l3EsferaLatir = function (sep) {
-        const k = GRUPOS.findIndex(g => g[0] === sep);
-        if (k < 0) return;
-        const del = puntos.filter(p => p.g === k);
-        for (let i = 0; i < 6; i++) del[Math.floor(Math.random() * del.length)].extra = 1;
-        pedir();
-    };
-    window.l3EsferaFoco = sep => enfocar(sep ? GRUPOS.findIndex(g => g[0] === sep) : -1);
-    function cercano(e) {
-        const r = lienzo.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        let mejor = null, dmin = 22 * 22;
-        for (const q of dibujar.ultima || []) { if (q.z < -.1) continue; const d = (q.px - x) ** 2 + (q.py - y) ** 2; if (d < dmin) { dmin = d; mejor = q; } }
-        return mejor;
-    }
-    const caja = lienzo.parentElement;
-    caja.addEventListener('pointermove', e => {
-        if (arrastre) {
-            const dx = e.clientX - arrastre.x;
-            velY = dx * .0009 + velY * .5;
-            rotY += dx * .006;
-            rotX = Math.max(-1, Math.min(1, rotX + (e.clientY - arrastre.y) * .004));
-            arrastre.x = e.clientX; arrastre.y = e.clientY; arrastre.movido += Math.abs(dx);
-            return;
-        }
-        if (e.pointerType === 'mouse') { const q = cercano(e); enfocar(q ? q.g : -1); }
-    });
-    caja.addEventListener('pointerleave', () => { if (!arrastre) enfocar(-1); });
-    caja.addEventListener('pointerdown', e => { arrastre = { x: e.clientX, y: e.clientY, movido: 0 }; caja.setPointerCapture(e.pointerId); });
-    caja.addEventListener('pointerup', e => {
-        const a = arrastre; arrastre = null;
-        if (a && a.movido < 6) { const q = cercano(e); if (q && typeof l3Abrir === 'function') l3Abrir(GRUPOS[q.g][0]); }
-    });
-    caja.addEventListener('pointercancel', () => { arrastre = null; });
-    // El puntero en cualquier parte de la portada inclina la esfera un poco hacia él.
-    document.querySelector('.l3-hero')?.addEventListener('pointermove', e => {
-        if (e.pointerType !== 'mouse' || reducido) return;
-        metaX = (e.clientY / innerHeight - .5) * .5; metaY = (e.clientX / innerWidth - .5) * .5;
-    });
-    // Al hacer scroll gira un poco más deprisa.
-    let yAntes = scrollY;
-    addEventListener('scroll', () => { const d = scrollY - yAntes; yAntes = scrollY; if (!reducido) velY += Math.max(-.02, Math.min(.02, d * .0004)); }, { passive: true });
-    // Las pestañas del cuaderno señalan su parte de la esfera.
-    document.getElementById('l3-carpetas')?.addEventListener('pointerover', e => { const c = e.target.closest('.l3-carpeta'); if (c) enfocar(GRUPOS.findIndex(g => g[0] === c.dataset.sep)); });
-    document.getElementById('l3-carpetas')?.addEventListener('pointerleave', () => enfocar(-1));
-    new ResizeObserver(medir).observe(lienzo);
-    if ('IntersectionObserver' in window) new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) pedir(); }).observe(lienzo);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); });
-    medir();
-    pedir();
 })();

@@ -763,8 +763,7 @@ body.lp3 :is(.l3-ventana, .l3-moviles) img { filter: none; }
 
 /* ============================================================
    v8 (16-12): la portada habla claro. Un titular que dice qué es,
-   la esfera de puntos (cada punto, algo apuntado; cada color, un
-   apartado), carpetas que se distinguen por tono, por profundidad y
+   carpetas que se distinguen por tono, por profundidad y
    por lo que llevan en el canto, «cómo funciona.» con las palabras
    de la app, tu ia por pasos al hacer scroll y letra algo menor.
    ============================================================ */
@@ -784,7 +783,7 @@ body.lp3 { font-size: 15px; }
 .l3-top-entrar:hover { opacity: 1 !important; transform: translateY(-1px); }
 @media (max-width: 760px) { .l3-top-ancla { display: none; } .l3-top { justify-content: flex-start; } }
 
-/* Portada: texto a la izquierda, la esfera a la derecha, el cuaderno debajo */
+/* Portada: el titular arriba y el cuaderno debajo */
 .l3-hero { min-height: 0; padding: 104px 0 40px; }
 .l3-punto-gigante { display: none; }
 .l3-hero-txt { max-width: 620px; }
@@ -794,30 +793,13 @@ body.lp3 { font-size: 15px; }
 .l3-h1-sub { display: block; margin-top: 18px; font-size: clamp(22px, 2.4vw, 32px); line-height: 1.12; letter-spacing: -.03em; font-weight: 600; color: var(--azul-claro); max-width: 17ch; }
 .l3-hero .landing-sub.l3-hero-sub { margin-top: 18px; font-size: 16px; max-width: 42ch; color: var(--paper-ink); opacity: .86; }
 .l3-hero-accion { margin-top: 26px; }
-.l3-cta-2 { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 4px; border: 0; background: none; font: 600 15px/1 'Poppins', sans-serif; color: var(--paper-ink) !important; }
-.l3-cta-2-punto { position: relative; width: 30px; height: 30px; border-radius: 50%; background: rgba(244, 245, 242, .14); transition: transform .3s var(--ease), background-color .2s ease; }
-.l3-cta-2-punto::after { content: ''; position: absolute; left: 12px; top: 10px; border-left: 8px solid var(--paper-ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-.l3-cta-2:hover .l3-cta-2-punto { transform: scale(1.12); background: var(--accent); }
 .l3-seguro { margin-top: 18px; font-size: 13px; line-height: 1.5; color: var(--azul-claro); max-width: 46ch; }
-
-.l3-esfera-caja { position: relative; margin: 4px auto 0; width: min(100%, 400px); aspect-ratio: 1; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
-.l3-esfera-caja:active { cursor: grabbing; }
-.l3-esfera { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.l3-esfera-pie { position: absolute; left: 0; right: 0; bottom: -6px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--azul-claro); pointer-events: none; }
-.l3-esfera-pie b { display: block; color: var(--paper-ink); font-weight: 600; font-size: 14px; }
-.l3-esfera-pie > * { animation: l3-pie-entra .4s var(--ease); }
-@keyframes l3-pie-entra { from { opacity: 0; transform: translateY(6px); } }
-
 @media (min-width: 1000px) {
-    .l3-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
-    .l3-hero-txt { grid-column: 1; grid-row: 1; align-self: center; max-width: 620px; width: auto; margin: 0; display: block; padding-left: max(var(--m), calc((100vw - 1336px) / 2)); }
-    .l3-hero-txt h1 { grid-row: auto; }
-    .l3-esfera-caja { grid-column: 2; grid-row: 1; width: min(100%, 560px, 66svh); margin: 0 auto; }
-    .l3-cuaderno { grid-column: 1 / -1; grid-row: 2; margin-top: 24px !important; }
-    .l3-hero .landing-sub.l3-hero-sub { margin-top: 20px; }
+    .l3-hero-txt { max-width: 1336px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); column-gap: 64px; align-items: end; }
+    .l3-hero-txt h1 { grid-column: 1; grid-row: 1 / span 4; align-self: end; }
+    .l3-hero .landing-sub.l3-hero-sub { margin-top: 0; grid-column: 2; }
+    .l3-hero-accion, .l3-seguro { grid-column: 2; }
 }
-.l3-js .l3-esfera-caja { opacity: 0; }
-.l3-js .l3-hero.listo .l3-esfera-caja { opacity: 1; transition: opacity .8s ease .1s; }
 .l3-js .l3-seguro { opacity: 0; }
 .l3-js .l3-hero.listo .l3-seguro { opacity: 1; transition: opacity .7s ease .6s; }
 
@@ -933,3 +915,21 @@ body.lp3 .promo-video-modal { display: grid; place-items: center; }
 body.lp3 .promo-video-modal video { width: auto; max-width: 100%; max-height: min(64svh, 620px); margin: 0 auto; }
 .l3-pie-enlaces a, .l3-pie-enlaces button { min-height: 44px; display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .l3-faq { padding-bottom: 72px; } .l3-cierre { padding-top: 88px; padding-bottom: 72px; } .l3-como { padding-top: 88px; } }
+
+/* ============================================================
+   v9 (16-12): en el ordenador, la portada se queda quieta y bajar
+   recorre el montón. El titular sube y se va, el cuaderno ocupa la
+   pantalla y cada tramo de scroll abre la carpeta siguiente: las de
+   delante bajan y la nueva queda al descubierto (FLIP, solo transform).
+   ============================================================ */
+html.l3-recorre .l3-hero { position: sticky; top: 0; height: 100svh; min-height: 0; overflow: hidden; padding-bottom: 0; }
+html.l3-recorre .l3-hero-txt, html.l3-recorre .l3-cuaderno { flex-shrink: 0; will-change: transform; }
+html.l3-recorre .l3-cuaderno { margin-top: 40px !important; }
+html.l3-recorre .l3-carpeta.abierta .l3-hoja { height: var(--hoja-alto); min-height: 0; overflow: hidden; align-content: center; }
+html.l3-recorre .l3-carpeta:not(.abierta):hover { transform: translateY(-5px); }
+.l3-avance { position: absolute; right: clamp(16px, 2vw, 28px); bottom: 16px; z-index: 5; display: none; align-items: center; gap: 10px; font-size: 13px; color: var(--azul-claro); opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+html.l3-recorre .l3-avance { display: flex; }
+.l3-avance.ve { opacity: 1; }
+.l3-avance i { width: 64px; height: 3px; border-radius: 2px; background: rgba(244, 245, 242, .2); overflow: hidden; position: relative; }
+.l3-avance i::after { content: ''; position: absolute; inset: 0; background: var(--paper-ink); transform: scaleX(var(--p, 0)); transform-origin: left; }
+.l3-top.lleno:not(.claro) { background: var(--ink); }
