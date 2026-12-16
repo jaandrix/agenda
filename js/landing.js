@@ -1,33 +1,227 @@
-﻿// ============================================================
-//  LANDING v4 (lp10) — helpers y portadas por perfil
+// ============================================================
+//  LANDING — movimiento: los bloques aparecen al llegar a ellos, el móvil
+//  de la portada se desplaza un poco más lento que la página (paralaje),
+//  la barra superior toma fondo al bajar y en las preguntas solo queda
+//  abierta una. #landing-screen es el contenedor con scroll, no la ventana.
+//  Con "reducir movimiento" activado en el sistema, todo aparece quieto.
 // ============================================================
 function landingArriba() {
-    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('landing-screen')?.scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
     scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
 }
 
+function landingIr(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: vtReducido() ? 'auto' : 'smooth', block: 'start' });
+    return false;
+}
+
+(function () {
+    const pantalla = document.getElementById('landing-screen');
+    if (!pantalla) return;
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bloques = pantalla.querySelectorAll('.revela');
+    if (reducido || !('IntersectionObserver' in window)) {
+        bloques.forEach(el => el.classList.add('visto'));
+    } else {
+        const io = new IntersectionObserver(entradas => entradas.forEach(e => {
+            if (!e.isIntersecting) return;
+            e.target.classList.add('visto');
+            io.unobserve(e.target);
+        }), { root: pantalla, threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        bloques.forEach(el => io.observe(el));
+    }
+
+    const barra = pantalla.querySelector('.landing-topbar');
+    const movil = pantalla.querySelector('.lp-paralaje');
+    let pendiente = false;
+    pantalla.addEventListener('scroll', () => {
+        if (pendiente) return;
+        pendiente = true;
+        requestAnimationFrame(() => {
+            pendiente = false;
+            const y = pantalla.scrollTop;
+            barra?.classList.toggle('con-fondo', y > 12);
+            if (movil && !reducido && y < 1000) movil.style.transform = `translate3d(0, ${(-y * 0.12).toFixed(1)}px, 0)`;
+        });
+    }, { passive: true });
+
+    pantalla.querySelectorAll('.lp-faq details').forEach(d => d.addEventListener('toggle', () => {
+        if (!d.open) return;
+        pantalla.querySelectorAll('.lp-faq details[open]').forEach(o => { if (o !== d) o.open = false; });
+    }));
+
+    // Animación única de «apunta y ya.» en el hero: escribe la frase letra a letra y luego revela las 3 piezas.
+    const txtEl = document.getElementById('lp2-apunta-txt');
+    const chips = pantalla.querySelectorAll('#lp-apunta-hero .lp2-apunta-chip');
+    if (txtEl && !reducido) {
+        const frase = txtEl.dataset.frase || txtEl.textContent || '';
+        txtEl.textContent = '';
+        chips.forEach(c => c.classList.remove('listo'));
+        let idx = 0;
+        const escribir = () => {
+            idx++;
+            txtEl.textContent = frase.slice(0, idx);
+            if (idx < frase.length) setTimeout(escribir, 22);
+            else chips.forEach((c, i) => setTimeout(() => c.classList.add('listo'), 120 + i * 110));
+        };
+        setTimeout(escribir, 260);
+    }
+})();
+
+function lp2CambiarPerfilFig(modo) {
+    const esTrabajo = modo === 'trabajo';
+    const eBtn = document.getElementById('lp2-tab-estudios');
+    const tBtn = document.getElementById('lp2-tab-trabajo');
+    const ePan = document.getElementById('lp2-fig-estudios');
+    const tPan = document.getElementById('lp2-fig-trabajo');
+    const pie = document.getElementById('lp2-fig-perfil-pie');
+    if (eBtn) eBtn.classList.toggle('activo', !esTrabajo);
+    if (tBtn) tBtn.classList.toggle('activo', esTrabajo);
+    if (ePan) ePan.style.display = esTrabajo ? 'none' : 'block';
+    if (tPan) tPan.style.display = esTrabajo ? 'block' : 'none';
+    if (pie) pie.textContent = esTrabajo ? 'fig. 4, tu trabajo.' : 'fig. 4, tus estudios.';
+}
+
+// ============================================================
+//  LANDING — el cerebro de la portada. Bitácora como segundo cerebro:
+//  cada apartado sale de la zona que hace esa función en un cerebro de
+//  verdad (el planificador de la corteza prefrontal, las finanzas del
+//  lóbulo parietal, las rutinas de los ganglios basales...). Al pasar por
+//  un apartado se ilumina su zona, un pulso recorre su línea y una ficha
+//  cuenta qué hace; también se enciende el apartado con el que conecta.
+//  Sin nadie encima, los recorre solo. Todo es SVG y CSS que solo anima
+//  transformaciones, opacidad y trazos; fuera de pantalla se detiene.
+// ============================================================
+const CEREBRO_ZONAS = [
+    { id: 'planificador', zona: 'corteza prefrontal.', x: 44, y: 74, nx: 70, ny: 86, titulo: 'planificador.', texto: 'Tu día por horas.', con: 'rutinas' },
+    { id: 'notas', zona: 'memoria de trabajo.', x: 92, y: 34, nx: 176, ny: 34, titulo: 'notas.', texto: 'Lo que no quieres olvidar.', con: 'calendario' },
+    { id: 'finanzas', zona: 'lóbulo parietal.', x: 152, y: 32, nx: 430, ny: 34, titulo: 'finanzas.', texto: 'Tu dinero, cuadrado con el banco.', con: 'viajes' },
+    { id: 'viajes', zona: 'células de lugar.', x: 200, y: 86, nx: 548, ny: 150, titulo: 'viajes.', texto: 'Cada viaje, con lo que gastaste.', con: 'finanzas' },
+    { id: 'rutinas', zona: 'ganglios basales.', x: 140, y: 118, nx: 520, ny: 372, titulo: 'rutinas.', texto: 'Lo que haces cada día, sin presión.', con: 'planificador' },
+    { id: 'calendario', zona: 'hipocampo.', x: 118, y: 132, nx: 312, ny: 436, titulo: 'calendario.', texto: 'Todo lo que tiene fecha.', con: 'estudios' },
+    { id: 'estudios', zona: 'lóbulo temporal.', x: 86, y: 142, nx: 92, ny: 380, titulo: 'estudios.', texto: 'Exámenes, entregas y notas.', con: 'calendario' },
+    { id: 'social', zona: 'sistema límbico.', x: 104, y: 98, nx: 30, ny: 232, titulo: 'social.', texto: 'Gastos y planes con amigos.', con: 'finanzas' },
+];
+// El cerebro se dibuja en 240 × 200 y se coloca centrado en el lienzo,
+// ampliado CEREBRO_ESCALA veces.
+const CEREBRO_ESCALA = 1.35, CEREBRO_DX = 300 - 120 * 1.35, CEREBRO_DY = 228 - 100 * 1.35;
+const CEREBRO_SILUETA = 'M34 120Q23.1 110.7 22 100Q16.0 88.7 20 78Q19.2 65.6 28 56Q31.7 43.5 44 36Q51.4 25.5 66 22Q76.5 13.7 92 14Q104.9 7.6 120 11Q134.6 7.0 148 13Q163.1 12.0 174 20Q189.3 22.8 198 33Q211.2 39.8 216 52Q226.2 61.9 227 75Q232.5 86.0 228 98C227 112 222 122 212 128C220 138 220 154 206 162C192 170 172 170 160 162C152 160 148 163 146 168L142 190C141 195 133 195 132 190L131 166C122 160 104 160 92 156C76 158 62 152 58 142C54 132 46 126 34 120Z';
+const CEREBRO_SURCOS = [
+    'M58 134C74 126 92 116 112 113C128 111 140 105 152 102',
+    'M126 13C118 28 130 42 122 58C114 74 120 86 112 102',
+    'M212 128C196 136 176 144 158 156',
+    'M168 146C184 143 200 146 214 150',
+    'M166 156C180 153 194 156 206 160',
+    'M36 72C46 64 58 72 56 84C54 94 64 98 70 92',
+    'M70 38C78 50 90 46 96 56',
+    'M146 30C150 44 162 40 170 52C176 60 186 58 190 66',
+    'M140 70C152 62 164 74 176 70C186 68 194 80 200 90',
+    'M72 100C80 92 92 98 96 108',
+    'M80 146C94 140 108 146 124 144',
+    'M204 60C212 72 216 84 214 98',
+    'M96 70C104 62 116 68 118 80',
+];
+
+function montarCerebro() {
+    const caja = document.getElementById('lp-cerebro');
+    if (!caja) return;
+    const linea = z => {
+        const ax = z.x * CEREBRO_ESCALA + CEREBRO_DX, ay = z.y * CEREBRO_ESCALA + CEREBRO_DY;
+        const cx = 300, cy = 228;
+        const k = 0.45;
+        return `M${ax} ${ay}C${ax + (ax - cx) * k} ${ay + (ay - cy) * k} ${z.nx + (cx - z.nx) * .25} ${z.ny + (cy - z.ny) * .25} ${z.nx} ${z.ny}`;
+    };
+    caja.innerHTML = `
+        <svg class="lp-cerebro-svg" viewBox="0 0 600 470" aria-hidden="true">
+            <defs>
+                <radialGradient id="lp-cerebro-luz"><stop offset="0" stop-color="var(--lp-azul)" stop-opacity=".9"/><stop offset="1" stop-color="var(--lp-azul)" stop-opacity="0"/></radialGradient>
+                <filter id="lp-cerebro-halo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+            </defs>
+            <g class="lp-cerebro-lineas">${CEREBRO_ZONAS.map((z, i) => `
+                <path class="lp-linea" data-z="${z.id}" d="${linea(z)}"/>
+                <path class="lp-pulso" data-z="${z.id}" d="${linea(z)}" pathLength="100" style="animation-delay:${(-i * 0.7).toFixed(1)}s"/>`).join('')}
+            </g>
+            <g class="lp-cerebro-flota">
+                <g transform="translate(${CEREBRO_DX} ${CEREBRO_DY}) scale(${CEREBRO_ESCALA})">
+                    <path class="lp-cerebro-halo" d="${CEREBRO_SILUETA}" filter="url(#lp-cerebro-halo)"/>
+                    <path class="lp-cerebro-fondo" d="${CEREBRO_SILUETA}"/>
+                    ${CEREBRO_ZONAS.map(z => `<circle class="lp-zona" data-z="${z.id}" cx="${z.x}" cy="${z.y}" r="30" fill="url(#lp-cerebro-luz)"/>`).join('')}
+                    <g class="lp-cerebro-surcos">${CEREBRO_SURCOS.map(d => `<path d="${d}"/>`).join('')}</g>
+                    <path class="lp-cerebro-borde" d="${CEREBRO_SILUETA}"/>
+                    ${CEREBRO_ZONAS.map(z => `<circle class="lp-neurona" data-z="${z.id}" cx="${z.x}" cy="${z.y}" r="3.2"/>`).join('')}
+                </g>
+            </g>
+        </svg>
+        ${CEREBRO_ZONAS.map(z => `<button class="lp-nodo" data-z="${z.id}" style="left:${(z.nx / 600 * 100).toFixed(2)}%;top:${(z.ny / 470 * 100).toFixed(2)}%" aria-describedby="lp-cerebro-ficha">${z.titulo}</button>`).join('')}`;
+
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ficha = document.getElementById('lp-cerebro-ficha');
+    let activo = null, encima = false, visible = true, turno = 0, reloj = null;
+    const encender = id => {
+        if (id === activo) return;
+        activo = id;
+        const z = CEREBRO_ZONAS.find(x => x.id === id);
+        caja.querySelectorAll('[data-z]').forEach(el => {
+            el.classList.toggle('activo', el.dataset.z === id);
+            el.classList.toggle('conectado', !!z && el.dataset.z === z.con);
+        });
+        caja.classList.toggle('con-activo', !!z);
+        if (!z) return;
+        // La ficha cambia con un fundido corto; su hueco es fijo para que la
+        // portada no salte al cambiar de apartado.
+        ficha.classList.remove('visible');
+        void ficha.offsetWidth;
+        ficha.innerHTML = `<span class="lp-ficha-zona">${z.zona}</span><b>${z.titulo}</b><span>${z.texto}</span>`;
+        ficha.classList.add('visible');
+    };
+    caja.querySelectorAll('.lp-nodo').forEach(n => {
+        n.addEventListener('pointerenter', () => { encima = true; encender(n.dataset.z); });
+        n.addEventListener('focus', () => { encima = true; encender(n.dataset.z); });
+        n.addEventListener('click', () => { encima = true; encender(n.dataset.z); });
+    });
+    caja.addEventListener('pointerleave', () => { encima = false; });
+    caja.addEventListener('focusout', () => { encima = false; });
+    if (reducido) { encender(CEREBRO_ZONAS[0].id); return; }
+    // Recorre los apartados solo mientras se ve y nadie lo está tocando.
+    const avanzar = () => { if (!encima && visible && !document.hidden) encender(CEREBRO_ZONAS[turno++ % CEREBRO_ZONAS.length].id); };
+    setTimeout(() => { avanzar(); reloj = setInterval(avanzar, 3200); }, 1400);
+    if ('IntersectionObserver' in window) {
+        new IntersectionObserver(e => {
+            visible = e[0].isIntersecting;
+            caja.classList.toggle('quieto', !visible);
+        }, { root: document.getElementById('landing-screen'), threshold: 0.05 }).observe(caja);
+    }
+}
+montarCerebro();
+
+// Portadas por perfil para las campañas de vídeo: appbitacora.es/estudiantes, /profes, /finanzas y /trabajo
+// (cada carpeta redirige a /?perfil=...) cambian el titular de la portada y suben su bloque al principio.
+// El resto de la portada es la misma. Cada una se mide en el pulso por su ?ref=.
 const PORTADAS = {
-    estudiantes: {
-        titulo: 'tus estudios, <span class="l4-tinta-suave">sin perder el hilo.</span>',
-        sub: 'Asignaturas, horario, exámenes y entregas en un solo cuaderno, conectados con tu calendario y tu día.',
-        tab: 'estudios'
-    },
-    profes: {
-        titulo: 'tus clases, <span class="l4-tinta-suave">siempre al día.</span>',
-        sub: 'El cuadrante de cada grupo, festivos que corren las sesiones solas, cuaderno de notas y deberes junto a tu vida.',
-        tab: 'estudios'
-    },
-    finanzas: {
-        titulo: 'tu dinero, <span class="l4-tinta-suave">a la vista.</span>',
-        sub: 'Importas el extracto de tu banco sin dar contraseñas: Bitácora ordena tus gastos, cuadra tu saldo y vigila presupuestos.',
-        tab: 'finanzas'
-    },
-    trabajo: {
-        titulo: 'tu trabajo y tu vida, <span class="l4-tinta-suave">cada uno en su sitio.</span>',
-        sub: 'Tu horario, turnos y citas en una agenda laboral aparte, tu historial ordenado y tu CV en PDF en una página.',
-        tab: 'estudios'
-    },
+    estudiantes: { titulo: 'Tus estudios, <span class="login-brand-accent">sin perder el hilo.</span>', sub: 'Asignaturas, horario, exámenes y entregas en un sitio, conectados con tu calendario y tu día. Para el instituto, la carrera, la FP o las oposiciones, con pomodoro, tarjetas de repaso y tests para jugar con tus amigos.', bloque: 2 },
+    profes: { titulo: 'Tus clases, <span class="login-brand-accent">siempre al día.</span>', sub: 'El cuadrante de cada grupo, los días no lectivos que corren las sesiones solas, el cuaderno de notas y los deberes, junto a tu calendario y tu vida. Pásale tu programación a una IA y Bitácora la reparte por días.', bloque: 0 },
+    finanzas: { titulo: 'Tu dinero, <span class="login-brand-accent">a la vista.</span>', sub: 'Importa el extracto del banco y Bitácora lo ordena por categorías, lo cuadra con tu saldo real y te dice a qué ritmo gastas este mes. Con presupuestos, metas de ahorro, suscripciones vigiladas y los gastos de cada viaje aparte.', bloque: 1 },
+    trabajo: { titulo: 'Tu trabajo y tu vida, <span class="login-brand-accent">cada uno en su sitio.</span>', sub: 'Tu horario, turnos, reuniones y plazos en una agenda propia que entra o no en tu calendario, tu vida laboral ordenada y tu CV en PDF paso a paso.', bloque: 3 },
 };
+function aplicarPortadaPerfil() {
+    const perfil = new URLSearchParams(location.search).get('perfil');
+    const p = PORTADAS[perfil];
+    if (!p) return;
+    const hero = document.querySelector('#landing-screen .lp-hero-texto');
+    if (!hero) return;
+    hero.querySelector('.landing-title').innerHTML = p.titulo;
+    hero.querySelector('.landing-sub').textContent = p.sub;
+    if (perfil === 'trabajo') lp2CambiarPerfilFig('trabajo');
+    const bloques = document.querySelectorAll('#lp-funciones .lp-bloque');
+    const elegido = bloques[p.bloque];
+    if (elegido && p.bloque > 0) {
+        bloques[0].before(elegido);
+        // Mantiene la alternancia izquierda/derecha de los bloques después de mover uno.
+        document.querySelectorAll('#lp-funciones .lp-bloque').forEach((b, i) => b.classList.toggle('lp-bloque-inverso', i % 2 === 1));
+    }
+}
+aplicarPortadaPerfil();
 
 // ------------------------------------------------------------
 //  ACTUALIZACIONES (landing): lo nuevo de Bitácora, apartado a
@@ -135,10 +329,10 @@ function novedadesFilas(desde, hasta) {
     }).join('');
 }
 function openNovedades() {
-    showModal(`<div class="modal-title">actualizaciones.<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    showModal(`<div class="modal-title">actualizaciones.<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
         <p class="finance-modal-note" style="margin-top:0">Todo lo que ha ido llegando a Bitácora, lo último primero.</p>
         <div class="novedades">${novedadesFilas(0, 12)}</div>
-        ${NOVEDADES.length > 12 ? '<button class="l4-btn-sec novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>' : ''}`);
+        ${NOVEDADES.length > 12 ? '<button class="btn-secondary novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>' : ''}`);
 }
 function novedadesMas(btn) {
     const caja = btn.previousElementSibling;
@@ -148,117 +342,115 @@ function novedadesMas(btn) {
 }
 
 // ============================================================
-//  PORTADA v4 (lp10): archivador editorial de 5 pilares,
-//  apuntar en directo, menú vivo, Lenis y GSAP ScrollTrigger.
+//  PORTADA v3: el cuaderno con separadores. La frase del separador
+//  abierto pasa por el intérprete real de «apuntar.» (js/apuntar.js, que
+//  se baja al tocar la frase) y cada pieza vuela, como un punto, al
+//  separador donde va. Al cargar se escribe sola una frase de ejemplo
+//  hasta que la persona toca el campo. Con «reducir movimiento», nada viaja.
 // ============================================================
 (function () {
-    if (!document.body.classList.contains('lp4')) return;
     const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const q = new URLSearchParams(location.search);
-
-    if (q.has('portada')) {
-        const entrar = document.getElementById('l3-top-entrar');
-        if (entrar) entrar.textContent = 'volver a mi bitácora.';
-    }
-
-    // 1. Archivador de 5 pilares (sin apilamientos ni solapamientos)
-    const solapas = [...document.querySelectorAll('#l4-solapas .l4-solapa')];
-    const hojasBox = document.getElementById('l4-hojas');
-    const paneles = [...document.querySelectorAll('#l4-hojas .l4-hoja')];
-    let tabActivo = 'apunta';
-
-    function abrirTab(id, animar) {
-        if (!hojasBox || id === tabActivo) return;
-        const nuevo = paneles.find(p => p.dataset.panel === id);
-        if (!nuevo) return;
-        tabActivo = id;
-        hojasBox.dataset.activo = id;
-        solapas.forEach(b => {
-            const on = b.dataset.tab === id;
-            b.classList.toggle('on', on);
-            b.setAttribute('aria-selected', String(on));
-        });
-        paneles.forEach(p => {
-            const on = p.dataset.panel === id;
-            p.hidden = !on;
-            p.classList.toggle('on', on);
-        });
-        if (animar && !reducido) {
-            nuevo.animate(
-                [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
-                { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' }
-            );
-        }
-    }
-
-    solapas.forEach((b, idx) => {
-        b.addEventListener('click', () => abrirTab(b.dataset.tab, true));
-        b.addEventListener('keydown', e => {
-            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-            e.preventDefault();
-            const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + solapas.length) % solapas.length;
-            abrirTab(solapas[next].dataset.tab, true);
-            solapas[next].focus();
-        });
-    });
-
-    // Portada por perfil (?perfil=estudiantes|profes|finanzas|trabajo)
-    const perfil = q.get('perfil');
-    if (perfil && PORTADAS[perfil]) {
-        const p = PORTADAS[perfil];
-        const h1 = document.getElementById('l4-titulo');
-        const sub = document.querySelector('.l4-hero-sub');
-        if (h1) h1.innerHTML = p.titulo;
-        if (sub) sub.textContent = p.sub;
-        if (p.tab) abrirTab(p.tab, false);
-    }
-
-    // 2. Intérprete real de «apunta.» en directo (js/apuntar.js)
+    const hero = document.querySelector('.l3-hero');
     const campo = document.getElementById('l3-frase');
     const lista = document.getElementById('l3-piezas');
-    const DESTINO_TAB = {
-        evento: 'hoy', tarea: 'hoy', recurrente: 'hoy', cumple: 'hoy',
-        gasto: 'finanzas', ingreso: 'finanzas',
-        examen: 'estudios', trabajo: 'estudios', clase: 'estudios',
-        compra: 'apunta', nota: 'apunta', viaje: 'hoy'
-    };
-    const NOMBRE_DEST = {
-        evento: 'hoy.', tarea: 'hoy.', recurrente: 'rutinas.', cumple: 'hoy.',
-        gasto: 'finanzas.', ingreso: 'finanzas.',
-        examen: 'estudios.', trabajo: 'estudios.', clase: 'estudios.',
-        compra: 'despensa.', nota: 'notas.', viaje: 'viajes.'
-    };
-    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    if (!hero || !campo || !lista) return;
+    document.documentElement.classList.add('l3-js');
+    document.body.classList.add('l3-js');
 
-    let interprete = null;
+    if (new URLSearchParams(location.search).get('perfil')) hero.classList.add('l3-perfil');
+    try {
+        if (Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) {
+            const e = document.getElementById('l3-top-entrar');
+            if (e) e.textContent = 'abrir mi bitácora.';
+        }
+    } catch (_) { }
+    // Quien llega desde la app («← volver.» abre /?portada) tiene siempre a mano la vuelta.
+    if (new URLSearchParams(location.search).has('portada')) {
+        const e = document.getElementById('l3-top-entrar');
+        if (e) e.textContent = 'volver a mi bitácora.';
+        document.documentElement.classList.add('l3-desde-app');
+    }
+    // Las carpetas de atrás, algo más estrechas: el montón se lee como un montón.
+    const lasCarpetas = [...document.querySelectorAll('#l3-carpetas .l3-carpeta')];
+    lasCarpetas.forEach((c, i) => c.style.setProperty('--hondo', lasCarpetas.length - 1 - i));
+    requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('listo')));
+
+    // Sin el intérprete (aún sin bajar o sin red), estas tres frases ya vienen partidas.
+    const EJEMPLOS = [
+        { frase: 'dentista el martes a las 10. 12 € de gasolina. comprar pan', piezas: [['evento', 'Dentista', 'martes, 10:00'], ['gasto', 'Gasolina', '12,00 €'], ['compra', 'Pan', 'despensa']] },
+        { frase: 'cena con ana el viernes a las 21. examen de estadística el 20 de enero', piezas: [['evento', 'Cena con ana', 'viernes, 21:00'], ['examen', 'Estadística', '20 de enero']] },
+        { frase: 'gimnasio los lunes y jueves a las 19. 24 euros en el super. llamar a mamá', piezas: [['recurrente', 'Gimnasio', 'lunes y jueves, 19:00'], ['gasto', 'Super', '24,00 €'], ['tarea', 'Llamar a mamá', 'hoy']] },
+    ];
+    const DESTINO = { evento: 'hoy', tarea: 'hoy', recurrente: 'rutinas', cumple: 'hoy', nota: 'panorama', viaje: 'panorama', gasto: 'dinero', ingreso: 'dinero', compra: 'despensa', examen: 'estudios', trabajo: 'estudios', clase: 'estudios' };
+    const NOMBRE = { evento: 'calendario.', tarea: 'planificador.', recurrente: 'rutinas.', cumple: 'cumpleaños.', nota: 'notas.', viaje: 'viajes.', gasto: 'finanzas.', ingreso: 'finanzas.', compra: 'despensa.', examen: 'estudios.', trabajo: 'estudios.', clase: 'horario.' };
+
+    let tocado = false;
+    let tanda = 0;
+
+    function pintar(piezas) {
+        const mia = ++tanda;
+        lista.innerHTML = '';
+        piezas.forEach(([tipo, titulo, cuando], i) => {
+            const li = document.createElement('li');
+            li.className = 'l3-pieza';
+            li.innerHTML = '<span class="l3-pieza-punto"></span><span><b></b>, <span class="l3-pieza-c"></span></span><span class="l3-pieza-a">va a <em></em></span>';
+            li.querySelector('b').textContent = titulo;
+            li.querySelector('.l3-pieza-c').textContent = cuando;
+            li.querySelector('em').textContent = NOMBRE[tipo] || 'planificador.';
+            lista.appendChild(li);
+            setTimeout(() => {
+                if (mia !== tanda) return;
+                li.classList.add('visto');
+                setTimeout(() => { if (mia === tanda) volar(li, DESTINO[tipo] || 'hoy'); }, 420);
+            }, reducido ? 0 : 140 + i * 160);
+        });
+    }
+
+    function volar(li, sep) {
+        const enArchivo = !document.getElementById('l3-archivo')?.hidden;
+        const destino = document.querySelector(enArchivo ? `.l3-arch-pesta[data-sep="${sep}"]` : `.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
+        const origen = li.querySelector('.l3-pieza-punto');
+        if (!destino || !origen || reducido || !li.offsetParent) return;
+        const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
+        if (b.bottom < 0 || a.top > innerHeight) return;
+        const p = document.createElement('span');
+        p.className = 'l3-volando';
+        p.style.left = a.left + 'px';
+        p.style.top = a.top + 'px';
+        document.body.appendChild(p);
+        const dx = b.left + b.width / 2 - a.left - 6, dy = b.top + b.height / 2 - a.top - 6;
+        const anim = p.animate([
+            { transform: 'translate(0,0) scale(1)' },
+            { transform: `translate(${dx * .5}px, ${dy * .5 - 60}px) scale(1.6)`, offset: .55 },
+            { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: .9 },
+        ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
+        anim.onfinish = () => {
+            p.remove();
+            const c = enArchivo ? destino : destino.parentElement;
+            if (c.classList.contains('abierta') || c.classList.contains('on')) return;
+            c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+        };
+    }
+
+    // El intérprete de verdad: el mismo archivo que usa la app, con lo mínimo que necesita alrededor.
+    let interprete = null, interpreteListo = false;
     function cargarInterprete() {
         if (interprete) return interprete;
-        const hoy = () => {
-            const d = new Date();
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        };
-        const falta = {
-            apartadoVisible: () => true,
-            currentPlannerDayKey: hoy,
-            todayISO: hoy,
-            isoLocal: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
-            stripAccents: s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
-            categories: [], entries: [], studies: { subjects: [] },
-            financePro: { categories: [], accounts: {} }
-        };
+        const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+        const falta = { apartadoVisible: () => true, currentPlannerDayKey: hoy, todayISO: hoy, isoLocal: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), stripAccents: s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, ''), categories: [], entries: [], studies: { subjects: [] }, financePro: { categories: [], accounts: {} } };
         Object.keys(falta).forEach(k => { if (!(k in window)) window[k] = falta[k]; });
-        const build = document.querySelector('meta[name="bitacora-build"]')?.content || 'lp10';
         interprete = new Promise((ok, mal) => {
             const s = document.createElement('script');
-            s.src = 'js/apuntar.js?v=' + encodeURIComponent(build);
-            s.onload = () => (typeof apuntarTrocear === 'function' ? ok() : mal());
+            s.src = 'js/apuntar.js' + (document.querySelector('script[src*="landing.js"]')?.src.match(/\?v=[^&]+/)?.[0] || '');
+            s.onload = () => (typeof apuntarTrocear === 'function' ? (interpreteListo = true, ok()) : mal());
             s.onerror = mal;
             document.head.appendChild(s);
         });
         return interprete;
     }
 
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
     function cuandoDe(r) {
         const partes = [];
         if (r.fecha && r.fechaDicha) {
@@ -271,54 +463,9 @@ function novedadesMas(btn) {
         return partes.join(', ') || 'hoy';
     }
 
-    function volarPunto(li, tabId) {
-        if (reducido || !tabId) return;
-        const destino = document.querySelector(`#l4-solapas .l4-solapa[data-tab="${tabId}"]`);
-        const origen = li.querySelector('.l4-p-dot');
-        if (!destino || !origen || !li.offsetParent) return;
-        const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
-        if (b.bottom < 0 || a.top > innerHeight) return;
-        const p = document.createElement('span');
-        p.className = 'l4-volando';
-        p.style.left = a.left + 'px';
-        p.style.top = a.top + 'px';
-        document.body.appendChild(p);
-        const dx = b.left + b.width / 2 - a.left - 4;
-        const dy = b.top + b.height / 2 - a.top - 4;
-        p.animate([
-            { transform: 'translate(0,0) scale(1)' },
-            { transform: `translate(${dx * .5}px, ${dy * .5 - 36}px) scale(1.35)`, offset: .55 },
-            { transform: `translate(${dx}px, ${dy}px) scale(.65)`, opacity: .85 }
-        ], { duration: 540, easing: 'cubic-bezier(.4, 0, .2, 1)' }).onfinish = () => {
-            p.remove();
-            destino.classList.remove('pulso');
-            void destino.offsetWidth;
-            destino.classList.add('pulso');
-        };
-    }
-
-    let tanda = 0;
-    function pintarPiezas(piezas, volar) {
-        if (!lista) return;
-        const mia = ++tanda;
-        lista.innerHTML = '';
-        piezas.forEach(([tipo, titulo, cuando], i) => {
-            const li = document.createElement('li');
-            li.className = 'l4-pieza';
-            li.innerHTML = '<span class="l4-p-dot"></span><span class="l4-p-txt"><b></b>, <span class="l4-p-c"></span></span><span class="l4-p-dest">va a <em></em></span>';
-            li.querySelector('b').textContent = titulo;
-            li.querySelector('.l4-p-c').textContent = cuando;
-            li.querySelector('em').textContent = NOMBRE_DEST[tipo] || 'hoy.';
-            lista.appendChild(li);
-            setTimeout(() => {
-                if (mia !== tanda) return;
-                li.classList.add('visto');
-                if (volar) setTimeout(() => { if (mia === tanda) volarPunto(li, DESTINO_TAB[tipo]); }, 240);
-            }, reducido ? 0 : 60 + i * 90);
-        });
-    }
-
     async function interpretar(frase) {
+        const ejemplo = EJEMPLOS.find(e => e.frase === frase.trim());
+        if (ejemplo) return ejemplo.piezas;
         try {
             await cargarInterprete();
             return apuntarTrocear(frase).slice(0, 4).map(t => {
@@ -333,160 +480,452 @@ function novedadesMas(btn) {
     }
 
     window.l3Apuntar = async function (e) {
-        if (e) e.preventDefault();
-        if (!campo) return;
+        e.preventDefault();
+        tocado = true;
         const frase = campo.value.trim();
         if (!frase) { campo.focus(); return; }
-        pintarPiezas(await interpretar(frase), true);
+        pintar(await interpretar(frase));
     };
 
-    let debounceTimer = 0;
-    campo?.addEventListener('input', () => {
-        clearTimeout(debounceTimer);
-        const frase = campo.value.trim();
-        if (!frase) return;
-        debounceTimer = setTimeout(async () => {
-            pintarPiezas(await interpretar(frase), false);
-        }, 260);
-    });
-    campo?.addEventListener('focus', () => { cargarInterprete().catch(() => { }); }, { once: true });
-
-    document.querySelectorAll('.l4-ej').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            if (!campo) return;
-            campo.value = btn.dataset.frase || '';
-            pintarPiezas(await interpretar(campo.value), true);
-        });
-    });
-
-    // 3. El día: hoy / mañana
-    window.l3Dia = function (d) {
-        const plan = document.getElementById('l3-plan');
-        if (!plan) return;
-        plan.dataset.dia = d;
-        const f = document.getElementById('l3-plan-fecha');
-        const c = document.getElementById('l3-plan-cuenta');
-        if (f) f.textContent = d === 'hoy' ? 'hoy, martes.' : 'mañana, miércoles.';
-        if (c) c.textContent = d === 'hoy' ? '2 de 3 hechas.' : '0 de 3 hechas.';
-        document.querySelectorAll('.l4-dia-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.d === d)));
-        if (!reducido) {
-            plan.animate([{ opacity: .45, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-        }
-    };
-
-    // 4. Interruptores de apartados + menú lateral en vivo
-    const mvLista = document.getElementById('l4-mv-lista');
-    const mvCuenta = document.getElementById('l4-mv-cuenta');
-    function actualizarMenuVivo() {
-        if (!mvLista || !mvCuenta) return;
-        const visibles = mvLista.querySelectorAll('li:not([hidden])').length;
-        mvCuenta.textContent = visibles + ' apartados';
-    }
-    document.querySelectorAll('.l4-banda').forEach(b => {
-        const sw = b.querySelector('.l4-int');
-        const mod = b.dataset.mod;
-        b.addEventListener('click', () => {
-            const on = !b.classList.contains('on');
-            b.classList.toggle('on', on);
-            sw?.setAttribute('aria-checked', String(on));
-            const li = mvLista?.querySelector(`li[data-mod="${mod}"]`);
-            if (li) {
-                li.hidden = !on;
-                if (on && !reducido) li.animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    // Escribe sola los ejemplos, uno tras otro, hasta que la persona toca el campo.
+    function escribir(n) {
+        if (tocado) return;
+        const { frase, piezas } = EJEMPLOS[n % EJEMPLOS.length];
+        if (reducido) { campo.value = frase; pintar(piezas); return; }
+        let i = 0;
+        campo.value = '';
+        lista.querySelectorAll('.l3-pieza').forEach(li => li.classList.add('viejo'));
+        // Con el intérprete ya bajado, la lista se va rellenando mientras se escribe, como en la app.
+        const vivo = async () => { const mio = ++pedido; const p = await interpretar(campo.value); if (mio === pedido && !tocado) pintarVivo(p); };
+        const paso = () => {
+            if (tocado) return;
+            campo.value = frase.slice(0, ++i);
+            if (interpreteListo && /[ .]/.test(frase[i] || '') && i > 6) vivo();
+            if (i < frase.length) return setTimeout(paso, 34 + Math.random() * 34);
+            if (!interpreteListo) pintar(piezas);
+            else {
+                pintarVivo(piezas);
+                const mia = tanda;
+                [...lista.children].forEach((li, k) => setTimeout(() => { if (mia === tanda && !tocado) volar(li, DESTINO[li.dataset.tipo] || 'hoy'); }, 380 + k * 160));
             }
-            actualizarMenuVivo();
+            setTimeout(() => escribir(n + 1), 5200);
+        };
+        setTimeout(paso, 300);
+    }
+    // En directo: mientras se escribe, cada trozo se interpreta y se coloca en la lista sin volar (volar es al
+    // pulsar intro). Las filas que siguen igual no se tocan; las nuevas entran suaves y las que sobran se van.
+    function fila(li, [tipo, titulo, cuando]) {
+        li.querySelector('b').textContent = titulo;
+        li.querySelector('.l3-pieza-c').textContent = cuando;
+        li.querySelector('em').textContent = NOMBRE[tipo] || 'planificador.';
+        li.dataset.tipo = tipo;
+    }
+    function pintarVivo(piezas) {
+        ++tanda;
+        lista.querySelectorAll('.l3-pieza.viejo').forEach(li => li.classList.remove('viejo'));
+        const filas = [...lista.children];
+        piezas.forEach((p, i) => {
+            let li = filas[i];
+            if (!li) {
+                li = document.createElement('li');
+                li.className = 'l3-pieza visto';
+                li.innerHTML = '<span class="l3-pieza-punto"></span><span><b></b>, <span class="l3-pieza-c"></span></span><span class="l3-pieza-a">va a <em></em></span>';
+                lista.appendChild(li);
+                if (!reducido) li.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+            } else if (!li.querySelector('.l3-pieza-c')) {
+                li.innerHTML = '<span class="l3-pieza-punto"></span><span><b></b>, <span class="l3-pieza-c"></span></span><span class="l3-pieza-a">va a <em></em></span>';
+            }
+            li.classList.add('visto');
+            const antes = li.textContent;
+            fila(li, p);
+            if (antes !== li.textContent && filas[i] && !reducido) li.querySelector('em').animate([{ opacity: .3 }, { opacity: 1 }], { duration: 260 });
         });
+        filas.slice(piezas.length).forEach(li => {
+            if (reducido) return li.remove();
+            li.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 180, easing: 'ease-in' }).onfinish = () => li.remove();
+        });
+    }
+    let enVivo = null, pedido = 0;
+    campo.addEventListener('input', () => {
+        if (!tocado) return;
+        clearTimeout(enVivo);
+        enVivo = setTimeout(async () => {
+            const frase = campo.value.trim(), mio = ++pedido;
+            const piezas = frase ? await interpretar(frase) : [];
+            if (mio === pedido) pintarVivo(piezas);
+        }, 140);
     });
+    const parar = () => { if (tocado) return; tocado = true; cargarInterprete().catch(() => { }); };
+    document.querySelector('.l3-ejemplos')?.addEventListener('click', e => {
+        const b = e.target.closest('button[data-frase]');
+        if (!b) return;
+        parar();
+        campo.value = b.dataset.frase;
+        campo.dispatchEvent(new Event('input'));
+        campo.focus({ preventScroll: true });
+    });
+    campo.addEventListener('focus', () => { parar(); campo.select(); });
+    campo.addEventListener('pointerdown', parar);
+    setTimeout(() => escribir(0), reducido ? 0 : 1500);
+    (window.requestIdleCallback || setTimeout)(() => cargarInterprete().catch(() => { }), { timeout: 3000 });
 
-    // 5. Capturas reales de escritorio
-    const ventana = document.getElementById('l4-ventana');
-    document.querySelector('.l4-pant-tabs')?.addEventListener('click', e => {
+    // El archivador: tocar una pestaña abre su carpeta a casi toda la pantalla, que sube desde abajo como una
+    // carpeta que se saca del cajón; arriba quedan todas las solapas para saltar entre ellas y «volver al inicio.»
+    // la baja. Solo se anima transform y opacity (el recorte animado daba tirones). La hoja es la misma del
+    // montón: se mueve al archivador y vuelve, no se copia.
+    const monton = document.getElementById('l3-carpetas');
+    const pista = document.getElementById('l3-pista');
+    const archivo = document.getElementById('l3-archivo');
+    const marco = archivo?.querySelector('.l3-arch-marco');
+    const velo = archivo?.querySelector('.l3-arch-velo');
+    const pestas = document.getElementById('l3-arch-pestas');
+    const cajon = document.getElementById('l3-arch-hoja');
+    const sube = 'cubic-bezier(.22, 1, .36, 1)';
+    const baja = 'cubic-bezier(.55, 0, .75, .2)';
+    const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia', 'pronto'];
+    let tocadoCuaderno = false, abierta = null, cerrando = false, conTeclado = false;
+    addEventListener('keydown', () => { conTeclado = true; }, true);
+    addEventListener('pointerdown', () => { conTeclado = false; }, true);
+    const carpetaDe = sep => monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
+    // Dos bloques por hoja (el texto y la pieza de la app): animar cada línea por separado creaba una capa por
+    // elemento y daba tirones en el móvil.
+    const piezasDe = hoja => [...hoja.children];
+
+    if (pestas) {
+        pestas.innerHTML = ORDEN.map(sep => {
+            const c = carpetaDe(sep);
+            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}" style="${c.getAttribute('style')}">${c.querySelector('.l3-pesta').textContent}</button>`;
+        }).join('');
+        pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (b) mostrar(b.dataset.sep, true); });
+    }
+
+    function entrarHoja(hoja, retraso) {
+        if (reducido) return;
+        piezasDe(hoja).forEach((el, j) => el.animate(
+            [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
+    }
+    function marcar(sep) {
+        pestas.querySelectorAll('.l3-arch-pesta').forEach(b => {
+            const on = b.dataset.sep === sep;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+            if (on) {
+                const r = b.getBoundingClientRect(), p = pestas.getBoundingClientRect();
+                if (r.left < p.left || r.right > p.right) pestas.scrollTo({ left: b.offsetLeft - 24, behavior: reducido ? 'auto' : 'smooth' });
+            }
+        });
+    }
+    function poner(sep) {
+        const c = carpetaDe(sep);
+        const vieja = cajon.querySelector('.l3-hoja');
+        if (vieja) { const v = carpetaDe(abierta); v.appendChild(vieja); v.style.minHeight = ''; }
+        const hoja = c.querySelector('.l3-hoja');
+        c.style.minHeight = c.offsetHeight + 'px';
+        cajon.appendChild(hoja);
+        cajon.scrollTop = 0;
+        marco.style.setProperty('--c', c.style.getPropertyValue('--c'));
+        marco.style.setProperty('--t', c.style.getPropertyValue('--t') || 'var(--ink)');
+        marco.dataset.sep = sep;
+        abierta = sep;
+        return hoja;
+    }
+    // Cambiar de solapa: la hoja nueva sustituye a la anterior y sube un poco mientras el color de la carpeta
+    // cambia. Sin fundir la vieja: animarla creaba otra capa que pintar y daba un tirón al empezar.
+    function mostrar(sep, animar) {
+        if (sep === abierta) return;
+        marcar(sep);
+        const hoja = poner(sep);
+        if (animar && !reducido) entrarHoja(hoja, 0);
+    }
+    window.l3Abrir = function (sep) {
+        if (!archivo || cerrando) return;
+        tocadoCuaderno = true;
+        pista?.classList.add('fuera');
+        if (!archivo.hidden) { mostrar(sep, true); return; }
+        abierta = null;
+        archivo.hidden = false;
+        document.documentElement.classList.add('l3-archivando');
+        mostrar(sep, false);
+        if (reducido) return;
+        // La carpeta espera dos fotogramas en su sitio, casi transparente, para que el navegador la pinte entera
+        // antes de moverla: fuera de pantalla no la pintaba y lo hacía a mitad de la subida (era el tirón).
+        const abajo = { transform: 'translateY(calc(100% + 40px))' };
+        const quieta = { opacity: 0.001, transform: 'none' };
+        const espera = [marco.animate([quieta, quieta], { duration: 1e5 }), velo.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1e5 })];
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            espera.forEach(a => a.cancel());
+            if (archivo.hidden || cerrando) return;
+            velo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+            marco.animate([abajo, { transform: 'none' }], { duration: 760, easing: sube });
+            entrarHoja(cajon.querySelector('.l3-hoja'), 260);
+        }));
+    };
+    window.l3Cerrar = function (luego) {
+        if (!archivo || archivo.hidden || cerrando) return;
+        cerrando = true;
+        const acabar = () => {
+            const hoja = cajon.querySelector('.l3-hoja');
+            if (hoja) { const c = carpetaDe(abierta); c.appendChild(hoja); c.style.minHeight = ''; }
+            archivo.hidden = true;
+            document.documentElement.classList.remove('l3-archivando');
+            [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+            const sep = abierta;
+            abierta = null; cerrando = false;
+            if (conTeclado) carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
+            if (typeof luego === 'function') luego();
+        };
+        if (reducido) return acabar();
+        velo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 440, delay: 60, easing: 'ease-in', fill: 'forwards' });
+        marco.animate([{ transform: 'none' }, { transform: 'translateY(calc(100% + 40px))' }], { duration: 460, easing: baja, fill: 'forwards' }).onfinish = acabar;
+    };
+    addEventListener('keydown', e => {
+        if (!archivo || archivo.hidden) return;
+        if (e.key === 'Escape') l3Cerrar();
+        if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest?.('.l3-arch-pestas')) {
+            const i = ORDEN.indexOf(abierta), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + ORDEN.length) % ORDEN.length;
+            mostrar(ORDEN[j], true);
+            pestas.querySelector(`[data-sep="${ORDEN[j]}"]`)?.focus({ preventScroll: true });
+        }
+    });
+    // Los enlaces de una hoja a su bloque de más abajo: primero baja la carpeta y luego se va allí.
+    cajon?.addEventListener('click', e => {
+        const a = e.target.closest('a[href^="#"]');
+        if (!a) return;
+        e.preventDefault();
+        l3Cerrar(() => document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth' }));
+    });
+    monton?.addEventListener('click', e => {
+        if (e.target.closest('a, form, input, .l3-pieza, .l3-vivo')) return;
+        const c = e.target.closest('.l3-carpeta');
+        if (!c) return;
+        if (c.classList.contains('abierta') && !e.target.closest('.l3-pesta')) return;
+        if (recorre) { tocadoCuaderno = true; irACarpeta(c.dataset.sep); return; }
+        l3Abrir(c.dataset.sep);
+    });
+    // Entrada: las carpetas suben una a una desde abajo.
+    if (monton && !reducido) [...monton.children].forEach((c, i) => c.animate(
+        [{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 1100, delay: 380 + i * 55, easing: sube, fill: 'backwards' }));
+    // Pista: hasta que se toca alguna, las pestañas se asoman por turnos, de delante hacia atrás.
+    let turno = 0;
+    const ola = setInterval(() => {
+        if (tocadoCuaderno || reducido) return clearInterval(ola);
+        if (scrollY > hero.offsetHeight || !archivo.hidden || document.hidden) return;
+        const cerradas = [...monton.querySelectorAll('.l3-carpeta:not(.abierta)')].reverse();
+        const c = cerradas[turno++ % cerradas.length];
+        c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+    }, 1700);
+
+    // Recorrido: en el ordenador con pantalla de sobra, la portada se queda quieta mientras se baja. El primer
+    // tramo sube el titular y deja el cuaderno a pantalla completa; cada tramo siguiente abre la carpeta de
+    // detrás. Abrir es un FLIP: se apunta dónde estaba cada carpeta, se cambia cuál está abierta y las que se han
+    // movido vuelven desde su sitio anterior (solo transform). La hoja abierta tiene siempre la misma altura,
+    // así el montón no cambia de alto y la página no salta. En el móvil sigue el archivador al tocar.
+    const heroPista = document.getElementById('l3-hero-pista');
+    const txt = hero.querySelector('.l3-hero-txt');
+    const cuaderno = hero.querySelector('.l3-cuaderno');
+    const avance = document.createElement('div');
+    avance.className = 'l3-avance';
+    avance.setAttribute('aria-hidden', 'true');
+    avance.innerHTML = '<span></span><i></i>';
+    hero.appendChild(avance);
+    let recorre = false, enMonton = 'apunta', subir = 0, tramo = 0, alzada = 0;
+    const pistaTexto = pista?.innerHTML;
+    function abrirEnMonton(sep, animar) {
+        if (sep === enMonton) return;
+        const cs = [...monton.children];
+        const antes = cs.map(c => c.getBoundingClientRect().top);
+        cs.forEach(c => c.classList.toggle('abierta', c.dataset.sep === sep));
+        enMonton = sep;
+        if (!animar || reducido) return;
+        cs.forEach((c, i) => {
+            const d = antes[i] - c.getBoundingClientRect().top;
+            if (Math.abs(d) > 1) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 640, easing: sube });
+        });
+        entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 140);
+    }
+    function recorreMedir() {
+        const puede = !!heroPista && !reducido && innerWidth >= 900 && innerHeight >= 680;
+        document.documentElement.classList.toggle('l3-recorre', puede);
+        txt.style.transform = cuaderno.style.transform = txt.style.opacity = '';
+        if (!puede) {
+            recorre = false;
+            heroPista && (heroPista.style.height = '');
+            abrirEnMonton('apunta', false);
+            if (pista && pistaTexto) pista.innerHTML = pistaTexto;
+            return;
+        }
+        recorre = true;
+        // La altura de la hoja: lo que queda de pantalla bajo la barra, con todas las solapas cerradas encima.
+        hero.style.setProperty('--hoja-alto', '0px');
+        const cerrado = monton.offsetHeight;
+        const arriba = 64 + 44;
+        const alto = Math.max(300, innerHeight - arriba - cerrado - 20);
+        hero.style.setProperty('--hoja-alto', alto + 'px');
+        alzada = Math.max(0, monton.getBoundingClientRect().top - hero.getBoundingClientRect().top - arriba);
+        subir = innerHeight * .45;
+        tramo = innerHeight * .5;
+        heroPista.style.height = (innerHeight + subir + ORDEN.length * tramo) + 'px';
+        if (pista) pista.innerHTML = '<span class="l3-pista-punto" aria-hidden="true"></span>Baja para pasar de carpeta, o toca una pestaña.';
+        recorreScroll();
+    }
+    function recorreScroll() {
+        if (!recorre) return;
+        const s = -heroPista.getBoundingClientRect().top;
+        const t = Math.max(0, Math.min(1, s / subir));
+        const e = 1 - Math.pow(1 - t, 2);
+        txt.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
+        txt.style.opacity = String(Math.max(0, 1 - t * 1.6));
+        cuaderno.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
+        pista?.classList.toggle('fuera', t > .2);
+        const k = Math.max(0, Math.min(ORDEN.length - 1, Math.floor((s - subir) / tramo)));
+        if (t >= 1 || ORDEN[k] !== 'apunta') abrirEnMonton(ORDEN[k], true);
+        else abrirEnMonton('apunta', true);
+        avance.classList.toggle('ve', t >= 1 && s < subir + ORDEN.length * tramo);
+        avance.firstChild.textContent = `${k + 1} de ${ORDEN.length}`;
+        avance.style.setProperty('--p', Math.max(0, Math.min(1, (s - subir) / (ORDEN.length * tramo))).toFixed(3));
+        if (s > 40) tocadoCuaderno = true;
+    }
+    function irACarpeta(sep) {
+        const k = ORDEN.indexOf(sep);
+        if (k < 0) return;
+        const destino = heroPista.offsetTop + subir + k * tramo + tramo * .35;
+        scrollTo({ top: destino, behavior: 'smooth' });
+    }
+    addEventListener('scroll', recorreScroll, { passive: true });
+    let medirPend = 0;
+    addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(recorreMedir, 150); });
+    if (document.fonts?.ready) document.fonts.ready.then(recorreMedir); else recorreMedir();
+    recorreMedir();
+
+    // Pantallas del ordenador: dos capturas que se funden al elegir.
+    const ventana = document.querySelector('.l3-ventana');
+    document.querySelector('.l3-pant-botones')?.addEventListener('click', e => {
         const b = e.target.closest('button[data-pant]');
         if (!b || !ventana) return;
-        b.parentElement.querySelectorAll('button').forEach(x => {
-            const on = x === b;
-            x.classList.toggle('on', on);
-            x.setAttribute('aria-selected', String(on));
-        });
+        b.parentElement.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
         ventana.querySelectorAll('img').forEach(img => img.classList.toggle('on', img.dataset.pant === b.dataset.pant));
     });
 
-    // 6. Tu IA (4 pasos clicables)
-    const IA_FRASES = [
-        'primero, se lo pides a tu ia.',
-        'llega a tu bitácora sola.',
-        'lo de tu dinero, lo validas tú.',
-        'y queda en su sitio.'
-    ];
-    let iaPaso = 0;
+    // El día: hoy / mañana
+    window.l3Dia = function (d) {
+        const plan = document.getElementById('l3-plan');
+        plan.dataset.dia = d;
+        document.getElementById('l3-plan-fecha').textContent = d === 'hoy' ? 'hoy, martes.' : 'mañana, miércoles.';
+        document.getElementById('l3-plan-cuenta').textContent = d === 'hoy' ? '2 de 3 hechas.' : '0 de 3 hechas.';
+        document.querySelectorAll('.l3-dia-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.d === d)));
+        if (!reducido) plan.animate([{ opacity: .3, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' });
+    };
+
+    // Interruptores de apartados: toda la banda cambia
+    document.querySelectorAll('.l3-banda').forEach(b => {
+        const sw = b.querySelector('.l3-int');
+        const cambiar = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); };
+        b.addEventListener('click', cambiar);
+    });
+
+    // Tu ia: cuatro pasos. Si la sección cabe en la pantalla, se queda fija y el scroll los recorre (la raya de
+    // cada paso se llena al bajar); si no, avanzan solos al verla. Los pasos también se tocan.
+    const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
+    const iaPista = document.getElementById('l3-ia');
+    const iaCaja = iaPista?.querySelector('.l3-ia');
+    const iaBotones = [...document.querySelectorAll('.l3-ia-guia button')];
+    let iaPaso = 0, iaTocado = false, iaFija = false;
     window.l3Ia = function (n) {
         if (n === iaPaso) return;
         iaPaso = n;
-        const frag = document.getElementById('l3-ia-frag');
-        const h = document.getElementById('l4-ia-t');
-        if (frag) frag.dataset.paso = String(n);
-        if (h) {
-            h.textContent = IA_FRASES[n];
-            if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-        }
-        document.querySelectorAll('.l4-ia-pasos button').forEach((b, i) => {
-            const on = i === n;
-            b.classList.toggle('on', on);
-            b.setAttribute('aria-selected', String(on));
-        });
+        document.getElementById('l3-ia-frag').dataset.paso = n;
+        const h = document.getElementById('l3-ia-t');
+        h.textContent = IA_FRASES[n];
+        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+        iaBotones.forEach((b, i) => { b.classList.toggle('on', i === n); b.classList.toggle('hecho', i < n); b.setAttribute('aria-selected', String(i === n)); });
     };
+    function iaMedir() {
+        if (!iaPista || !iaCaja) return;
+        const alto = iaCaja.offsetHeight;
+        iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
+        iaPista.classList.toggle('fija', iaFija);
+        iaPista.style.height = iaFija ? (alto + innerHeight * 1.8) + 'px' : '';
+        iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
+    }
+    function iaScroll() {
+        if (!iaFija) return;
+        const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
+        const p = Math.max(0, Math.min(.9999, (Number.parseFloat(iaCaja.style.top) - r.top) / recorrido));
+        const n = Math.floor(p * 4);
+        l3Ia(n);
+        iaBotones.forEach((b, i) => b.style.setProperty('--lleno', i < n ? 1 : i === n ? (p * 4 - n).toFixed(3) : 0));
+    }
+    iaBotones.forEach((b, i) => b.addEventListener('click', () => {
+        iaTocado = true;
+        if (iaFija) {
+            const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
+            scrollTo({ top: scrollY + r.top - Number.parseFloat(iaCaja.style.top) + recorrido * (i + .5) / 4, behavior: reducido ? 'auto' : 'smooth' });
+        } else l3Ia(i);
+    }));
+    iaMedir();
+    addEventListener('resize', iaMedir);
+    addEventListener('scroll', iaScroll, { passive: true });
 
-    // 7. Cierre: guarda el correo para /app/?alta
+    // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
         e.preventDefault();
-        const c = document.getElementById('l3-correo')?.value.trim();
+        const c = document.getElementById('l3-correo').value.trim();
         try { if (c) sessionStorage.setItem('bitacora-alta-correo', c); } catch (_) { }
         goToSignup();
     };
 
-    // 8. Preguntas frecuentes: solo una abierta
-    document.querySelectorAll('#l4-acordeon details').forEach(d => {
-        d.addEventListener('toggle', () => {
-            if (!d.open) return;
-            document.querySelectorAll('#l4-acordeon details[open]').forEach(o => { if (o !== d) o.open = false; });
+    // Preguntas: solo una abierta
+    document.querySelectorAll('.l3-fichas details').forEach(d => d.addEventListener('toggle', () => {
+        if (d.open) document.querySelectorAll('.l3-fichas details[open]').forEach(o => { if (o !== d) o.open = false; });
+    }));
+
+    // Entradas escalonadas al llegar
+    const entran = document.querySelectorAll('.l3-entra, .l3-banda');
+    document.querySelectorAll('.l3-dia, .l3-ia, .l3-como').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
+            el.classList.add('l3-entra');
+            el.style.setProperty('--d', (i * 70) + 'ms');
         });
     });
-
-    // 9. Barra superior con borde al bajar
-    const topbar = document.getElementById('l4-top');
-    addEventListener('scroll', () => {
-        topbar?.classList.toggle('con-borde', scrollY > 12);
-    }, { passive: true });
-
-    // 10. Scroll suave (Lenis) + Animaciones editoriales (GSAP ScrollTrigger)
-    if (!reducido) {
-        if (typeof window.Lenis === 'function') {
-            const lenis = new window.Lenis({ duration: 1.05, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
-            if (window.gsap && window.ScrollTrigger) {
-                lenis.on('scroll', window.ScrollTrigger.update);
-                window.gsap.ticker.add(time => lenis.raf(time * 1000));
-                window.gsap.ticker.lagSmoothing(0);
-            } else {
-                const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
-                requestAnimationFrame(raf);
+    document.querySelectorAll('.l3-banda').forEach((b, i) => { b.style.setProperty('--d', (i * 80) + 'ms'); b.style.setProperty('--i', i); });
+    const todas = document.querySelectorAll('.l3-entra, .l3-banda');
+    if (reducido || !('IntersectionObserver' in window)) todas.forEach(el => el.classList.add('visto'));
+    else {
+        const io = new IntersectionObserver(es => es.forEach(e => {
+            if (!e.isIntersecting) return;
+            e.target.classList.add('visto');
+            io.unobserve(e.target);
+            if (e.target.classList.contains('l3-ia-frag') && !iaTocado && !iaFija) {
+                let n = 0;
+                const t = setInterval(() => { if (iaTocado || iaFija || n >= 3) return clearInterval(t); n++; l3Ia(n); }, 2400);
             }
-        }
-        if (window.gsap && window.ScrollTrigger) {
-            window.gsap.registerPlugin(window.ScrollTrigger);
-            window.gsap.from('.l4-hero-izq, .l4-hero-der', { y: 18, opacity: 0, duration: .65, stagger: .08, ease: 'power3.out', clearProps: 'transform,opacity' });
-            document.querySelectorAll('.l4-revela').forEach(el => {
-                window.gsap.from(el, {
-                    y: 22, opacity: 0, duration: .65, ease: 'power3.out', clearProps: 'transform,opacity',
-                    scrollTrigger: { trigger: el, start: 'top 88%', once: true }
-                });
-            });
-            const wm = document.querySelectorAll('.l4-wordmark span');
-            if (wm.length) {
-                window.gsap.from(wm, {
-                    yPercent: 105, opacity: 0, duration: .65, stagger: .035, ease: 'power3.out', clearProps: 'transform,opacity',
-                    scrollTrigger: { trigger: '.l4-wordmark', start: 'top 92%', once: true }
-                });
-            }
-        }
+        }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+        todas.forEach(el => io.observe(el));
     }
+    void entran;
+
+    // Al bajar: el punto gigante se desplaza y crece un poco; la barra se vuelve clara fuera de la portada
+    const barra = document.querySelector('.l3-top');
+    const punto = document.querySelector('.l3-punto-gigante');
+    let pend = false, antes = 0;
+    addEventListener('scroll', () => {
+        if (pend) return;
+        pend = true;
+        requestAnimationFrame(() => {
+            pend = false;
+            const y = scrollY, h = heroPista ? heroPista.offsetTop + heroPista.offsetHeight : hero.offsetHeight;
+            barra?.classList.toggle('claro', y > h - 64);
+            barra?.classList.toggle('lleno', y > 20);
+            // La barra se esconde al bajar y vuelve al subir: así no tapa los títulos mientras se lee.
+            if (y > antes + 6 && y > 160 && !document.documentElement.classList.contains('l3-desde-app')) barra?.classList.add('oculta');
+            else if (y < antes - 6 || y < 160) barra?.classList.remove('oculta');
+            antes = y;
+            if (punto && !reducido && hero.classList.contains('listo') && y < h) {
+                punto.style.transition = 'none';
+                punto.style.transform = `translate3d(${(-y * .18).toFixed(1)}px, ${(y * .32).toFixed(1)}px, 0) scale(${(1 + y / h * .25).toFixed(3)})`;
+            }
+        });
+    }, { passive: true });
 })();
