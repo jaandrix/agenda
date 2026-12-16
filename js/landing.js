@@ -746,7 +746,7 @@ function novedadesMas(btn) {
         entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 140);
     }
     function recorreMedir() {
-        const puede = !!heroPista && !reducido && innerWidth >= 900 && innerHeight >= 680;
+        const puede = false;
         document.documentElement.classList.toggle('l3-recorre', puede);
         txt.style.transform = cuaderno.style.transform = txt.style.opacity = '';
         if (!puede) {

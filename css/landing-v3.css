@@ -807,7 +807,7 @@ body.lp3 { font-size: 15px; }
 .l3-carpetas { --paso: 34px; --solapa: 16px; }
 .l3-carpeta { margin-inline: calc(var(--hondo, 0) * .45%); }
 .l3-resumen {
-    position: absolute; top: 9px; font-size: 13px; line-height: 1; white-space: nowrap; opacity: .72; pointer-events: none;
+    position: absolute; top: 9px; font-size: 13px; line-height: 1; white-space: nowrap; opacity: .92; pointer-events: none;
     transition: opacity .3s ease, transform .4s var(--ease);
 }
 .l3-resumen[data-lado="der"] { right: clamp(16px, 2vw, 28px); }
@@ -932,4 +932,5 @@ html.l3-recorre .l3-avance { display: flex; }
 .l3-avance.ve { opacity: 1; }
 .l3-avance i { width: 64px; height: 3px; border-radius: 2px; background: rgba(244, 245, 242, .2); overflow: hidden; position: relative; }
 .l3-avance i::after { content: ''; position: absolute; inset: 0; background: var(--paper-ink); transform: scaleX(var(--p, 0)); transform-origin: left; }
+.l3-fichas summary:focus:not(:focus-visible) { outline: none; }
 .l3-top.lleno:not(.claro) { background: var(--ink); }
