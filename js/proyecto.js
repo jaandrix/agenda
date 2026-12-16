@@ -118,7 +118,12 @@ function proyectoSincronizarConPlanner(tid, hecha) {
     if (typeof dayPlanner !== 'object' || !dayPlanner?.days) return;
     Object.values(dayPlanner.days).forEach(lista => {
         if (!Array.isArray(lista)) return;
-        lista.forEach(it => { if (it.proyectoTareaId === tid) it.done = !!hecha; });
+        lista.forEach(it => {
+            if (it.proyectoTareaId !== tid) return;
+            it.done = !!hecha;
+            if (it.done) it.hechaEn = Date.now();
+            else delete it.hechaEn;
+        });
     });
 }
 
