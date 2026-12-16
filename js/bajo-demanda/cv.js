@@ -264,11 +264,18 @@ async function guardarYGenerarCv() {
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
 }
 
-// Una o dos páginas: si no cabe en dos, se vuelve a componer con la letra algo más pequeña.
+// Una o dos páginas: si se pide una página (CV enfocado a una oferta), prueba escalas y márgenes compactos hasta encajar.
 function generarPdfCv(opc = {}) {
     if (typeof window.jspdf === 'undefined') throw new Error('jsPDF no cargado');
     let doc = cvComponerPdf(opc, 1);
-    if (doc.getNumberOfPages() > 2) doc = cvComponerPdf(opc, .9);
+    if (opc.unaPagina && doc.getNumberOfPages() > 1) {
+        for (const esc of [0.94, 0.88, 0.82]) {
+            doc = cvComponerPdf({ ...opc, compacto: true }, esc);
+            if (doc.getNumberOfPages() === 1) break;
+        }
+    } else if (doc.getNumberOfPages() > 2) {
+        doc = cvComponerPdf(opc, .9);
+    }
     const nombreArchivo = ([perfilLaboral.nombre, opc.archivo].filter(Boolean).join(' ') || 'cv').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!opc.sinGuardar) doc.save(`cv-${nombreArchivo}.pdf`);
     return doc;
@@ -289,7 +296,7 @@ function cvComponerPdf(opc, escala) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-    const M = 56, ANCHO = W - M * 2, ARRIBA = 58, ABAJO = H - 56;
+    const M = opc.compacto ? 46 : 56, ANCHO = W - M * 2, ARRIBA = opc.compacto ? 42 : 58, ABAJO = H - (opc.compacto ? 42 : 56);
     const TINTA = [28, 30, 34], GRIS = [100, 104, 112], ACENTO = [36, 68, 110], LINEA = [212, 216, 222];
     const E = n => n * escala * (editorial ? 1.05 : 1);
 
@@ -326,7 +333,7 @@ function cvComponerPdf(opc, escala) {
             x.pinta(y); y += x.h;
         });
     };
-    const cabeza = nombre => [hueco(13), { h: E(24), pinta: top => {
+    const cabeza = nombre => [hueco(opc.compacto ? 9 : 13), { h: E(opc.compacto ? 20 : 24), pinta: top => {
         fuente(editorial ? 12.5 : 9.5, editorial ? 'italic' : 'bold', ACENTO);
         doc.text(editorial ? nombre.toLowerCase() + '.' : nombre.toUpperCase(), M, top + E(10), editorial ? {} : { charSpace: 1.1 });
         doc.setDrawColor(...LINEA); doc.setLineWidth(.7); doc.line(M, top + E(16), W - M, top + E(16));

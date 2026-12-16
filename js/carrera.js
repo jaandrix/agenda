@@ -13,6 +13,7 @@
 // ============================================================
 let centroCarrera = null;
 let carreraPestana = 'ofertas';
+let carreraFiltroEstado = 'todas';
 const CARRERA_FRASE = 'Modo agente de carrera en Bitácora';
 const CARRERA_ESTADOS = { nueva: 'nueva', enviada: 'enviada', entrevista: 'entrevista', descartada: 'descartada' };
 const CARRERA_INFORMES = { mercado: 'mercado', contactos: 'contactos', formacion: 'formación', otro: 'informe' };
@@ -58,6 +59,8 @@ function renderCarrera() {
         { hecho: c.perfiles.length > 0, texto: `Conecta Claude y dile «${CARRERA_FRASE}».`, accion: 'copiarFraseCarrera()', boton: 'copiar frase.' },
     ];
     const pendientes = pasos.filter(p => !p.hecho);
+    const checkPaso = '<svg class="car-paso-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.8"/></svg>';
+    const faltaPasoFrase = !pasos[2].hecho;
     return `
     <section class="lab car solo-escritorio">
         <header class="lab-cab">
@@ -69,12 +72,12 @@ function renderCarrera() {
                 ${pestanas.map(([k, t]) => `<button class="lab-btn ${carreraPestana === k ? 'lab-btn-principal' : ''}" onclick="carreraIr('${k}')">${t}</button>`).join('')}
             </div>
         </header>
-        ${pendientes.length ? `<div class="car-pasos">${pasos.map((p, i) => `<div class="car-paso ${p.hecho ? 'hecho' : ''}"><span class="car-paso-num">${p.hecho ? '<i class="ico ico-x" aria-hidden=true></i>' : i + 1}</span><span>${escapeHtml(p.texto)}</span>${p.hecho ? '' : `<button class="lab-btn" onclick="${p.accion}">${p.boton}</button>`}</div>`).join('')}</div>` : ''}
+        ${pendientes.length ? `<div class="car-pasos">${pasos.map((p, i) => `<div class="car-paso ${p.hecho ? 'hecho' : ''}"><span class="car-paso-num">${p.hecho ? checkPaso : i + 1}</span><span>${escapeHtml(p.texto)}</span>${p.hecho ? '' : `<button class="lab-btn" onclick="${p.accion}">${p.boton}</button>`}</div>`).join('')}</div>` : ''}
         <div class="car-cuerpo">${cuerpo(c)}</div>
         <footer class="car-pie">
             <span>Lo rellena Claude con lo que guardas aquí. Dile <b>«${CARRERA_FRASE.toLowerCase()}»</b> y te dará la lista de encargos.</span>
             <span class="car-pie-acciones">
-                <button class="lab-btn" onclick="copiarFraseCarrera()">copiar frase.</button>
+                ${faltaPasoFrase ? '' : '<button class="lab-btn" onclick="copiarFraseCarrera()">copiar frase.</button>'}
                 <button class="lab-btn" onclick="carreraCambiarPlantilla()">plantilla: ${CARRERA_PLANTILLAS[c.plantilla]}.</button>
             </span>
         </footer>
@@ -97,26 +100,60 @@ function carreraCambiarPlantilla() {
     guardarCentroCarrera(`Plantilla ${CARRERA_PLANTILLAS[c.plantilla]} para tus CV y cartas`);
 }
 
+function carreraFiltrarEstado(est) { carreraFiltroEstado = est; render(); }
+
 function renderCarreraOfertas(c) {
     if (!c.ofertas.length) return `<div class="lab-nada">Aún no hay ofertas. Pide a Claude «busca y analiza ofertas de trabajo en mi sector» y las dejará aquí, cada una con su CV y su carta.</div>`;
+    const nNueva = c.ofertas.filter(o => (o.estado || 'nueva') === 'nueva').length;
+    const nEnviada = c.ofertas.filter(o => o.estado === 'enviada').length;
+    const nEntrevista = c.ofertas.filter(o => o.estado === 'entrevista').length;
+    const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+    const resumen = `${pl(nNueva, 'nueva', 'nuevas')}, ${pl(nEnviada, 'enviada', 'enviadas')}, ${pl(nEntrevista, 'entrevista', 'entrevistas')}.`;
+    const filtros = [['todas', 'todas.'], ['nueva', 'nuevas.'], ['enviada', 'enviadas.'], ['entrevista', 'entrevistas.'], ['descartada', 'descartadas.']];
     const orden = { nueva: 0, entrevista: 1, enviada: 2, descartada: 3 };
-    const lista = [...c.ofertas].sort((a, b) => (orden[a.estado] ?? 0) - (orden[b.estado] ?? 0) || (b.fecha || '').localeCompare(a.fecha || ''));
-    return `<div class="car-lista">${lista.map(o => `
-        <button class="car-oferta ${o.estado === 'descartada' ? 'apagada' : ''}" onclick="openOfertaCarrera('${jsAttr(o.id)}')">
-            <span class="car-fecha">${carreraFecha(o.fecha)}</span>
-            <span class="car-oferta-txt"><b>${escapeHtml(o.titulo || 'Oferta')}</b><small>${escapeHtml([o.empresa, o.ubicacion, o.perfil].filter(Boolean).join(', '))}</small></span>
-            <span class="car-marcas">${o.cv ? '<em>cv.</em>' : ''}${o.carta ? '<em>carta.</em>' : ''}</span>
-            <span class="car-estado car-${o.estado || 'nueva'}">${CARRERA_ESTADOS[o.estado] || 'nueva'}.</span>
-        </button>`).join('')}</div>`;
+    const visibles = c.ofertas.filter(o => carreraFiltroEstado === 'todas' || (o.estado || 'nueva') === carreraFiltroEstado);
+    const lista = [...visibles].sort((a, b) => (orden[a.estado] ?? 0) - (orden[b.estado] ?? 0) || (b.fecha || '').localeCompare(a.fecha || ''));
+    return `
+        <div class="car-resumen-bar">
+            <span class="car-resumen-txt">${resumen}</span>
+            <div class="car-filtros">${filtros.map(([k, lbl]) => `<button type="button" class="car-filtro ${carreraFiltroEstado === k ? 'activo' : ''}" onclick="carreraFiltrarEstado('${k}')">${lbl}</button>`).join('')}</div>
+        </div>
+        ${lista.length ? `<div class="car-lista">${lista.map(o => {
+            const est = o.estado || 'nueva';
+            const encajeCorto = o.encaje ? String(o.encaje).trim().slice(0, 96) + (String(o.encaje).trim().length > 96 ? '...' : '') : '';
+            const fechaMostrar = est === 'enviada' && o.fechaEnvio ? `env. ${carreraFecha(o.fechaEnvio)}` : carreraFecha(o.fecha);
+            return `
+            <div class="car-oferta ${est === 'descartada' ? 'apagada' : ''}" role="button" tabindex="0" onclick="openOfertaCarrera('${jsAttr(o.id)}')" onkeydown="if(event.key==='Enter')openOfertaCarrera('${jsAttr(o.id)}')">
+                <span class="car-fecha">${escapeHtml(fechaMostrar)}</span>
+                <span class="car-oferta-txt">
+                    <b>${escapeHtml(o.titulo || 'Oferta')}</b>
+                    <small>${escapeHtml([o.empresa, o.ubicacion, o.perfil].filter(Boolean).join(', '))}</small>
+                    ${encajeCorto ? `<small class="car-encaje">${escapeHtml(encajeCorto)}</small>` : ''}
+                </span>
+                <span class="car-marcas">${o.cv ? '<em>cv.</em>' : ''}${o.carta ? '<em>carta.</em>' : ''}</span>
+                <select class="car-estado-sel car-${est}" aria-label="Estado de la oferta" onclick="event.stopPropagation()" onchange="estadoOfertaCarrera('${jsAttr(o.id)}', this.value, true)">
+                    ${Object.entries(CARRERA_ESTADOS).map(([k, v]) => `<option value="${k}" ${est === k ? 'selected' : ''}>${v}.</option>`).join('')}
+                </select>
+            </div>`;
+        }).join('')}</div>` : `<div class="lab-nada">Ninguna oferta en estado «${CARRERA_ESTADOS[carreraFiltroEstado] || carreraFiltroEstado}».</div>`}`;
 }
 
 function openOfertaCarrera(id) {
     const o = datosCarrera().ofertas.find(x => x.id === id);
     if (!o) return;
+    const est = o.estado || 'nueva';
+    const seguimiento = est === 'enviada' ? `
+        <div class="car-seguimiento">
+            <span>${o.fechaEnvio ? `enviada el ${carreraFecha(o.fechaEnvio)}.` : 'marcada como enviada.'}</span>
+            ${o.recordatorioFecha
+                ? `<span class="car-rec-hecho">recordatorio en el planificador el ${carreraFecha(o.recordatorioFecha)}.</span>`
+                : `<button type="button" class="btn-secondary" style="width:auto" onclick="carreraCrearRecordatorio('${jsAttr(o.id)}')">recordatorio en 7 días.</button>`}
+        </div>` : '';
     showModal(`
         <div class="modal-title">${escapeHtml(o.titulo || 'oferta')}.</div>
         <div class="car-ficha-sub">${escapeHtml([o.empresa, o.ubicacion].filter(Boolean).join(', '))}${o.perfil ? ` <span>perfil ${escapeHtml(o.perfil)}.</span>` : ''}</div>
-        <div class="profe-dias-elegir">${Object.entries(CARRERA_ESTADOS).map(([k, v]) => `<button type="button" class="profe-chip ${(o.estado || 'nueva') === k ? 'activa' : ''}" onclick="estadoOfertaCarrera('${jsAttr(o.id)}','${k}')">${v}.</button>`).join('')}</div>
+        <div class="profe-dias-elegir">${Object.entries(CARRERA_ESTADOS).map(([k, v]) => `<button type="button" class="profe-chip ${est === k ? 'activa' : ''}" onclick="estadoOfertaCarrera('${jsAttr(o.id)}','${k}')">${v}.</button>`).join('')}</div>
+        ${seguimiento}
         ${o.encaje ? `<div class="modal-label">por qué encaja</div><div class="car-texto">${linkifyText(o.encaje)}</div>` : ''}
         ${o.notas ? `<div class="modal-label">notas</div><div class="car-texto">${linkifyText(o.notas)}</div>` : ''}
         ${o.carta ? `<div class="modal-label">carta de presentación</div><div class="car-texto car-carta">${escapeHtml(o.carta)}</div>` : ''}
@@ -129,13 +166,40 @@ function openOfertaCarrera(id) {
     `);
 }
 
-function estadoOfertaCarrera(id, estado) {
+function estadoOfertaCarrera(id, estado, desdeFila = false) {
     const o = datosCarrera().ofertas.find(x => x.id === id);
     if (!o) return;
     o.estado = estado;
+    if (estado === 'enviada' && !o.fechaEnvio) o.fechaEnvio = todayISO();
+    if (desdeFila) {
+        render();
+        guardarCentroCarrera(`Oferta marcada como ${CARRERA_ESTADOS[estado] || estado}`);
+    } else {
+        openOfertaCarrera(id);
+        repintarTrasModal();
+        guardarCentroCarrera();
+    }
+}
+
+function carreraCrearRecordatorio(id) {
+    const o = datosCarrera().ofertas.find(x => x.id === id);
+    if (!o) return;
+    const base = new Date((o.fechaEnvio || todayISO()) + 'T12:00:00');
+    base.setDate(base.getDate() + 7);
+    const fechaRec = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+    if (typeof dayPlanner === 'object' && dayPlanner) {
+        if (!dayPlanner.days || typeof dayPlanner.days !== 'object') dayPlanner.days = {};
+        if (!Array.isArray(dayPlanner.days[fechaRec])) dayPlanner.days[fechaRec] = [];
+        dayPlanner.days[fechaRec].push({
+            id: 'plan_car_' + Date.now(),
+            text: `¿respondieron de ${o.empresa || o.titulo || 'la oferta'}?`,
+            done: false
+        });
+    }
+    o.recordatorioFecha = fechaRec;
     openOfertaCarrera(id);
     repintarTrasModal();
-    guardarCentroCarrera();
+    guardarCentroCarrera(`Recordatorio añadido para el ${carreraFecha(fechaRec)}`);
 }
 
 function quitarOfertaCarrera(id) {
@@ -230,7 +294,7 @@ async function carreraPdfCv(ofertaId, perfilId) {
     try {
         await cargarBajoDemanda('cv');
         await cargarJsPDF();
-        generarPdfCv({ ajuste, plantilla: c.plantilla, archivo });
+        generarPdfCv({ ajuste, plantilla: c.plantilla, archivo, unaPagina: true });
         showToast('CV descargado');
     } catch (e) { console.error(e); showToast('No se pudo generar el PDF', true); }
 }

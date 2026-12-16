@@ -815,3 +815,87 @@
     .pdf-studio-thumbs { display: none; }
     .pdf-buscar-input { width: 110px; }
 }
+
+/* 16-12: mejoras de Agente de carrera (resumen, filtros, encaje y estado en línea). */
+.car-paso-check {
+    width: 12px;
+    height: 12px;
+    display: block;
+}
+.car-resumen-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 0 12px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    margin-bottom: 4px;
+}
+.car-resumen-txt {
+    font-size: var(--fs-sub, 12.5px);
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+.car-filtros {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.car-filtro {
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-family: var(--font-family);
+    font-size: var(--fs-sub, 12.5px);
+    padding: 5px 9px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.car-filtro:hover {
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    color: var(--text-primary);
+}
+.car-filtro.activo {
+    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 16%, transparent);
+    color: var(--azul-texto, #4A6496);
+    font-weight: 600;
+}
+.car-encaje {
+    display: block;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+.car-oferta {
+    grid-template-columns: 72px 1fr auto auto;
+}
+.car-estado-sel {
+    border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: var(--fs-sub, 12.5px);
+    font-weight: 500;
+    padding: 5px 10px;
+    min-width: 122px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.car-seguimiento {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    margin: 10px 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+    font-size: var(--fs-sub, 12.5px);
+    color: var(--text-secondary);
+}
+.car-rec-hecho {
+    color: var(--azul-texto, #4A6496);
+    font-weight: 500;
+}
