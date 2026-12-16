@@ -9,7 +9,7 @@ y así se sabe si el Swift compila.
 | Función | Cómo |
 |---|---|
 | Compartir | «compartir.» de Tu mes, la guía para tu IA, invitar a un amigo o un enlace compartido abren la hoja de compartir del iPhone (también con archivos). |
-| Enlaces externos | Un enlace a otra web o un `window.open` se abre en Safari dentro de la app (con «Cerrar» arriba). mailto:, tel: y mapas van a su app. Iniciar sesión y el pago de Stripe siguen dentro. |
+| Enlaces externos | Un enlace a otra web o un `window.open` se abre en Safari dentro de la app (con «Cerrar» arriba). mailto:, tel: y mapas van a su app. Iniciar sesión sigue dentro. |
 | Alertas | `confirm()` y `alert()` ya funcionan. Antes la app no tenía `WKUIDelegate` y `confirm()` devolvía siempre «no»: nada que preguntara antes de borrar se podía borrar. |
 | Descargas | «descargar mis datos.», guardar una imagen, exportar: al acabar sale la hoja de compartir con «Guardar en Archivos» o «Guardar imagen». |
 | Face ID para abrir | Opcional, apagado al principio. Lo pide al abrir la app y al volver tras más de un minuto fuera. En el selector de apps sale el velo negro, sin tus datos. Si Face ID falla, se puede usar el código del iPhone. |

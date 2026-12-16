@@ -1,8 +1,6 @@
 -- ¿Tiene esta cuenta acceso a Bitácora ahora mismo? Mismas reglas que
--- getSubscriptionStatus + hasAccess en js/nucleo.js: cuentas anteriores al
--- lanzamiento de pago (legado), socios, suscripción activa o en prueba de
--- Stripe, cobro fallido con 3 días de margen, regalo vigente y, sin fila de
--- suscripción, los 14 días de prueba desde que se creó la cuenta.
+-- la app de entonces (versión antigua, de cuando había pagos dentro de la web;
+-- hoy la web no cobra y la tabla solo conserva filas viejas).
 -- La usan las Edge Functions (avisos-diarios, bitacora-mcp,
 -- seguimiento-pedidos) para no dar servicio a cuentas sin acceso.
 

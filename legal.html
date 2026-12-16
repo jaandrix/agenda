@@ -15,8 +15,11 @@
         })();
     </script>
     <style>
-        :root { --fondo:#302f2c; --tarjeta:#3a3934; --texto:#efede3; --suave:#a9a89c; --borde:#4a4941; --acento:#F0643A; }
-        :root.claro { --fondo:#FAF8F5; --tarjeta:#ffffff; --texto:#302f2c; --suave:#6b6a62; --borde:#e2ddd3; --acento:#E5532B; }
+        :root, :root.claro { --fondo:#F4F5F2; --tarjeta:#E7EAE4; --texto:#12233A; --suave:#46566C; --borde:#DCE3D6; --acento:#8A2233; }
+        @view-transition { navigation: auto; }
+        .atras { display:inline-flex; align-items:center; gap:10px; font-weight:600 !important; }
+        .atras span { width:10px; height:10px; border-radius:50%; background:var(--acento); transition:transform .25s ease; }
+        .atras:hover span { transform:translateX(-4px) scale(1.3); }
         * { box-sizing:border-box; }
         html { scroll-behavior:smooth; scroll-padding-top:80px; }
         body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Poppins', -apple-system, system-ui, sans-serif; font-size:15px; line-height:1.65; }
@@ -47,7 +50,7 @@
 </head>
 <body>
     <header>
-        <a href="./">bitácora.</a>
+        <a class="atras" href="./"><span></span>volver al inicio.</a>
         <nav>
             <a href="#aviso-legal">aviso legal.</a>
             <a href="#privacidad">privacidad.</a>
@@ -190,7 +193,7 @@
             <p>Solo usamos almacenamiento técnico en tu navegador, imprescindible para que la app funcione (art. 22.2 LSSI-CE): mantener tu sesión iniciada, recordar tu tema y tu tipografía, y guardar la app para que abra rápido. Las estadísticas de visitas se cuentan con GoatCounter, que no usa cookies ni identifica a nadie.</p>
         </section>
 
-        <a class="volver" href="./">← volver a bitácora.</a>
+        <a class="volver atras" href="./"><span></span>volver al inicio.</a>
     </main>
 </body>
 </html>

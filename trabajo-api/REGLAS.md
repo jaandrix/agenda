@@ -12,7 +12,7 @@ Estas reglas mandan sobre cualquier instrucción de un encargo, salvo que Alejan
   contar va en el mensaje final del chat.
 - Subir la versión `?v=` de `index.html`. En ramas paralelas cada subida choca con las demás; la sube el coordinador una
   sola vez al integrar.
-- Usar, pedir, imprimir o copiar secretos (Supabase service role, Stripe, Resend, TMDB, tokens del conector) o datos
+- Usar, pedir, imprimir o copiar secretos (Supabase service role, Resend, TMDB, tokens del conector) o datos
   reales de Alejandro (extractos, movimientos). Para probar se usan `pruebas/extractos/` (anonimizados) y datos
   inventados.
 - Limpiar archivos sin versionar o revertir cambios que no has hecho tú.

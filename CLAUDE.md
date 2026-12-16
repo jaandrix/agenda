@@ -20,8 +20,7 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   rama única `main`, sin flujo de PRs — se commitea y se pushea directo a `main`).
 - **Sitio en producción:** appbitacora.es (GitHub Pages, hosting estático — ver `CNAME`).
   Backend: Supabase (auth + una tabla `bitacora` con los datos de cada usuario en una
-  columna `jsonb`). Hay Edge Functions desplegadas (`supabase/functions/`: Stripe
-  webhook de suscripción, envío de notificaciones push, cancelación de suscripción y
+  columna `jsonb`). Hay Edge Functions desplegadas (`supabase/functions/`: envío de notificaciones push,
   `bitacora-mcp`, el conector para Claude/ChatGPT — ver `supabase/sql/conector_ia.sql` —, y
   `calendario-feed`, el calendario suscribible .ics para Google/iPhone/Outlook con enlace firmado por HMAC
   (secreto `CALENDARIO_SECRET`, `calendarioFeedVersion` sincronizado para anularlo), `calendario-ics`, que
@@ -159,8 +158,7 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   compatibilidad conserva la clave `acuarela` y las clases `body.papel.acuarela`:
   hereda todo lo de papel y añade su paleta). Variables CSS en `:root`, `body.papel` y
   `body.papel.acuarela`; los colores por elemento de teja están al final de
-  `styles.css` ("TEMA TEJA"). Se elige en Ajustes (`setTheme`). Hay un cuarto tema, "fundador" (dorado), solo
-  para socios fundadores, y "oliva" (marfil, oliva y ciruela; `body.papel.oliva`, al final de styles.css) para quien invita a un amigo o entra invitado (`temasDisponibles()`, `temaAmigosDesbloqueado()`). Los socios fundadores y la cuenta del creador tienen todos: la contraseña de desarrollador se pone una vez y queda en la cuenta (`user_metadata.desarrollador`, `cuentaDesarrollador`, `marcarCuentaDesarrollador` en vault.js), con el modo desarrollador encendido al entrar en cualquier dispositivo. **Al añadir un tema** hay que tocar `THEMES` /
+  `styles.css` ("TEMA TEJA"). Se elige en Ajustes (`setTheme`). Hay un tema "fundador" (dorado) solo para la cuenta del creador, y "oliva" (marfil, oliva y ciruela; `body.papel.oliva`, al final de styles.css) para quien invita a un amigo o entra invitado (`temasDisponibles()`, `temaAmigosDesbloqueado()`). La cuenta del creador los tiene todos: la contraseña de desarrollador se pone una vez y queda en la cuenta (`user_metadata.desarrollador`, `cuentaDesarrollador`, `marcarCuentaDesarrollador` en vault.js), con el modo desarrollador encendido al entrar en cualquier dispositivo. **Al añadir un tema** hay que tocar `THEMES` /
   `THEME_CLASSES` (datos.js), las muestras de `renderSelectorTema` y de `renderMobileMenu` (nucleo.js)
   y el script en línea de `index.html`: si falta una muestra, la PWA se queda en negro.
 
@@ -290,20 +288,10 @@ a menor resolución.
   plazo": planificación mensual de sueldo + aportaciones repartidos en casillas,
   historial mes a mes, wishlist con semáforo según el sueldo sin asignar acumulado,
   múltiples cuentas de inversión. Export a Markdown pensado para pegar en una IA.
-  Suscripción de pago (Stripe): cuentas anteriores a `CUTOFF_LANZAMIENTO_PAGO` gratis para
-  siempre ("legado"); las nuevas tienen `DIAS_PRUEBA` (14) días sin tarjeta desde que se crean
-  (estado "prueba", calculado en el cliente) y luego la pantalla "tu prueba gratuita ha terminado."
-  con "descargar mis datos.". El pago lo crea la Edge Function `crear-pago` (mensual/anual con los
-  precios de los Payment Links, sin prueba de Stripe; y socio fundador: 29,99 € único, 100 plazas,
-  `socio_numero` en `suscripciones`, ver `supabase/sql/socios_fundadores.sql`). Los socios ven
-  "socio fundador nº xx" en Home (`#socio-badge`, abre sus 3 códigos de regalo de 6 meses:
-  `mis_codigos_regalo` / `canjear_codigo_regalo`, estado "regalo" — ver `supabase/sql/codigos_regalo.sql`),
-  tienen el tema `fundador` (dorado) y sus condiciones en `openCondicionesFundador()`.
-  Bienvenida de 6 pasos para cuentas nuevas, aviso de días de prueba en Home y vuelta a la
-  pantalla de pago si la prueba caduca con la app abierta: `js/bienvenida.js` (marca `bienvenida`,
-  sincronizado). En el servidor, `tiene_acceso(uid)` (`supabase/sql/tiene_acceso.sql`) corta avisos
-  push, conector y seguimiento de envíos a cuentas sin acceso. Textos legales en `legal.html`;
-  eliminar cuenta y portal de Stripe: Edge Functions `eliminar-cuenta` y `portal-pago`.
+  Sin pagos dentro de la web: la versión de ordenador es gratis y no se menciona precio en la portada; las apps de
+  las tiendas se compran allí (ver `legal.html`). No hay Stripe, ni suscripciones, ni socios fundadores, ni códigos de
+  regalo: no volver a ponerlos ni mencionarlos. Bienvenida de 6 pasos para cuentas nuevas: `js/bienvenida.js` (marca
+  `bienvenida`, sincronizado). Textos legales en `legal.html`; eliminar cuenta: Edge Function `eliminar-cuenta`.
 - **Estudios:** asignaturas con exámenes/trabajos (bloques con estética editorial en
   blanco y negro, agrupados en pendientes/pasados), horario semanal, notas rápidas.
   Los trabajos con fecha se sincronizan automáticamente como tarea del Planificador

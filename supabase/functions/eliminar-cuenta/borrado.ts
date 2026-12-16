@@ -29,7 +29,7 @@ export type Salida = { ok: true } | { ok: false; paso: string; status: number; e
 // antes; amistades, solicitudes_amistad, perfiles_publicos, codigos_amigo y
 // bitacora_secrets no lo tienen. bitacora va la última: guarda la lista de
 // enlaces compartidos, que hace falta si hay que repetir el borrado.
-// suscripciones (socios fundadores) se va con la cascada al borrar Auth.
+// suscripciones (filas antiguas) se va con la cascada al borrar Auth.
 // grupos_gastos_miembros y gastos_compartidos se quedan (user_id pasa a null
 // solo): son las cuentas comunes de sus amigos.
 export const TABLAS: [string, string][] = [

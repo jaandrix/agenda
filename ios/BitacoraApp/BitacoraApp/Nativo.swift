@@ -326,7 +326,7 @@ final class DelegadoUI: NSObject, WKUIDelegate, WKNavigationDelegate, WKDownload
         if ["about", "blob", "data", "javascript"].contains(esquema) { decisionHandler(.allow); return }
         if esquema == "http" || esquema == "https" {
             let propio = WebViewModel.hostsPropios.contains(url.host ?? "")
-            // Solo los enlaces que se tocan salen fuera: las redirecciones (iniciar sesión, el pago de Stripe) siguen dentro.
+            // Solo los enlaces que se tocan salen fuera: las redirecciones (iniciar sesión) siguen dentro.
             if !propio && navigationAction.navigationType == .linkActivated && navigationAction.targetFrame?.isMainFrame != false {
                 Pantalla.abrirFuera(url)
                 decisionHandler(.cancel)

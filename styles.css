@@ -10831,3 +10831,46 @@ body.portada .lp-bloque:nth-of-type(4) .lp-captura { --tono: #8A2233; }
 body.portada .lp-bloque:nth-of-type(5) .lp-captura { --tono: #4A6496; }
 body.portada .lp-bloque:nth-of-type(6) .lp-captura { --tono: #B5483D; }
 body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 34px 60px -24px rgba(0, 0, 0, .55); }
+
+/* ============================================================
+   ACCESO v4 (17-12): con la paleta de la portada (tinta #12233A, papel,
+   granate) y su punto enorme, que entra creciendo como en la portada; la
+   tarjeta es una carpeta con su pestaña. Al venir de la portada, el
+   navegador funde una página en otra (@view-transition).
+   ============================================================ */
+@view-transition { navigation: auto; }
+#login-screen {
+    --text-primary:#12233A; --text-secondary:#46566C; --bg-input:transparent; --border-strong:rgba(18,35,58,.28);
+    --border:rgba(18,35,58,.14); --accent-contrast:#F4F5F2; --bg-card:#F4F5F2; --m-acento:#8A2233;
+    background:#12233A; color:#F4F5F2; overflow-x:hidden;
+}
+#login-screen::before {
+    background:#8A2233; border-radius:50%; width:118vmax; height:118vmax; inset:auto; right:-70vmax; top:-40vmax;
+    transform-origin:30% 60%;
+}
+#login-screen.entra::before { animation:login-punto-crece 1.1s cubic-bezier(.7, 0, .2, 1) both; }
+@keyframes login-punto-crece { from { transform:scale(.002); } }
+#login-screen .login-tarjeta { overflow:visible; background:#F4F5F2; color:#12233A; border:0; box-shadow:none; border-radius:0 18px 18px 18px; z-index:1; }
+#login-screen .login-tarjeta::before {
+    content:'tu cuaderno.'; position:absolute; bottom:calc(100% - 1px); left:0; height:36px; padding:0 22px;
+    display:flex; align-items:center; background:#F4F5F2; color:#12233A; border-radius:10px 10px 0 0; font-weight:600; font-size:15px;
+}
+#login-screen #login-box { color:#12233A; }
+#login-screen #login-box input { color:#12233A; }
+#login-screen #login-box button { background:#8A2233; color:#F4F5F2; border-radius:999px; font-weight:600; }
+#login-screen #login-box button:hover { background:#771C2B; }
+#login-screen .login-marca { background:#C9D4E6; color:#12233A; border-radius:0 18px 18px 0; }
+#login-screen .lf-palo { background:#12233A; }
+#login-screen .lf-bola { border-color:#12233A; }
+#login-screen .login-marca-lema { color:#46566C; }
+#login-screen .login-back-corner, #login-screen button.about-bitacora-btn { color:#F4F5F2; position:relative; z-index:2; }
+#login-screen button.about-bitacora-btn { border-color:rgba(244,245,242,.35); }
+#login-screen.entra .login-tarjeta { animation:login-carpeta .8s cubic-bezier(.16, 1, .3, 1) .15s both; }
+@keyframes login-carpeta { from { opacity:0; transform:translateY(80px) rotate(-1.5deg); } to { opacity:1; transform:none; } }
+@media (max-width:720px) {
+    #login-screen { padding-top:96px; }
+    #login-screen .login-marca { border-radius:0 18px 0 0; }
+    #login-screen::before { width:150vw; height:150vw; right:-90vw; top:-30vw; }
+}
+@media (prefers-reduced-motion: reduce) { #login-screen.entra::before, #login-screen.entra .login-tarjeta { animation:none; } }
+#login-screen .login-back-corner { position:absolute; top:24px; left:clamp(18px, 4vw, 48px); margin:0; font-weight:600; }

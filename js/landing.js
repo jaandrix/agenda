@@ -366,7 +366,7 @@ function novedadesMas(btn) {
         { frase: 'cena con ana el viernes a las 21. examen de estadística el 20 de enero', piezas: [['evento', 'Cena con ana', 'viernes, 21:00'], ['examen', 'Estadística', '20 de enero']] },
         { frase: 'gimnasio lunes y jueves a las 19. 24 euros en el super. llamar a mamá', piezas: [['recurrente', 'Gimnasio', 'lunes y jueves, 19:00'], ['gasto', 'Super', '24,00 €'], ['tarea', 'Llamar a mamá', 'hoy']] },
     ];
-    const DESTINO = { evento: 'hoy', tarea: 'hoy', recurrente: 'hoy', cumple: 'hoy', nota: 'hoy', viaje: 'hoy', gasto: 'dinero', ingreso: 'dinero', compra: 'dinero', examen: 'estudios', trabajo: 'estudios', clase: 'estudios' };
+    const DESTINO = { evento: 'hoy', tarea: 'hoy', recurrente: 'rutinas', cumple: 'hoy', nota: 'panorama', viaje: 'panorama', gasto: 'dinero', ingreso: 'dinero', compra: 'despensa', examen: 'estudios', trabajo: 'estudios', clase: 'estudios' };
     const NOMBRE = { evento: 'calendario.', tarea: 'planificador.', recurrente: 'rutinas.', cumple: 'cumpleaños.', nota: 'notas.', viaje: 'viajes.', gasto: 'finanzas.', ingreso: 'finanzas.', compra: 'despensa.', examen: 'estudios.', trabajo: 'estudios.', clase: 'horario.' };
 
     let tocado = false;
@@ -394,7 +394,7 @@ function novedadesMas(btn) {
     function volar(li, sep) {
         const destino = document.querySelector(`.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
         const origen = li.querySelector('.l3-pieza-punto');
-        if (!destino || !origen || reducido) return;
+        if (!destino || !origen || reducido || !li.offsetParent) return;
         const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
         if (b.bottom < 0 || a.top > innerHeight) return;
         const p = document.createElement('span');
@@ -411,9 +411,10 @@ function novedadesMas(btn) {
         anim.onfinish = () => {
             p.remove();
             const c = destino.parentElement;
-            c.classList.remove('recibe');
+            if (c.classList.contains('abierta')) return;
+            c.classList.remove('asoma');
             void c.offsetWidth;
-            c.classList.add('recibe');
+            c.classList.add('asoma');
         };
     }
 
@@ -479,7 +480,7 @@ function novedadesMas(btn) {
         if (reducido) { campo.value = frase; pintar(piezas); return; }
         let i = 0;
         campo.value = '';
-        lista.querySelectorAll('.l3-pieza').forEach(li => li.classList.remove('visto'));
+        lista.querySelectorAll('.l3-pieza').forEach(li => li.classList.add('viejo'));
         const paso = () => {
             if (tocado) return;
             campo.value = frase.slice(0, ++i);
@@ -492,6 +493,71 @@ function novedadesMas(btn) {
     campo.addEventListener('focus', () => { parar(); campo.select(); });
     campo.addEventListener('pointerdown', parar);
     setTimeout(() => escribir(0), reducido ? 0 : 1500);
+
+    // El cuaderno: tocar una carpeta la saca del montón y la pone delante (FLIP: se mide antes y
+    // después de moverla en el DOM y se anima la diferencia, solo con transform y clip-path).
+    const monton = document.getElementById('l3-carpetas');
+    const pista = document.getElementById('l3-pista');
+    const curva = 'cubic-bezier(.16, 1, .3, 1)';
+    let tocadoCuaderno = false;
+    function abrirCarpeta(c) {
+        if (!c || c.classList.contains('abierta')) return;
+        tocadoCuaderno = true;
+        pista?.classList.add('fuera');
+        const enfocada = c.contains(document.activeElement);
+        const todas = [...monton.children];
+        const arriba = new Map(todas.map(x => [x, x.getBoundingClientRect().top]));
+        const vieja = monton.querySelector('.abierta');
+        if (vieja) { vieja.classList.remove('abierta'); vieja.querySelector('.l3-pesta').setAttribute('aria-expanded', 'false'); }
+        c.classList.remove('asoma');
+        c.classList.add('abierta');
+        c.querySelector('.l3-pesta').setAttribute('aria-expanded', 'true');
+        monton.appendChild(c);
+        if (enfocada) c.querySelector('.l3-pesta').focus({ preventScroll: true });
+        if (reducido) return;
+        const paso = parseFloat(getComputedStyle(monton).getPropertyValue('--paso')) || 36;
+        todas.forEach((x, i) => {
+            x.getAnimations().forEach(a => a.cancel());
+            const dy = arriba.get(x) - x.getBoundingClientRect().top;
+            if (x === c) {
+                const resto = Math.max(0, x.offsetHeight - paso - 16);
+                const cerrada = `inset(-44px -24px ${resto}px -24px)`;
+                x.animate([
+                    { transform: `translateY(${dy}px)`, clipPath: cerrada },
+                    { transform: `translateY(${dy - 52}px) rotate(-1.4deg)`, clipPath: cerrada, offset: .28 },
+                    { transform: 'none', clipPath: 'inset(-44px -24px 0 -24px)' },
+                ], { duration: 820, easing: curva });
+                [...x.querySelectorAll('.l3-hoja > *')].forEach((el, j) => el.animate(
+                    [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+                    { duration: 520, delay: 360 + j * 70, easing: curva, fill: 'backwards' }));
+            } else if (Math.abs(dy) > 1) {
+                x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 640, delay: Math.min(i, 8) * 12, easing: curva });
+            }
+        });
+        const r = c.getBoundingClientRect();
+        if (r.top > innerHeight * .62) scrollBy({ top: r.top - innerHeight * .3, behavior: 'smooth' });
+    }
+    monton?.addEventListener('click', e => {
+        if (e.target.closest('a, form, input')) return;
+        const c = e.target.closest('.l3-carpeta');
+        if (c && !c.classList.contains('abierta')) abrirCarpeta(c);
+    });
+    // Entrada: las carpetas suben una a una desde abajo.
+    if (monton && !reducido) [...monton.children].forEach((c, i) => c.animate(
+        [{ transform: 'translateY(110px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 1000, delay: 450 + i * 65, easing: curva, fill: 'backwards' }));
+    // Pista: hasta que se toca alguna, las pestañas se asoman por turnos, de delante hacia atrás.
+    let turno = 0;
+    const ola = setInterval(() => {
+        if (tocadoCuaderno || reducido) return clearInterval(ola);
+        if (scrollY > hero.offsetHeight) return;
+        const cerradas = [...monton.querySelectorAll('.l3-carpeta:not(.abierta)')].reverse();
+        const c = cerradas[turno++ % cerradas.length];
+        c.classList.remove('asoma');
+        void c.offsetWidth;
+        c.classList.add('asoma');
+    }, 1400);
+    monton?.addEventListener('animationend', e => e.target.classList?.remove('asoma'));
 
     // El día: hoy / mañana
     window.l3Dia = function (d) {
@@ -524,11 +590,6 @@ function novedadesMas(btn) {
     rango?.addEventListener('pointerdown', () => { iaTocado = true; });
     rango?.addEventListener('keydown', () => { iaTocado = true; });
 
-    // Precio
-    window.l3Precio = function (n) {
-        document.querySelectorAll('.l3-precio-nombres button').forEach((b, i) => b.classList.toggle('on', i === n));
-        document.querySelectorAll('.l3-precio-p').forEach((p, i) => p.classList.toggle('on', i === n));
-    };
 
     // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
@@ -545,14 +606,13 @@ function novedadesMas(btn) {
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-precio, .l3-ia').forEach(s => {
-        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-precio-nombres button, .l3-cta')].forEach((el, i) => {
-            if (el.closest('.l3-precio-p:not(.on)')) return;
+    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
         });
     });
-    document.querySelectorAll('.l3-banda').forEach((b, i) => b.style.setProperty('--d', (i * 80) + 'ms'));
+    document.querySelectorAll('.l3-banda').forEach((b, i) => { b.style.setProperty('--d', (i * 80) + 'ms'); b.style.setProperty('--i', i); });
     const todas = document.querySelectorAll('.l3-entra, .l3-banda');
     if (reducido || !('IntersectionObserver' in window)) todas.forEach(el => el.classList.add('visto'));
     else {
@@ -572,7 +632,7 @@ function novedadesMas(btn) {
     // Al bajar: el punto gigante se desplaza y crece un poco; la barra se vuelve clara fuera de la portada
     const barra = document.querySelector('.l3-top');
     const punto = document.querySelector('.l3-punto-gigante');
-    let pend = false;
+    let pend = false, antes = 0;
     addEventListener('scroll', () => {
         if (pend) return;
         pend = true;
@@ -580,6 +640,10 @@ function novedadesMas(btn) {
             pend = false;
             const y = scrollY, h = hero.offsetHeight;
             barra?.classList.toggle('claro', y > h - 64);
+            // La barra se esconde al bajar y vuelve al subir: así no tapa los títulos mientras se lee.
+            if (y > antes + 6 && y > 160) barra?.classList.add('oculta');
+            else if (y < antes - 6 || y < 160) barra?.classList.remove('oculta');
+            antes = y;
             if (punto && !reducido && hero.classList.contains('listo') && y < h) {
                 punto.style.transition = 'none';
                 punto.style.transform = `translate3d(${(-y * .18).toFixed(1)}px, ${(y * .32).toFixed(1)}px, 0) scale(${(1 + y / h * .25).toFixed(3)})`;

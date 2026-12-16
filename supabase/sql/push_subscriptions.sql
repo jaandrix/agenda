@@ -1,7 +1,7 @@
 -- Suscripciones a notificaciones push (Web Push) de Bitácora.
 -- Ejecutar una sola vez en el SQL Editor de Supabase.
 --
--- A diferencia de "suscripciones" (Stripe), aquí SÍ escribe el propio
+-- A diferencia de "suscripciones" (antigua), aquí SÍ escribe el propio
 -- usuario desde el cliente (al activar/desactivar notificaciones en
 -- Ajustes) — cada uno gestiona únicamente sus propias filas. La función
 -- "send-push" lee todas las filas usando la service role key, que se
