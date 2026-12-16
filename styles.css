@@ -7985,6 +7985,7 @@ body.mobile-standalone .modal-label, body.pwa .modal-label { font-size:13px; }
 .m-mfila + .m-mfila::before { content:''; position:absolute; top:0; left:62px; right:0; height:1px; background:var(--border); }
 .m-mfila:active { background:var(--bg-card-hover); }
 .m-mfila-ico { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:10px; background:var(--bg-card-hover); font-style:normal; font-size:15px; font-weight:800; color:var(--text-primary); }
+.m-mfila-ico .nav-ico { width:17px; height:17px; display:block; }
 .m-mfila.activa .m-mfila-ico { background:var(--m-acento); color:var(--m-sobre-acento); }
 .m-mfila-txt { flex:1; min-width:0; font-size:17px; font-weight:600; letter-spacing:-.01em; }
 .m-mfila-cuenta { min-width:24px; height:24px; box-sizing:border-box; display:inline-grid; place-items:center; padding:0 7px; border-radius:999px; background:var(--m-acento); color:var(--m-sobre-acento); font-size:12px; font-weight:800; }
