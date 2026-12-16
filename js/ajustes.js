@@ -1100,11 +1100,19 @@ async function canjearCodigoBeta() {
             const c = correccionPendiente;
             if (!c) return;
             if (c.tipo === 'apartado' && c.claves?.length) {
+                // Un valor de otro tipo (null, texto, lista en vez de objeto) dejaba el apartado roto al pintarlo.
+                const forma = v => Array.isArray(v) ? 'lista' : (v && typeof v === 'object') ? 'objeto' : typeof v;
+                const mal = c.claves.find(({ clave, valor }) => { const a = DATOS_SINCRONIZADOS[clave][0](); return a != null && forma(a) !== forma(valor); });
+                if (mal) { showToast(`El archivo trae «${mal.clave}» con otra forma: no se aplica nada`, true); return; }
                 const previo = {};
+                c.claves.forEach(({ clave }) => { previo[clave] = clonarDatos(DATOS_SINCRONIZADOS[clave][0]()); });
+                // La copia para deshacer se guarda antes de tocar nada: con Finanzas grande, localStorage se llenaba y la
+                // corrección se aplicaba sin poder deshacerse.
+                try { localStorage.setItem('bitacora-ultima-correccion', JSON.stringify({ tipo: 'apartado', nombre: c.nombre, fecha: new Date().toISOString(), previo })); }
+                catch (_) { showToast('No hay sitio para guardar la copia de deshacer: no se aplica nada. Exporta antes el apartado.', true); return; }
                 c.claves.forEach(({ clave, valor }) => {
                     const [leer, escribir] = DATOS_SINCRONIZADOS[clave];
                     const actual = leer();
-                    previo[clave] = clonarDatos(actual);
                     let nuevo = clonarDatos(valor);
                     // Conservar tokens privados locales de servicios si se importa ese bloque
                     if (clave === 'servicios' && actual && typeof actual === 'object' && nuevo && typeof nuevo === 'object') {
@@ -1113,7 +1121,6 @@ async function canjearCodigoBeta() {
                     }
                     escribir(nuevo);
                 });
-                try { localStorage.setItem('bitacora-ultima-correccion', JSON.stringify({ tipo: 'apartado', nombre: c.nombre, fecha: new Date().toISOString(), previo })); } catch (_) { /* sin almacenamiento */ }
                 correccionPendiente = null;
                 closeModal();
                 render();
