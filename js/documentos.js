@@ -141,7 +141,7 @@
                 const date = doc.created_at ? new Date(doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
                 const n = escapeHtml(doc.name);
                 const nombreVisible = n.replace(/^\d{10,}_/, '');
-                const abrir = doc.kind === 'pdf' ? `downloadDocument('${n}')` : `openViewerFile('${n}')`;
+                const abrir = doc.kind === 'pdf' ? `openPdfViewer('${n}')` : `openViewerFile('${n}')`;
                 const renameFn = doc.kind === 'pdf' ? 'renameDocument' : 'renameViewerFile';
                 const deleteFn = doc.kind === 'pdf' ? 'deleteDocument' : 'deleteViewerFile';
                 return `
@@ -152,7 +152,7 @@
                             <div class="docs2-archivo-meta">${date}${sizeKb ? ', ' + sizeKb : ''}</div>
                         </div>
                         <div class="docs2-archivo-acciones">
-                            <button title="${doc.kind === 'pdf' ? 'Descargar' : 'Ver'}" onclick="event.stopPropagation();${abrir}">${doc.kind === 'pdf' ? '↓' : '→'}</button>
+                            ${doc.kind === 'pdf' ? `<button title="Descargar" onclick="event.stopPropagation();downloadDocument('${n}')"><i class='ico ico-bajar' aria-hidden=true></i></button>` : `<button title="Ver" onclick="event.stopPropagation();${abrir}"><i class='ico ico-abrir' aria-hidden=true></i></button>`}
                             <button title="Renombrar" onclick="event.stopPropagation();${renameFn}('${n}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
                             <button title="Eliminar" class="borrar" onclick="event.stopPropagation();${deleteFn}('${n}')"><i class='ico ico-x' aria-hidden=true></i></button>
                         </div>
@@ -719,5 +719,281 @@
                 console.error('Error restaurando backup:', e);
                 showToast('Error al restaurar: ' + (e?.message || 'desconocido'), true);
             }
+        }
+
+        // ============================================================
+        //  VISOR DE PDF (pdf.js bajo demanda)
+        //  Inspirado funcionalmente en Cota PDF (licencia MIT).
+        //  Miniaturas laterales, zoom, salto de página y búsqueda de texto.
+        // ============================================================
+        let pdfEstudio = null;
+
+        async function asegurarPdfJs() {
+            if (typeof pdfjsLib === 'undefined') {
+                await cargarScript(PDFJS_URL);
+            }
+            if (typeof pdfjsLib === 'undefined') throw new Error('No se pudo cargar pdf.js');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        async function openPdfViewer(name, opts = {}) {
+            const nombreVisible = String(name || 'documento.pdf').replace(/^\d{10,}_/, '');
+            showModal(`
+                <div class="pdf-studio" id="pdf-studio">
+                    <div class="pdf-studio-cab">
+                        <div class="pdf-studio-titulo" title="${escapeHtml(nombreVisible)}">${escapeHtml(nombreVisible)}</div>
+                        <div class="pdf-studio-controles">
+                            <button type="button" class="pdf-btn" onclick="pdfEstudioCambiarPagina(-1)" title="Página anterior">anterior.</button>
+                            <label class="pdf-pag-ir">
+                                <input type="number" id="pdf-pag-num" min="1" value="1" onchange="pdfEstudioIrPagina(this.value)" aria-label="Número de página">
+                                <span id="pdf-pag-total">de 1</span>
+                            </label>
+                            <button type="button" class="pdf-btn" onclick="pdfEstudioCambiarPagina(1)" title="Página siguiente">siguiente.</button>
+                            <span class="pdf-sep" aria-hidden="true"></span>
+                            <button type="button" class="pdf-btn" onclick="pdfEstudioZoom(-0.2)" aria-label="Alejar">menos.</button>
+                            <span class="pdf-zoom-txt" id="pdf-zoom-txt">100 %</span>
+                            <button type="button" class="pdf-btn" onclick="pdfEstudioZoom(0.2)" aria-label="Acercar">más.</button>
+                            <button type="button" class="pdf-btn" onclick="pdfEstudioAjustar()">ajustar.</button>
+                            <span class="pdf-sep" aria-hidden="true"></span>
+                            <div class="pdf-buscar-wrap">
+                                <input type="search" id="pdf-buscar-input" class="modal-input pdf-buscar-input" placeholder="buscar texto..." oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(1);}">
+                                <span class="pdf-buscar-cuenta" id="pdf-buscar-cuenta"></span>
+                                <button type="button" class="pdf-btn" id="pdf-buscar-sig" style="display:none" onclick="pdfEstudioSiguienteCoincidencia(1)">sig.</button>
+                            </div>
+                        </div>
+                        <div class="pdf-studio-der">
+                            ${opts.bytes ? '' : `<button type="button" class="pdf-btn" onclick="downloadDocument('${jsAttr(name)}')">descargar.</button>`}
+                            <button type="button" class="pdf-btn" onclick="cerrarPdfEstudio()">cerrar.</button>
+                        </div>
+                    </div>
+                    <div class="pdf-studio-cuerpo">
+                        <aside class="pdf-studio-thumbs" id="pdf-studio-thumbs" aria-label="Miniaturas de páginas"></aside>
+                        <div class="pdf-studio-stage" id="pdf-studio-stage">
+                            <div class="pdf-studio-cargando" id="pdf-studio-estado">cargando documento...</div>
+                            <div class="pdf-canvas-wrap" id="pdf-canvas-wrap" style="display:none">
+                                <canvas id="pdf-canvas-main"></canvas>
+                                <div class="pdf-buscar-capa" id="pdf-buscar-capa" aria-hidden="true"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `);
+            document.querySelector('#modal-container .modal-sheet')?.classList.add('modal-sheet-pdf');
+            try {
+                await asegurarPdfJs();
+                let bytes = opts.bytes;
+                if (!bytes) {
+                    const { data: { user } } = await sb.auth.getUser();
+                    if (!user) throw new Error('Sesión no iniciada');
+                    const { data, error } = await sb.storage.from('documents').download(`${user.id}/${name}`);
+                    if (error) throw error;
+                    bytes = new Uint8Array(await data.arrayBuffer());
+                } else if (!(bytes instanceof Uint8Array)) {
+                    bytes = new Uint8Array(bytes);
+                }
+                const copia = new Uint8Array(bytes);
+                const pdfDoc = await pdfjsLib.getDocument({ data: copia }).promise;
+                pdfEstudio = {
+                    name,
+                    nombreVisible,
+                    bytes,
+                    pdfDoc,
+                    pagina: 1,
+                    total: pdfDoc.numPages,
+                    escala: 1.15,
+                    renderTask: null,
+                    textos: {},
+                    coincidencias: [],
+                    indiceCoincidencia: -1,
+                    query: '',
+                    onKey: (ev) => {
+                        if (!document.getElementById('pdf-studio')) return;
+                        if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
+                        if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); pdfEstudioCambiarPagina(1); }
+                        else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); pdfEstudioCambiarPagina(-1); }
+                        else if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); pdfEstudioZoom(0.2); }
+                        else if (ev.key === '-') { ev.preventDefault(); pdfEstudioZoom(-0.2); }
+                    }
+                };
+                window.addEventListener('keydown', pdfEstudio.onKey);
+                const est = document.getElementById('pdf-studio-estado');
+                const wrap = document.getElementById('pdf-canvas-wrap');
+                if (est) est.style.display = 'none';
+                if (wrap) wrap.style.display = 'inline-block';
+                pdfEstudioActualizarCab();
+                await pdfEstudioPintarPagina(1);
+                pdfEstudioPintarMiniaturas();
+            } catch (e) {
+                console.error('Error abriendo PDF:', e);
+                const est = document.getElementById('pdf-studio-estado');
+                if (est) est.textContent = 'no se pudo abrir el pdf: ' + (e?.message || 'error desconocido');
+            }
+        }
+
+        function cerrarPdfEstudio() {
+            if (pdfEstudio?.onKey) window.removeEventListener('keydown', pdfEstudio.onKey);
+            if (pdfEstudio?.renderTask) { try { pdfEstudio.renderTask.cancel(); } catch (_) {} }
+            if (pdfEstudio?.pdfDoc) { try { pdfEstudio.pdfDoc.destroy(); } catch (_) {} }
+            pdfEstudio = null;
+            closeModal();
+        }
+
+        function pdfEstudioActualizarCab() {
+            if (!pdfEstudio) return;
+            const inp = document.getElementById('pdf-pag-num');
+            const tot = document.getElementById('pdf-pag-total');
+            const zt = document.getElementById('pdf-zoom-txt');
+            if (inp) { inp.max = String(pdfEstudio.total); inp.value = String(pdfEstudio.pagina); }
+            if (tot) tot.textContent = `de ${pdfEstudio.total}`;
+            if (zt) zt.textContent = `${Math.round(pdfEstudio.escala * 100)} %`;
+            document.querySelectorAll('.pdf-thumb-item').forEach(el => {
+                el.classList.toggle('activo', Number(el.dataset.pag) === pdfEstudio.pagina);
+            });
+        }
+
+        async function pdfEstudioPintarPagina(num) {
+            if (!pdfEstudio) return;
+            const p = Math.max(1, Math.min(pdfEstudio.total, Number(num) || 1));
+            pdfEstudio.pagina = p;
+            pdfEstudioActualizarCab();
+            const canvas = document.getElementById('pdf-canvas-main');
+            if (!canvas) return;
+            if (pdfEstudio.renderTask) { try { pdfEstudio.renderTask.cancel(); } catch (_) {} }
+            const page = await pdfEstudio.pdfDoc.getPage(p);
+            const vp = page.getViewport({ scale: pdfEstudio.escala });
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(vp.width * dpr);
+            canvas.height = Math.round(vp.height * dpr);
+            canvas.style.width = Math.round(vp.width) + 'px';
+            canvas.style.height = Math.round(vp.height) + 'px';
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const task = page.render({ canvasContext: ctx, viewport: vp });
+            pdfEstudio.renderTask = task;
+            try { await task.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') throw e; }
+            pdfEstudioPintarResaltadoBusqueda(page, vp);
+        }
+
+        function pdfEstudioCambiarPagina(delta) {
+            if (!pdfEstudio) return;
+            pdfEstudioPintarPagina(pdfEstudio.pagina + delta);
+        }
+
+        function pdfEstudioIrPagina(val) {
+            if (!pdfEstudio) return;
+            pdfEstudioPintarPagina(Number(val));
+        }
+
+        function pdfEstudioZoom(delta) {
+            if (!pdfEstudio) return;
+            pdfEstudio.escala = Math.max(0.5, Math.min(3.0, Math.round((pdfEstudio.escala + delta) * 10) / 10));
+            pdfEstudioPintarPagina(pdfEstudio.pagina);
+        }
+
+        async function pdfEstudioAjustar() {
+            if (!pdfEstudio) return;
+            const stage = document.getElementById('pdf-studio-stage');
+            if (!stage) return;
+            const page = await pdfEstudio.pdfDoc.getPage(pdfEstudio.pagina);
+            const vp1 = page.getViewport({ scale: 1 });
+            const anchoDisp = Math.max(240, stage.clientWidth - 48);
+            pdfEstudio.escala = Math.max(0.5, Math.min(2.5, Math.round((anchoDisp / vp1.width) * 20) / 20));
+            pdfEstudioPintarPagina(pdfEstudio.pagina);
+        }
+
+        async function pdfEstudioPintarMiniaturas() {
+            if (!pdfEstudio) return;
+            const cont = document.getElementById('pdf-studio-thumbs');
+            if (!cont) return;
+            const total = pdfEstudio.total;
+            cont.innerHTML = Array.from({ length: total }, (_, i) => `
+                <button type="button" class="pdf-thumb-item ${i + 1 === pdfEstudio.pagina ? 'activo' : ''}" data-pag="${i + 1}" onclick="pdfEstudioIrPagina(${i + 1})">
+                    <canvas id="pdf-thumb-c-${i + 1}"></canvas>
+                    <span>${i + 1}</span>
+                </button>
+            `).join('');
+            const docActual = pdfEstudio.pdfDoc;
+            for (let i = 1; i <= total; i++) {
+                if (!pdfEstudio || pdfEstudio.pdfDoc !== docActual) return;
+                const c = document.getElementById(`pdf-thumb-c-${i}`);
+                if (!c) return;
+                const page = await docActual.getPage(i);
+                const vp0 = page.getViewport({ scale: 1 });
+                const escala = 110 / vp0.width;
+                const vp = page.getViewport({ scale: escala });
+                c.width = Math.round(vp.width);
+                c.height = Math.round(vp.height);
+                await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            }
+        }
+
+        async function pdfEstudioBuscar(q) {
+            if (!pdfEstudio) return;
+            const query = stripAccents(String(q || '').trim().toLowerCase());
+            pdfEstudio.query = query;
+            pdfEstudio.coincidencias = [];
+            pdfEstudio.indiceCoincidencia = -1;
+            const cuentaEl = document.getElementById('pdf-buscar-cuenta');
+            const sigBtn = document.getElementById('pdf-buscar-sig');
+            if (!query) {
+                if (cuentaEl) cuentaEl.textContent = '';
+                if (sigBtn) sigBtn.style.display = 'none';
+                const capa = document.getElementById('pdf-buscar-capa');
+                if (capa) capa.innerHTML = '';
+                return;
+            }
+            const docActual = pdfEstudio.pdfDoc;
+            for (let i = 1; i <= pdfEstudio.total; i++) {
+                if (!pdfEstudio || pdfEstudio.pdfDoc !== docActual) return;
+                if (!pdfEstudio.textos[i]) {
+                    const page = await docActual.getPage(i);
+                    const tc = await page.getTextContent();
+                    pdfEstudio.textos[i] = tc.items.map(it => it.str || '').join(' ');
+                }
+                const norm = stripAccents(pdfEstudio.textos[i].toLowerCase());
+                if (norm.includes(query)) pdfEstudio.coincidencias.push(i);
+            }
+            if (!pdfEstudio || pdfEstudio.query !== query) return;
+            if (!pdfEstudio.coincidencias.length) {
+                if (cuentaEl) cuentaEl.textContent = '0';
+                if (sigBtn) sigBtn.style.display = 'none';
+                const capa = document.getElementById('pdf-buscar-capa');
+                if (capa) capa.innerHTML = '';
+                return;
+            }
+            pdfEstudio.indiceCoincidencia = 0;
+            if (cuentaEl) cuentaEl.textContent = `1 / ${pdfEstudio.coincidencias.length}`;
+            if (sigBtn) sigBtn.style.display = pdfEstudio.coincidencias.length > 1 ? '' : 'none';
+            await pdfEstudioPintarPagina(pdfEstudio.coincidencias[0]);
+        }
+
+        async function pdfEstudioSiguienteCoincidencia(delta) {
+            if (!pdfEstudio || !pdfEstudio.coincidencias.length) return;
+            const n = pdfEstudio.coincidencias.length;
+            pdfEstudio.indiceCoincidencia = (pdfEstudio.indiceCoincidencia + delta + n) % n;
+            const cuentaEl = document.getElementById('pdf-buscar-cuenta');
+            if (cuentaEl) cuentaEl.textContent = `${pdfEstudio.indiceCoincidencia + 1} / ${n}`;
+            await pdfEstudioPintarPagina(pdfEstudio.coincidencias[pdfEstudio.indiceCoincidencia]);
+        }
+
+        async function pdfEstudioPintarResaltadoBusqueda(page, vp) {
+            const capa = document.getElementById('pdf-buscar-capa');
+            if (!capa) return;
+            capa.innerHTML = '';
+            if (!pdfEstudio?.query) return;
+            const tc = await page.getTextContent();
+            const q = pdfEstudio.query;
+            const boxes = [];
+            for (const it of tc.items) {
+                const txt = stripAccents(String(it.str || '').toLowerCase());
+                if (!txt || !txt.includes(q)) continue;
+                const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
+                const h = Math.max(10, Math.hypot(tx[2], tx[3]));
+                const w = Math.max(12, (it.width || 0) * vp.scale);
+                const left = tx[4];
+                const top = tx[5] - h;
+                boxes.push(`<span class="pdf-buscar-marca" style="left:${left}px;top:${top}px;width:${w}px;height:${h + 2}px"></span>`);
+            }
+            capa.innerHTML = boxes.join('');
         }
 
