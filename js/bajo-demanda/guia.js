@@ -407,8 +407,8 @@ const GUIA = [
         botones: [
             [guiaBoton('+ ficha.'), 'Un documento con su tipo, fecha de caducidad y enlace. En ámbar si caduca en menos de un mes; en granate si ya caducó.'],
             [guiaBoton('subir archivo.'), 'Sube un PDF o HTML. También puedes arrastrarlo sobre la página.'],
+            [guiaBoton('visor y editor pdf.'), 'Pulsa cualquier PDF para abrirlo dentro de Bitácora con miniaturas, zoom y búsqueda de texto. Desde «editar.» puedes reordenar, girar, borrar, extraer o unir páginas, añadir texto y firmar. Desde «anotar.» puedes resaltar o escribir a mano alzada en una capa aparte sin alterar el original hasta exportar con anotaciones.'],
             [guiaBoton('copias.'), 'Tus copias de seguridad automáticas.'],
-            [guiaBoton('↓, ✎, ✕'), 'En cada archivo: descargar o ver, renombrar y borrar.'],
         ],
         trucos: ['Bitácora te avisa 30, 7 y 1 día antes de que caduque una ficha (si tienes las notificaciones activadas).'],
     },

@@ -95,7 +95,7 @@
                 // archivos dentro — se excluyen porque no son un documento
                 // subido en sí (backups tiene su propio popup; viewer se
                 // carga aparte con loadViewerFiles).
-                documents = (data || []).filter(d => d.name !== 'backups' && d.name !== 'viewer' && d.id !== null);
+                documents = (data || []).filter(d => d.name !== 'backups' && d.name !== 'viewer' && d.name !== 'anotaciones' && d.id !== null);
                 renderDocList();
             } catch (e) {
                 console.error('Error cargando documentos:', e);
@@ -762,10 +762,22 @@
                             </div>
                         </div>
                         <div class="pdf-studio-der">
+                            <button type="button" class="pdf-btn" id="pdf-btn-anotar" onclick="pdfEstudioAlternarAnotar()">anotar.</button>
                             <button type="button" class="pdf-btn" id="pdf-btn-editar" onclick="pdfEstudioAlternarEdicion()">editar.</button>
                             ${opts.bytes ? '' : `<button type="button" class="pdf-btn" onclick="downloadDocument('${jsAttr(name)}')">descargar.</button>`}
                             <button type="button" class="pdf-btn" onclick="cerrarPdfEstudio()">cerrar.</button>
                         </div>
+                    </div>
+                    <div class="pdf-studio-barra-edicion" id="pdf-barra-anotar" style="display:none">
+                        <button type="button" class="pdf-btn activo" id="pdf-tool-resaltar" onclick="pdfAnotarModo('resaltar')">resaltar.</button>
+                        <button type="button" class="pdf-btn" id="pdf-tool-lapiz" onclick="pdfAnotarModo('lapiz')">lápiz.</button>
+                        <span class="pdf-sep" aria-hidden="true"></span>
+                        <button type="button" class="pdf-btn" onclick="pdfAnotarDeshacer()">deshacer.</button>
+                        <button type="button" class="pdf-btn" onclick="pdfAnotarLimpiarPagina()">limpiar pág.</button>
+                        <span class="pdf-edicion-guardar">
+                            <button type="button" class="pdf-btn" onclick="pdfAnotarGuardar()">guardar notas.</button>
+                            <button type="button" class="pdf-btn pdf-btn-principal" onclick="pdfAnotarExportar()">exportar con anotaciones.</button>
+                        </span>
                     </div>
                     <div class="pdf-studio-barra-edicion" id="pdf-barra-edicion" style="display:none">
                         <button type="button" class="pdf-btn" onclick="pdfEditarMover(-1)">subir pág.</button>
@@ -801,6 +813,7 @@
                             <div class="pdf-studio-cargando" id="pdf-studio-estado">cargando documento...</div>
                             <div class="pdf-canvas-wrap" id="pdf-canvas-wrap" style="display:none">
                                 <canvas id="pdf-canvas-main"></canvas>
+                                <canvas id="pdf-anotar-canvas" class="pdf-anotar-canvas"></canvas>
                                 <div class="pdf-buscar-capa" id="pdf-buscar-capa" aria-hidden="true"></div>
                             </div>
                         </div>
@@ -835,6 +848,9 @@
                     coincidencias: [],
                     indiceCoincidencia: -1,
                     query: '',
+                    anotando: false,
+                    modoAnotar: 'resaltar',
+                    anotaciones: {},
                     onKey: (ev) => {
                         if (!document.getElementById('pdf-studio')) return;
                         if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
@@ -850,6 +866,7 @@
                 if (est) est.style.display = 'none';
                 if (wrap) wrap.style.display = 'inline-block';
                 pdfEstudioActualizarCab();
+                await pdfAnotarCargar();
                 await pdfEstudioPintarPagina(1);
                 pdfEstudioPintarMiniaturas();
             } catch (e) {
@@ -901,6 +918,7 @@
             pdfEstudio.renderTask = task;
             try { await task.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') throw e; }
             pdfEstudioPintarResaltadoBusqueda(page, vp);
+            pdfAnotarSincronizarCanvas(vp);
         }
 
         function pdfEstudioCambiarPagina(delta) {
@@ -1259,6 +1277,183 @@
             } catch (e) {
                 console.error(e);
                 showToast('Error al guardar el PDF: ' + (e?.message || 'desconocido'), true);
+            }
+        }
+
+        // ============================================================
+        //  CAPA DE ANOTACIONES DE PDF (guardadas aparte del original)
+        //  Resaltador y lápiz a mano alzada en coordenadas normalizadas [0..1].
+        //  Se guardan en Storage (<user>/anotaciones/<name>.json) o localStorage,
+        //  sin tocar el PDF original hasta pulsar «exportar con anotaciones.».
+        // ============================================================
+        function pdfEstudioAlternarAnotar() {
+            if (!pdfEstudio) return;
+            pdfEstudio.anotando = !pdfEstudio.anotando;
+            const barra = document.getElementById('pdf-barra-anotar');
+            const btn = document.getElementById('pdf-btn-anotar');
+            const canvas = document.getElementById('pdf-anotar-canvas');
+            if (barra) barra.style.display = pdfEstudio.anotando ? 'flex' : 'none';
+            if (btn) btn.classList.toggle('activo', !!pdfEstudio.anotando);
+            if (canvas) canvas.classList.toggle('activa', !!pdfEstudio.anotando);
+        }
+
+        function pdfAnotarModo(modo) {
+            if (!pdfEstudio) return;
+            pdfEstudio.modoAnotar = modo;
+            document.getElementById('pdf-tool-resaltar')?.classList.toggle('activo', modo === 'resaltar');
+            document.getElementById('pdf-tool-lapiz')?.classList.toggle('activo', modo === 'lapiz');
+        }
+
+        function pdfAnotarClaveLocal(name) {
+            return 'bitacora_pdf_anot_' + String(name || 'doc');
+        }
+
+        async function pdfAnotarCargar() {
+            if (!pdfEstudio) return;
+            try {
+                const { data: { user } } = await sb.auth.getUser();
+                if (user && pdfEstudio.name) {
+                    const { data, error } = await sb.storage.from('documents').download(`${user.id}/anotaciones/${pdfEstudio.name}.json`);
+                    if (!error && data) {
+                        const obj = JSON.parse(await data.text());
+                        if (obj && typeof obj === 'object') { pdfEstudio.anotaciones = obj; return; }
+                    }
+                }
+            } catch (_) {}
+            try {
+                const raw = localStorage.getItem(pdfAnotarClaveLocal(pdfEstudio.name));
+                if (raw) {
+                    const obj = JSON.parse(raw);
+                    if (obj && typeof obj === 'object') pdfEstudio.anotaciones = obj;
+                }
+            } catch (_) {}
+        }
+
+        async function pdfAnotarGuardar() {
+            if (!pdfEstudio) return;
+            const json = JSON.stringify(pdfEstudio.anotaciones || {});
+            try { localStorage.setItem(pdfAnotarClaveLocal(pdfEstudio.name), json); } catch (_) {}
+            try {
+                const { data: { user } } = await sb.auth.getUser();
+                if (user && pdfEstudio.name) {
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const { error } = await sb.storage.from('documents').upload(`${user.id}/anotaciones/${pdfEstudio.name}.json`, blob, { upsert: true, contentType: 'application/json' });
+                    if (error) throw error;
+                }
+                showToast('Anotaciones guardadas (el PDF original sigue intacto)');
+            } catch (e) {
+                console.error(e);
+                showToast('Anotaciones guardadas en este dispositivo');
+            }
+        }
+
+        let pdfAnotarTrazoActual = null;
+        function pdfAnotarSincronizarCanvas(vp) {
+            const c = document.getElementById('pdf-anotar-canvas');
+            if (!c || !pdfEstudio) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            c.width = Math.round(vp.width * dpr);
+            c.height = Math.round(vp.height * dpr);
+            c.style.width = Math.round(vp.width) + 'px';
+            c.style.height = Math.round(vp.height) + 'px';
+            c.classList.toggle('activa', !!pdfEstudio.anotando);
+            if (!c.dataset.listo) {
+                c.dataset.listo = '1';
+                const normPt = ev => {
+                    const r = c.getBoundingClientRect();
+                    return [Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height))];
+                };
+                c.addEventListener('pointerdown', ev => {
+                    if (!pdfEstudio?.anotando) return;
+                    c.setPointerCapture(ev.pointerId);
+                    const p = pdfEstudio.pagina;
+                    if (!Array.isArray(pdfEstudio.anotaciones[p])) pdfEstudio.anotaciones[p] = [];
+                    pdfAnotarTrazoActual = { tipo: pdfEstudio.modoAnotar || 'resaltar', puntos: [normPt(ev)] };
+                    pdfEstudio.anotaciones[p].push(pdfAnotarTrazoActual);
+                    pdfAnotarRedibujar();
+                });
+                c.addEventListener('pointermove', ev => {
+                    if (!pdfAnotarTrazoActual) return;
+                    pdfAnotarTrazoActual.puntos.push(normPt(ev));
+                    pdfAnotarRedibujar();
+                });
+                const fin = () => { pdfAnotarTrazoActual = null; };
+                c.addEventListener('pointerup', fin);
+                c.addEventListener('pointercancel', fin);
+            }
+            pdfAnotarRedibujar();
+        }
+
+        function pdfAnotarPintarTrazos(ctx, w, h, trazos) {
+            ctx.clearRect(0, 0, w, h);
+            if (!Array.isArray(trazos) || !trazos.length) return;
+            for (const tr of trazos) {
+                const pts = tr.puntos || [];
+                if (pts.length < 2) continue;
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                if (tr.tipo === 'resaltar') {
+                    ctx.strokeStyle = 'rgba(245, 208, 72, 0.42)';
+                    ctx.lineWidth = Math.max(12, w * 0.024);
+                } else {
+                    ctx.strokeStyle = 'rgba(34, 68, 128, 0.92)';
+                    ctx.lineWidth = Math.max(2, w * 0.004);
+                }
+                ctx.beginPath();
+                ctx.moveTo(pts[0][0] * w, pts[0][1] * h);
+                for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * w, pts[i][1] * h);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function pdfAnotarRedibujar() {
+            const c = document.getElementById('pdf-anotar-canvas');
+            if (!c || !pdfEstudio) return;
+            const ctx = c.getContext('2d');
+            pdfAnotarPintarTrazos(ctx, c.width, c.height, pdfEstudio.anotaciones[pdfEstudio.pagina] || []);
+        }
+
+        function pdfAnotarDeshacer() {
+            if (!pdfEstudio) return;
+            const lista = pdfEstudio.anotaciones[pdfEstudio.pagina];
+            if (Array.isArray(lista) && lista.length) {
+                lista.pop();
+                pdfAnotarRedibujar();
+            }
+        }
+
+        function pdfAnotarLimpiarPagina() {
+            if (!pdfEstudio) return;
+            delete pdfEstudio.anotaciones[pdfEstudio.pagina];
+            pdfAnotarRedibujar();
+        }
+
+        async function pdfAnotarExportar() {
+            if (!pdfEstudio) return;
+            try {
+                await asegurarPdfLib();
+                const doc = await PDFLib.PDFDocument.load(pdfEstudio.bytes);
+                const paginasConNotas = Object.entries(pdfEstudio.anotaciones || {}).filter(([, v]) => Array.isArray(v) && v.length);
+                for (const [pagStr, trazos] of paginasConNotas) {
+                    const idx = Number(pagStr) - 1;
+                    if (idx < 0 || idx >= doc.getPageCount()) continue;
+                    const page = doc.getPage(idx);
+                    const { width, height } = page.getSize();
+                    const off = document.createElement('canvas');
+                    off.width = Math.round(width * 2);
+                    off.height = Math.round(height * 2);
+                    pdfAnotarPintarTrazos(off.getContext('2d'), off.width, off.height, trazos);
+                    const img = await doc.embedPng(off.toDataURL('image/png'));
+                    page.drawImage(img, { x: 0, y: 0, width, height });
+                }
+                const bytes = await doc.save();
+                pdfDescargarBytes(bytes, `con-anotaciones-${pdfEstudio.nombreVisible}`);
+                showToast('PDF exportado con anotaciones');
+            } catch (e) {
+                console.error(e);
+                showToast('No se pudo exportar el PDF con anotaciones', true);
             }
         }
 

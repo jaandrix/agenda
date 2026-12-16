@@ -668,11 +668,13 @@
     gap: 6px;
 }
 .pdf-buscar-input {
-    width: 150px;
-    padding: 5px 10px;
+    width: 146px;
+    height: 31px;
+    padding: 4px 10px;
     margin: 0;
     font-size: var(--fs-sub, 12.5px);
     border-radius: 10px;
+    box-sizing: border-box;
 }
 .pdf-buscar-cuenta {
     font-size: var(--fs-mini, 11px);
@@ -752,6 +754,16 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+}
+.pdf-anotar-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    touch-action: none;
+}
+.pdf-anotar-canvas.activa {
+    pointer-events: auto;
+    cursor: crosshair;
 }
 .pdf-buscar-marca {
     position: absolute;

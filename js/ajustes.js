@@ -757,7 +757,8 @@
                                 <a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones.</a>
                                 <a href="legal.html#aviso-legal" target="_blank" rel="noopener">aviso legal.</a>
                                 <a href="legal.html#cookies" target="_blank" rel="noopener">cookies.</a>
-                            </div>`)}
+                            </div>
+                            <div class="ajuste-texto" style="margin-top:8px"><b>créditos.</b> Visor y editor de PDF con pdf.js y pdf-lib, inspirado en Cota PDF (licencia MIT).</div>`)}
                     </div>
                     </div>
                     <div class="ajustes-seccion" data-grupo="riesgo"><div class="ajustes-grupo" id="ajg-riesgo">zona de riesgo.</div>
