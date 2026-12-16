@@ -182,6 +182,12 @@
         function goToSignup() {
             entrarLogin();
             showAuthMode('signup');
+            try {
+                const c = sessionStorage.getItem('bitacora-alta-correo');
+                const el = document.getElementById('signup-email');
+                if (c && el && !el.value) el.value = c;
+                sessionStorage.removeItem('bitacora-alta-correo');
+            } catch (_) { }
         }
 
         function openPromoVideo() {
@@ -2582,11 +2588,19 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         };
         // Iconos de Alejandro (11-12, hoja-iconos.html): trazos y máscaras en su viewBox de 96. Cada máscara lleva
         // un id único por pintado (ID se sustituye): con ids repetidos, una copia oculta dejaba sin máscara a las demás.
-        const NAV_ICONOS_96 = {
+        const NAV_ICONOS_96 = {
+
+
+
+
+
+
+
             collectibles: '<g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="33,26 63,26 78,41 48,74 18,41" stroke-width="18"/></g>',
             culture: '<path transform="scale(.96)" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M20 13C40 14 70 10 92 5C94 7 82 18 75 25C66 34 55 43 55 50C55 57 66 66 74 75C80 82 82 87 80 89C60 90 30 92 8 96C6 94 20 84 26 76C34 66 45 57 45 50C45 43 34 34 26 25C20 19 16 14 20 13Z"/>',
             goals: '<defs><mask id="m-objetivos-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><line x1="44" y1="52" x2="88" y2="8" stroke-width="24" fill="none"/></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-objetivos-0-ID)"><circle cx="44" cy="52" r="28" stroke-width="14" fill="none"/></g><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="44" cy="52" r="10" stroke="none"/><line x1="44" y1="52" x2="80" y2="16" stroke-width="11" fill="none"/></g>',
-            projects: '<defs><mask id="m-proyectos-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 48 50)"><circle cx="48" cy="38" r="7" stroke="none"/></g></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-proyectos-0-ID)"><g transform="rotate(45 48 50)"><line x1="48" y1="26" x2="48" y2="58" stroke-width="30" fill="none"/><line x1="23" y1="58" x2="23" y2="70" stroke-width="12" fill="none"/><line x1="73" y1="58" x2="73" y2="70" stroke-width="12" fill="none"/><circle cx="48" cy="86" r="6" stroke="none"/></g></g>',
+            projects: '<defs><mask id="m-proyectos-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 48 50)"><circle cx="48" cy="38" r="7" stroke="none"/></g></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-proyectos-0-ID)"><g transform="rotate(45 48 50)"><line x1="48" y1="26" x2="48" y2="58" stroke-width="30" fill="none"/><line x1="23" y1="58" x2="23" y2="70" stroke-width="12" fill="none"/><line x1="73" y1="58" x2="73" y2="70" stroke-width="12" fill="none"/><circle cx="48" cy="86" r="6" stroke="none"/></g></g>',
+
             profesorado: '<defs><mask id="m-profesorado-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><circle cx="53" cy="27" r="3.8" stroke="none"/><circle cx="64" cy="27" r="3.8" stroke="none"/><circle cx="75" cy="27" r="3.8" stroke="none"/></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-profesorado-0-ID)"><line x1="53" y1="27" x2="75" y2="27" stroke-width="30" fill="none"/><circle cx="41" cy="48" r="5" stroke="none"/><circle cx="25" cy="56" r="11" stroke="none"/><path d="M10 92 A16 16 0 0 1 42 92 Z" stroke-width="6"/></g>',
         };
         let navIconoN = 0;

@@ -22,8 +22,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261216-landing2">
-    <meta name="theme-color" content="#F3F3F3">
+    <meta name="bitacora-build" content="20261217-lp3">
+    <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
     <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
@@ -41,261 +41,234 @@
     <meta name="twitter:description" content="Calendario, tareas, finanzas, estudios y planes en un solo cuaderno conectado.">
     <meta name="twitter:image" content="https://appbitacora.es/og-image.png">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="styles.css?v=20261216-landing3">
-    <link rel="stylesheet" href="css/landing-v2.css?v=20261216-landing3">
-    <!-- Analítica de visitas, privada (GoatCounter) -->
+    <link rel="stylesheet" href="styles.css?v=20261217-lp3">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp3">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
-<body class="portada">
-    <div id="landing-screen" class="visible">
-        <header class="lp2-top landing-topbar">
-            <div class="lp2-wrap lp2-top-in">
-                <a class="lp2-marca" href="#" onclick="landingArriba();return false">bitácora<span>.</span></a>
-                <nav class="lp2-nav">
-                    <a class="lp2-nav-oculto" href="#lp-dia" onclick="return landingIr('lp-dia')">tu día.</a>
-                    <a class="lp2-nav-oculto" href="#lp-dinero" onclick="return landingIr('lp-dinero')">finanzas.</a>
-                    <a href="#lp-precios" onclick="return landingIr('lp-precios')">beta.</a>
-                    <button type="button" onclick="openNovedades()">actualizaciones.</button>
-                    <a class="lp2-entrar" href="/app/">entrar.</a>
-                </nav>
-            </div>
-        </header>
+<body class="lp3">
+<div id="landing-screen" class="visible">
 
-        <main class="lp2-wrap">
-            <section class="lp2-hero lp-hero-texto">
-                <div class="lp2-hero-txt">
-                <h1 class="landing-title">deja las diez apps.<span class="login-brand-accent">quédate con un cuaderno.</span></h1>
-                <p class="landing-sub">Calendario, planificador, finanzas, estudios, empleo, viajes y notas en un sitio tranquilo, conectado con tu IA y sin ruido.</p>
-                <div class="lp2-cta-row">
-                    <button type="button" class="lp2-btn-p" onclick="goToSignup()">empezar gratis.</button>
-                    <button type="button" class="lp2-btn-s" onclick="openPromoVideo()">ver el vídeo.</button>
-                    <span class="lp2-cta-nota">beta abierta, sin tarjeta.</span>
-                </div>
-                <div class="lp2-herr-wrap">
-                    <div class="lp2-herr" aria-label="Apartados de Bitácora">
-                        <a href="#lp-dia" onclick="return landingIr('lp-dia')">calendario.</a>
-                        <a href="#lp-dia" onclick="return landingIr('lp-dia')">planificador.</a>
-                        <a href="#lp-dinero" onclick="return landingIr('lp-dinero')">finanzas.</a>
-                        <a href="#lp-perfil" onclick="return landingIr('lp-perfil')">estudios.</a>
-                        <a href="#lp-perfil" onclick="return landingIr('lp-perfil')">empleo.</a>
-                        <a href="#lp-conectado" onclick="return landingIr('lp-conectado')">viajes.</a>
-                        <a href="#lp-dia" onclick="return landingIr('lp-dia')">rutinas.</a>
-                        <a href="#lp-ia" onclick="return landingIr('lp-ia')">ia.</a>
-                    </div>
-                </div>
-                </div>
+<header class="l3-top">
+    <a class="l3-top-marca" href="#" onclick="landingArriba();return false" aria-label="bitácora, arriba">b<span class="l3-punto-s"></span></a>
+    <nav class="l3-top-nav">
+        <button type="button" onclick="openNovedades()">novedades.</button>
+        <a href="/app/" class="l3-top-entrar">entrar.</a>
+    </nav>
+</header>
 
-                <div class="lp2-hero-fig" id="lp-apunta-hero">
-                    <div class="lp2-fig">
-                        <div class="lp2-apunta-in" aria-live="off"><span id="lp2-apunta-txt" data-frase="cena con ana el viernes a las 21, 24 euros y llevar vino">cena con ana el viernes a las 21, 24 euros y llevar vino</span><span class="lp2-apunta-cursor" aria-hidden="true"></span></div>
-                        <div class="lp2-apunta-out">
-                            <div class="lp2-apunta-chip listo"><span>cena con ana, vie 21:00</span><b>evento.</b></div>
-                            <div class="lp2-apunta-chip listo"><span>24,00 € en restaurantes</span><b>gasto.</b></div>
-                            <div class="lp2-apunta-chip listo"><span>llevar vino el viernes</span><b>tarea.</b></div>
-                        </div>
-                    </div>
-                    <div class="lp2-fig-pie">fig. 1, apunta y ya.</div>
-                </div>
-            </section>
-
-            <section class="lp2-sec revela">
-                <div class="lp2-sec-cab">
-                    <h2>lo que te pasa.</h2>
-                </div>
-                <div class="lp2-pasa-lista">
-                    <div class="lp2-pasa-fila"><span class="lp2-pasa-num">01</span><span>tengo el calendario en una app, los gastos en otra y las notas sueltas en el móvil.</span></div>
-                    <div class="lp2-pasa-fila"><span class="lp2-pasa-num">02</span><span>apunto una tarea hoy, no la acabo y mañana desaparece de mi vista.</span></div>
-                    <div class="lp2-pasa-fila"><span class="lp2-pasa-num">03</span><span>cuando llega fin de mes no sé cuánto llevo gastado ni si voy a llegar bien.</span></div>
-                    <div class="lp2-pasa-fila"><span class="lp2-pasa-num">04</span><span>abro una app de productividad y acabo configurando menús en vez de vivir.</span></div>
-                </div>
-                <div class="lp2-pasa-resp"><b>la respuesta de bitácora.</b> Todo vive junto, con la misma letra y la misma calma. Apagas lo que no usas y te quedas solo con tu día.</div>
-            </section>
-
-            <div id="lp-funciones">
-                <section id="lp-dia" class="lp2-sec lp-bloque revela">
-                    <div class="lp2-sec-cab">
-                        <h2>tu día en una vista. <span>lo que falta pasa a mañana.</span></h2>
-                    </div>
-                    <div class="lp2-fig">
-                        <div class="lp2-dia-grid">
-                            <div class="lp2-panel">
-                                <div class="lp2-panel-tit">miércoles 16 de diciembre.<span>3 de 4</span></div>
-                                <div class="lp2-tarea"><span class="lp2-bola on"></span><span>entregar memoria de prácticas</span><span class="lp2-hora">10:30</span></div>
-                                <div class="lp2-tarea"><span class="lp2-bola on"></span><span>comprar fruta y café</span><span class="lp2-hora">13:00</span></div>
-                                <div class="lp2-tarea"><span class="lp2-bola"></span><span>preparar maleta de lisboa</span><span class="lp2-hora">19:00</span></div>
-                                <div class="lp2-rut">
-                                    <span>leer 20 minutos.</span>
-                                    <span class="lp2-rut-bolas"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
-                                </div>
-                            </div>
-                            <div class="lp2-panel">
-                                <div class="lp2-panel-tit">esta semana.<span>diciembre</span></div>
-                                <div class="lp2-sem">
-                                    <div class="lp2-sem-dia">lun<b>14</b></div>
-                                    <div class="lp2-sem-dia">mar<b>15</b></div>
-                                    <div class="lp2-sem-dia hoy">mié<b>16</b></div>
-                                    <div class="lp2-sem-dia">jue<b>17</b></div>
-                                    <div class="lp2-sem-dia">vie<b>18</b></div>
-                                    <div class="lp2-sem-dia">sáb<b>19</b></div>
-                                    <div class="lp2-sem-dia">dom<b>20</b></div>
-                                </div>
-                                <div class="lp2-tarea" style="margin-top:10px"><span class="lp2-bola on"></span><span>examen estadística</span><span class="lp2-hora">vie 18</span></div>
-                                <div class="lp2-tarea"><span class="lp2-bola"></span><span>vuelo a lisboa</span><span class="lp2-hora">sáb 19</span></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="lp2-fig-pie">fig. 2, tu día.</div>
-                </section>
-
-                <section id="lp-dinero" class="lp2-sec lp-bloque revela">
-                    <div class="lp2-sec-cab">
-                        <h2>tu dinero, sin hojas de cálculo. <span>importas el extracto y cuadra solo.</span></h2>
-                    </div>
-                    <div class="lp2-fig">
-                        <div class="lp2-dinero-top">
-                            <div>
-                                <div style="font-size:12.5px;color:#5F6267">patrimonio total.</div>
-                                <div class="lp2-cifra">4.820,50 €</div>
-                            </div>
-                            <div class="lp2-delta">+340,20 € este mes.</div>
-                        </div>
-                        <svg class="lp2-grafica" viewBox="0 0 420 100" preserveAspectRatio="none" aria-hidden="true">
-                            <path class="lp2-grafica-linea" d="M 8 86 C 55 82, 90 70, 130 68 C 175 66, 210 50, 255 52 C 300 54, 345 28, 412 14" />
-                        </svg>
-                        <div class="lp2-presu">
-                            <div>líquido.<b>1.420 €</b></div>
-                            <div>colchón.<b>1.800 €</b></div>
-                            <div>invertido.<b>1.600 €</b></div>
-                        </div>
-                    </div>
-                    <div class="lp2-fig-pie">fig. 3, tu dinero.</div>
-                </section>
-
-                <section id="lp-perfil" class="lp2-sec lp-bloque revela">
-                    <div class="lp2-sec-cab">
-                        <h2>estudios o empleo. <span>solo ves lo que usas.</span></h2>
-                    </div>
-                    <div class="lp2-fig">
-                        <div class="lp2-seg" role="tablist">
-                            <button type="button" id="lp2-tab-estudios" class="activo" onclick="lp2CambiarPerfilFig('estudios')">estudios.</button>
-                            <button type="button" id="lp2-tab-trabajo" onclick="lp2CambiarPerfilFig('trabajo')">trabajo.</button>
-                        </div>
-                        <div id="lp2-fig-estudios" class="lp2-panel">
-                            <div class="lp2-panel-tit">grado en ingeniería, cuatrimestre 1.<span>media 7,8</span></div>
-                            <div class="lp2-tarea"><span class="lp2-bola on"></span><span>estadística aplicada (necesitas 4,2 en el final)</span><span class="lp2-hora">en 2 días</span></div>
-                            <div class="lp2-tarea"><span class="lp2-bola"></span><span>bases de datos (24 tarjetas de repaso hoy)</span><span class="lp2-hora">en 6 días</span></div>
-                        </div>
-                        <div id="lp2-fig-trabajo" class="lp2-panel" style="display:none">
-                            <div class="lp2-panel-tit">agenda laboral y cv.<span>semana 51</span></div>
-                            <div class="lp2-tarea"><span class="lp2-bola on"></span><span>turno de mañana, diseño de producto</span><span class="lp2-hora">09:00 a 15:00</span></div>
-                            <div class="lp2-tarea"><span class="lp2-bola"></span><span>entrevista en estudio norte (cv de 1 página listo)</span><span class="lp2-hora">jue 17</span></div>
-                        </div>
-                    </div>
-                    <div class="lp2-fig-pie" id="lp2-fig-perfil-pie">fig. 4, tus estudios.</div>
-                </section>
-
-                <section id="lp-conectado" class="lp2-sec lp-bloque revela">
-                    <div class="lp2-sec-cab">
-                        <h2>todo conectado. <span>un viaje reúne sus reservas, gastos y tareas.</span></h2>
-                    </div>
-                    <div class="lp2-fig">
-                        <div class="lp2-con-centro"><b>lisboa, 4 días.</b><span>del 19 al 22 de diciembre, 2 personas.</span></div>
-                        <svg class="lp2-con-lineas" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
-                            <path d="M200 0 V14 H50 V28 M200 14 H150 V28 M200 14 H250 V28 M200 14 H350 V28" />
-                        </svg>
-                        <div class="lp2-con-piezas">
-                            <div class="lp2-con-pieza"><b>reservas.</b><span>vuelo ida y vuelta, apartamento en alfama.</span></div>
-                            <div class="lp2-con-pieza"><b>gastos.</b><span>312 € repartidos entre dos.</span></div>
-                            <div class="lp2-con-pieza"><b>equipaje.</b><span>cargador, pasaporte, cámara.</span></div>
-                            <div class="lp2-con-pieza"><b>calendario.</b><span>bloqueado en tu semana.</span></div>
-                        </div>
-                    </div>
-                    <div class="lp2-fig-pie">fig. 5, todo conectado.</div>
-                </section>
-            </div>
-
-            <section id="lp-ia" class="lp2-sec revela">
-                <div class="lp2-sec-cab">
-                    <h2>tu ia dentro. <span>conecta claude o chatgpt con tu bitácora.</span></h2>
-                </div>
-                <div class="lp2-fig">
-                    <div class="lp2-ia">
-                        <div class="lp2-ia-msg lp2-ia-usr">¿cómo voy este mes con el presupuesto y qué exámenes me quedan?</div>
-                        <div class="lp2-ia-msg lp2-ia-bot">
-                            Llevas 62 % del presupuesto normal del mes y vas 45 € por debajo de tu ritmo habitual. Te queda Estadística el viernes 18 y Bases de datos el martes 22.
-                            <small>consultado por el conector oficial de bitácora, con deshacer en tu bandeja.</small>
-                        </div>
-                    </div>
-                </div>
-                <div class="lp2-fig-pie">fig. 6, tu ia dentro.</div>
-            </section>
-
-            <section class="lp2-sec revela">
-                <div class="lp2-sec-cab">
-                    <h2>tuyo y tranquilo.</h2>
-                </div>
-                <div class="lp2-priv">
-                    <div class="lp2-priv-card"><b>tus datos son tuyos.</b><p>Guardados en servidores de la Unión Europea, cifrados en tránsito y en reposo. Nunca se venden ni se usan para anuncios.</p></div>
-                    <div class="lp2-priv-card"><b>exportas todo cuando quieras.</b><p>Desde Ajustes descargas tu bitácora completa en un archivo o borras tu cuenta para siempre.</p></div>
-                    <div class="lp2-priv-card"><b>copias semanales.</b><p>Copia automática cada semana para volver atrás si alguna vez lo necesitas.</p></div>
-                    <div class="lp2-priv-card"><b>sin anuncios ni scroll infinito.</b><p>Entras, miras tu día y cierras. Bitácora no compite por tu atención.</p></div>
-                </div>
-            </section>
-
-            <section id="lp-precios" class="lp2-sec revela">
-                <div class="lp2-beta">
-                    <h3>beta abierta. gratis, con todo.</h3>
-                    <p>Bitácora está en beta. Si te creas una cuenta ahora, la usas entera sin pagar nada y sin tarjeta. Cuando salga la versión oficial, lo básico seguirá siendo gratis para todo el mundo.</p>
-                    <button type="button" class="lp2-btn-p" onclick="goToSignup()">crear mi cuenta gratis.</button>
-                </div>
-
-                <div class="lp2-faq lp-faq" id="lp-preguntas">
-                    <details><summary>¿qué es bitácora exactamente?</summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo y CV, finanzas, ocio, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí.</p></details>
-                    <details><summary>¿cuánto cuesta?</summary><p>Nada. Bitácora está en beta abierta: es gratis y con todas las funciones, sin tarjeta. Cuando salga la versión oficial, lo básico seguirá siendo gratis para todo el mundo.</p></details>
-                    <details><summary>¿mis datos están seguros? ¿quién puede verlos?</summary><p>Tú. Tus datos están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
-                    <details><summary>¿puedo llevarme mis datos o borrar mi cuenta?</summary><p>Sí, siempre. En Ajustes puedes descargar todo en un archivo o eliminar tu cuenta y todo lo que hay en ella para siempre.</p></details>
-                    <details><summary>¿funciona en el móvil y en el ordenador?</summary><p>Sí. En iPhone, Android y ordenador, sincronizado al momento y con soporte sin conexión.</p></details>
-                    <details><summary>¿conectar claude o chatgpt cuesta más?</summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora y es totalmente opcional.</p></details>
-                </div>
-            </section>
-
-            <section class="lp2-cierre revela">
-                <h2>empieza hoy. sin tarjeta.</h2>
-                <p>En dos minutos tienes tu Bitácora lista.</p>
-                <button type="button" class="lp2-btn-p" onclick="goToSignup()">crear mi cuenta gratis.</button>
-            </section>
-
-            <footer class="lp2-pie">
-                <span class="lp2-marca">bitácora<span>.</span></span>
-                <nav>
-                    <a href="legal.html#privacidad">privacidad.</a>
-                    <a href="legal.html#condiciones">condiciones.</a>
-                    <a href="legal.html#aviso-legal">aviso legal.</a>
-                    <a href="legal.html#cookies">cookies.</a>
-                    <button type="button" onclick="openNovedades()">actualizaciones.</button>
-                </nav>
-                <span>hecho con calma. sin anuncios.</span>
-            </footer>
-        </main>
+<main>
+<!-- PORTADA: el nombre, con su punto enorme, y un cuaderno con separadores donde se escribe -->
+<section class="l3-hero lp-hero-texto" aria-labelledby="l3-titulo">
+    <div class="l3-punto-gigante" aria-hidden="true"></div>
+    <div class="l3-hero-txt">
+        <h1 id="l3-titulo" class="landing-title">bitácora<span class="l3-punto-h" aria-hidden="true"></span><span class="l3-sr">.</span></h1>
+        <p class="landing-sub l3-hero-sub">Tu calendario, tus tareas, tu dinero, tus estudios y tus rutinas en un solo cuaderno. Escribe como hablas: Bitácora lo pone en su sitio.</p>
+        <div class="l3-hero-accion"><button type="button" class="l3-cta" onclick="goToSignup()">empezar gratis.</button><span class="l3-nota-clara">Beta abierta, sin tarjeta.</span></div>
     </div>
 
-    <div id="modal-container"></div>
-    <script>
-        function vtReducido() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
-        function goToLogin() { location.href = '/app/'; }
-        function goToSignup() { location.href = '/app/?alta'; }
-        function closeModal() { document.getElementById('modal-container').innerHTML = ''; document.removeEventListener('keydown', cerrarConEsc); }
-        function cerrarConEsc(e) { if (e.key === 'Escape') closeModal(); }
-        function showModal(html) {
-            document.getElementById('modal-container').innerHTML = '<div class="modal-overlay" onclick="if(event.target===this) closeModal()"><div class="modal-sheet" role="dialog" aria-modal="true">' + html + '</div></div>';
-            document.addEventListener('keydown', cerrarConEsc);
-        }
-        function openPromoVideo() {
-            showModal('<div class="modal-title">Bitácora en 40 segundos<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class="ico ico-x" aria-hidden="true"></i></button></div><div class="promo-video-modal"><video src="promo.mp4" controls autoplay playsinline></video></div>');
-        }
-    </script>
-    <script src="js/landing.js?v=20261216-landing3"></script>
-    <script src="js/invitar.js?v=20261216-landing3"></script>
+    <div class="l3-carpetas" id="l3-carpetas">
+        <a class="l3-carpeta c1" href="#l3-dia" data-sep="hoy"><span class="l3-pesta">hoy.</span></a>
+        <a class="l3-carpeta c2" href="#l3-apartados" data-sep="dinero"><span class="l3-pesta">dinero.</span></a>
+        <a class="l3-carpeta c3" href="#l3-apartados" data-sep="estudios"><span class="l3-pesta">estudios.</span></a>
+        <a class="l3-carpeta c4" href="#l3-ia" data-sep="ia"><span class="l3-pesta">tu ia.</span></a>
+        <div class="l3-carpeta c5 l3-abierta" data-ui>
+            <span class="l3-pesta">apunta.</span>
+            <div class="l3-abierta-in">
+                <form class="l3-apunta" id="l3-apunta" onsubmit="l3Apuntar(event)">
+                    <label class="l3-sr" for="l3-frase">escribe algo que tengas que hacer, pagar o recordar</label>
+                    <input id="l3-frase" type="text" autocomplete="off" spellcheck="false" value="dentista el martes a las 10. 12 € de gasolina. comprar pan">
+                    <button type="submit" class="l3-boton-punto" aria-label="apuntar"><span></span></button>
+                </form>
+                <ol class="l3-piezas" id="l3-piezas" aria-live="polite">
+                    <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Dentista</b>, martes, 10:00</span><span class="l3-pieza-a">va a <em>calendario.</em></span></li>
+                    <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Gasolina</b>, 12,00 €</span><span class="l3-pieza-a">va a <em>finanzas.</em></span></li>
+                    <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Pan</b>, despensa</span><span class="l3-pieza-a">va a <em>despensa.</em></span></li>
+                </ol>
+                <div class="l3-abierta-pie">
+                    <span class="l3-nota">Toca la frase y escribe la tuya: se reparte sola.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- EL DÍA: lo que no acabas pasa a mañana -->
+<section class="l3-dia l3-entra" id="l3-dia" aria-labelledby="l3-dia-t">
+    <div class="l3-dia-plato" data-ui>
+        <div class="l3-plan" id="l3-plan" data-dia="hoy">
+            <div class="l3-plan-cab"><b id="l3-plan-fecha">hoy, martes.</b><span id="l3-plan-cuenta">2 de 3 hechas.</span></div>
+            <div class="l3-plan-fila hecha"><span class="l3-check"></span><span>entregar la memoria de prácticas</span><i>10:30</i></div>
+            <div class="l3-plan-fila hecha"><span class="l3-check"></span><span>comprar fruta y café</span><i>13:00</i></div>
+            <div class="l3-plan-fila l3-arrastra"><span class="l3-check"></span><span>llamar al casero</span><i>19:00</i></div>
+            <div class="l3-plan-fila l3-solo-man"><span class="l3-check"></span><span>gimnasio</span><i>08:00</i></div>
+            <div class="l3-plan-fila l3-solo-man"><span class="l3-check"></span><span>examen de estadística</span><i>12:00</i></div>
+        </div>
+    </div>
+    <div class="l3-dia-txt">
+        <div class="l3-dia-tabs" role="tablist" aria-label="día">
+            <button type="button" role="tab" aria-selected="true" onclick="l3Dia('hoy')" data-d="hoy">hoy.</button>
+            <button type="button" role="tab" aria-selected="false" onclick="l3Dia('man')" data-d="man">mañana.</button>
+        </div>
+        <div>
+            <h2 id="l3-dia-t">lo que no acabas, pasa a mañana.</h2>
+            <p>Tu día empieza a las cuatro de la madrugada. Lo que no marcaste aparece al día siguiente, el primero y en granate, para que no se te pierda entre lo nuevo.</p>
+        </div>
+        <div class="l3-dia-acciones">
+            <button type="button" class="l3-celda tinta" onclick="l3Dia(document.getElementById('l3-plan').dataset.dia === 'hoy' ? 'man' : 'hoy')">pasar de día.</button>
+            <button type="button" class="l3-celda tono" onclick="goToSignup()">empezar gratis.</button>
+        </div>
+    </div>
+</section>
+
+<!-- APARTADOS: solo lo que usas, con interruptores de verdad -->
+<section class="l3-apartados" id="l3-apartados" aria-labelledby="l3-ap-t">
+    <h2 id="l3-ap-t" class="l3-entra">enciende solo lo que usas.</h2>
+    <div class="l3-bandas">
+        <div class="l3-banda b1 on">
+            <p>llevo mis cuentas.</p>
+            <button type="button" class="l3-int" role="switch" aria-checked="true" aria-label="llevo mis cuentas" data-ui><span></span></button>
+            <small>Importas el extracto de tu banco y cuadra solo: Revolut, BBVA, ING, Sabadell, N26 y más.</small>
+            <div class="l3-mini" data-ui><div class="l3-mini-f"><span>Mercadona</span><span>-32,40 €</span></div><div class="l3-mini-f"><span>Nómina</span><span>+1.240,00 €</span></div><div class="l3-mini-pie"><span class="l3-pieza-punto"></span>saldo del banco 1.862,15 €, cuadra.</div></div>
+        </div>
+        <div class="l3-banda b2 on">
+            <p>estudio una carrera.</p>
+            <button type="button" class="l3-int" role="switch" aria-checked="true" aria-label="estudio una carrera" data-ui><span></span></button>
+            <small>Asignaturas, exámenes con su peso, la nota que te falta y repaso con tarjetas.</small>
+            <div class="l3-mini" data-ui><div class="l3-mini-f"><span>Estadística</span><span>llevas 6,2</span></div><div class="l3-mini-f"><span>final, 40 %</span><span>te basta un 4,1</span></div><div class="l3-mini-pie"><span class="l3-pieza-punto"></span>examen el 20 de enero.</div></div>
+        </div>
+        <div class="l3-banda b3 on">
+            <p>quiero rutinas.</p>
+            <button type="button" class="l3-int" role="switch" aria-checked="true" aria-label="quiero rutinas" data-ui><span></span></button>
+            <small>Cada hábito con sus días, su racha y su semana de bolitas.</small>
+            <div class="l3-mini" data-ui><div class="l3-mini-f"><span>leer 20 minutos</span><span>racha, 12 días</span></div><div class="l3-bolitas"><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i></i><i class="hoy"></i></div></div>
+        </div>
+        <div class="l3-banda b4">
+            <p>viajo a menudo.</p>
+            <button type="button" class="l3-int" role="switch" aria-checked="false" aria-label="viajo a menudo" data-ui><span></span></button>
+            <small>Vuelos, reservas, gastos y maleta de cada viaje, juntos y en el calendario.</small>
+            <div class="l3-mini" data-ui><div class="l3-mini-f"><span>Lisboa, 3 al 7 feb</span><span>214,00 €</span></div><div class="l3-mini-f"><span>vuelo TP1035</span><span>08:40</span></div><div class="l3-mini-pie"><span class="l3-pieza-punto"></span>maleta, 9 de 14 listas.</div></div>
+        </div>
+        <div class="l3-banda b5">
+            <p>trabajo por turnos.</p>
+            <button type="button" class="l3-int" role="switch" aria-checked="false" aria-label="trabajo por turnos" data-ui><span></span></button>
+            <small>Tu horario y tus citas en una agenda aparte, que entra o no en tu calendario.</small>
+            <div class="l3-mini" data-ui><div class="l3-mini-f"><span>lunes</span><span>7:00 a 15:00</span></div><div class="l3-mini-f"><span>martes</span><span>libre</span></div><div class="l3-mini-f"><span>miércoles</span><span>15:00 a 23:00</span></div></div>
+        </div>
+    </div>
+    <p class="l3-ap-pie l3-entra">Lo apagado no aparece en ningún menú. Lo cambias cuando quieras.</p>
+</section>
+
+<!-- EN EL MÓVIL: el inicio de la app, tal cual -->
+<section class="l3-movil" id="l3-movil" aria-labelledby="l3-movil-t">
+    <div class="l3-movil-txt">
+        <h2 id="l3-movil-t">en el bolsillo, también sin red.</h2>
+        <ul class="l3-puntos">
+            <li>En iPhone y Android se instala como una app, y en el ordenador se abre en el navegador.</li>
+            <li>Sin conexión sigue funcionando; al volver la red, se pone al día sola.</li>
+            <li>Lo que apuntas en el móvil está en el ordenador al momento.</li>
+        </ul>
+    </div>
+    <div class="l3-tel" data-ui>
+        <div class="l3-tel-cab"><b>b<span class="l3-punto-s"></span></b><span>11°</span></div>
+        <div class="l3-tel-fecha"><b>16</b><span>diciembre.</span><i>mié.</i></div>
+        <div class="l3-tel-semana"><span>L<b>14</b></span><span>M<b>15</b></span><span class="on">X<b>16</b></span><span>J<b>17</b></span><span>V<b>18</b></span><span>S<b>19</b></span><span>D<b>20</b></span></div>
+        <div class="l3-tel-ahora"><b>ahora, 17:05.</b><span>siguiente, 18:30 gimnasio</span></div>
+        <div class="l3-tel-hoy"><b>hoy.</b><span>2 pendientes, 3 hechas</span></div>
+        <div class="l3-tel-fila"><i>18:30</i><span>gimnasio</span></div>
+        <div class="l3-tel-fila"><i>21:00</i><span>cena con Marta y Pablo</span></div>
+        <div class="l3-tel-barra"><span class="on">inicio.</span><span>plan.</span><span class="l3-tel-mas"></span><span>finanzas.</span><span>menú.</span></div>
+    </div>
+</section>
+
+<!-- TU IA: arrastrar por los cuatro pasos -->
+<section class="l3-ia" id="l3-ia" aria-labelledby="l3-ia-t">
+    <div class="l3-ia-campo izq">
+        <h2 id="l3-ia-t" class="l3-ia-frase" aria-live="polite">primero, se lo pides a tu ia.</h2>
+        <p class="l3-ia-sub">Claude o ChatGPT, con tu propia cuenta y sin coste.</p>
+    </div>
+    <div class="l3-ia-campo der">
+        <div class="l3-ia-frag" data-ui id="l3-ia-frag" data-paso="0">
+            <div class="l3-ia-p p0"><div class="l3-burbuja tu">apúntame que el viernes ceno con Ana a las nueve y los 24 € de la cena.</div><div class="l3-burbuja ella">Hecho: un evento el viernes a las 21:00 y un gasto de 24 € en restaurantes. El gasto te espera en la bandeja.</div></div>
+            <div class="l3-ia-p p1"><div class="l3-bandeja-cab">bandeja. <span>1 por validar</span></div><div class="l3-bandeja-fila"><span>gasto, 24,00 €</span><span>restaurantes, vie</span></div><div class="l3-bandeja-fila auto"><span>evento, cena con Ana</span><span>ya en tu calendario</span></div></div>
+            <div class="l3-ia-p p2"><div class="l3-bandeja-cab">bandeja.</div><div class="l3-bandeja-fila"><span>gasto, 24,00 €</span><span class="l3-validar">validar.</span></div><div class="l3-bandeja-nota">Lo que toca tu dinero o borra algo espera a que digas que sí.</div></div>
+            <div class="l3-ia-p p3"><div class="l3-plan-cab"><b>viernes.</b><span>cena con Ana</span></div><div class="l3-plan-fila"><span class="l3-check"></span><span>cena con Ana</span><i>21:00</i></div><div class="l3-plan-fila"><span class="l3-dot-g"></span><span>restaurantes</span><i>24,00 €</i></div></div>
+        </div>
+    </div>
+    <div class="l3-ia-guia">
+        <label class="l3-sr" for="l3-ia-r">paso</label>
+        <input type="range" id="l3-ia-r" min="0" max="3" step="1" value="0" oninput="l3Ia(+this.value)">
+        <div class="l3-ia-nombres"><span class="on">pides.</span><span>llega.</span><span>validas.</span><span>queda.</span></div>
+    </div>
+</section>
+
+<!-- LO QUE CUESTA -->
+<section class="l3-precio" id="l3-precio" aria-labelledby="l3-precio-t">
+    <div class="l3-precio-nombres">
+        <h2 id="l3-precio-t" class="l3-sr">lo que cuesta.</h2>
+        <button type="button" class="on" onclick="l3Precio(0)">ahora, en beta.</button>
+        <button type="button" onclick="l3Precio(1)">después, lo básico.</button>
+    </div>
+    <div class="l3-precio-esc" id="l3-precio-esc" aria-live="polite">
+        <div class="l3-precio-p on"><p class="l3-cifra">0 €<span>todo incluido.</span></p><p>Bitácora está en beta abierta: gratis y con todas las funciones, sin tarjeta. A cambio, cuéntanos qué falla y qué echas en falta.</p><button type="button" class="l3-cta" onclick="goToSignup()">empezar en la beta.</button></div>
+        <div class="l3-precio-p"><p class="l3-cifra">0 €<span>para siempre.</span></p><p>Cuando salga la versión oficial, calendario, tareas, planificador, estudios, notas y lo básico seguirán siendo gratis para todo el mundo. Lo que se pague se dirá antes.</p><button type="button" class="l3-cta" onclick="goToSignup()">crear mi cuenta.</button></div>
+    </div>
+</section>
+
+<!-- PREGUNTAS: fichas con pestaña -->
+<section class="l3-faq" id="l3-faq" aria-labelledby="l3-faq-t">
+    <h2 id="l3-faq-t" class="l3-entra">lo que te preguntas.</h2>
+    <div class="l3-fichas">
+        <details class="f1" open><summary><span class="l3-ficha-pes">qué es.</span><span class="l3-ficha-q">¿qué es bitácora exactamente?</span></summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo y CV, finanzas, ocio, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí.</p></details>
+        <details class="f2"><summary><span class="l3-ficha-pes">datos.</span><span class="l3-ficha-q">¿mis datos están seguros?</span></summary><p>Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
+        <details class="f3"><summary><span class="l3-ficha-pes">salir.</span><span class="l3-ficha-q">¿puedo llevarme mis datos o borrar mi cuenta?</span></summary><p>Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre.</p></details>
+        <details class="f4"><summary><span class="l3-ficha-pes">dónde.</span><span class="l3-ficha-q">¿funciona en el móvil y en el ordenador?</span></summary><p>Sí. En iPhone, Android y ordenador, sincronizado al momento y también sin conexión.</p></details>
+        <details class="f5"><summary><span class="l3-ficha-pes">tu ia.</span><span class="l3-ficha-q">¿conectar claude o chatgpt cuesta más?</span></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora y es totalmente opcional.</p></details>
+    </div>
+</section>
+
+<!-- CIERRE: una frase con un hueco -->
+<section class="l3-cierre" aria-labelledby="l3-cierre-t">
+    <h2 id="l3-cierre-t" class="l3-sr">empieza tu bitácora.</h2>
+    <form class="l3-hueco l3-entra" onsubmit="l3Alta(event)">
+        <span>empieza con</span>
+        <label class="l3-sr" for="l3-correo">tu correo</label>
+        <input id="l3-correo" type="email" placeholder="tu correo" autocomplete="email">
+        <span class="l3-hueco-fin"><button type="submit">hoy.</button></span>
+    </form>
+    <p class="l3-cierre-nota l3-entra">Te llevamos a crear la cuenta con tu correo ya puesto. Sin tarjeta.</p>
+</section>
+</main>
+
+<footer class="l3-pie">
+    <div class="l3-marca-grande" aria-hidden="true"><span>b</span><span>i</span><span>t</span><span>á</span><span>c</span><span>o</span><span>r</span><span>a</span><span class="l3-marca-punto"></span></div>
+    <div class="l3-pie-enlaces">
+        <a href="legal.html#privacidad">privacidad.</a>
+        <a href="legal.html#condiciones">condiciones.</a>
+        <a href="legal.html#aviso-legal">aviso legal.</a>
+        <a href="legal.html#cookies">cookies.</a>
+        <button type="button" onclick="openNovedades()">novedades.</button>
+        <button type="button" onclick="openPromoVideo()">el vídeo.</button>
+    </div>
+    <div class="l3-pie-fin"><span>Hecho con calma en Zaragoza. Sin anuncios.</span><a class="l3-cta peque" href="/app/">entrar.</a></div>
+</footer>
+</div>
+
+<div id="modal-container"></div>
+<script>
+    function vtReducido() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    function goToLogin() { location.href = '/app/'; }
+    function goToSignup() { location.href = '/app/?alta'; }
+    function closeModal() { document.getElementById('modal-container').innerHTML = ''; document.removeEventListener('keydown', cerrarConEsc); }
+    function cerrarConEsc(e) { if (e.key === 'Escape') closeModal(); }
+    function showModal(html) {
+        document.getElementById('modal-container').innerHTML = '<div class="modal-overlay" onclick="if(event.target===this) closeModal()"><div class="modal-sheet" role="dialog" aria-modal="true">' + html + '</div></div>';
+        document.addEventListener('keydown', cerrarConEsc);
+    }
+    function openPromoVideo() {
+        showModal('<div class="modal-title">Bitácora en 40 segundos<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class="ico ico-x" aria-hidden="true"></i></button></div><div class="promo-video-modal"><video src="promo.mp4" controls autoplay playsinline></video></div>');
+    }
+</script>
+<script src="js/landing.js?v=20261217-lp3"></script>
+<script src="js/invitar.js?v=20261217-lp3"></script>
 </body>
 </html>

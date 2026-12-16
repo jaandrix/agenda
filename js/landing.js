@@ -8,6 +8,7 @@
 function landingArriba() {
     const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.getElementById('landing-screen')?.scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
+    scrollTo({ top: 0, behavior: reducido ? 'auto' : 'smooth' });
 }
 
 function landingIr(id) {
@@ -339,3 +340,251 @@ function novedadesMas(btn) {
     caja.insertAdjacentHTML('beforeend', novedadesFilas(n, n + 20));
     if (n + 20 >= NOVEDADES.length) btn.remove();
 }
+
+// ============================================================
+//  PORTADA v3: el cuaderno con separadores. La frase del separador
+//  abierto pasa por el intérprete real de «apuntar.» (js/apuntar.js, que
+//  se baja al tocar la frase) y cada pieza vuela, como un punto, al
+//  separador donde va. Al cargar se escribe sola una frase de ejemplo
+//  hasta que la persona toca el campo. Con «reducir movimiento», nada viaja.
+// ============================================================
+(function () {
+    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hero = document.querySelector('.l3-hero');
+    const campo = document.getElementById('l3-frase');
+    const lista = document.getElementById('l3-piezas');
+    if (!hero || !campo || !lista) return;
+    document.documentElement.classList.add('l3-js');
+    document.body.classList.add('l3-js');
+
+    if (new URLSearchParams(location.search).get('perfil')) hero.classList.add('l3-perfil');
+    requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('listo')));
+
+    // Sin el intérprete (aún sin bajar o sin red), estas tres frases ya vienen partidas.
+    const EJEMPLOS = [
+        { frase: 'dentista el martes a las 10. 12 € de gasolina. comprar pan', piezas: [['evento', 'Dentista', 'martes, 10:00'], ['gasto', 'Gasolina', '12,00 €'], ['compra', 'Pan', 'despensa']] },
+        { frase: 'cena con ana el viernes a las 21. examen de estadística el 20 de enero', piezas: [['evento', 'Cena con ana', 'viernes, 21:00'], ['examen', 'Estadística', '20 de enero']] },
+        { frase: 'gimnasio lunes y jueves a las 19. 24 euros en el super. llamar a mamá', piezas: [['recurrente', 'Gimnasio', 'lunes y jueves, 19:00'], ['gasto', 'Super', '24,00 €'], ['tarea', 'Llamar a mamá', 'hoy']] },
+    ];
+    const DESTINO = { evento: 'hoy', tarea: 'hoy', recurrente: 'hoy', cumple: 'hoy', nota: 'hoy', viaje: 'hoy', gasto: 'dinero', ingreso: 'dinero', compra: 'dinero', examen: 'estudios', trabajo: 'estudios', clase: 'estudios' };
+    const NOMBRE = { evento: 'calendario.', tarea: 'planificador.', recurrente: 'rutinas.', cumple: 'cumpleaños.', nota: 'notas.', viaje: 'viajes.', gasto: 'finanzas.', ingreso: 'finanzas.', compra: 'despensa.', examen: 'estudios.', trabajo: 'estudios.', clase: 'horario.' };
+
+    let tocado = false;
+    let tanda = 0;
+
+    function pintar(piezas) {
+        const mia = ++tanda;
+        lista.innerHTML = '';
+        piezas.forEach(([tipo, titulo, cuando], i) => {
+            const li = document.createElement('li');
+            li.className = 'l3-pieza';
+            li.innerHTML = '<span class="l3-pieza-punto"></span><span><b></b>, <span class="l3-pieza-c"></span></span><span class="l3-pieza-a">va a <em></em></span>';
+            li.querySelector('b').textContent = titulo;
+            li.querySelector('.l3-pieza-c').textContent = cuando;
+            li.querySelector('em').textContent = NOMBRE[tipo] || 'planificador.';
+            lista.appendChild(li);
+            setTimeout(() => {
+                if (mia !== tanda) return;
+                li.classList.add('visto');
+                setTimeout(() => { if (mia === tanda) volar(li, DESTINO[tipo] || 'hoy'); }, 420);
+            }, reducido ? 0 : 140 + i * 160);
+        });
+    }
+
+    function volar(li, sep) {
+        const destino = document.querySelector(`.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
+        const origen = li.querySelector('.l3-pieza-punto');
+        if (!destino || !origen || reducido) return;
+        const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
+        if (b.bottom < 0 || a.top > innerHeight) return;
+        const p = document.createElement('span');
+        p.className = 'l3-volando';
+        p.style.left = a.left + 'px';
+        p.style.top = a.top + 'px';
+        document.body.appendChild(p);
+        const dx = b.left + b.width / 2 - a.left - 6, dy = b.top + b.height / 2 - a.top - 6;
+        const anim = p.animate([
+            { transform: 'translate(0,0) scale(1)' },
+            { transform: `translate(${dx * .5}px, ${dy * .5 - 60}px) scale(1.6)`, offset: .55 },
+            { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: .9 },
+        ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
+        anim.onfinish = () => {
+            p.remove();
+            const c = destino.parentElement;
+            c.classList.remove('recibe');
+            void c.offsetWidth;
+            c.classList.add('recibe');
+        };
+    }
+
+    // El intérprete de verdad: el mismo archivo que usa la app, con lo mínimo que necesita alrededor.
+    let interprete = null;
+    function cargarInterprete() {
+        if (interprete) return interprete;
+        const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+        const falta = { apartadoVisible: () => true, currentPlannerDayKey: hoy, todayISO: hoy, isoLocal: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), stripAccents: s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, ''), categories: [], entries: [], studies: { subjects: [] }, financePro: { categories: [], accounts: {} } };
+        Object.keys(falta).forEach(k => { if (!(k in window)) window[k] = falta[k]; });
+        interprete = new Promise((ok, mal) => {
+            const s = document.createElement('script');
+            s.src = 'js/apuntar.js?v=20261217-lp3';
+            s.onload = () => (typeof apuntarTrocear === 'function' ? ok() : mal());
+            s.onerror = mal;
+            document.head.appendChild(s);
+        });
+        return interprete;
+    }
+
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    function cuandoDe(r) {
+        const partes = [];
+        if (r.fecha && r.fechaDicha) {
+            const d = new Date(r.fecha + 'T12:00:00');
+            const dias = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+            partes.push(dias >= 0 && dias < 7 ? DIAS[d.getDay()] : d.getDate() + ' de ' + MESES[d.getMonth()]);
+        }
+        if (r.hora) partes.push(r.hora);
+        if (r.importe) partes.push(r.importe.toFixed(2).replace('.', ',') + ' €');
+        return partes.join(', ') || 'hoy';
+    }
+
+    async function interpretar(frase) {
+        const ejemplo = EJEMPLOS.find(e => e.frase === frase.trim());
+        if (ejemplo) return ejemplo.piezas;
+        try {
+            await cargarInterprete();
+            return apuntarTrocear(frase).slice(0, 4).map(t => {
+                const r = interpretarApunte(t);
+                let tipo = 'tarea';
+                try { tipo = apuntarTipo(r); } catch (_) { }
+                return [tipo, r.titulo || t, cuandoDe(r)];
+            });
+        } catch (_) {
+            return [['tarea', frase.slice(0, 60), 'hoy']];
+        }
+    }
+
+    window.l3Apuntar = async function (e) {
+        e.preventDefault();
+        tocado = true;
+        const frase = campo.value.trim();
+        if (!frase) { campo.focus(); return; }
+        pintar(await interpretar(frase));
+    };
+
+    // Escribe sola los ejemplos, uno tras otro, hasta que la persona toca el campo.
+    function escribir(n) {
+        if (tocado) return;
+        const { frase, piezas } = EJEMPLOS[n % EJEMPLOS.length];
+        if (reducido) { campo.value = frase; pintar(piezas); return; }
+        let i = 0;
+        campo.value = '';
+        lista.querySelectorAll('.l3-pieza').forEach(li => li.classList.remove('visto'));
+        const paso = () => {
+            if (tocado) return;
+            campo.value = frase.slice(0, ++i);
+            if (i < frase.length) setTimeout(paso, 30 + Math.random() * 30);
+            else { pintar(piezas); setTimeout(() => escribir(n + 1), 5200); }
+        };
+        setTimeout(paso, 300);
+    }
+    const parar = () => { if (tocado) return; tocado = true; cargarInterprete().catch(() => { }); };
+    campo.addEventListener('focus', () => { parar(); campo.select(); });
+    campo.addEventListener('pointerdown', parar);
+    setTimeout(() => escribir(0), reducido ? 0 : 1500);
+
+    // El día: hoy / mañana
+    window.l3Dia = function (d) {
+        const plan = document.getElementById('l3-plan');
+        plan.dataset.dia = d;
+        document.getElementById('l3-plan-fecha').textContent = d === 'hoy' ? 'hoy, martes.' : 'mañana, miércoles.';
+        document.getElementById('l3-plan-cuenta').textContent = d === 'hoy' ? '2 de 3 hechas.' : '0 de 3 hechas.';
+        document.querySelectorAll('.l3-dia-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.d === d)));
+        if (!reducido) plan.animate([{ opacity: .3, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' });
+    };
+
+    // Interruptores de apartados: toda la banda cambia
+    document.querySelectorAll('.l3-banda').forEach(b => {
+        const sw = b.querySelector('.l3-int');
+        const cambiar = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); sw.setAttribute('aria-checked', String(on)); };
+        b.addEventListener('click', cambiar);
+    });
+
+    // Tu ia: cuatro pasos con el deslizador
+    const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
+    window.l3Ia = function (n) {
+        document.getElementById('l3-ia-frag').dataset.paso = n;
+        const h = document.getElementById('l3-ia-t');
+        h.textContent = IA_FRASES[n];
+        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        document.querySelectorAll('.l3-ia-nombres span').forEach((s, i) => s.classList.toggle('on', i === n));
+    };
+    let iaTocado = false;
+    const rango = document.getElementById('l3-ia-r');
+    rango?.addEventListener('pointerdown', () => { iaTocado = true; });
+    rango?.addEventListener('keydown', () => { iaTocado = true; });
+
+    // Precio
+    window.l3Precio = function (n) {
+        document.querySelectorAll('.l3-precio-nombres button').forEach((b, i) => b.classList.toggle('on', i === n));
+        document.querySelectorAll('.l3-precio-p').forEach((p, i) => p.classList.toggle('on', i === n));
+    };
+
+    // Cierre: el correo viaja a la pantalla de alta
+    window.l3Alta = function (e) {
+        e.preventDefault();
+        const c = document.getElementById('l3-correo').value.trim();
+        try { if (c) sessionStorage.setItem('bitacora-alta-correo', c); } catch (_) { }
+        goToSignup();
+    };
+
+    // Preguntas: solo una abierta
+    document.querySelectorAll('.l3-fichas details').forEach(d => d.addEventListener('toggle', () => {
+        if (d.open) document.querySelectorAll('.l3-fichas details[open]').forEach(o => { if (o !== d) o.open = false; });
+    }));
+
+    // Entradas escalonadas al llegar
+    const entran = document.querySelectorAll('.l3-entra, .l3-banda');
+    document.querySelectorAll('.l3-dia, .l3-precio, .l3-ia').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-precio-nombres button, .l3-cta')].forEach((el, i) => {
+            if (el.closest('.l3-precio-p:not(.on)')) return;
+            el.classList.add('l3-entra');
+            el.style.setProperty('--d', (i * 70) + 'ms');
+        });
+    });
+    document.querySelectorAll('.l3-banda').forEach((b, i) => b.style.setProperty('--d', (i * 80) + 'ms'));
+    const todas = document.querySelectorAll('.l3-entra, .l3-banda');
+    if (reducido || !('IntersectionObserver' in window)) todas.forEach(el => el.classList.add('visto'));
+    else {
+        const io = new IntersectionObserver(es => es.forEach(e => {
+            if (!e.isIntersecting) return;
+            e.target.classList.add('visto');
+            io.unobserve(e.target);
+            if (e.target.classList.contains('l3-ia-frag') && !iaTocado) {
+                let n = 0;
+                const t = setInterval(() => { if (iaTocado || n >= 3) return clearInterval(t); n++; rango.value = n; l3Ia(n); }, 2200);
+            }
+        }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+        todas.forEach(el => io.observe(el));
+    }
+    void entran;
+
+    // Al bajar: el punto gigante se desplaza y crece un poco; la barra se vuelve clara fuera de la portada
+    const barra = document.querySelector('.l3-top');
+    const punto = document.querySelector('.l3-punto-gigante');
+    let pend = false;
+    addEventListener('scroll', () => {
+        if (pend) return;
+        pend = true;
+        requestAnimationFrame(() => {
+            pend = false;
+            const y = scrollY, h = hero.offsetHeight;
+            barra?.classList.toggle('claro', y > h - 64);
+            if (punto && !reducido && hero.classList.contains('listo') && y < h) {
+                punto.style.transition = 'none';
+                punto.style.transform = `translate3d(${(-y * .18).toFixed(1)}px, ${(y * .32).toFixed(1)}px, 0) scale(${(1 + y / h * .25).toFixed(3)})`;
+            }
+        });
+    }, { passive: true });
+})();
+
