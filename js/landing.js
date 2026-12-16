@@ -358,6 +358,21 @@ function novedadesMas(btn) {
     document.body.classList.add('l3-js');
 
     if (new URLSearchParams(location.search).get('perfil')) hero.classList.add('l3-perfil');
+    try {
+        if (Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) {
+            const e = document.getElementById('l3-top-entrar');
+            if (e) e.textContent = 'abrir mi bitácora.';
+        }
+    } catch (_) { }
+    // Quien llega desde la app («← volver.» abre /?portada) tiene siempre a mano la vuelta.
+    if (new URLSearchParams(location.search).has('portada')) {
+        const e = document.getElementById('l3-top-entrar');
+        if (e) e.textContent = 'volver a mi bitácora.';
+        document.documentElement.classList.add('l3-desde-app');
+    }
+    // Las carpetas de atrás, algo más estrechas: el montón se lee como un montón.
+    const lasCarpetas = [...document.querySelectorAll('#l3-carpetas .l3-carpeta')];
+    lasCarpetas.forEach((c, i) => c.style.setProperty('--hondo', lasCarpetas.length - 1 - i));
     requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('listo')));
 
     // Sin el intérprete (aún sin bajar o sin red), estas tres frases ya vienen partidas.
@@ -411,6 +426,7 @@ function novedadesMas(btn) {
         ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
         anim.onfinish = () => {
             p.remove();
+            window.l3EsferaLatir?.(sep);
             const c = enArchivo ? destino : destino.parentElement;
             if (c.classList.contains('abierta') || c.classList.contains('on')) return;
             c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45, 0, .2, 1)' });
@@ -426,7 +442,7 @@ function novedadesMas(btn) {
         Object.keys(falta).forEach(k => { if (!(k in window)) window[k] = falta[k]; });
         interprete = new Promise((ok, mal) => {
             const s = document.createElement('script');
-            s.src = 'js/apuntar.js?v=20261217-lp7';
+            s.src = 'js/apuntar.js' + (document.querySelector('script[src*="landing.js"]')?.src.match(/\?v=[^&]+/)?.[0] || '');
             s.onload = () => (typeof apuntarTrocear === 'function' ? (interpreteListo = true, ok()) : mal());
             s.onerror = mal;
             document.head.appendChild(s);
@@ -541,6 +557,14 @@ function novedadesMas(btn) {
         }, 140);
     });
     const parar = () => { if (tocado) return; tocado = true; cargarInterprete().catch(() => { }); };
+    document.querySelector('.l3-ejemplos')?.addEventListener('click', e => {
+        const b = e.target.closest('button[data-frase]');
+        if (!b) return;
+        parar();
+        campo.value = b.dataset.frase;
+        campo.dispatchEvent(new Event('input'));
+        campo.focus({ preventScroll: true });
+    });
     campo.addEventListener('focus', () => { parar(); campo.select(); });
     campo.addEventListener('pointerdown', parar);
     setTimeout(() => escribir(0), reducido ? 0 : 1500);
@@ -560,7 +584,9 @@ function novedadesMas(btn) {
     const sube = 'cubic-bezier(.22, 1, .36, 1)';
     const baja = 'cubic-bezier(.55, 0, .75, .2)';
     const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia', 'pronto'];
-    let tocadoCuaderno = false, abierta = null, cerrando = false;
+    let tocadoCuaderno = false, abierta = null, cerrando = false, conTeclado = false;
+    addEventListener('keydown', () => { conTeclado = true; }, true);
+    addEventListener('pointerdown', () => { conTeclado = false; }, true);
     const carpetaDe = sep => monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
     // Dos bloques por hoja (el texto y la pieza de la app): animar cada línea por separado creaba una capa por
     // elemento y daba tirones en el móvil.
@@ -581,6 +607,7 @@ function novedadesMas(btn) {
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
     function marcar(sep) {
+        window.l3EsferaFoco?.(sep);
         pestas.querySelectorAll('.l3-arch-pesta').forEach(b => {
             const on = b.dataset.sep === sep;
             b.classList.toggle('on', on);
@@ -647,7 +674,8 @@ function novedadesMas(btn) {
             [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
             const sep = abierta;
             abierta = null; cerrando = false;
-            carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
+            window.l3EsferaFoco?.(null);
+            if (conTeclado) carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
             if (typeof luego === 'function') luego();
         };
         if (reducido) return acabar();
@@ -717,20 +745,48 @@ function novedadesMas(btn) {
         b.addEventListener('click', cambiar);
     });
 
-    // Tu ia: cuatro pasos con el deslizador
+    // Tu ia: cuatro pasos. Si la sección cabe en la pantalla, se queda fija y el scroll los recorre (la raya de
+    // cada paso se llena al bajar); si no, avanzan solos al verla. Los pasos también se tocan.
     const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
+    const iaPista = document.getElementById('l3-ia');
+    const iaCaja = iaPista?.querySelector('.l3-ia');
+    const iaBotones = [...document.querySelectorAll('.l3-ia-guia button')];
+    let iaPaso = 0, iaTocado = false, iaFija = false;
     window.l3Ia = function (n) {
+        if (n === iaPaso) return;
+        iaPaso = n;
         document.getElementById('l3-ia-frag').dataset.paso = n;
         const h = document.getElementById('l3-ia-t');
         h.textContent = IA_FRASES[n];
-        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
-        document.querySelectorAll('.l3-ia-nombres span').forEach((s, i) => s.classList.toggle('on', i === n));
+        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+        iaBotones.forEach((b, i) => { b.classList.toggle('on', i === n); b.classList.toggle('hecho', i < n); b.setAttribute('aria-selected', String(i === n)); });
     };
-    let iaTocado = false;
-    const rango = document.getElementById('l3-ia-r');
-    rango?.addEventListener('pointerdown', () => { iaTocado = true; });
-    rango?.addEventListener('keydown', () => { iaTocado = true; });
-
+    function iaMedir() {
+        if (!iaPista || !iaCaja) return;
+        const alto = iaCaja.offsetHeight;
+        iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
+        iaPista.classList.toggle('fija', iaFija);
+        iaPista.style.height = iaFija ? (alto + innerHeight * 1.8) + 'px' : '';
+        iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
+    }
+    function iaScroll() {
+        if (!iaFija) return;
+        const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
+        const p = Math.max(0, Math.min(.9999, (Number.parseFloat(iaCaja.style.top) - r.top) / recorrido));
+        const n = Math.floor(p * 4);
+        l3Ia(n);
+        iaBotones.forEach((b, i) => b.style.setProperty('--lleno', i < n ? 1 : i === n ? (p * 4 - n).toFixed(3) : 0));
+    }
+    iaBotones.forEach((b, i) => b.addEventListener('click', () => {
+        iaTocado = true;
+        if (iaFija) {
+            const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
+            scrollTo({ top: scrollY + r.top - Number.parseFloat(iaCaja.style.top) + recorrido * (i + .5) / 4, behavior: reducido ? 'auto' : 'smooth' });
+        } else l3Ia(i);
+    }));
+    iaMedir();
+    addEventListener('resize', iaMedir);
+    addEventListener('scroll', iaScroll, { passive: true });
 
     // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
@@ -747,7 +803,7 @@ function novedadesMas(btn) {
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
+    document.querySelectorAll('.l3-dia, .l3-ia, .l3-como').forEach(s => {
         [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
@@ -761,9 +817,9 @@ function novedadesMas(btn) {
             if (!e.isIntersecting) return;
             e.target.classList.add('visto');
             io.unobserve(e.target);
-            if (e.target.classList.contains('l3-ia-frag') && !iaTocado) {
+            if (e.target.classList.contains('l3-ia-frag') && !iaTocado && !iaFija) {
                 let n = 0;
-                const t = setInterval(() => { if (iaTocado || n >= 3) return clearInterval(t); n++; rango.value = n; l3Ia(n); }, 2200);
+                const t = setInterval(() => { if (iaTocado || iaFija || n >= 3) return clearInterval(t); n++; l3Ia(n); }, 2400);
             }
         }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
         todas.forEach(el => io.observe(el));
@@ -782,7 +838,7 @@ function novedadesMas(btn) {
             const y = scrollY, h = hero.offsetHeight;
             barra?.classList.toggle('claro', y > h - 64);
             // La barra se esconde al bajar y vuelve al subir: así no tapa los títulos mientras se lee.
-            if (y > antes + 6 && y > 160) barra?.classList.add('oculta');
+            if (y > antes + 6 && y > 160 && !document.documentElement.classList.contains('l3-desde-app')) barra?.classList.add('oculta');
             else if (y < antes - 6 || y < 160) barra?.classList.remove('oculta');
             antes = y;
             if (punto && !reducido && hero.classList.contains('listo') && y < h) {
@@ -793,3 +849,155 @@ function novedadesMas(btn) {
     }, { passive: true });
 })();
 
+// ============================================================
+//  LA ESFERA: cada punto es algo apuntado y cada mancha de color, un
+//  apartado. Gira sola, se inclina con el puntero, se arrastra con
+//  inercia y, al pasar por una mancha (o por una pestaña del cuaderno),
+//  esa parte se separa y el pie dice qué hay ahí. Tocarla abre su carpeta.
+//  Canvas 2D sin librerías; se para fuera de pantalla y con «reducir
+//  movimiento» se dibuja quieta.
+// ============================================================
+(function () {
+    const lienzo = document.getElementById('l3-esfera');
+    const pie = document.getElementById('l3-esfera-pie');
+    if (typeof HTMLCanvasElement === 'undefined' || !(lienzo instanceof HTMLCanvasElement)) return;
+    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = lienzo.getContext('2d');
+    const GRUPOS = [
+        ['apunta', '#F4F5F2', 'apuntes.', '412 cosas este mes, dichas como hablas.'],
+        ['hoy', '#6E8FC9', 'hoy.', '4 tareas y 2 citas, en una sola línea.'],
+        ['panorama', '#C9D4E6', 'panorama.', 'lo importante de todo, en una página.'],
+        ['dinero', '#8DB39A', 'finanzas.', '41 movimientos este mes, y cuadra.'],
+        ['estudios', '#EEDDE0', 'estudios.', '3 asignaturas y un examen el viernes.'],
+        ['despensa', '#C9A27E', 'despensa.', '12 cosas en la lista, por pasillos.'],
+        ['social', '#7A94C7', 'social.', '2 grupos de gastos y una quedada.'],
+        ['rutinas', '#DCE3D6', 'rutinas.', '3 rutinas, la mejor racha de 12 días.'],
+        ['ia', '#A9BCE0', 'tu ia.', '18 cosas apuntadas desde Claude.'],
+        ['pronto', '#E6CFA8', 'próximamente.', 'la app de iPhone y la de Android.'],
+    ];
+    const PIE_BASE = pie ? pie.innerHTML : '';
+    const fib = (i, n) => { const y = 1 - (i + .5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996323; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+    let puntos = [];
+    function sembrar(n) {
+        const semillas = GRUPOS.map((_, k) => fib(k, GRUPOS.length));
+        puntos = Array.from({ length: n }, (_, i) => {
+            const p = fib(i, n);
+            let g = 0, mejor = -2;
+            semillas.forEach((s, k) => { const d = s[0] * p[0] + s[1] * p[1] + s[2] * p[2]; if (d > mejor) { mejor = d; g = k; } });
+            return { x: p[0], y: p[1], z: p[2], g, fase: Math.random() * 6.28, nace: Math.random(), extra: 0, tam: .55 + Math.random() * .9 };
+        });
+    }
+    let w = 0, h = 0, dpr = 1, radio = 0;
+    function medir() {
+        const r = lienzo.getBoundingClientRect();
+        dpr = Math.min(2, devicePixelRatio || 1);
+        w = r.width; h = r.height;
+        lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr);
+        radio = Math.min(w, h) * .4;
+        if (!puntos.length) sembrar(w < 420 ? 240 : 380);
+        if (reducido) dibujar(0);
+    }
+    let rotY = .6, rotX = -.32, velY = reducido ? 0 : .0028, inclX = 0, inclY = 0, metaX = 0, metaY = 0;
+    let foco = -1, fuerza = 0, t0 = performance.now(), arrastre = null;
+    const separa = GRUPOS.map(() => 0);
+    function dibujar(ahora) {
+        const t = (ahora - t0) / 1000;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const cy = Math.cos(rotY), sy = Math.sin(rotY), ax = rotX + inclX, cx = Math.cos(ax), sx = Math.sin(ax);
+        const nacer = reducido ? 1 : Math.min(1, t / 1.6);
+        const lista = [];
+        for (const p of puntos) {
+            const llega = Math.max(0, Math.min(1, (nacer - p.nace * .45) / .55));
+            const e = 1 - Math.pow(1 - llega, 3);
+            const resp = reducido ? 1 : 1 + Math.sin(t * 1.1 + p.fase) * .012;
+            const r = radio * e * resp * (1 + separa[p.g] * .16 + p.extra * .2);
+            let x = p.x * cy - p.z * sy, z = p.x * sy + p.z * cy, y = p.y;
+            const y2 = y * cx - z * sx; z = y * sx + z * cx; y = y2;
+            const prof = (z + 1) / 2;
+            const persp = 1 / (1.9 - z * .55);
+            lista.push({ px: w / 2 + x * r * persp * 1.35, py: h / 2 + y * r * persp * 1.35, z, prof, g: p.g, extra: p.extra, tam: p.tam });
+        }
+        lista.sort((a, b) => a.z - b.z);
+        const base = Math.max(2.4, radio / 40);
+        for (const q of lista) {
+            const apagado = foco >= 0 && q.g !== foco ? 1 - fuerza * .7 : 1;
+            ctx.globalAlpha = (.28 + q.prof * .72) * apagado;
+            ctx.fillStyle = GRUPOS[q.g][1];
+            const s = base * q.tam * (.4 + q.prof * .7) * (1 + q.extra * 1.4);
+            ctx.beginPath(); ctx.arc(q.px, q.py, s, 0, 6.2832); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        dibujar.ultima = lista;
+    }
+    let visible = true, corriendo = false;
+    function bucle(ahora) {
+        corriendo = false;
+        if (!visible || document.hidden) return;
+        if (!arrastre) { rotY += velY; velY += ((reducido ? 0 : .0028) - velY) * .02; }
+        inclX += (metaX - inclX) * .06; inclY += (metaY - inclY) * .06;
+        rotY += inclY * .02;
+        separa.forEach((v, k) => { separa[k] += ((k === foco ? 1 : 0) - v) * .12; });
+        fuerza += ((foco >= 0 ? 1 : 0) - fuerza) * .12;
+        puntos.forEach(p => { if (p.extra) p.extra = Math.max(0, p.extra - .012); });
+        dibujar(ahora);
+        pedir();
+    }
+    function pedir() { if (!corriendo && !reducido) { corriendo = true; requestAnimationFrame(bucle); } }
+    function enfocar(k) {
+        if (k === foco) return;
+        foco = k;
+        if (pie) pie.innerHTML = k < 0 ? PIE_BASE : `<b>${GRUPOS[k][2]}</b><span>${GRUPOS[k][3]}</span>`;
+        if (reducido) { separa.forEach((_, i) => { separa[i] = i === k ? 1 : 0; }); fuerza = k >= 0 ? 1 : 0; dibujar(performance.now()); }
+    }
+    // Lo que se apunta en el cuaderno nace como un punto más en su apartado.
+    window.l3EsferaLatir = function (sep) {
+        const k = GRUPOS.findIndex(g => g[0] === sep);
+        if (k < 0) return;
+        const del = puntos.filter(p => p.g === k);
+        for (let i = 0; i < 6; i++) del[Math.floor(Math.random() * del.length)].extra = 1;
+        pedir();
+    };
+    window.l3EsferaFoco = sep => enfocar(sep ? GRUPOS.findIndex(g => g[0] === sep) : -1);
+    function cercano(e) {
+        const r = lienzo.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        let mejor = null, dmin = 22 * 22;
+        for (const q of dibujar.ultima || []) { if (q.z < -.1) continue; const d = (q.px - x) ** 2 + (q.py - y) ** 2; if (d < dmin) { dmin = d; mejor = q; } }
+        return mejor;
+    }
+    const caja = lienzo.parentElement;
+    caja.addEventListener('pointermove', e => {
+        if (arrastre) {
+            const dx = e.clientX - arrastre.x;
+            velY = dx * .0009 + velY * .5;
+            rotY += dx * .006;
+            rotX = Math.max(-1, Math.min(1, rotX + (e.clientY - arrastre.y) * .004));
+            arrastre.x = e.clientX; arrastre.y = e.clientY; arrastre.movido += Math.abs(dx);
+            return;
+        }
+        if (e.pointerType === 'mouse') { const q = cercano(e); enfocar(q ? q.g : -1); }
+    });
+    caja.addEventListener('pointerleave', () => { if (!arrastre) enfocar(-1); });
+    caja.addEventListener('pointerdown', e => { arrastre = { x: e.clientX, y: e.clientY, movido: 0 }; caja.setPointerCapture(e.pointerId); });
+    caja.addEventListener('pointerup', e => {
+        const a = arrastre; arrastre = null;
+        if (a && a.movido < 6) { const q = cercano(e); if (q && typeof l3Abrir === 'function') l3Abrir(GRUPOS[q.g][0]); }
+    });
+    caja.addEventListener('pointercancel', () => { arrastre = null; });
+    // El puntero en cualquier parte de la portada inclina la esfera un poco hacia él.
+    document.querySelector('.l3-hero')?.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || reducido) return;
+        metaX = (e.clientY / innerHeight - .5) * .5; metaY = (e.clientX / innerWidth - .5) * .5;
+    });
+    // Al hacer scroll gira un poco más deprisa.
+    let yAntes = scrollY;
+    addEventListener('scroll', () => { const d = scrollY - yAntes; yAntes = scrollY; if (!reducido) velY += Math.max(-.02, Math.min(.02, d * .0004)); }, { passive: true });
+    // Las pestañas del cuaderno señalan su parte de la esfera.
+    document.getElementById('l3-carpetas')?.addEventListener('pointerover', e => { const c = e.target.closest('.l3-carpeta'); if (c) enfocar(GRUPOS.findIndex(g => g[0] === c.dataset.sep)); });
+    document.getElementById('l3-carpetas')?.addEventListener('pointerleave', () => enfocar(-1));
+    new ResizeObserver(medir).observe(lienzo);
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) pedir(); }).observe(lienzo);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); });
+    medir();
+    pedir();
+})();

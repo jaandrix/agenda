@@ -22,15 +22,17 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261217-lp7">
+    <meta name="bitacora-build" content="20261217-lp8">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
     <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4">
-    <title>Bitácora, tu vida en un solo cuaderno</title>
-    <meta name="description" content="Bitácora reúne tu calendario, tareas, finanzas, estudios y planes en un solo cuaderno conectado. Sin anuncios.">
+    <title>Bitácora, la agenda para tu vida entera: calendario, tareas, dinero y estudios</title>
+    <meta name="description" content="La agenda para tu vida entera: calendario, tareas, finanzas, estudios, rutinas y despensa en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio. Gratis en el navegador, sin anuncios.">
+    <link rel="canonical" href="https://appbitacora.es/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "Bitácora", "url": "https://appbitacora.es/", "applicationCategory": "ProductivityApplication", "operatingSystem": "Web, iOS, Android", "inLanguage": "es", "description": "Agenda para tu vida entera: calendario, tareas, finanzas, estudios, rutinas y despensa en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Qué es Bitácora exactamente?", "acceptedAnswer": {"@type": "Answer", "text": "Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo, finanzas, despensa, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí, para no repartir tu vida en diez apps."}}, {"@type": "Question", "name": "¿Cuánto cuesta?", "acceptedAnswer": {"@type": "Answer", "text": "En el navegador, en el ordenador y en el móvil, es gratis y con todas las funciones, sin anuncios ni tarjeta. Las apps de iPhone y Android, cuando lleguen, se comprarán en su tienda."}}, {"@type": "Question", "name": "¿Tengo que configurarlo todo antes de empezar?", "acceptedAnswer": {"@type": "Answer", "text": "No. Dices si estudias, trabajas o las dos cosas y Bitácora enciende los apartados que te tocan. Si quieres, empiezas con una semana de ejemplo para ver cómo se conecta todo, y la quitas con un toque."}}, {"@type": "Question", "name": "¿Hace falta saber de tecnología?", "acceptedAnswer": {"@type": "Answer", "text": "No. Si sabes escribir un mensaje, sabes usar Bitácora: escribes «dentista el martes a las 10» y ya está en tu calendario. En el móvil puedes agrandar la letra desde Ajustes."}}, {"@type": "Question", "name": "¿Tengo que darle las claves de mi banco?", "acceptedAnswer": {"@type": "Answer", "text": "No, nunca. Descargas el extracto desde la web de tu banco y lo subes; Bitácora lo lee, lo ordena y lo cuadra con tu saldo. Funciona con Revolut, BBVA, ING, Sabadell, N26, PayPal y más."}}, {"@type": "Question", "name": "¿Mis datos están seguros?", "acceptedAnswer": {"@type": "Answer", "text": "Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales."}}, {"@type": "Question", "name": "¿Puedo llevarme mis datos o borrar mi cuenta?", "acceptedAnswer": {"@type": "Answer", "text": "Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre."}}, {"@type": "Question", "name": "¿Funciona en el móvil y en el ordenador?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. En el ordenador se abre en el navegador; en iPhone y Android se instala desde el navegador como una app. Se sincroniza al momento y sigue funcionando sin conexión."}}, {"@type": "Question", "name": "¿Conectar Claude o ChatGPT cuesta más?", "acceptedAnswer": {"@type": "Answer", "text": "No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional."}}]}]}</script>
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://appbitacora.es">
     <meta property="og:title" content="Bitácora, tu vida en un solo cuaderno">
@@ -41,36 +43,46 @@
     <meta name="twitter:description" content="Calendario, tareas, finanzas, estudios y planes en un solo cuaderno conectado.">
     <meta name="twitter:image" content="https://appbitacora.es/og-image.png">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="styles.css?v=20261217-lp7">
-    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp7">
+    <link rel="stylesheet" href="styles.css?v=20261217-lp8">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp8">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="lp3">
 <div id="landing-screen" class="visible">
 
 <header class="l3-top">
-    <a class="l3-top-marca" href="#" onclick="landingArriba();return false" aria-label="bitácora, arriba">b<span class="l3-punto-s"></span></a>
-    <nav class="l3-top-nav">
+    <a class="l3-top-marca" href="/" onclick="landingArriba();return false" aria-label="bitácora, volver al principio">b<span class="l3-punto-s"></span></a>
+    <nav class="l3-top-nav" aria-label="principal">
+        <a href="#l3-como" class="l3-top-ancla">cómo funciona.</a>
+        <a href="#l3-faq" class="l3-top-ancla">preguntas.</a>
         <button type="button" onclick="openNovedades()">novedades.</button>
-        <a href="/app/" class="l3-top-entrar">entrar.</a>
+        <a href="/app/" class="l3-top-entrar" id="l3-top-entrar">entrar.</a>
     </nav>
 </header>
 
 <main>
 <!-- PORTADA: el nombre con su punto enorme y un cuaderno de separadores. Cada pestaña saca su hoja al frente. -->
 <section class="l3-hero lp-hero-texto" aria-labelledby="l3-titulo">
-    <div class="l3-punto-gigante" aria-hidden="true"></div>
     <div class="l3-hero-txt">
-        <h1 id="l3-titulo" class="landing-title">bitácora<span class="l3-punto-h" aria-hidden="true"></span><span class="l3-sr">.</span></h1>
-        <p class="landing-sub l3-hero-sub">Tu calendario, tus tareas, tu dinero, tus estudios y tus rutinas en un solo cuaderno. Escribe como hablas: Bitácora lo pone en su sitio.</p>
-        <div class="l3-hero-accion"><button type="button" class="l3-cta" onclick="goToSignup()">adéntrate en bitácora.</button></div>
+        <h1 id="l3-titulo" class="landing-title"><span class="l3-marca-h">bitácora<span class="l3-punto-h" aria-hidden="true"></span><span class="l3-sr">.</span></span> <span class="l3-h1-sub">la agenda para tu vida entera.</span></h1>
+        <p class="landing-sub l3-hero-sub">Calendario, tareas, dinero, estudios y rutinas en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio.</p>
+        <div class="l3-hero-accion">
+            <button type="button" class="l3-cta" onclick="goToSignup()">empieza gratis.</button>
+            <button type="button" class="l3-cta-2" onclick="openPromoVideo()"><span class="l3-cta-2-punto" aria-hidden="true"></span>verla en 40 segundos.</button>
+        </div>
+        <p class="l3-seguro">Gratis en el navegador, sin anuncios ni tarjeta. Tus datos, en la Unión Europea y tuyos para llevártelos cuando quieras.</p>
     </div>
+    <figure class="l3-esfera-caja" aria-hidden="true">
+        <canvas class="l3-esfera" id="l3-esfera"></canvas>
+        <figcaption class="l3-esfera-pie" id="l3-esfera-pie"><b>cada punto es algo que has apuntado.</b><span>412 cosas este mes, en 10 apartados.</span></figcaption>
+    </figure>
 
     <div class="l3-cuaderno">
         <p class="l3-pista" id="l3-pista"><span class="l3-pista-punto" aria-hidden="true"></span>Toca una pestaña para abrir su carpeta.</p>
         <div class="l3-carpetas" id="l3-carpetas">
-            <div class="l3-carpeta" data-sep="pronto" style="--c: #8A2233; --t: var(--paper-ink); --x: 86%">
+            <div class="l3-carpeta" data-sep="pronto" style="--c: #E6CFA8; --t: var(--ink); --x: 85.5%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-pronto">próximamente.</button>
+                <span class="l3-resumen" data-lado="izq" aria-hidden="true">la app de iPhone y la de Android.</span>
                 <div class="l3-hoja" id="l3-h-pronto">
                     <div class="l3-hoja-txt">
                         <h3>lo que estamos construyendo.</h3>
@@ -91,8 +103,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="ia" style="--c: #263E63; --t: var(--paper-ink); --x: 72%">
+            <div class="l3-carpeta" data-sep="ia" style="--c: #263E63; --t: var(--paper-ink); --x: 76%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-ia">tu ia.</button>
+                <span class="l3-resumen" data-lado="izq" aria-hidden="true">Claude o ChatGPT, con tu cuenta.</span>
                 <div class="l3-hoja" id="l3-h-ia">
                     <div class="l3-hoja-txt">
                         <h3>se lo dices a claude o a chatgpt.</h3>
@@ -111,8 +124,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="rutinas" style="--c: #C9D3BF; --x: 58%">
+            <div class="l3-carpeta" data-sep="rutinas" style="--c: #DCE3D6; --t: var(--ink); --x: 66.5%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-rutinas">rutinas.</button>
+                <span class="l3-resumen" data-lado="izq" aria-hidden="true">leer, racha de 12 días.</span>
                 <div class="l3-hoja" id="l3-h-rutinas">
                     <div class="l3-hoja-txt">
                         <h3>lo que quieres hacer cada día.</h3>
@@ -131,8 +145,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="social" style="--c: var(--azul); --x: 46%">
+            <div class="l3-carpeta" data-sep="social" style="--c: #7A94C7; --t: var(--ink); --x: 57%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-social">social.</button>
+                <span class="l3-resumen" data-lado="izq" aria-hidden="true">Marta te debe 16,20 €.</span>
                 <div class="l3-hoja" id="l3-h-social">
                     <div class="l3-hoja-txt">
                         <h3>las cuentas claras con tus amigos.</h3>
@@ -151,8 +166,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="despensa" style="--c: #E8E1D1; --x: 33%">
+            <div class="l3-carpeta" data-sep="despensa" style="--c: #8C6544; --t: var(--paper-ink); --x: 47.5%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-despensa">despensa.</button>
+                <span class="l3-resumen" data-lado="der" aria-hidden="true">12 cosas, ordenadas por pasillos.</span>
                 <div class="l3-hoja" id="l3-h-despensa">
                     <div class="l3-hoja-txt">
                         <h3>la compra, ordenada por pasillos.</h3>
@@ -172,8 +188,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="estudios" style="--c: var(--vino-claro); --x: 20%">
+            <div class="l3-carpeta" data-sep="estudios" style="--c: #EEDDE0; --t: var(--ink); --x: 38%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-estudios">estudios.</button>
+                <span class="l3-resumen" data-lado="der" aria-hidden="true">te basta un 4,1 en el final.</span>
                 <div class="l3-hoja" id="l3-h-estudios">
                     <div class="l3-hoja-txt">
                         <h3>la nota que te falta, sin calculadora.</h3>
@@ -192,8 +209,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="dinero" style="--c: var(--salvia); --x: 62%">
+            <div class="l3-carpeta" data-sep="dinero" style="--c: #3F5E4A; --t: var(--paper-ink); --x: 28.5%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-dinero">finanzas.</button>
+                <span class="l3-resumen" data-lado="der" aria-hidden="true">saldo 1.862,15 €, cuadra.</span>
                 <div class="l3-hoja" id="l3-h-dinero">
                     <div class="l3-hoja-txt">
                         <h3>tu dinero cuadra solo.</h3>
@@ -212,8 +230,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="panorama" style="--c: var(--azul-claro); --x: 40%">
+            <div class="l3-carpeta" data-sep="panorama" style="--c: #C9D4E6; --t: var(--ink); --x: 19%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-panorama">panorama.</button>
+                <span class="l3-resumen" data-lado="der" aria-hidden="true">examen el viernes.</span>
                 <div class="l3-hoja" id="l3-h-panorama">
                     <div class="l3-hoja-txt">
                         <h3>tu vida de un vistazo.</h3>
@@ -232,8 +251,9 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta" data-sep="hoy" style="--c: var(--azul); --x: 13%">
+            <div class="l3-carpeta" data-sep="hoy" style="--c: #2F4A75; --t: var(--paper-ink); --x: 9.5%">
                 <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-hoy">hoy.</button>
+                <span class="l3-resumen" data-lado="der" aria-hidden="true">4 tareas, 2 hechas.</span>
                 <div class="l3-hoja" id="l3-h-hoy">
                     <div class="l3-hoja-txt">
                         <h3>tu día, en orden.</h3>
@@ -253,7 +273,7 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta abierta" data-sep="apunta" style="--c: var(--bg); --x: 0%">
+            <div class="l3-carpeta abierta" data-sep="apunta" style="--c: #F4F5F2; --t: var(--ink); --x: 0%">
                 <button type="button" class="l3-pesta" aria-expanded="true" aria-controls="l3-h-apunta">apunta.</button>
                 <div class="l3-hoja" id="l3-h-apunta">
                     <div class="l3-hoja-txt">
@@ -269,18 +289,60 @@
                         <form class="l3-apunta" id="l3-apunta" onsubmit="l3Apuntar(event)">
                             <label class="l3-sr" for="l3-frase">escribe algo que tengas que hacer, pagar o recordar</label>
                             <input id="l3-frase" type="text" autocomplete="off" spellcheck="false" value="dentista el martes a las 10. 12 € de gasolina. comprar pan">
-                            <button type="submit" class="l3-boton-punto" aria-label="apuntar"><span></span></button>
+                            <button type="submit" class="l3-apuntar-btn">apuntar.</button>
                         </form>
+                        <div class="l3-ejemplos" aria-label="probar con un ejemplo">
+                            <button type="button" data-frase="cena con Ana el viernes a las 21">una cita.</button>
+                            <button type="button" data-frase="24 euros de gasolina">un gasto.</button>
+                            <button type="button" data-frase="comprar leche, plátanos y pan">la compra.</button>
+                            <button type="button" data-frase="examen de inglés el 14 de enero">un examen.</button>
+                        </div>
                         <ol class="l3-piezas" id="l3-piezas" aria-live="polite">
                             <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Dentista</b>, martes, 10:00</span><span class="l3-pieza-a">va a <em>calendario.</em></span></li>
                             <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Gasolina</b>, 12,00 €</span><span class="l3-pieza-a">va a <em>finanzas.</em></span></li>
                             <li class="l3-pieza visto"><span class="l3-pieza-punto"></span><span><b>Pan</b>, despensa</span><span class="l3-pieza-a">va a <em>despensa.</em></span></li>
                         </ol>
-                        <p class="l3-nota"><span class="l3-vivo-punto" aria-hidden="true"></span>En directo, con el mismo intérprete que la app. Prueba a escribir la tuya.</p>
+                        <p class="l3-nota"><span class="l3-vivo-punto" aria-hidden="true"></span>Se interpreta mientras escribes, con lo mismo que usa la app. Escribe la tuya o toca un ejemplo.</p>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+</section>
+
+<!-- CÓMO FUNCIONA: la idea en tres pasos y las palabras que usa la app -->
+<section class="l3-como" id="l3-como" aria-labelledby="l3-como-t">
+    <div class="l3-como-cab l3-entra">
+        <h2 id="l3-como-t">cómo funciona.</h2>
+        <p>Bitácora es una agenda con separadores, como un cuaderno de anillas: un apartado para cada parte de tu vida y una sola forma de apuntar.</p>
+    </div>
+    <ol class="l3-pasos">
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-apunta" aria-hidden="true"><span class="l3-fig-campo"><i></i><i></i><i></i><b></b></span></div>
+            <h3>apuntas.</h3>
+            <p>Escribes como hablas, desde el móvil o el ordenador. También dictándoselo a Siri, reenviando un correo de una reserva o pidiéndoselo a tu IA.</p>
+        </li>
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-ordena" aria-hidden="true"><i></i><i></i><i></i><span></span><span></span><span></span></div>
+            <h3>se ordena sola.</h3>
+            <p>Cada cosa va a su apartado: la cita al calendario, el gasto a finanzas, el pan a la despensa, el examen a estudios. Sin elegir carpetas ni rellenar formularios.</p>
+        </li>
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-delante" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <h3>lo tienes delante.</h3>
+            <p>Hoy te enseña tu día hora a hora; Panorama, lo que se acerca y cómo vas este mes; y cada apartado, lo suyo con detalle.</p>
+        </li>
+    </ol>
+    <div class="l3-glosario l3-entra">
+        <h3>las palabras de bitácora.</h3>
+        <dl>
+            <div><dt>apartado.</dt><dd>Cada parte de tu vida: finanzas, estudios, despensa, viajes... Enciendes solo los que uses.</dd></div>
+            <div><dt>hoy.</dt><dd>Tu día en una línea: citas y tareas juntas. Lo que no acabas pasa al día siguiente.</dd></div>
+            <div><dt>pendiente sin día.</dt><dd>Lo que tienes que hacer pero aún no tiene fecha. Espera aparte hasta que le hagas hueco.</dd></div>
+            <div><dt>rutina.</dt><dd>Algo que quieres hacer ciertos días, con sus pasos y su racha.</dd></div>
+            <div><dt>panorama.</dt><dd>Una página que junta lo importante de todos los apartados.</dd></div>
+            <div><dt>bandeja.</dt><dd>Donde espera lo que tu IA propone sobre tu dinero, hasta que digas que sí.</dd></div>
+        </dl>
     </div>
 </section>
 
@@ -353,8 +415,8 @@
 <!-- POR DENTRO: capturas reales de la app (cuenta de prueba con datos inventados) -->
 <section class="l3-pantallas" id="l3-pantallas" aria-labelledby="l3-pant-t">
     <div class="l3-pant-cab l3-entra">
-        <h2 id="l3-pant-t">así se ve por dentro.</h2>
-        <p>Capturas de la app tal cual, con una semana inventada. En el ordenador lo tienes todo a la vista; elige qué mirar.</p>
+        <h2 id="l3-pant-t">un ejemplo real.</h2>
+        <p>La semana de Lucía, que estudia y trabaja, tal como la ve en Bitácora. Son capturas de la app sin retocar; solo los datos son de ejemplo.</p>
         <div class="l3-pant-botones" role="tablist" aria-label="pantallas del ordenador">
             <button type="button" role="tab" class="on" aria-selected="true" data-pant="panorama">panorama.</button>
             <button type="button" role="tab" aria-selected="false" data-pant="finanzas">finanzas.</button>
@@ -385,10 +447,12 @@
 </section>
 
 <!-- TU IA: arrastrar por los cuatro pasos -->
-<section class="l3-ia" id="l3-ia" aria-labelledby="l3-ia-t">
+<section class="l3-ia-pista" id="l3-ia" aria-labelledby="l3-ia-t">
+<div class="l3-ia">
     <div class="l3-ia-campo izq">
         <h2 id="l3-ia-t" class="l3-ia-frase" aria-live="polite">primero, se lo pides a tu ia.</h2>
-        <p class="l3-ia-sub">Claude o ChatGPT, con tu propia cuenta y sin coste.</p>
+        <p class="l3-ia-sub">Claude o ChatGPT, con tu propia cuenta y sin coste. Es opcional: Bitácora funciona igual sin ella.</p>
+        <p class="l3-ia-tec">Por dentro, un conector MCP propio. Lee tu agenda para responderte y lo que apunta se puede deshacer.</p>
     </div>
     <div class="l3-ia-campo der">
         <div class="l3-ia-frag" data-ui id="l3-ia-frag" data-paso="0">
@@ -398,27 +462,33 @@
             <div class="l3-ia-p p3"><div class="l3-plan-cab"><b>viernes.</b><span>cena con Ana</span></div><div class="l3-plan-fila"><span class="l3-check"></span><span>cena con Ana</span><i>21:00</i></div><div class="l3-plan-fila"><span class="l3-dot-g"></span><span>restaurantes</span><i>24,00 €</i></div></div>
         </div>
     </div>
-    <div class="l3-ia-guia">
-        <label class="l3-sr" for="l3-ia-r">paso</label>
-        <input type="range" id="l3-ia-r" min="0" max="3" step="1" value="0" oninput="l3Ia(+this.value)">
-        <div class="l3-ia-nombres"><span class="on">pides.</span><span>llega.</span><span>validas.</span><span>queda.</span></div>
+    <div class="l3-ia-guia" role="tablist" aria-label="los cuatro pasos">
+        <button type="button" role="tab" class="on" aria-selected="true" data-paso="0"><i></i><span>pides.</span></button>
+        <button type="button" role="tab" aria-selected="false" data-paso="1"><i></i><span>llega.</span></button>
+        <button type="button" role="tab" aria-selected="false" data-paso="2"><i></i><span>validas.</span></button>
+        <button type="button" role="tab" aria-selected="false" data-paso="3"><i></i><span>queda.</span></button>
     </div>
+</div>
 </section>
 
 <!-- PREGUNTAS: fichas con pestaña -->
 <section class="l3-faq" id="l3-faq" aria-labelledby="l3-faq-t">
-    <h2 id="l3-faq-t" class="l3-entra">lo que te preguntas.</h2>
+    <h2 id="l3-faq-t" class="l3-entra">preguntas frecuentes.</h2>
     <div class="l3-fichas">
-        <details class="f1" open><summary><span class="l3-ficha-pes">qué es.</span><span class="l3-ficha-q">¿qué es bitácora exactamente?</span></summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo y CV, finanzas, ocio, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí.</p></details>
-        <details class="f2"><summary><span class="l3-ficha-pes">datos.</span><span class="l3-ficha-q">¿mis datos están seguros?</span></summary><p>Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
-        <details class="f3"><summary><span class="l3-ficha-pes">salir.</span><span class="l3-ficha-q">¿puedo llevarme mis datos o borrar mi cuenta?</span></summary><p>Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre.</p></details>
-        <details class="f4"><summary><span class="l3-ficha-pes">dónde.</span><span class="l3-ficha-q">¿funciona en el móvil y en el ordenador?</span></summary><p>Sí. En iPhone, Android y ordenador, sincronizado al momento y también sin conexión.</p></details>
-        <details class="f5"><summary><span class="l3-ficha-pes">tu ia.</span><span class="l3-ficha-q">¿conectar claude o chatgpt cuesta más?</span></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora y es totalmente opcional.</p></details>
+        <details class="f1" open><summary><span class="l3-ficha-pes">qué es.</span><span class="l3-ficha-q">¿Qué es Bitácora exactamente?</span></summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo, finanzas, despensa, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí, para no repartir tu vida en diez apps.</p></details>
+        <details class="f2"><summary><span class="l3-ficha-pes">precio.</span><span class="l3-ficha-q">¿Cuánto cuesta?</span></summary><p>En el navegador, en el ordenador y en el móvil, es gratis y con todas las funciones, sin anuncios ni tarjeta. Las apps de iPhone y Android, cuando lleguen, se comprarán en su tienda.</p></details>
+        <details class="f3"><summary><span class="l3-ficha-pes">empezar.</span><span class="l3-ficha-q">¿Tengo que configurarlo todo antes de empezar?</span></summary><p>No. Dices si estudias, trabajas o las dos cosas y Bitácora enciende los apartados que te tocan. Si quieres, empiezas con una semana de ejemplo para ver cómo se conecta todo, y la quitas con un toque.</p></details>
+        <details class="f4"><summary><span class="l3-ficha-pes">fácil.</span><span class="l3-ficha-q">¿Hace falta saber de tecnología?</span></summary><p>No. Si sabes escribir un mensaje, sabes usar Bitácora: escribes «dentista el martes a las 10» y ya está en tu calendario. En el móvil puedes agrandar la letra desde Ajustes.</p></details>
+        <details class="f5"><summary><span class="l3-ficha-pes">banco.</span><span class="l3-ficha-q">¿Tengo que darle las claves de mi banco?</span></summary><p>No, nunca. Descargas el extracto desde la web de tu banco y lo subes; Bitácora lo lee, lo ordena y lo cuadra con tu saldo. Funciona con Revolut, BBVA, ING, Sabadell, N26, PayPal y más.</p></details>
+        <details class="f1"><summary><span class="l3-ficha-pes">datos.</span><span class="l3-ficha-q">¿Mis datos están seguros?</span></summary><p>Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
+        <details class="f2"><summary><span class="l3-ficha-pes">salir.</span><span class="l3-ficha-q">¿Puedo llevarme mis datos o borrar mi cuenta?</span></summary><p>Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre.</p></details>
+        <details class="f3"><summary><span class="l3-ficha-pes">dónde.</span><span class="l3-ficha-q">¿Funciona en el móvil y en el ordenador?</span></summary><p>Sí. En el ordenador se abre en el navegador; en iPhone y Android se instala desde el navegador como una app. Se sincroniza al momento y sigue funcionando sin conexión.</p></details>
+        <details class="f4"><summary><span class="l3-ficha-pes">tu ia.</span><span class="l3-ficha-q">¿Conectar Claude o ChatGPT cuesta más?</span></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional.</p></details>
     </div>
 </section>
 
 <!-- CIERRE: una frase con un hueco -->
-<section class="l3-cierre" aria-labelledby="l3-cierre-t">
+<section class="l3-cierre" id="l3-cierre" aria-labelledby="l3-cierre-t">
     <h2 id="l3-cierre-t" class="l3-sr">empieza tu bitácora.</h2>
     <form class="l3-hueco l3-entra" onsubmit="l3Alta(event)">
         <span>empieza con</span>
@@ -426,7 +496,7 @@
         <input id="l3-correo" type="email" placeholder="tu correo" autocomplete="email">
         <span class="l3-hueco-fin"><button type="submit">hoy.</button></span>
     </form>
-    <p class="l3-cierre-nota l3-entra">Te llevamos a crear tu cuenta con el correo ya puesto.</p>
+    <p class="l3-cierre-nota l3-entra">Gratis en el navegador y sin tarjeta. Te llevamos a crear tu cuenta con el correo ya puesto.</p>
 </section>
 </main>
 
@@ -440,7 +510,7 @@
         <button type="button" onclick="openNovedades()">novedades.</button>
         <button type="button" onclick="openPromoVideo()">el vídeo.</button>
     </div>
-    <div class="l3-pie-fin"><span>Hecho con calma en Zaragoza. Sin anuncios.</span><a class="l3-cta peque" href="/app/">entrar.</a></div>
+    <div class="l3-pie-fin"><span>Hecho por una persona en Zaragoza, sin anuncios y mejorando cada semana.</span><a class="l3-cta peque" href="/app/">entrar.</a></div>
 </footer>
 </div>
 
@@ -450,7 +520,7 @@
     <div class="l3-arch-marco" role="dialog" aria-modal="true" aria-label="apartados de bitácora">
         <div class="l3-arch-arriba">
             <div class="l3-arch-pestas" id="l3-arch-pestas" role="tablist" aria-label="apartados"></div>
-            <button type="button" class="l3-arch-salir" onclick="l3Cerrar()">volver al inicio.</button>
+            <button type="button" class="l3-arch-salir" onclick="l3Cerrar()" aria-label="volver al inicio">volver al inicio.</button>
         </div>
         <div class="l3-arch-hoja" id="l3-arch-hoja"></div>
     </div>
@@ -462,6 +532,7 @@
     function goToSignup() { location.href = '/app/?alta'; }
     function closeModal() {
         const velo = document.querySelector('#modal-container .modal-overlay');
+        velo?.querySelector('video')?.pause();
         document.removeEventListener('keydown', cerrarConEsc);
         if (!velo) return;
         if (vtReducido()) { velo.remove(); return; }
@@ -480,7 +551,7 @@
         showModal('<div class="modal-title">Bitácora en 40 segundos<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class="ico ico-x" aria-hidden="true"></i></button></div><div class="promo-video-modal"><video src="promo.mp4" controls autoplay playsinline></video></div>');
     }
 </script>
-<script src="js/landing.js?v=20261217-lp7"></script>
-<script src="js/invitar.js?v=20261217-lp7"></script>
+<script src="js/landing.js?v=20261217-lp8"></script>
+<script src="js/invitar.js?v=20261217-lp8"></script>
 </body>
 </html>
