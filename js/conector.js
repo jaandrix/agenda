@@ -1113,7 +1113,12 @@
                 bandejaUltimaLectura = Date.now();
                 const enServidor = new Set((leidas || []).map(f => f.id));
                 [...bandejaResueltas].forEach(id => { if (!enServidor.has(id)) bandejaResueltas.delete(id); });
-                const filas = (leidas || []).filter(f => !bandejaResueltas.has(f.id));
+                // Lo que ya está en el historial (aplicado o descartado) y sigue en el servidor es porque falló su borrado: no se
+                // vuelve a aplicar (algunas ops, como sumar al fondo, no se pueden repetir) y se intenta borrar otra vez.
+                const yaHechas = new Set(registroConector.map(l => l.id));
+                const colgadas = (leidas || []).filter(f => yaHechas.has('ia_' + f.id));
+                if (colgadas.length) sb.from('conector_bandeja').delete().in('id', colgadas.map(f => f.id)).then(({ error: e }) => { if (e) console.error('Bandeja: sigue sin poder borrar', e); });
+                const filas = (leidas || []).filter(f => !bandejaResueltas.has(f.id) && !yaHechas.has('ia_' + f.id));
                 // Lo que necesita un archivo bajo demanda se aplica con él cargado; si no llega, se queda en el servidor para la próxima.
                 const sinGrupo = new Set();
                 for (const g of new Set(filas.map(f => GRUPO_DE_OP[f.op?.tipo]).filter(Boolean))) await cargarBajoDemanda(g).catch(() => sinGrupo.add(g));
@@ -1273,17 +1278,12 @@
             render();
             try {
                 await saveData();
-                const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
-                if (errDel) throw errDel;
-                showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados, el resto ya no tenía a qué aplicarse`);
-            } catch (e) {
-                console.error(e);
-                filas.forEach(f => bandejaResueltas.delete(f.id));
-                bandejaPendiente = [...filas, ...bandejaPendiente];
-                renderAllNavs();
-                render();
-                showToast('No se pudo limpiar la bandeja en la nube; vuelve a intentarlo', true);
-            }
+            } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); return; }
+            // Ya está aplicado y en el historial: si el borrado falla, no se devuelve a la bandeja (validarlo otra vez lo
+            // aplicaría dos veces); la próxima lectura ve que está en el historial y lo vuelve a intentar borrar.
+            const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
+            if (errDel) console.error('Bandeja: no se pudieron borrar las validadas en el servidor', errDel);
+            showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados, el resto ya no tenía a qué aplicarse`);
         }
 
         async function descartarBandeja(ids) {
@@ -1298,19 +1298,11 @@
             bandejaPendiente = bandejaPendiente.filter(f => !ids.includes(f.id));
             renderAllNavs();
             render();
-            try {
-                const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
-                if (errDel) throw errDel;
-                await saveData();
-                showToast(filas.length === 1 ? 'Cambio descartado' : `${filas.length} cambios descartados`);
-            } catch (e) {
-                console.error(e);
-                filas.forEach(f => bandejaResueltas.delete(f.id));
-                bandejaPendiente = [...filas, ...bandejaPendiente];
-                renderAllNavs();
-                render();
-                showToast('No se pudo descartar en la nube; vuelve a intentarlo', true);
-            }
+            // Queda en el historial como descartado: si el borrado falla, la próxima lectura lo reconoce y lo vuelve a borrar.
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); return; }
+            const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
+            if (errDel) console.error('Bandeja: no se pudieron borrar las descartadas en el servidor', errDel);
+            showToast(filas.length === 1 ? 'Cambio descartado' : `${filas.length} cambios descartados`);
         }
 
         const validarGrupoBandeja = grupo => validarBandeja(bandejaPendiente.filter(f => apartadoDeOp(f.op || {}) === grupo).map(f => f.id));
