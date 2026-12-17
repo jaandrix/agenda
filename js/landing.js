@@ -324,20 +324,18 @@ function novedadesFilas(desde, hasta) {
         ultimoMes = m;
         return `${cab}<article class="novedad">
             <div class="novedad-cab"><span class="novedad-nuevo">nuevo en bitácora.</span><span class="novedad-rama">bitácora<b>#${n.rama}</b></span></div>
-            <h4>${n.nombre}.</h4>
+            <h3>${n.nombre}.</h3>
             <p>${n.texto}</p>
             <div class="novedad-para">para ${n.para}</div>
         </article>`;
     }).join('');
 }
-// Novedades es una carpeta más del archivador; se pinta al abrirla la primera vez.
-function openNovedades() {
+// Novedades es una sección de la portada: se pintan las seis últimas al cargar y el resto con «ver anteriores.».
+function pintarNovedades() {
     const lista = document.getElementById('l3-nov-lista');
-    if (lista && !lista.children.length) {
-        lista.innerHTML = novedadesFilas(0, 12);
-        if (NOVEDADES.length <= 12) lista.nextElementSibling?.remove();
-    }
-    window.l3Abrir?.('novedades');
+    if (!lista || lista.children.length) return;
+    lista.innerHTML = novedadesFilas(0, 6);
+    if (NOVEDADES.length <= 6) lista.nextElementSibling?.remove();
 }
 function novedadesMas(btn) {
     const caja = btn.previousElementSibling;
@@ -460,8 +458,7 @@ function novedadesMas(btn) {
     }
 
     function volar(li, sep) {
-        const enArchivo = !document.getElementById('l3-archivo')?.hidden;
-        const destino = document.querySelector(enArchivo ? `.l3-arch-pesta[data-sep="${sep}"]` : `.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
+        const destino = document.querySelector(`.l3-carpeta[data-sep="${sep}"] .l3-pesta`);
         const origen = li.querySelector('.l3-pieza-punto');
         if (!destino || !origen || reducido || !li.offsetParent) return;
         const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
@@ -629,142 +626,26 @@ function novedadesMas(btn) {
     setTimeout(() => escribir(0), reducido ? 0 : 1500);
     (window.requestIdleCallback || setTimeout)(() => cargarInterprete().catch(() => { }), { timeout: 3000 });
 
-    // El archivador: «cómo funciona.» y «novedades.» abren su carpeta a casi toda la pantalla, que sube desde abajo
-    // como una carpeta que se saca del cajón; arriba quedan todas las solapas para saltar entre ellas y «volver al
-    // inicio.» la baja. Solo se anima transform y opacity (el recorte animado daba tirones). La hoja es la misma del
-    // montón: se mueve al archivador y vuelve, no se copia.
     const monton = document.getElementById('l3-carpetas');
     const pista = document.getElementById('l3-pista');
-    const archivo = document.getElementById('l3-archivo');
-    const marco = archivo?.querySelector('.l3-arch-marco');
-    const velo = archivo?.querySelector('.l3-arch-velo');
-    const pestas = document.getElementById('l3-arch-pestas');
-    const cajon = document.getElementById('l3-arch-hoja');
     const sube = 'cubic-bezier(.22, 1, .36, 1)';
-    const baja = 'cubic-bezier(.55, 0, .75, .2)';
-    const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia', 'pronto'];
-    // «cómo funciona.» es una carpeta más del archivador, pero no está en el montón: su hoja espera guardada.
-    const GUARDADAS = { como: 'cómo funciona.', novedades: 'novedades.' };
-    const VUELTA = { como: '.l3-top-ancla', novedades: '.l3-top-nav button' };
-    const PESTAS = [...ORDEN, ...Object.keys(GUARDADAS)];
-    const guardadas = document.getElementById('l3-guardadas');
-    let tocadoCuaderno = false, abierta = null, cerrando = false, conTeclado = false;
-    addEventListener('keydown', () => { conTeclado = true; }, true);
-    addEventListener('pointerdown', () => { conTeclado = false; }, true);
-    const carpetaDe = sep => GUARDADAS[sep] ? guardadas.querySelector(`[data-guardada="${sep}"]`) : monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
     // Dos bloques por hoja (el texto y la pieza de la app): animar cada línea por separado creaba una capa por
     // elemento y daba tirones en el móvil.
-    const piezasDe = hoja => [...hoja.children].slice(0, hoja.classList.contains('l3-hoja-larga') ? 2 : undefined);
-
-    if (pestas) {
-        pestas.innerHTML = PESTAS.map(sep => {
-            const nombre = GUARDADAS[sep] || carpetaDe(sep).querySelector('.l3-pesta').textContent;
-            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}">${nombre}</button>`;
-        }).join('');
-        pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (!b) return; if (b.dataset.sep === 'novedades') openNovedades(); else mostrar(b.dataset.sep, true); });
-        // Tocar fuera de la carpeta la cierra: el velo y también el hueco de la fila de solapas.
-        marco.querySelector('.l3-arch-arriba')?.addEventListener('click', e => { if (e.target === pestas || e.target === e.currentTarget) l3Cerrar(); });
-    }
-
     function entrarHoja(hoja, retraso) {
         if (reducido || !hoja) return;
-        piezasDe(hoja).forEach((el, j) => el.animate(
+        [...hoja.children].forEach((el, j) => el.animate(
             [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
-    function marcar(sep) {
-        pestas.querySelectorAll('.l3-arch-pesta').forEach(b => {
-            const on = b.dataset.sep === sep;
-            b.classList.toggle('on', on);
-            b.setAttribute('aria-selected', String(on));
-            if (on) {
-                const r = b.getBoundingClientRect(), p = pestas.getBoundingClientRect();
-                if (r.left < p.left || r.right > p.right) pestas.scrollTo({ left: b.offsetLeft - 24, behavior: reducido ? 'auto' : 'smooth' });
-            }
-        });
-    }
-    function poner(sep) {
-        const c = carpetaDe(sep);
-        const vieja = cajon.querySelector('.l3-hoja');
-        if (vieja) { const v = carpetaDe(abierta); v.appendChild(vieja); v.style.minHeight = ''; }
-        const hoja = c.querySelector('.l3-hoja');
-        c.style.minHeight = c.offsetHeight + 'px';
-        cajon.appendChild(hoja);
-        cajon.scrollTop = 0;
-        marco.dataset.sep = sep;
-        abierta = sep;
-        return hoja;
-    }
-    // Cambiar de solapa: la hoja nueva sustituye a la anterior y sube un poco mientras el color de la carpeta
-    // cambia. Sin fundir la vieja: animarla creaba otra capa que pintar y daba un tirón al empezar.
-    function mostrar(sep, animar) {
-        if (sep === abierta) return;
-        marcar(sep);
-        const hoja = poner(sep);
-        if (animar && !reducido) entrarHoja(hoja, 0);
-    }
-    window.l3Abrir = function (sep) {
-        if (!archivo || cerrando) return;
-        tocadoCuaderno = true;
-        pista?.classList.add('fuera');
-        if (!archivo.hidden) { mostrar(sep, true); return; }
-        abierta = null;
-        archivo.hidden = false;
-        document.documentElement.classList.add('l3-archivando');
-        mostrar(sep, false);
-        if (reducido) return;
-        // La carpeta espera dos fotogramas en su sitio, casi transparente, para que el navegador la pinte entera
-        // antes de moverla: fuera de pantalla no la pintaba y lo hacía a mitad de la subida (era el tirón).
-        const abajo = { transform: 'translateY(calc(100% + 40px))' };
-        const quieta = { opacity: 0.001, transform: 'none' };
-        const espera = [marco.animate([quieta, quieta], { duration: 1e5 }), velo.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1e5 })];
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            espera.forEach(a => a.cancel());
-            if (archivo.hidden || cerrando) return;
-            velo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
-            marco.animate([abajo, { transform: 'none' }], { duration: 760, easing: sube });
-            entrarHoja(cajon.querySelector('.l3-hoja'), 260);
-        }));
-    };
-    window.l3Cerrar = function (luego) {
-        if (!archivo || archivo.hidden || cerrando) return;
-        cerrando = true;
-        const acabar = () => {
-            const hoja = cajon.querySelector('.l3-hoja');
-            if (hoja) { const c = carpetaDe(abierta); c.appendChild(hoja); c.style.minHeight = ''; }
-            archivo.hidden = true;
-            document.documentElement.classList.remove('l3-archivando');
-            [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
-            const sep = abierta;
-            abierta = null; cerrando = false;
-            if (pendienteAlCerrar) { pendienteAlCerrar = false; medirMonton(); }
-            if (conTeclado) (VUELTA[sep] ? document.querySelector(VUELTA[sep]) : carpetaDe(sep)?.querySelector('.l3-pesta'))?.focus({ preventScroll: true });
-            if (typeof luego === 'function') luego();
-        };
-        if (reducido) return acabar();
-        velo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 440, delay: 60, easing: 'ease-in', fill: 'forwards' });
-        marco.animate([{ transform: 'none' }, { transform: 'translateY(calc(100% + 40px))' }], { duration: 460, easing: baja, fill: 'forwards' }).onfinish = acabar;
-    };
-    addEventListener('keydown', e => {
-        if (!archivo || archivo.hidden) return;
-        if (e.key === 'Escape') l3Cerrar();
-        if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest?.('.l3-arch-pestas')) {
-            const i = PESTAS.indexOf(abierta), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + PESTAS.length) % PESTAS.length;
-            if (PESTAS[j] === 'novedades') openNovedades(); else mostrar(PESTAS[j], true);
-            pestas.querySelector(`[data-sep="${PESTAS[j]}"]`)?.focus({ preventScroll: true });
-        }
-    });
-    // Con el recorrido, cortar el scroll de la página soltaba la portada fija (se veía la página de debajo): en su
-    // lugar, la rueda sobre el velo y las solapas no mueve nada; dentro de la hoja sigue funcionando.
-    archivo?.addEventListener('wheel', e => { if (!e.target.closest('.l3-arch-hoja')) e.preventDefault(); }, { passive: false });
-    archivo?.addEventListener('touchmove', e => { if (!e.target.closest('.l3-arch-hoja, .l3-arch-pestas')) e.preventDefault(); }, { passive: false });
-    // Los enlaces de una hoja a su bloque de más abajo: primero baja la carpeta y luego se va allí.
-    cajon?.addEventListener('click', e => {
-        const a = e.target.closest('a[href^="#"]');
-        if (!a) return;
+    // La barra de arriba (y «novedades.» del pie) bajan deslizando hasta su sección.
+    pintarNovedades();
+    document.querySelectorAll('.l3-top-nav a[href^="#"], .l3-pie a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+        const destino = document.querySelector(a.getAttribute('href'));
+        if (!destino) return;
         e.preventDefault();
-        l3Cerrar(() => document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth' }));
-    });
+        pista?.classList.add('fuera');
+        destino.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' });
+    }));
     // Tocar una pestaña lleva a su carpeta: el scroll justo donde se ha posado y aún no la tapa la siguiente.
     // Cada carpeta lleva delante una marca sin altura que no es sticky: de ella sale su sitio en la página.
     lasCarpetas.forEach(c => { const m = document.createElement('i'); m.className = 'l3-marca-c'; m.setAttribute('aria-hidden', 'true'); c.before(m); });
@@ -790,10 +671,9 @@ function novedadesMas(btn) {
     // no cabe, fuera las listas; si aún no cabe, esa carpeta se posa más arriba para verla entera antes de taparla.
     // Las pestañas, una al lado de otra a lo ancho; si no caben, todas en el mismo sitio (.misma).
     const heroPista = document.getElementById('l3-hero-pista');
-    let medirPend = 0, pendienteAlCerrar = false;
+    let medirPend = 0;
     function medirMonton() {
         if (!monton || !lasCarpetas.length) return;
-        if (archivo && !archivo.hidden) { pendienteAlCerrar = true; return; }
         monton.classList.remove('misma');
         lasCarpetas.forEach((c, i) => { c.classList.remove('justo'); c.style.removeProperty('--alto'); c.style.removeProperty('--top'); c.style.setProperty('--i', i); });
         const pestas = lasCarpetas.map(c => c.querySelector('.l3-pesta'));

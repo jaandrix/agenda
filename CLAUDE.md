@@ -7,7 +7,7 @@ tener que re-explicarlo cada vez. Se actualiza a mano cuando cambia algo importa
 
 ## Qué es Bitácora
 
-Una app personal para reunir la vida entera del usuario (Alejandro, jandropas@gmail.com)
+Una app personal para reunir la vida entera del usuario (Alejandro)
 en un solo sitio — calendario, planificador, finanzas, estudios, eventos, hábitos,
 notas, viajes, coleccionables, amigos, ocio (libros/series/películas/videojuegos),
 trabajo, proyectos, enlaces — en vez de repartirla entre decenas de apps sueltas.

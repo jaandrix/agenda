@@ -109,7 +109,9 @@ function demasiadas(clave: string, max: number) {
     v.n++;
     return v.n > max;
 }
-const ipDe = (req: Request) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sin-ip';
+// cf-connecting-ip la pone Cloudflare delante de Supabase y no se puede inventar (comprobado el 17-12: Supabase ya
+// reescribe x-forwarded-for, pero así no depende de ello).
+const ipDe = (req: Request) => req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sin-ip';
 
 Deno.serve(async req => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -147,7 +149,9 @@ Deno.serve(async req => {
             const marca = `${Date.now().toString().padStart(15, '0')}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
             const guardado = { ...ev, cuando: new Date().toISOString() };
             await escribirJson(`${b.id}/ev/${marca}.json`, guardado);
-            if (b.ev?.dueno !== true) await avisarDueno(meta, ev);
+            // Solo se calla el aviso si quien responde es de verdad el dueño, con su sesión; no basta con decirlo.
+            const esDueno = b.ev?.dueno === true && (await usuario(req)) === meta.owner;
+            if (!esDueno) await avisarDueno(meta, ev);
             return json(publico(meta, await eventos(b.id)));
         }
 

@@ -9,11 +9,11 @@ drop policy if exists "solo el administrador lee global_settings" on global_sett
 drop policy if exists "solo el administrador modifica global_settings" on global_settings;
 create policy "solo el administrador lee global_settings"
     on global_settings for select to authenticated
-    using ((auth.jwt() ->> 'email') = 'jandropas@gmail.com');
+    using ((auth.jwt() ->> 'email') = '<correo del administrador>');
 create policy "solo el administrador modifica global_settings"
     on global_settings for all to authenticated
-    using ((auth.jwt() ->> 'email') = 'jandropas@gmail.com')
-    with check ((auth.jwt() ->> 'email') = 'jandropas@gmail.com');
+    using ((auth.jwt() ->> 'email') = '<correo del administrador>')
+    with check ((auth.jwt() ->> 'email') = '<correo del administrador>');
 
 -- 2. perfiles_publicos: antes cualquiera con cuenta leía el nombre e id de
 --    todos los usuarios. Ahora: uno mismo, sus amigos y la gente con la que

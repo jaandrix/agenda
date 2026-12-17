@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'">
+    <!-- Si otra web mete esta página en un marco (clickjacking), no se ve: GitHub Pages no deja mandar X-Frame-Options. -->
+    <script>if (window.top !== window.self) { try { if (top.location.origin !== location.origin) throw 0; } catch (e) { document.documentElement.style.display = 'none'; try { top.location = location.href; } catch (_) { } } }</script>
     <script>
         // La portada. La app está en /app/: allí van la app instalada (la de antes se abre en /index.html), quien ya
         // tiene sesión y los enlaces de la app (?despensa=, ?semana, ?compartido=, el de cambiar la contraseña...).
@@ -22,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261217-lp15">
+    <meta name="bitacora-build" content="20261217-lp16">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
@@ -45,7 +49,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp15">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp16">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="lp3">
@@ -54,9 +58,9 @@
 <header class="l3-top">
     <a class="l3-top-marca" href="/" onclick="landingArriba();return false" aria-label="bitácora, volver al principio">b<span class="l3-punto-s"></span></a>
     <nav class="l3-top-nav" aria-label="principal">
-        <a href="#l3-como" class="l3-top-ancla" onclick="if(window.l3Abrir){l3Abrir('como');return false}">cómo funciona.</a>
+        <a href="#l3-como" class="l3-top-ancla">cómo funciona.</a>
         <a href="#l3-faq" class="l3-top-ancla">preguntas.</a>
-        <button type="button" onclick="openNovedades()">novedades.</button>
+        <a href="#l3-novedades" class="l3-top-ancla">novedades.</a>
         <a href="/app/" class="l3-top-entrar" id="l3-top-entrar">entrar.</a>
     </nav>
 </header>
@@ -425,6 +429,66 @@
 </div>
 </section>
 
+<!-- CÓMO FUNCIONA: la barra de arriba baja hasta aquí -->
+<section class="l3-guia l3-guia-como" id="l3-como" aria-labelledby="l3-como-t">
+<div class="l3-guia-in">
+    <div class="l3-como-cab">
+        <h2 id="l3-como-t">cómo funciona <em>bitácora.</em></h2>
+        <p>Una agenda con separadores, como un cuaderno de anillas: un apartado para cada parte de tu vida y una sola forma de apuntar. Esto es lo que pasa desde que escribes algo hasta que lo tienes delante.</p>
+    </div>
+    <ol class="l3-pasos">
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-apunta" aria-hidden="true"><div class="l3-fig-campo"><span class="l3-fig-texto" data-texto="cena con Ana el viernes a las 21"></span><b></b></div><div class="l3-fig-fila" data-sep="hoy"><i></i><span>Cena con Ana, viernes 21:00</span><em>calendario.</em></div></div>
+            <h3>apuntas.</h3>
+            <p>Escribes como hablas, desde el móvil o el ordenador. También dictándoselo a Siri, reenviando un correo de una reserva o pidiéndoselo a tu IA.</p>
+        </li>
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-ordena" aria-hidden="true"><div class="l3-fig-fila" data-sep="hoy"><i></i><span>dentista, martes</span><em>calendario.</em></div><div class="l3-fig-fila" data-sep="dinero"><i></i><span>gasolina, 24 €</span><em>finanzas.</em></div><div class="l3-fig-fila" data-sep="despensa"><i></i><span>pan y leche</span><em>despensa.</em></div></div>
+            <h3>se ordena sola.</h3>
+            <p>Cada cosa va a su apartado: la cita al calendario, el gasto a finanzas, el pan a la despensa, el examen a estudios. Sin elegir carpetas ni rellenar formularios.</p>
+        </li>
+        <li class="l3-paso l3-entra">
+            <div class="l3-fig l3-fig-delante" aria-hidden="true"><div class="l3-fig-dia"><b>hoy, martes.</b><span>1 de 3 hechas.</span></div><div class="l3-fig-fila hecha" data-sep="hoy"><u></u><span>dentista</span><em>10:00</em></div><div class="l3-fig-fila" data-sep="estudios"><u></u><span>repasar estadística</span><em>17:00</em></div><div class="l3-fig-fila" data-sep="hoy"><u></u><span>cena con Ana</span><em>21:00</em></div></div>
+            <h3>lo tienes delante.</h3>
+            <p>Hoy te enseña tu día hora a hora; Panorama, lo que se acerca y cómo vas este mes; y cada apartado, lo suyo con detalle.</p>
+        </li>
+    </ol>
+    <div class="l3-como-bloque l3-entra">
+        <h3>por dónde <em>entra cada cosa.</em></h3>
+        <ul class="l3-como-vias">
+            <li data-sep="apunta"><b>escribiendo.</b><span>Con «apuntar.», en el móvil o en el ordenador. Una frase con varias cosas se parte sola.</span></li>
+            <li data-sep="hoy"><b>con Siri.</b><span>Se lo dictas con un atajo y llega igual que si lo hubieras escrito.</span></li>
+            <li data-sep="despensa"><b>por correo.</b><span>Reenvías la confirmación de una reserva a tu dirección de Bitácora y aparece el evento con su hora.</span></li>
+            <li data-sep="ia"><b>con tu ia.</b><span>Se lo pides a Claude o a ChatGPT con tu cuenta. Lo que toca tu dinero espera en la bandeja hasta que digas que sí.</span></li>
+        </ul>
+    </div>
+    <div class="l3-como-bloque l3-entra">
+        <h3>y después, <em>se cuida solo.</em></h3>
+        <ul class="l3-como-vias">
+            <li data-sep="hoy"><b>lo que no acabas.</b><span>Pasa al día siguiente marcado, para que no se pierda.</span></li>
+            <li data-sep="panorama"><b>los avisos.</b><span>Un resumen por la mañana y un aviso antes de cada cita, si los quieres.</span></li>
+            <li data-sep="dinero"><b>sin conexión.</b><span>Sigues apuntando sin red; al volver, se junta con lo de tus otros dispositivos.</span></li>
+            <li data-sep="pronto"><b>tus datos.</b><span>Guardados en la Unión Europea y tuyos para descargarlos cuando quieras.</span></li>
+        </ul>
+    </div>
+    <div class="l3-glosario l3-como-bloque l3-entra">
+        <h3>las palabras <em>de bitácora.</em></h3>
+        <dl>
+            <div><dt>apartado.</dt><dd>Cada parte de tu vida: finanzas, estudios, despensa, viajes... Enciendes solo los que uses.</dd></div>
+            <div><dt>hoy.</dt><dd>Tu día en una línea: citas y tareas juntas. Lo que no acabas pasa al día siguiente.</dd></div>
+            <div><dt>pendiente sin día.</dt><dd>Lo que tienes que hacer pero aún no tiene fecha. Espera aparte hasta que le hagas hueco.</dd></div>
+            <div><dt>rutina.</dt><dd>Algo que quieres hacer ciertos días, con sus pasos y su racha.</dd></div>
+            <div><dt>panorama.</dt><dd>Una página que junta lo importante de todos los apartados.</dd></div>
+            <div><dt>bandeja.</dt><dd>Donde espera lo que tu IA propone sobre tu dinero, hasta que digas que sí.</dd></div>
+        </dl>
+    </div>
+    <div class="l3-como-fin">
+        <button type="button" class="l3-cta" onclick="goToSignup()">accede a bitácora.</button>
+    </div>
+</div>
+</section>
+
+
 <!-- PREGUNTAS: el título a la izquierda y una fila por pregunta; se abre una cada vez -->
 <section class="l3-faq" id="l3-faq" aria-labelledby="l3-faq-t">
     <div class="l3-faq-cab l3-entra">
@@ -443,6 +507,19 @@
         <details><summary><span class="l3-pregunta-tema">tu ia.</span><span class="l3-pregunta-q">¿Conectar Claude o ChatGPT cuesta más?</span><i aria-hidden="true"></i></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional.</p></details>
     </div>
 </section>
+
+<!-- NOVEDADES: lo último primero; «ver anteriores.» pinta más -->
+<section class="l3-guia l3-guia-nov" id="l3-novedades" aria-labelledby="l3-nov-t">
+<div class="l3-guia-in">
+    <div class="l3-como-cab">
+        <h2 id="l3-nov-t">lo último <em>en bitácora.</em></h2>
+        <p>Todo lo que ha ido llegando a la app, lo último primero: qué es, para quién y en qué rama.</p>
+    </div>
+    <div class="novedades" id="l3-nov-lista"></div>
+    <button type="button" class="novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>
+</div>
+</section>
+
 
 <!-- CIERRE: una frase con un hueco -->
 <section class="l3-cierre" id="l3-cierre" aria-labelledby="l3-cierre-t">
@@ -464,106 +541,18 @@
         <a href="legal.html#condiciones">condiciones.</a>
         <a href="legal.html#aviso-legal">aviso legal.</a>
         <a href="legal.html#cookies">cookies.</a>
-        <button type="button" onclick="openNovedades()">novedades.</button>
+        <a href="#l3-novedades">novedades.</a>
     </div>
     <div class="l3-pie-fin"><span>Hecho por una persona en Zaragoza, sin anuncios y mejorando cada semana.</span><a class="l3-cta peque" href="/app/">entrar.</a></div>
 </footer>
 </div>
 
-<!-- El archivador: la carpeta abierta a casi toda la pantalla, con las demás solapas arriba -->
-<!-- CÓMO FUNCIONA: una carpeta más, que solo abre el archivador (desde la barra de arriba o su solapa) -->
-<div class="l3-guardadas" id="l3-guardadas" hidden>
-<div data-guardada="como">
-<div class="l3-hoja l3-hoja-larga l3-hoja-como" id="l3-como" aria-labelledby="l3-como-t">
-    <div class="l3-como-cab">
-        <h3 id="l3-como-t">cómo funciona <em>bitácora.</em></h3>
-        <p>Una agenda con separadores, como un cuaderno de anillas: un apartado para cada parte de tu vida y una sola forma de apuntar. Esto es lo que pasa desde que escribes algo hasta que lo tienes delante.</p>
-    </div>
-    <ol class="l3-pasos">
-        <li class="l3-paso l3-entra">
-            <div class="l3-fig l3-fig-apunta" aria-hidden="true"><div class="l3-fig-campo"><span class="l3-fig-texto" data-texto="cena con Ana el viernes a las 21"></span><b></b></div><div class="l3-fig-fila" data-sep="hoy"><i></i><span>Cena con Ana, viernes 21:00</span><em>calendario.</em></div></div>
-            <h4>apuntas.</h4>
-            <p>Escribes como hablas, desde el móvil o el ordenador. También dictándoselo a Siri, reenviando un correo de una reserva o pidiéndoselo a tu IA.</p>
-        </li>
-        <li class="l3-paso l3-entra">
-            <div class="l3-fig l3-fig-ordena" aria-hidden="true"><div class="l3-fig-fila" data-sep="hoy"><i></i><span>dentista, martes</span><em>calendario.</em></div><div class="l3-fig-fila" data-sep="dinero"><i></i><span>gasolina, 24 €</span><em>finanzas.</em></div><div class="l3-fig-fila" data-sep="despensa"><i></i><span>pan y leche</span><em>despensa.</em></div></div>
-            <h4>se ordena sola.</h4>
-            <p>Cada cosa va a su apartado: la cita al calendario, el gasto a finanzas, el pan a la despensa, el examen a estudios. Sin elegir carpetas ni rellenar formularios.</p>
-        </li>
-        <li class="l3-paso l3-entra">
-            <div class="l3-fig l3-fig-delante" aria-hidden="true"><div class="l3-fig-dia"><b>hoy, martes.</b><span>1 de 3 hechas.</span></div><div class="l3-fig-fila hecha" data-sep="hoy"><u></u><span>dentista</span><em>10:00</em></div><div class="l3-fig-fila" data-sep="estudios"><u></u><span>repasar estadística</span><em>17:00</em></div><div class="l3-fig-fila" data-sep="hoy"><u></u><span>cena con Ana</span><em>21:00</em></div></div>
-            <h4>lo tienes delante.</h4>
-            <p>Hoy te enseña tu día hora a hora; Panorama, lo que se acerca y cómo vas este mes; y cada apartado, lo suyo con detalle.</p>
-        </li>
-    </ol>
-    <div class="l3-como-bloque l3-entra">
-        <h4>por dónde <em>entra cada cosa.</em></h4>
-        <ul class="l3-como-vias">
-            <li data-sep="apunta"><b>escribiendo.</b><span>Con «apuntar.», en el móvil o en el ordenador. Una frase con varias cosas se parte sola.</span></li>
-            <li data-sep="hoy"><b>con Siri.</b><span>Se lo dictas con un atajo y llega igual que si lo hubieras escrito.</span></li>
-            <li data-sep="despensa"><b>por correo.</b><span>Reenvías la confirmación de una reserva a tu dirección de Bitácora y aparece el evento con su hora.</span></li>
-            <li data-sep="ia"><b>con tu ia.</b><span>Se lo pides a Claude o a ChatGPT con tu cuenta. Lo que toca tu dinero espera en la bandeja hasta que digas que sí.</span></li>
-        </ul>
-    </div>
-    <div class="l3-como-bloque l3-entra">
-        <h4>y después, <em>se cuida solo.</em></h4>
-        <ul class="l3-como-vias">
-            <li data-sep="hoy"><b>lo que no acabas.</b><span>Pasa al día siguiente marcado, para que no se pierda.</span></li>
-            <li data-sep="panorama"><b>los avisos.</b><span>Un resumen por la mañana y un aviso antes de cada cita, si los quieres.</span></li>
-            <li data-sep="dinero"><b>sin conexión.</b><span>Sigues apuntando sin red; al volver, se junta con lo de tus otros dispositivos.</span></li>
-            <li data-sep="pronto"><b>tus datos.</b><span>Guardados en la Unión Europea y tuyos para descargarlos cuando quieras.</span></li>
-        </ul>
-    </div>
-    <div class="l3-glosario l3-como-bloque l3-entra">
-        <h4>las palabras <em>de bitácora.</em></h4>
-        <dl>
-            <div><dt>apartado.</dt><dd>Cada parte de tu vida: finanzas, estudios, despensa, viajes... Enciendes solo los que uses.</dd></div>
-            <div><dt>hoy.</dt><dd>Tu día en una línea: citas y tareas juntas. Lo que no acabas pasa al día siguiente.</dd></div>
-            <div><dt>pendiente sin día.</dt><dd>Lo que tienes que hacer pero aún no tiene fecha. Espera aparte hasta que le hagas hueco.</dd></div>
-            <div><dt>rutina.</dt><dd>Algo que quieres hacer ciertos días, con sus pasos y su racha.</dd></div>
-            <div><dt>panorama.</dt><dd>Una página que junta lo importante de todos los apartados.</dd></div>
-            <div><dt>bandeja.</dt><dd>Donde espera lo que tu IA propone sobre tu dinero, hasta que digas que sí.</dd></div>
-        </dl>
-    </div>
-    <div class="l3-como-fin">
-        <button type="button" class="l3-cta" onclick="goToSignup()">accede a bitácora.</button>
-        <button type="button" class="l3-como-volver" onclick="l3Cerrar()">volver al inicio.</button>
-    </div>
-</div>
-</div>
-<div data-guardada="novedades">
-<div class="l3-hoja l3-hoja-larga l3-hoja-nov" id="l3-novedades" aria-labelledby="l3-nov-t">
-    <div class="l3-como-cab">
-        <h3 id="l3-nov-t">lo último <em>en bitácora.</em></h3>
-        <p>Todo lo que ha ido llegando a la app, lo último primero: qué es, para quién y en qué rama.</p>
-    </div>
-    <div class="novedades" id="l3-nov-lista"></div>
-    <button type="button" class="novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>
-    <div class="l3-como-fin">
-        <button type="button" class="l3-cta" onclick="goToSignup()">accede a bitácora.</button>
-        <button type="button" class="l3-como-volver" onclick="l3Cerrar()">volver al inicio.</button>
-    </div>
-</div>
-</div>
-</div>
-
-
-<div class="l3-archivo" id="l3-archivo" hidden>
-    <div class="l3-arch-velo" onclick="l3Cerrar()"></div>
-    <div class="l3-arch-marco" role="dialog" aria-modal="true" aria-label="apartados de bitácora">
-        <div class="l3-arch-arriba">
-            <div class="l3-arch-pestas" id="l3-arch-pestas" role="tablist" aria-label="apartados"></div>
-            <button type="button" class="l3-arch-salir" onclick="l3Cerrar()" aria-label="volver al inicio">volver al inicio.</button>
-        </div>
-        <div class="l3-arch-hoja" id="l3-arch-hoja"></div>
-    </div>
-</div>
 <script>
     function vtReducido() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
     function goToLogin() { location.href = '/app/'; }
     function goToSignup() { location.href = '/app/?alta'; }
 </script>
-<script src="js/landing.js?v=20261217-lp15"></script>
-<script src="js/invitar.js?v=20261217-lp15"></script>
+<script src="js/landing.js?v=20261217-lp16"></script>
+<script src="js/invitar.js?v=20261217-lp16"></script>
 </body>
 </html>

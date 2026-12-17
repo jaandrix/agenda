@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'">
+    <!-- Si otra web mete esta página en un marco (clickjacking), no se ve: GitHub Pages no deja mandar X-Frame-Options. -->
+    <script>if (window.top !== window.self) { try { if (top.location.origin !== location.origin) throw 0; } catch (e) { document.documentElement.style.display = 'none'; try { top.location = location.href; } catch (_) { } } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Bitácora</title>

@@ -4,8 +4,8 @@
    sueltas) y el color de cada apartado solo donde informa: su punto,
    sus cifras y la segunda línea de su título, en dos tonos como la app.
    La portada es un montón de carpetas: al bajar, cada una se posa sobre
-   la anterior (lp15). «cómo funciona.» y «novedades.» salen en grande
-   en el archivador.
+   la anterior (lp15). «cómo funciona.» y «novedades.» son secciones
+   de más abajo, y la barra de arriba baja hasta ellas (lp16).
    ============================================================ */
 body.lp3 {
     --noche: #0A111C;
@@ -66,7 +66,7 @@ body.lp3 a { color: inherit; }
 body.lp3 em { font-style: normal; }
 /* Dos letras: Poppins para lo que se lee y se toca, y una serif en cursiva para el segundo tono de los títulos.
    La serif va algo más grande porque a igual tamaño se ve más pequeña. */
-.l3-hoja h3 em, .l3-h1-sub > span, body.lp3 section h2 em, .l3-hoja-como h4 em {
+.l3-hoja h3 em, .l3-h1-sub > span, body.lp3 section h2 em, .l3-guia h3 em {
     font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.005em; font-size: 1.14em; line-height: .9;
 }
 body.lp3 ::selection { background: var(--accent); color: var(--paper-ink); }
@@ -94,16 +94,14 @@ html:has(body.lp3) { scroll-padding-top: 64px; scrollbar-gutter: stable; color-s
 .l3-top.lleno { background: var(--noche); }
 .l3-top.claro { background: var(--papel); color: var(--ink); }
 .l3-top.oculta { transform: translateY(-100%); }
-html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
 .l3-top-marca { font-weight: 700; font-size: 26px; letter-spacing: -.04em; text-decoration: none; display: inline-flex; align-items: baseline; }
 .l3-punto-s { width: .26em; height: .26em; border-radius: 50%; background: var(--granate); margin-left: .05em; display: inline-block; }
 .l3-top.claro .l3-punto-s { background: var(--accent); }
 .l3-top-nav { position: absolute; right: var(--m); display: flex; gap: 22px; align-items: center; }
-.l3-top-nav button { background: none; border: 0; padding: 6px 0; font-size: 14px; }
 .l3-top-nav a { font-size: 14px; text-decoration: none; padding: 6px 0; }
 .l3-top-ancla { font-weight: 500; }
-.l3-top-nav button, .l3-top-ancla { opacity: .78; transition: opacity .2s ease; }
-.l3-top-nav button:hover, .l3-top-ancla:hover { opacity: 1; }
+.l3-top-ancla { opacity: .78; transition: opacity .2s ease; }
+.l3-top-ancla:hover { opacity: 1; }
 .l3-top-entrar { font-weight: 600; background: var(--claro); color: var(--ink) !important; padding: 0 14px !important; height: 36px; display: inline-flex; align-items: center; border-radius: 10px; transition: transform .2s var(--ease), background-color .2s ease; }
 .l3-top.claro .l3-top-entrar { background: var(--ink); color: var(--paper-ink) !important; }
 .l3-top-entrar:hover { transform: translateY(-1px); }
@@ -200,7 +198,7 @@ html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
     .l3-carpeta { border-radius: 16px 16px 0 0; }
 }
 
-/* ---------- La hoja de cada carpeta (en el montón y en el archivador) ---------- */
+/* ---------- La hoja de cada carpeta ---------- */
 .l3-hoja { color: var(--claro); }
 .l3-carpeta .l3-hoja { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; padding: 26px 20px 30px; }
 .l3-hoja-txt { min-width: 0; }
@@ -243,7 +241,7 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 .l3-bolitas i.hoy { background: transparent; box-shadow: inset 0 0 0 2px var(--sc2); }
 .l3-barra { position: relative; margin-top: 8px; height: 34px; background: var(--papel-2); border-radius: 8px; overflow: hidden; display: flex; align-items: center; padding: 0 12px; font-size: 13px; }
 .l3-barra::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: color-mix(in srgb, var(--sc2) 22%, transparent); transform-origin: left; }
-.l3-carpeta.vista .l3-barra::before, .l3-arch-hoja .l3-barra::before { animation: l3-llena 1.1s var(--sube) .3s backwards; }
+.l3-carpeta.vista .l3-barra::before { animation: l3-llena 1.1s var(--sube) .3s backwards; }
 @keyframes l3-llena { from { transform: scaleX(0); } }
 .l3-barra span { position: relative; }
 .l3-frag-pronto .l3-barra { margin: 4px 0 10px; }
@@ -318,92 +316,28 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
     .l3-carpeta .l3-hoja { padding: 22px 18px 24px; gap: 22px; }
 }
 
-/* ---------- El archivador: la carpeta en grande ---------- */
-.l3-archivo { position: fixed; inset: 0; z-index: 200; }
-.l3-archivo[hidden] { display: none; }
-.l3-arch-velo { position: absolute; inset: 0; background: rgba(5, 9, 16, .88); will-change: opacity; }
-.l3-arch-marco {
-    position: absolute; left: clamp(8px, 1.4vw, 20px); right: clamp(8px, 1.4vw, 20px); bottom: 0; top: clamp(76px, 11vh, 104px);
-    display: flex; flex-direction: column; will-change: transform;
-}
-.l3-arch-arriba { position: relative; display: flex; align-items: flex-end; flex-shrink: 0; height: 52px; margin-bottom: -12px; }
-.l3-arch-pestas { display: flex; align-items: flex-end; gap: 3px; flex: 1; min-width: 0; height: 100%; padding: 0 26px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.l3-arch-pestas::-webkit-scrollbar { display: none; }
-.l3-arch-pesta {
-    position: relative; flex-shrink: 0; height: 46px; padding: 0 16px 12px 14px; border: 0; border-radius: 12px 12px 0 0;
-    display: inline-flex; align-items: center; gap: 8px;
-    background: #121E30; color: var(--suave) !important; font: 600 14px/1 'Poppins', sans-serif; white-space: nowrap;
-    transform: translateY(6px);
-    transition: transform .4s var(--sube), color .2s ease, background-color .2s ease;
-}
-.l3-arch-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; }
-.l3-arch-pesta[data-sep="como"] { margin-left: 14px; }
-@media (max-width: 1500px) and (min-width: 641px) {
-    .l3-arch-pestas { gap: 2px; padding: 0 18px; }
-    .l3-arch-pesta { padding: 0 12px 12px 10px; gap: 7px; font-size: 13px; }
-    .l3-arch-pesta[data-sep="como"] { margin-left: 8px; }
-}
-@media (max-width: 1240px) {
-    .l3-arch-pestas { mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent); }
-}
-.l3-arch-pesta:hover { transform: translateY(2px); color: var(--claro) !important; background: #16243A; }
-/* La encendida es del color exacto de la hoja y sin transición de fondo: así nunca se ve el corte entre las dos */
-.l3-arch-pesta.on { z-index: 3; transform: none; background: var(--pliego); color: var(--claro) !important; transition: transform .4s var(--sube); }
-.l3-arch-pesta.on::after { content: ''; position: absolute; left: -12px; right: -12px; bottom: 12px; height: 12px; pointer-events: none;
-    background: radial-gradient(circle at 0 0, transparent 11.5px, var(--pliego) 12px) left / 12px 12px no-repeat, radial-gradient(circle at 100% 0, transparent 11.5px, var(--pliego) 12px) right / 12px 12px no-repeat; }
-.l3-arch-salir {
-    position: absolute; right: 4px; bottom: calc(100% + clamp(14px, 2.6vh, 26px)); z-index: 4;
-    display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 0; border-radius: 12px;
-    background: var(--claro); color: var(--ink) !important; font: 600 14px/1 'Poppins', sans-serif;
-    box-shadow: 0 12px 28px -14px rgba(0, 0, 0, .8);
-    transition: transform .25s var(--ease);
-}
-.l3-arch-salir::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transition: transform .3s var(--sube); }
-.l3-arch-salir:hover { transform: translateY(-1px); }
-.l3-arch-salir:hover::before { transform: translateX(-3px); }
-.l3-arch-hoja {
-    position: relative; z-index: 2; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
-    background: var(--pliego); color: var(--claro); border-radius: 18px 18px 0 0;
-    box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, .8);
-}
-.l3-arch-hoja .l3-hoja {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: center;
-    min-height: 100%; max-width: 1180px; margin: 0 auto; padding: clamp(36px, 6vh, 72px) clamp(20px, 4vw, 56px);
-}
-.l3-arch-hoja .l3-hoja h3 { font-size: clamp(28px, 3vw, 44px); max-width: 16ch; }
-.l3-arch-hoja .l3-hoja-txt > p { font-size: clamp(15px, 1.15vw, 17px); }
-.l3-arch-hoja .l3-lista { font-size: 15px; gap: 14px; }
-.l3-arch-hoja .l3-frag { font-size: 15px; padding: 20px 24px; }
-@media (min-width: 900px) {
-    .l3-arch-hoja .l3-hoja { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(40px, 6vw, 96px); align-items: center; }
-    .l3-arch-hoja .l3-hoja > .l3-hoja-txt { grid-column: 1; grid-row: 1; }
-    .l3-arch-hoja .l3-hoja > .l3-frag, .l3-arch-hoja .l3-hoja > .l3-vivo { grid-column: 2; grid-row: 1; justify-self: stretch; max-width: 560px; }
-}
-@media (max-width: 640px) {
-    .l3-arch-marco { top: 70px; }
-    .l3-arch-pestas { padding: 0 18px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 20px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 20px), transparent); }
-    .l3-arch-pesta { padding: 0 13px 12px 12px; font-size: 13px; }
-    .l3-arch-salir { font-size: 13px; padding: 0 12px; gap: 8px; }
-}
-
 /* ---------- Secciones comunes ---------- */
-.l3-dia h2, .l3-apartados h2, .l3-faq h2, .l3-movil h2, .l3-pant-cab h2 { font-size: clamp(26px, 2.5vw, 38px); line-height: 1.06; letter-spacing: -.035em; font-weight: 700; }
+.l3-dia h2, .l3-apartados h2, .l3-faq h2, .l3-movil h2, .l3-pant-cab h2, .l3-guia h2 { font-size: clamp(26px, 2.5vw, 38px); line-height: 1.06; letter-spacing: -.035em; font-weight: 700; }
 .l3-dia h2 em { color: var(--accent); }
 body.lp3 section h2 em { color: #4A6496; }
 body.lp3 .l3-dia h2 em { color: var(--accent); }
 
-/* Cómo funciona: una hoja larga del archivador, con su scroll */
-.l3-guardadas[hidden] { display: none; }
-.l3-arch-hoja .l3-hoja.l3-hoja-larga { display: block; min-height: 0; padding-bottom: clamp(48px, 8vh, 96px); }
+/* Cómo funciona y novedades: dos secciones en el pliego de las carpetas, para que se lean como una carpeta más
+   abierta sobre la mesa. Novedades, después de las preguntas, separa su pliego del cierre con un tono. */
+.l3-guia { background: var(--pliego); color: var(--claro); padding: 120px var(--m) 128px; }
+.l3-guia-in { max-width: var(--ancho); margin: 0 auto; }
+.l3-guia-nov { background: #142236; }
+@media (max-width: 640px) { .l3-guia { padding: 80px var(--m) 88px; } }
+body.lp3 .l3-guia h2 em { color: #9FB3D6; }
 .l3-como-cab { display: grid; gap: 14px; max-width: 62ch; }
 .l3-como-cab p { font-size: clamp(15px, 1.15vw, 17px); line-height: 1.6; color: var(--suave); }
 .l3-pasos { list-style: none; margin: clamp(36px, 6vh, 56px) 0 0; padding: 0; display: grid; gap: 40px; }
-.l3-paso h4 { margin: 22px 0 0; font-size: 19px; letter-spacing: -.02em; font-weight: 700; color: var(--claro); }
+.l3-paso h3 { margin: 22px 0 0; font-size: 19px; letter-spacing: -.02em; font-weight: 700; color: var(--claro); }
 .l3-paso p { margin-top: 8px; font-size: 15px; max-width: 40ch; color: var(--suave); }
 @media (min-width: 900px) { .l3-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
 .l3-como-bloque { margin-top: clamp(56px, 9vh, 88px); }
-.l3-como-bloque h4 { margin: 0; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; color: var(--claro); }
-.l3-hoja-como h4 em { color: #9FB3D6; }
+.l3-como-bloque h3 { margin: 0; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; color: var(--claro); }
+.l3-guia h3 em { color: #9FB3D6; }
 .l3-como-vias { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 22px 48px; }
 @media (min-width: 760px) { .l3-como-vias { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .l3-como-vias li { display: grid; gap: 6px; align-content: start; padding-left: 20px; position: relative; }
@@ -411,9 +345,7 @@ body.lp3 .l3-dia h2 em { color: var(--accent); }
 .l3-como-vias b { font-size: 16px; font-weight: 600; color: var(--claro); }
 .l3-como-vias span { font-size: 15px; line-height: 1.6; color: var(--suave); max-width: 46ch; }
 .l3-como-fin { margin-top: clamp(56px, 9vh, 88px); display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
-.l3-arch-hoja .l3-como-fin .l3-cta { background: var(--claro); color: var(--ink) !important; }
-.l3-como-volver { border: 0; background: none; padding: 8px 0; font: 600 15px/1 'Poppins', sans-serif; color: var(--suave) !important; transition: color .2s ease; }
-.l3-como-volver:hover { color: var(--claro) !important; }
+.l3-guia .l3-cta { background: var(--claro); color: var(--ink) !important; }
 .l3-fig {
     position: relative; height: 176px; border-radius: 16px; overflow: hidden;
     background: #2B4262; color: var(--claro);
@@ -688,7 +620,7 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
     }
 }
 
-/* ---------- Novedades: una carpeta ancha del archivador ---------- */
+/* ---------- Novedades: tarjetas de lo que ha ido llegando ---------- */
 .novedades { display: grid; gap: 12px; margin-top: clamp(32px, 5vh, 48px); }
 @media (min-width: 900px) { .novedades { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
 .novedades-mes { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; margin: 22px 0 2px; font-size: 14px; font-weight: 600; color: var(--claro); }
@@ -697,7 +629,7 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
 .novedad { display: grid; gap: 6px; align-content: start; padding: 20px 22px; border-radius: 14px; background: #2B4262; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); animation: l3-abre .45s var(--sube) backwards; }
 .novedad-cab { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--suave); }
 .novedad-rama b { color: var(--claro); font-weight: 600; }
-.novedad h4 { margin: 4px 0 0; font-size: 18px; line-height: 1.25; letter-spacing: -.03em; font-weight: 700; color: var(--claro); }
+.novedad h3 { margin: 4px 0 0; font-size: 18px; line-height: 1.25; letter-spacing: -.03em; font-weight: 700; color: var(--claro); }
 .novedad p { margin: 2px 0 0; font-size: 15px; line-height: 1.6; color: #C9D3E0; }
 .novedad-para { margin-top: 4px; font-size: 13px; color: var(--suave); }
 .novedades-mas { margin-top: 22px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: #2B4262; color: var(--claro) !important; font: 600 15px/1 'Poppins', sans-serif; transition: background-color .2s ease; }

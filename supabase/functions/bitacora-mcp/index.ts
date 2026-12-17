@@ -3083,6 +3083,11 @@ async function responder(cx: Conexion, msg: any) {
         if (method === 'prompts/get') {
             const atajo = ATAJOS.find(x => x.name === params?.name);
             if (!atajo || !cx.permisos.includes('leer')) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Atajo desconocido' } };
+            // Lee datos como una herramienta: pasa por el mismo acceso y la misma cuota (auditoría del 17-12).
+            const { data: acceso } = await sbAdmin.rpc('tiene_acceso', { p_user: userId });
+            if (!acceso) return { jsonrpc: '2.0', id, error: { code: -32001, message: 'Esta cuenta de Bitácora no tiene acceso al conector.' } };
+            const frenada = await contarLlamada(cx, false);
+            if (frenada) return { jsonrpc: '2.0', id, error: { code: -32029, message: frenada } };
             const text = await textoAtajo(userId, atajo.name);
             return { jsonrpc: '2.0', id, result: { description: atajo.description, messages: [{ role: 'user', content: { type: 'text', text } }] } };
         }
@@ -3115,6 +3120,10 @@ Deno.serve(async (req) => {
     let cuerpo: any;
     try { cuerpo = await req.json(); } catch { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON no válido' } }, 400); }
     if (Array.isArray(cuerpo)) {
+        // Un lote cuenta cada mensaje en el límite por minuto y no pasa de 20: sin esto, una sola petición con
+        // cientos de llamadas se saltaba el límite de 240 (auditoría del 17-12).
+        if (cuerpo.length > 20) return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Lote demasiado grande: como mucho 20 mensajes.' } }, 400);
+        for (let i = 1; i < cuerpo.length; i++) if (demasiadasMcp(token.slice(0, 16) || 'sin-token', 240)) return json({ jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Demasiadas peticiones. Espera un minuto.' } }, 429);
         const res = (await Promise.all(cuerpo.map(m => responder(cx, m)))).filter(Boolean);
         return res.length ? json(res) : new Response(null, { status: 202, headers: cors });
     }

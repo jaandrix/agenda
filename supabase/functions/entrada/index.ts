@@ -172,7 +172,9 @@ function demasiadas(clave: string, max: number) {
     v.n++;
     return v.n > max;
 }
-const ipDe = (req: Request) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sin-ip';
+// cf-connecting-ip la pone Cloudflare delante de Supabase y no se puede inventar (comprobado el 17-12: Supabase ya
+// reescribe x-forwarded-for, pero así no depende de ello).
+const ipDe = (req: Request) => req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sin-ip';
 
 Deno.serve(async req => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
