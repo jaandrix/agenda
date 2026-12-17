@@ -373,7 +373,7 @@ function novedadesMas(btn) {
     // Las carpetas de atrás, algo más estrechas: el montón se lee como un montón.
     const lasCarpetas = [...document.querySelectorAll('#l3-carpetas .l3-carpeta')];
     lasCarpetas.forEach((c, i) => c.style.setProperty('--hondo', lasCarpetas.length - 1 - i));
-    // Entrada: las letras del nombre suben desde su renglón, el punto cae y bota hasta quedarse en su sitio y
+    // Entrada: las letras del nombre suben desde su renglón, el punto llega rodando y
     // luego se colocan las carpetas, de la de atrás a la de delante, como quien las deja una sobre otra.
     const marca = hero.querySelector('.l3-marca-h');
     const puntoH = marca?.querySelector('.l3-punto-h');
@@ -391,19 +391,17 @@ function novedadesMas(btn) {
             [...letras.children].forEach((l, i) => l.animate(
                 [{ transform: 'translateY(105%)' }, { transform: 'none' }],
                 { duration: 900, delay: 80 + i * 45, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
-            const caer = 'cubic-bezier(.5, 0, .9, .5)', subir = 'cubic-bezier(.15, .7, .4, 1)';
-            puntoH?.animate([
-                { transform: 'translateY(-3.2em) scale(.9, 1.12)', opacity: 0, easing: caer },
-                { transform: 'translateY(-1.6em) scale(.9, 1.12)', opacity: 1, offset: .18, easing: caer },
-                { transform: 'translateY(0) scale(.92, 1.1)', offset: .34, easing: 'linear' },
-                { transform: 'translateY(0) scale(1.32, .7)', offset: .39, easing: subir },
-                { transform: 'translateY(-.8em) scale(.98, 1.03)', offset: .58, easing: caer },
-                { transform: 'translateY(0) scale(1.04, .96)', offset: .74, easing: 'linear' },
-                { transform: 'translateY(0) scale(1.16, .86)', offset: .78, easing: subir },
-                { transform: 'translateY(-.2em) scale(1)', offset: .88, easing: caer },
-                { transform: 'translateY(0) scale(1.05, .95)', offset: .95, easing: 'ease-out' },
-                { transform: 'none', opacity: 1 },
-            ], { duration: 1300, delay: 520, fill: 'backwards' });
+            // El punto entra rodando desde el borde de la pantalla por detrás de las letras (van por encima) y se
+            // para en su sitio frenando, sin botes. Las vueltas salen de la distancia, como una bola de verdad.
+            if (puntoH) {
+                const r = puntoH.getBoundingClientRect();
+                const d = r.right + 12;
+                const vueltas = (d / (Math.PI * (r.width || 16))).toFixed(2);
+                puntoH.animate([
+                    { transform: `translateX(${-d}px) rotate(${-vueltas}turn)` },
+                    { transform: 'none' },
+                ], { duration: 1700, delay: 200, easing: 'cubic-bezier(.25, .8, .25, 1)', fill: 'backwards' });
+            }
         }
     }
     requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('listo')));
@@ -619,24 +617,29 @@ function novedadesMas(btn) {
     const sube = 'cubic-bezier(.22, 1, .36, 1)';
     const baja = 'cubic-bezier(.55, 0, .75, .2)';
     const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia', 'pronto'];
+    // «cómo funciona.» es una carpeta más del archivador, pero no está en el montón: su hoja espera guardada.
+    const PESTAS = [...ORDEN, 'como'];
+    const guardadas = document.getElementById('l3-guardadas');
     let tocadoCuaderno = false, abierta = null, cerrando = false, conTeclado = false;
     addEventListener('keydown', () => { conTeclado = true; }, true);
     addEventListener('pointerdown', () => { conTeclado = false; }, true);
-    const carpetaDe = sep => monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
+    const carpetaDe = sep => sep === 'como' ? guardadas : monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
     // Dos bloques por hoja (el texto y la pieza de la app): animar cada línea por separado creaba una capa por
     // elemento y daba tirones en el móvil.
-    const piezasDe = hoja => [...hoja.children];
+    const piezasDe = hoja => [...hoja.children].slice(0, hoja.classList.contains('l3-hoja-como') ? 2 : undefined);
 
     if (pestas) {
-        pestas.innerHTML = ORDEN.map(sep => {
-            const c = carpetaDe(sep);
-            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}">${c.querySelector('.l3-pesta').textContent}</button>`;
+        pestas.innerHTML = PESTAS.map(sep => {
+            const nombre = sep === 'como' ? 'cómo funciona.' : carpetaDe(sep).querySelector('.l3-pesta').textContent;
+            return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}">${nombre}</button>`;
         }).join('');
         pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (b) mostrar(b.dataset.sep, true); });
+        // Tocar fuera de la carpeta la cierra: el velo y también el hueco de la fila de solapas.
+        marco.querySelector('.l3-arch-arriba')?.addEventListener('click', e => { if (e.target === pestas || e.target === e.currentTarget) l3Cerrar(); });
     }
 
     function entrarHoja(hoja, retraso) {
-        if (reducido) return;
+        if (reducido || !hoja) return;
         piezasDe(hoja).forEach((el, j) => el.animate(
             [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
@@ -706,7 +709,7 @@ function novedadesMas(btn) {
             [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
             const sep = abierta;
             abierta = null; cerrando = false;
-            if (conTeclado) carpetaDe(sep)?.querySelector('.l3-pesta')?.focus({ preventScroll: true });
+            if (conTeclado) (sep === 'como' ? document.querySelector('.l3-top-ancla') : carpetaDe(sep)?.querySelector('.l3-pesta'))?.focus({ preventScroll: true });
             if (typeof luego === 'function') luego();
         };
         if (reducido) return acabar();
@@ -717,9 +720,9 @@ function novedadesMas(btn) {
         if (!archivo || archivo.hidden) return;
         if (e.key === 'Escape') l3Cerrar();
         if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest?.('.l3-arch-pestas')) {
-            const i = ORDEN.indexOf(abierta), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + ORDEN.length) % ORDEN.length;
-            mostrar(ORDEN[j], true);
-            pestas.querySelector(`[data-sep="${ORDEN[j]}"]`)?.focus({ preventScroll: true });
+            const i = PESTAS.indexOf(abierta), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + PESTAS.length) % PESTAS.length;
+            mostrar(PESTAS[j], true);
+            pestas.querySelector(`[data-sep="${PESTAS[j]}"]`)?.focus({ preventScroll: true });
         }
     });
     // Con el recorrido, cortar el scroll de la página soltaba la portada fija (se veía la página de debajo): en su
@@ -764,7 +767,7 @@ function novedadesMas(btn) {
     avance.setAttribute('aria-hidden', 'true');
     avance.innerHTML = '<span></span><i></i>';
     hero.appendChild(avance);
-    let recorre = false, enMonton = 'apunta', subir = 0, tramo = 0, alzada = 0;
+    let recorre = false, enMonton = 'apunta', subir = 0, tramo = 0, alzada = 0, bajada = 0;
     const pistaTexto = pista?.innerHTML;
     function abrirEnMonton(sep, animar) {
         if (sep === enMonton) return;
@@ -786,11 +789,13 @@ function novedadesMas(btn) {
         if (!puede) {
             recorre = false;
             heroPista && (heroPista.style.height = '');
-            abrirEnMonton('apunta', false);
+            abrirEnMonton(null, false);
             if (pista && pistaTexto) pista.innerHTML = pistaTexto;
             return;
         }
         recorre = true;
+        const antes = enMonton;
+        abrirEnMonton('apunta', false);
         // La altura de la hoja: lo que queda de pantalla bajo la barra, con todas las solapas cerradas encima.
         hero.style.setProperty('--hoja-alto', '0px');
         const cerrado = monton.offsetHeight;
@@ -798,7 +803,12 @@ function novedadesMas(btn) {
         const alto = Math.max(300, innerHeight - arriba - cerrado - 20);
         hero.style.setProperty('--hoja-alto', alto + 'px');
         document.documentElement.classList.toggle('l3-justo', alto < 400);
-        alzada = Math.max(0, monton.getBoundingClientRect().top - hero.getBoundingClientRect().top - arriba);
+        const arribaHero = hero.getBoundingClientRect().top;
+        alzada = Math.max(0, monton.getBoundingClientRect().top - arribaHero - arriba);
+        // Al llegar, el montón espera más abajo: de la carpeta de delante se ve la pestaña y un filo de cuerpo, no
+        // lo que tiene escrito. Al bajar sube con el titular y la hoja sale entera.
+        bajada = Math.max(0, innerHeight - 24 - (monton.getBoundingClientRect().top - arribaHero + carpetaDe('apunta').offsetTop));
+        abrirEnMonton(antes, false);
         subir = innerHeight * .45;
         tramo = innerHeight * .42;
         heroPista.style.height = (innerHeight + subir + ORDEN.length * tramo) + 'px';
@@ -812,7 +822,7 @@ function novedadesMas(btn) {
         const e = 1 - Math.pow(1 - t, 2);
         txt.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
         txt.style.opacity = String(Math.max(0, 1 - t * 1.6));
-        cuaderno.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
+        cuaderno.style.transform = `translate3d(0, ${(bajada * (1 - e) - alzada * e).toFixed(1)}px, 0)`;
         pista?.classList.toggle('fuera', t > .2);
         const k = Math.max(0, Math.min(ORDEN.length - 1, Math.floor((s - subir) / tramo)));
         if (t >= 1 || ORDEN[k] !== 'apunta') abrirEnMonton(ORDEN[k], true);

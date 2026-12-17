@@ -30,6 +30,8 @@ body.lp3 {
     --sombra-hoja: 0 34px 70px -30px rgba(0, 0, 0, .7), 0 2px 8px rgba(0, 0, 0, .2);
     --sombra-papel: 0 22px 44px -24px rgba(18, 35, 58, .38), 0 1px 3px rgba(18, 35, 58, .08);
     --sc: #A1ACBC; --sc2: #556173;
+    --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+    --borde: clamp(10px, 1.6vw, 24px);
     margin: 0;
     background: var(--papel);
     color: var(--ink);
@@ -52,6 +54,7 @@ body.lp3 [data-sep="ia"] { --sc: #B7A6F0; --sc2: #6450B5; }
 body.lp3 [data-sep="pronto"] { --sc: #A1ACBC; --sc2: #556173; }
 body.lp3 [data-sep="viajes"] { --sc: #78C0F0; --sc2: #1F6396; }
 body.lp3 [data-sep="trabajo"] { --sc: #D8B07E; --sc2: #85602C; }
+body.lp3 [data-sep="como"] { --sc: #EDF1F6; --sc2: #12233A; }
 
 body.lp3 #landing-screen { position: static; inset: auto; overflow: visible; background: var(--papel); display: block; min-height: 0; background-image: none; }
 body.lp3::before, body.lp3::after, body.lp3 #landing-screen::before, body.lp3 #landing-screen::after { display: none !important; }
@@ -60,6 +63,11 @@ body.lp3 *, body.lp3 *::before, body.lp3 *::after { box-sizing: border-box; }
 body.lp3 button { font-family: inherit; color: inherit; cursor: pointer; }
 body.lp3 a { color: inherit; }
 body.lp3 em { font-style: normal; }
+/* Dos letras: Poppins para lo que se lee y se toca, y una serif en cursiva para el segundo tono de los títulos.
+   La serif va algo más grande porque a igual tamaño se ve más pequeña. */
+.l3-hoja h3 em, .l3-h1-sub > span, body.lp3 section h2 em, .l3-hoja-como h4 em {
+    font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.005em; font-size: 1.14em; line-height: .9;
+}
 body.lp3 ::selection { background: var(--accent); color: var(--paper-ink); }
 body.lp3 :focus-visible { outline: 2px solid #82A9F2; outline-offset: 3px; }
 .l3-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -113,12 +121,12 @@ html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
     display: flex; flex-direction: column;
 }
 .l3-hero.lp-hero-texto { max-width: none; margin: 0; }
-.l3-hero-txt { position: relative; z-index: 2; padding: 0 var(--m); width: 100%; max-width: calc(var(--ancho) + 2 * var(--m)); margin: 0 auto; }
+.l3-hero-txt { position: relative; z-index: 2; padding: 0 var(--m) 0 calc(var(--borde) + 18px); width: 100%; }
 .l3-hero h1 { display: block; margin: 0; font-size: 16px; line-height: 1; letter-spacing: normal; color: var(--claro); text-wrap: initial; }
 .l3-marca-h { display: block; font-size: clamp(56px, 12vw, 104px); line-height: .95; letter-spacing: -.06em; font-weight: 700; }
-.l3-letras { display: inline-block; clip-path: inset(-.4em -.2em 0 -.2em); }
+.l3-letras { position: relative; z-index: 1; display: inline-block; clip-path: inset(-.4em -.2em 0 -.2em); }
 .l3-letras span { display: inline-block; }
-.l3-punto-h { display: inline-block; width: .19em; height: .19em; border-radius: 50%; background: var(--granate); margin-left: .04em; transform-origin: 50% 100%; }
+.l3-punto-h { display: inline-block; width: .19em; height: .19em; border-radius: 50%; background: var(--granate); margin-left: .04em; position: relative; z-index: 0; }
 .l3-h1-sub { display: block; margin-top: 16px; font-size: clamp(18px, 1.55vw, 22px); line-height: 1.3; letter-spacing: -.02em; font-weight: 600; color: var(--claro); }
 .l3-h1-sub span { color: var(--suave); font-weight: 500; }
 .l3-hero .landing-sub.l3-hero-sub { margin: 18px 0 0; font-size: 15px; line-height: 1.6; max-width: 46ch; color: var(--suave); }
@@ -150,59 +158,58 @@ html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
 .l3-hero.l3-perfil .login-brand-accent { display: block; color: var(--suave); }
 
 /* ---------- El montón de carpetas ---------- */
-.l3-cuaderno { position: relative; z-index: 1; width: 100%; margin-top: auto; padding: 28px clamp(10px, 1.6vw, 24px) 0; }
-.l3-pista { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--suave); margin: 0 0 54px; padding: 0 calc(var(--m) - clamp(10px, 1.6vw, 24px)); transition: opacity .4s ease, transform .4s var(--ease); }
+.l3-cuaderno { position: relative; z-index: 1; width: 100%; margin-top: auto; padding: 28px var(--borde) 0; }
+.l3-pista { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--suave); margin: 0 0 54px; padding: 0 18px; transition: opacity .4s ease, transform .4s var(--ease); }
 .l3-pista.fuera { opacity: 0; transform: translateY(-6px); }
 
 .l3-carpetas { --paso: 32px; --solapa: 16px; position: relative; display: flex; flex-direction: column; }
-/* Cada carpeta, más honda cuanto más atrás: más oscura y un poco más estrecha. La de delante proyecta sombra
-   sobre la de detrás; la solapa y el cuerpo son del mismo color y sin raya entre ellos. */
+/* Cada carpeta, más honda cuanto más atrás: más oscura y un poco más estrecha, con un filo de luz arriba y su
+   sombra sobre la de detrás. Al pasar el ratón se levanta y se aclara; la pestaña y el cuerpo, del mismo color. */
 .l3-carpeta {
-    --c: color-mix(in srgb, #0C1624 calc(var(--hondo, 0) * 8%), #1B2B42);
+    --c: color-mix(in srgb, #111C2D calc(var(--hondo, 0) * 10%), #2B4262);
     position: relative; z-index: 1;
     height: calc(var(--paso) + var(--solapa)); margin-bottom: calc(-1 * var(--solapa));
     margin-inline: calc(var(--hondo, 0) * .45%);
     background: var(--c); color: var(--claro);
     border-radius: 16px 16px 0 0;
-    box-shadow: 0 -14px 26px -16px rgba(0, 0, 0, .75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 -14px 26px -14px rgba(0, 0, 0, .85);
     cursor: pointer;
-    transition: transform .5s var(--sube);
+    transition: transform .45s var(--sube), background-color .3s ease;
     will-change: transform;
 }
-.l3-carpeta:not(.abierta):hover { transform: translateY(-6px); }
 .l3-pesta {
     position: absolute; bottom: calc(100% - 1px); left: clamp(18px, var(--x), calc(100% - 140px));
     height: 34px; padding: 0 18px 0 16px; border: 0; border-radius: 10px 10px 0 0;
     display: inline-flex; align-items: center; gap: 9px;
-    background: var(--c); color: var(--claro) !important;
+    background: var(--c); color: color-mix(in srgb, var(--claro) calc(100% - var(--hondo, 0) * 3%), var(--suave)) !important;
     font: 600 14px/1 'Poppins', sans-serif; white-space: nowrap;
-    box-shadow: 0 -10px 20px -12px rgba(0, 0, 0, .7);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 -10px 20px -12px rgba(0, 0, 0, .75);
+    transition: background-color .3s ease, color .3s ease;
 }
-.l3-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; transition: transform .3s var(--sube); }
-.l3-carpeta:hover .l3-pesta::before { transform: scale(1.3); }
-.l3-resumen {
-    position: absolute; top: 9px; font-size: 13px; line-height: 1; white-space: nowrap; pointer-events: none;
-    color: var(--sc); opacity: .9;
-    transition: opacity .3s ease, transform .4s var(--ease);
+.l3-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; transition: transform .35s var(--sube); }
+@media (hover: hover) {
+    .l3-carpeta:not(.abierta):hover, .l3-carpeta:not(.abierta):hover > .l3-pesta { background-color: color-mix(in srgb, #FFFFFF 9%, var(--c)); }
+    .l3-carpeta:not(.abierta):hover { transform: translateY(-12px); }
+    .l3-carpeta:not(.abierta):hover > .l3-pesta { color: #FFFFFF !important; }
+    .l3-carpeta:hover > .l3-pesta::before { transform: scale(1.45); }
 }
-.l3-resumen[data-lado="der"] { right: clamp(16px, 2vw, 28px); }
-.l3-resumen[data-lado="izq"] { left: clamp(16px, 2vw, 28px); }
-.l3-carpeta:not(.abierta):hover .l3-resumen { opacity: 1; transform: translateX(-4px); }
-.l3-carpeta:not(.abierta):hover .l3-resumen[data-lado="izq"] { transform: translateX(4px); }
 .l3-carpeta.abierta {
-    --c: var(--pliego);
+    --c: #223754;
     height: auto; margin-bottom: 0; cursor: auto; border-radius: 16px;
-    box-shadow: 0 -18px 34px -18px rgba(0, 0, 0, .8), 0 30px 60px -30px rgba(0, 0, 0, .6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 -18px 34px -16px rgba(0, 0, 0, .85), 0 30px 60px -30px rgba(0, 0, 0, .6);
 }
-.l3-carpeta.abierta .l3-resumen { display: none; }
-.l3-carpeta.abierta > .l3-pesta { cursor: pointer; }
-@media (max-width: 760px) { .l3-resumen { display: none; } .l3-carpeta { margin-inline: calc(var(--hondo, 0) * .6%); } }
+.l3-carpeta.abierta > .l3-pesta { cursor: pointer; color: #FFFFFF !important; }
+@media (max-width: 760px) { .l3-carpeta { margin-inline: calc(var(--hondo, 0) * .6%); } }
 @media (max-width: 640px) {
     .l3-carpetas { --paso: 40px; --solapa: 14px; }
     .l3-pesta { height: 40px; padding: 0 14px; font-size: 14px; left: clamp(6px, var(--x), calc(100% - 120px)); }
     .l3-cuaderno { padding-left: 0; padding-right: 0; }
     .l3-pista { padding: 0 var(--m); }
+    .l3-hero-txt { padding: 0 var(--m); }
 }
+/* La de delante, cerrada, enseña un poco de cuerpo para que se lea como la tapa del montón */
+html:not(.l3-recorre) .l3-carpeta:last-child:not(.abierta) { height: calc(var(--paso) + 30px); margin-bottom: 0; }
+html:not(.l3-recorre) .l3-hero { padding-bottom: 0; }
 
 /* ---------- La hoja de cada carpeta (en el montón y en el archivador) ---------- */
 .l3-hoja { display: none; color: var(--claro); }
@@ -306,10 +313,9 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 html.l3-recorre .l3-hero { position: sticky; top: 0; height: 100svh; min-height: 0; overflow: hidden; padding-bottom: 0; }
 html.l3-recorre .l3-hero-txt, html.l3-recorre .l3-cuaderno { flex-shrink: 0; will-change: transform; }
 html.l3-recorre .l3-cuaderno { margin-top: 36px; }
-html.l3-recorre .l3-carpetas { --paso: 30px; }
+html.l3-recorre .l3-carpetas { --paso: clamp(30px, 4vh, 40px); }
 html.l3-recorre .l3-carpeta.abierta .l3-hoja { height: var(--hoja-alto); min-height: 0; overflow: hidden; align-content: center; }
 html.l3-recorre.l3-justo .l3-carpeta.abierta .l3-lista { display: none; }
-html.l3-recorre .l3-carpeta:not(.abierta):hover { transform: translateY(-4px); }
 .l3-avance { position: absolute; right: var(--m); bottom: 18px; z-index: 5; display: none; align-items: center; gap: 12px; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
 html.l3-recorre .l3-avance { display: flex; }
 .l3-avance.ve { opacity: 1; }
@@ -319,7 +325,7 @@ html.l3-recorre .l3-avance { display: flex; }
 /* ---------- El archivador: la carpeta en grande ---------- */
 .l3-archivo { position: fixed; inset: 0; z-index: 200; }
 .l3-archivo[hidden] { display: none; }
-.l3-arch-velo { position: absolute; inset: 0; background: rgba(5, 9, 16, .76); will-change: opacity; }
+.l3-arch-velo { position: absolute; inset: 0; background: rgba(5, 9, 16, .88); will-change: opacity; }
 .l3-arch-marco {
     position: absolute; left: clamp(8px, 1.4vw, 20px); right: clamp(8px, 1.4vw, 20px); bottom: 0; top: clamp(76px, 11vh, 104px);
     display: flex; flex-direction: column; will-change: transform;
@@ -335,6 +341,7 @@ html.l3-recorre .l3-avance { display: flex; }
     transition: transform .4s var(--sube), color .2s ease, background-color .2s ease;
 }
 .l3-arch-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; }
+.l3-arch-pesta[data-sep="como"] { margin-left: 14px; }
 .l3-arch-pesta:hover { transform: translateY(2px); color: var(--claro) !important; background: #16243A; }
 /* La encendida es del color exacto de la hoja y sin transición de fondo: así nunca se ve el corte entre las dos */
 .l3-arch-pesta.on { z-index: 3; transform: none; background: var(--pliego); color: var(--claro) !important; transition: transform .4s var(--sube); }
@@ -376,28 +383,43 @@ html.l3-recorre .l3-avance { display: flex; }
 }
 
 /* ---------- Secciones comunes ---------- */
-.l3-dia h2, .l3-apartados h2, .l3-faq h2, .l3-movil h2, .l3-pant-cab h2, .l3-como h2 { font-size: clamp(26px, 2.5vw, 38px); line-height: 1.06; letter-spacing: -.035em; font-weight: 700; }
-.l3-dia h2 em, .l3-como h2 em { color: var(--accent); }
+.l3-dia h2, .l3-apartados h2, .l3-faq h2, .l3-movil h2, .l3-pant-cab h2 { font-size: clamp(26px, 2.5vw, 38px); line-height: 1.06; letter-spacing: -.035em; font-weight: 700; }
+.l3-dia h2 em { color: var(--accent); }
+body.lp3 section h2 em { color: #4A6496; }
+body.lp3 .l3-dia h2 em { color: var(--accent); }
 
-/* Cómo funciona */
-.l3-como { max-width: calc(var(--ancho) + 2 * var(--m)); margin: 0 auto; padding: 120px var(--m) 40px; display: grid; gap: 56px; }
-.l3-como-cab { display: grid; gap: 14px; max-width: 60ch; }
-.l3-como-cab p { font-size: 16px; color: var(--muted); }
-.l3-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 40px; }
-.l3-paso h3 { margin-top: 22px; font-size: 19px; letter-spacing: -.02em; font-weight: 700; }
-.l3-paso p { margin-top: 8px; font-size: 15px; max-width: 40ch; color: var(--muted); }
+/* Cómo funciona: una hoja larga del archivador, con su scroll */
+.l3-guardadas[hidden] { display: none; }
+.l3-arch-hoja .l3-hoja.l3-hoja-como { display: block; min-height: 0; padding-bottom: clamp(48px, 8vh, 96px); }
+.l3-como-cab { display: grid; gap: 14px; max-width: 62ch; }
+.l3-como-cab p { font-size: clamp(15px, 1.15vw, 17px); line-height: 1.6; color: var(--suave); }
+.l3-pasos { list-style: none; margin: clamp(36px, 6vh, 56px) 0 0; padding: 0; display: grid; gap: 40px; }
+.l3-paso h4 { margin: 22px 0 0; font-size: 19px; letter-spacing: -.02em; font-weight: 700; color: var(--claro); }
+.l3-paso p { margin-top: 8px; font-size: 15px; max-width: 40ch; color: var(--suave); }
 @media (min-width: 900px) { .l3-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
+.l3-como-bloque { margin-top: clamp(56px, 9vh, 88px); }
+.l3-como-bloque h4 { margin: 0; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; color: var(--claro); }
+.l3-hoja-como h4 em { color: #9FB3D6; }
+.l3-como-vias { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 22px 48px; }
+@media (min-width: 760px) { .l3-como-vias { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.l3-como-vias li { display: grid; gap: 6px; align-content: start; padding-left: 20px; position: relative; }
+.l3-como-vias li::before { content: ''; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: var(--sc); }
+.l3-como-vias b { font-size: 16px; font-weight: 600; color: var(--claro); }
+.l3-como-vias span { font-size: 15px; line-height: 1.6; color: var(--suave); max-width: 46ch; }
+.l3-como-fin { margin-top: clamp(56px, 9vh, 88px); display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.l3-arch-hoja .l3-como-fin .l3-cta { background: var(--claro); color: var(--ink) !important; }
+.l3-como-volver { border: 0; background: none; padding: 8px 0; font: 600 15px/1 'Poppins', sans-serif; color: var(--suave) !important; transition: color .2s ease; }
+.l3-como-volver:hover { color: var(--claro) !important; }
 .l3-fig {
     position: relative; height: 176px; border-radius: 16px; overflow: hidden;
-    background: var(--pliego); color: var(--claro);
-    background-image: radial-gradient(90% 80% at 50% 0%, #223650 0%, rgba(34, 54, 80, 0) 70%);
-    box-shadow: var(--sombra-papel);
+    background: #2B4262; color: var(--claro);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), var(--sombra-hoja);
     display: grid; align-content: center; gap: 8px; padding: 0 20px; font-size: 13px;
 }
 .l3-fig-campo { display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: var(--papel); color: var(--ink); font-size: 14px; white-space: nowrap; overflow: hidden; }
 .l3-fig-campo b { width: 2px; height: 18px; margin-left: 1px; background: var(--accent); animation: l3-cursor 1s steps(2) infinite; }
 @keyframes l3-cursor { 50% { opacity: 0; } }
-.l3-fig-fila { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 9px; background: var(--pliego-2); }
+.l3-fig-fila { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 9px; background: #36507A; }
 .l3-fig-fila i { width: 7px; height: 7px; border-radius: 50%; background: var(--sc); }
 .l3-fig-fila span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .l3-fig-fila em { color: var(--sc); font-weight: 600; }
@@ -420,8 +442,7 @@ html.l3-recorre .l3-avance { display: flex; }
 .l3-paso.visto .l3-fig-delante > * { opacity: 1; transform: none; transition: opacity .5s var(--sube), transform .5s var(--sube); }
 .l3-paso.visto .l3-fig-delante > :nth-child(2) { transition-delay: .5s; } .l3-paso.visto .l3-fig-delante > :nth-child(3) { transition-delay: .62s; } .l3-paso.visto .l3-fig-delante > :nth-child(4) { transition-delay: .74s; } .l3-paso.visto .l3-fig-delante > :nth-child(1) { transition-delay: .38s; }
 
-.l3-glosario { background: var(--pliego); color: var(--claro); border-radius: 18px; padding: clamp(24px, 3vw, 40px); box-shadow: var(--sombra-papel); }
-.l3-glosario h3 { font-size: 19px; letter-spacing: -.02em; }
+.l3-glosario { color: var(--claro); }
 .l3-glosario dl { margin: 22px 0 0; display: grid; gap: 22px 40px; }
 .l3-glosario dt { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 9px; }
 .l3-glosario dt::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--granate); }
