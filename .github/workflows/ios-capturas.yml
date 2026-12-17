@@ -1,0 +1,59 @@
+name: iOS - capturas de la portada
+
+# A mano: la app nativa en el simulador con datos inventados (DemoPortada) y una captura por pantalla, en claro y en
+# oscuro. Las capturas salen como artefacto «capturas-portada» y se pasan a img/landing a mano.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  capturas:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios/BitacoraApp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Usar el Xcode más reciente del runner
+        run: |
+          LATEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Instalar XcodeGen y generar el proyecto
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Capturas en el simulador
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))][0].udid // empty')
+          [ -n "$UDID" ] || UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          TEST_RUNNER_CAPTURAS_PORTADA=1 xcodebuild test \
+            -project BitacoraApp.xcodeproj \
+            -scheme BitacoraNative \
+            -destination "id=$UDID" \
+            -derivedDataPath build-capturas \
+            -only-testing:BitacoraNativeUITests/CapturasPortadaUITests \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee capturas.log | grep -E "(Test Case|error:|TEST (SUCCEEDED|FAILED))" || true
+          ls -la capturas-portada || true
+          grep -q "TEST SUCCEEDED" capturas.log
+
+      - name: Subir las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-portada
+          path: ios/BitacoraApp/capturas-portada/*.png
+          if-no-files-found: warn
+          retention-days: 30

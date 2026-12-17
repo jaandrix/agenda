@@ -4,7 +4,7 @@ import UIKit
 @main
 struct BitacoraNativeApp: App {
     @UIApplicationDelegateAdaptor(DelegadoApp.self) private var delegado
-    @State private var coordinador = AppCoordinator()
+    @State private var coordinador = AppCoordinator(entorno: DemoPortada.activa ? DemoPortada.entorno() : .real())
     @Environment(\.scenePhase) private var fase
     @AppStorage(Apariencia.clave) private var apariencia = Apariencia.sistema.rawValue
 
@@ -70,7 +70,10 @@ struct BitacoraNativeApp: App {
                     .preferredColorScheme(coordinador.tema.esquema)
                     .tint(Paleta.acento)
                     .onOpenURL { coordinador.recibirURL($0) }
-                    .task { await coordinador.arrancar() }
+                    .task {
+                        await coordinador.arrancar()
+                        if DemoPortada.activa, let p = DemoPortada.pestana { coordinador.pestana = p }
+                    }
             }
         }
         .onChange(of: fase) { _, nueva in coordinador.cambioDeFase(nueva) }
