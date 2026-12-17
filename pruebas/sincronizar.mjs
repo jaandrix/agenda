@@ -98,3 +98,24 @@ test('un trabajo que cambia de fecha no deja su tarea vieja arrastrándose (ingl
     const copias = Object.entries(r.days).flatMap(([dia, l]) => l.filter(t => t.id === 'planner_assign_w1').map(() => dia));
     assert.deepEqual(copias, [entrega]);
 });
+
+test('con la sesión cerrada desde otro dispositivo, guardar no falla: queda pendiente y avisa', async () => {
+    const r = await run(`(async () => {
+        const antes = doSaveData;
+        let guardada = false, avisos = 0;
+        const copiaAntes = guardarCopiaLocal, avisoAntes = avisarSesionCerrada;
+        copiaUid = 'usuario_prueba';
+        datosBase = datosBase || {};
+        // sb es un objeto de mentira en estas pruebas: doSaveData falla como cuando getUser no trae usuario.
+        doSaveData = async () => { throw Object.assign(new Error('No hay sesión activa'), { sinSesion: true }); };
+        guardarCopiaLocal = async () => { guardada = copiaPendiente; };
+        avisarSesionCerrada = () => { avisos++; };
+        let fallo = null;
+        try { await saveData(); } catch (e) { fallo = String(e.message || e); }
+        doSaveData = antes; guardarCopiaLocal = copiaAntes; avisarSesionCerrada = avisoAntes;
+        const pendiente = copiaPendiente;
+        copiaPendiente = false; copiaUid = null;
+        return JSON.stringify({ fallo, guardada, avisos, pendiente });
+    })()`);
+    assert.deepEqual(JSON.parse(r), { fallo: null, guardada: true, avisos: 1, pendiente: true });
+});

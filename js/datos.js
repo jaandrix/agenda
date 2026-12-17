@@ -542,6 +542,23 @@
 
         let saveChain = Promise.resolve();
 
+        let sesionCerrada = false;
+        function avisarSesionCerrada() {
+            sesionCerrada = true;
+            const t = document.getElementById('toast');
+            if (!t) return;
+            t.innerHTML = `Tu sesión se ha cerrado. Lo que cambies se guarda en este dispositivo y se subirá al volver a entrar. <button type="button" style="margin-left:10px;border:0;background:rgba(255,255,255,.18);color:inherit;font-family:inherit;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;cursor:pointer" onclick="volverAEntrar()">volver a entrar.</button>`;
+            t.setAttribute('role', 'alert');
+            t.setAttribute('aria-live', 'assertive');
+            t.className = 'error show';
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => t.classList.remove('show'), 9000);
+        }
+        async function volverAEntrar() {
+            await guardarCopiaLocal();
+            resetToLoginScreen();
+        }
+
         // Si ya hay un guardado esperando turno (sin empezar), el cambio nuevo viaja en ese: doSaveData lee los datos
         // al empezar, así que lleva los dos. Antes, diez toques seguidos eran diez guardados completos en cola.
         let saveEnCola = null;
@@ -552,6 +569,14 @@
             // Sin red, el cambio se queda en la copia del dispositivo y se
             // da por guardado: se subirá al volver la conexión.
             const attempt = saveChain.then(empezar, empezar).catch(async e => {
+                // Sesión cerrada desde otro dispositivo (cerrar sesión era global hasta el 17-12): lo cambiado se queda en
+                // la copia como pendiente y se sube al volver a entrar, como sin red. Antes cada cambio fallaba sin más.
+                if (copiaUid && datosBase && e?.sinSesion) {
+                    copiaPendiente = true;
+                    await guardarCopiaLocal();
+                    avisarSesionCerrada();
+                    return;
+                }
                 if (!copiaUid || !datosBase || !esErrorDeRed(e)) throw e;
                 marcarConexion(true);
                 copiaPendiente = true;
@@ -566,7 +591,7 @@
             const avisoGuardando = setTimeout(() => ponerEstadoSync('guardando'), 700);
             attempt.then(() => {
                 clearTimeout(avisoGuardando);
-                ponerEstadoSync(modoSinConexion ? 'offline' : ['guardando', 'error'].includes(estadoSync) ? 'aldia' : estadoSync === 'aldia' ? 'aldia' : '');
+                ponerEstadoSync(sesionCerrada ? 'error' : modoSinConexion ? 'offline' : ['guardando', 'error'].includes(estadoSync) ? 'aldia' : estadoSync === 'aldia' ? 'aldia' : '');
             }, () => { clearTimeout(avisoGuardando); ponerEstadoSync(modoSinConexion ? 'offline' : 'error'); });
             // doSaveData mezcla con lo último de Supabase (otra pestaña u
             // otro dispositivo), así que al terminar los datos pueden haber
@@ -631,7 +656,11 @@
             const revisionApuntes = apuntesRevision;
             const enviarApuntes = apuntesDirty;
             const { data: { user }, error: errorUsuario } = await authConRed(() => sb.auth.getUser());
-            if (!user) throw (errorUsuario && esErrorDeRed(errorUsuario)) ? errorUsuario : new Error('No hay sesión activa');
+            if (!user) {
+                if (errorUsuario && esErrorDeRed(errorUsuario)) throw errorUsuario;
+                throw Object.assign(new Error('No hay sesión activa'), { sinSesion: true });
+            }
+            sesionCerrada = false;
 
             // Leer lo último (con la huella de cada bloque), fusionar y escribir solo si nadie cambió esos bloques entretanto
             // (guardar_bitacora, supabase/sql/guardar_bitacora.sql). Si otro dispositivo escribió en medio, se vuelve a

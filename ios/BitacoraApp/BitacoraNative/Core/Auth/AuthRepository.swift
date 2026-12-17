@@ -149,7 +149,8 @@ actor AuthSupabase: AuthRepository {
         borrar()
         await cancelarRenovacion()
         guard let token else { return }
-        let r = cliente.peticion("auth/v1/logout", metodo: "POST", token: token, tiempo: 6)
+        // scope=local: sin él, GoTrue cierra la sesión en todos los dispositivos y la web dejaba de guardar (17-12).
+        let r = cliente.peticion("auth/v1/logout", consulta: [URLQueryItem(name: "scope", value: "local")], metodo: "POST", token: token, tiempo: 6)
         _ = try? await cliente.enviar(r)
     }
 

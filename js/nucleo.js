@@ -200,7 +200,9 @@
         }
 
         async function handleLogout() {
-            await sb.auth.signOut();
+            // Solo este dispositivo: sin scope, Supabase cierra todas las sesiones y los demás dispositivos dejaban de
+            // guardar (17-12). Para cerrarlas todas está «cerrar sesión en todos los dispositivos.».
+            await sb.auth.signOut({ scope: 'local' });
             resetToLoginScreen();
         }
 
