@@ -11,7 +11,7 @@
                 var q = new URLSearchParams(location.search);
                 if (q.has('portada')) return;
                 var deApp = /access_token|type=recovery|error_description/.test(location.hash);
-                q.forEach(function (v, k) { if (!/^(perfil|ref|amigo|portada|utm_.*|fbclid|gclid)$/.test(k)) deApp = true; });
+                q.forEach(function (v, k) { if (!/^(perfil|ref|amigo|portada|utm_.*|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|igshid|srsltid|yclid|li_fat_id|mc_cid|mc_eid|_ga|ref_src)$/.test(k)) deApp = true; });
                 var instalada = window.__BITACORA_NATIVE__ || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
                 var sesion = Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); });
                 if (deApp || instalada || sesion) location.replace('/app/' + location.search + location.hash);
@@ -22,15 +22,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261217-lp13">
+    <meta name="bitacora-build" content="20261217-lp14">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
     <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4">
-    <title>Bitácora, la agenda para tu vida entera: calendario, tareas, dinero y estudios</title>
-    <meta name="description" content="La agenda para tu vida entera: calendario, tareas, finanzas, estudios, rutinas y despensa en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio. Gratis en el navegador, sin anuncios.">
+    <title>Bitácora, la agenda para tu vida entera, en un solo sitio</title>
+    <meta name="description" content="Calendario, tareas, finanzas, estudios y rutinas en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio. Gratis en el navegador, sin anuncios.">
     <link rel="canonical" href="https://appbitacora.es/">
     <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "Bitácora", "url": "https://appbitacora.es/", "applicationCategory": "ProductivityApplication", "operatingSystem": "Web, iOS, Android", "inLanguage": "es", "description": "Agenda para tu vida entera: calendario, tareas, finanzas, estudios, rutinas y despensa en un solo cuaderno. Escribes como hablas y cada cosa va a su sitio.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Qué es Bitácora exactamente?", "acceptedAnswer": {"@type": "Answer", "text": "Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo, finanzas, despensa, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí, para no repartir tu vida en diez apps."}}, {"@type": "Question", "name": "¿Cuánto cuesta?", "acceptedAnswer": {"@type": "Answer", "text": "En el navegador, en el ordenador y en el móvil, es gratis y con todas las funciones, sin anuncios ni tarjeta. Las apps de iPhone y Android, cuando lleguen, se comprarán en su tienda."}}, {"@type": "Question", "name": "¿Tengo que configurarlo todo antes de empezar?", "acceptedAnswer": {"@type": "Answer", "text": "No. Dices si estudias, trabajas o las dos cosas y Bitácora enciende los apartados que te tocan. Si quieres, empiezas con una semana de ejemplo para ver cómo se conecta todo, y la quitas con un toque."}}, {"@type": "Question", "name": "¿Hace falta saber de tecnología?", "acceptedAnswer": {"@type": "Answer", "text": "No. Si sabes escribir un mensaje, sabes usar Bitácora: escribes «dentista el martes a las 10» y ya está en tu calendario. En el móvil puedes agrandar la letra desde Ajustes."}}, {"@type": "Question", "name": "¿Tengo que darle las claves de mi banco?", "acceptedAnswer": {"@type": "Answer", "text": "No, nunca. Descargas el extracto desde la web de tu banco y lo subes; Bitácora lo lee, lo ordena y lo cuadra con tu saldo. Funciona con Revolut, BBVA, ING, Sabadell, N26, PayPal y más."}}, {"@type": "Question", "name": "¿Mis datos están seguros?", "acceptedAnswer": {"@type": "Answer", "text": "Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales."}}, {"@type": "Question", "name": "¿Puedo llevarme mis datos o borrar mi cuenta?", "acceptedAnswer": {"@type": "Answer", "text": "Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre."}}, {"@type": "Question", "name": "¿Funciona en el móvil y en el ordenador?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. En el ordenador se abre en el navegador; en iPhone y Android se instala desde el navegador como una app. Se sincroniza al momento y sigue funcionando sin conexión."}}, {"@type": "Question", "name": "¿Conectar Claude o ChatGPT cuesta más?", "acceptedAnswer": {"@type": "Answer", "text": "No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional."}}]}]}</script>
     <meta property="og:type" content="website">
@@ -42,9 +42,10 @@
     <meta name="twitter:title" content="Bitácora, tu vida en un solo cuaderno">
     <meta name="twitter:description" content="Calendario, tareas, finanzas, estudios y planes en un solo cuaderno conectado.">
     <meta name="twitter:image" content="https://appbitacora.es/og-image.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="styles.css?v=20261217-lp13">
-    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp13">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp14">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="lp3">
@@ -423,19 +424,22 @@
 </div>
 </section>
 
-<!-- PREGUNTAS: fichas con pestaña -->
+<!-- PREGUNTAS: el título a la izquierda y una fila por pregunta; se abre una cada vez -->
 <section class="l3-faq" id="l3-faq" aria-labelledby="l3-faq-t">
-    <h2 id="l3-faq-t" class="l3-entra">preguntas <em>frecuentes.</em></h2>
-    <div class="l3-fichas">
-        <details class="f1" open><summary><span class="l3-ficha-pes">qué es.</span><span class="l3-ficha-q">¿Qué es Bitácora exactamente?</span></summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo, finanzas, despensa, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí, para no repartir tu vida en diez apps.</p></details>
-        <details class="f2"><summary><span class="l3-ficha-pes">precio.</span><span class="l3-ficha-q">¿Cuánto cuesta?</span></summary><p>En el navegador, en el ordenador y en el móvil, es gratis y con todas las funciones, sin anuncios ni tarjeta. Las apps de iPhone y Android, cuando lleguen, se comprarán en su tienda.</p></details>
-        <details class="f3"><summary><span class="l3-ficha-pes">empezar.</span><span class="l3-ficha-q">¿Tengo que configurarlo todo antes de empezar?</span></summary><p>No. Dices si estudias, trabajas o las dos cosas y Bitácora enciende los apartados que te tocan. Si quieres, empiezas con una semana de ejemplo para ver cómo se conecta todo, y la quitas con un toque.</p></details>
-        <details class="f4"><summary><span class="l3-ficha-pes">fácil.</span><span class="l3-ficha-q">¿Hace falta saber de tecnología?</span></summary><p>No. Si sabes escribir un mensaje, sabes usar Bitácora: escribes «dentista el martes a las 10» y ya está en tu calendario. En el móvil puedes agrandar la letra desde Ajustes.</p></details>
-        <details class="f5"><summary><span class="l3-ficha-pes">banco.</span><span class="l3-ficha-q">¿Tengo que darle las claves de mi banco?</span></summary><p>No, nunca. Descargas el extracto desde la web de tu banco y lo subes; Bitácora lo lee, lo ordena y lo cuadra con tu saldo. Funciona con Revolut, BBVA, ING, Sabadell, N26, PayPal y más.</p></details>
-        <details class="f1"><summary><span class="l3-ficha-pes">datos.</span><span class="l3-ficha-q">¿Mis datos están seguros?</span></summary><p>Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
-        <details class="f2"><summary><span class="l3-ficha-pes">salir.</span><span class="l3-ficha-q">¿Puedo llevarme mis datos o borrar mi cuenta?</span></summary><p>Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre.</p></details>
-        <details class="f3"><summary><span class="l3-ficha-pes">dónde.</span><span class="l3-ficha-q">¿Funciona en el móvil y en el ordenador?</span></summary><p>Sí. En el ordenador se abre en el navegador; en iPhone y Android se instala desde el navegador como una app. Se sincroniza al momento y sigue funcionando sin conexión.</p></details>
-        <details class="f4"><summary><span class="l3-ficha-pes">tu ia.</span><span class="l3-ficha-q">¿Conectar Claude o ChatGPT cuesta más?</span></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional.</p></details>
+    <div class="l3-faq-cab l3-entra">
+        <h2 id="l3-faq-t">preguntas <em>frecuentes.</em></h2>
+        <p>Lo que suele preguntar quien llega por primera vez. Si te queda alguna, <a href="soporte.html">escríbenos.</a></p>
+    </div>
+    <div class="l3-fichas l3-entra">
+        <details open><summary><span class="l3-pregunta-tema">qué es.</span><span class="l3-pregunta-q">¿Qué es Bitácora exactamente?</span><i aria-hidden="true"></i></summary><p>Una agenda para tu vida entera: calendario, planificador del día, rutinas, notas, estudios y universidad, empleo, finanzas, despensa, viajes y gastos compartidos con amigos. Todo en un mismo sitio y conectado entre sí, para no repartir tu vida en diez apps.</p></details>
+        <details><summary><span class="l3-pregunta-tema">precio.</span><span class="l3-pregunta-q">¿Cuánto cuesta?</span><i aria-hidden="true"></i></summary><p>En el navegador, en el ordenador y en el móvil, es gratis y con todas las funciones, sin anuncios ni tarjeta. Las apps de iPhone y Android, cuando lleguen, se comprarán en su tienda.</p></details>
+        <details><summary><span class="l3-pregunta-tema">empezar.</span><span class="l3-pregunta-q">¿Tengo que configurarlo todo antes de empezar?</span><i aria-hidden="true"></i></summary><p>No. Dices si estudias, trabajas o las dos cosas y Bitácora enciende los apartados que te tocan. Si quieres, empiezas con una semana de ejemplo para ver cómo se conecta todo, y la quitas con un toque.</p></details>
+        <details><summary><span class="l3-pregunta-tema">fácil.</span><span class="l3-pregunta-q">¿Hace falta saber de tecnología?</span><i aria-hidden="true"></i></summary><p>No. Si sabes escribir un mensaje, sabes usar Bitácora: escribes «dentista el martes a las 10» y ya está en tu calendario. En el móvil puedes agrandar la letra desde Ajustes.</p></details>
+        <details><summary><span class="l3-pregunta-tema">banco.</span><span class="l3-pregunta-q">¿Tengo que darle las claves de mi banco?</span><i aria-hidden="true"></i></summary><p>No, nunca. Descargas el extracto desde la web de tu banco y lo subes; Bitácora lo lee, lo ordena y lo cuadra con tu saldo. Funciona con Revolut, BBVA, ING, Sabadell, N26, PayPal y más.</p></details>
+        <details><summary><span class="l3-pregunta-tema">datos.</span><span class="l3-pregunta-q">¿Mis datos están seguros?</span><i aria-hidden="true"></i></summary><p>Están en servidores de la Unión Europea, cifrados en tránsito y en reposo, y cada cuenta solo puede leer los suyos. Nadie los vende ni los usa para anuncios o para entrenar inteligencias artificiales.</p></details>
+        <details><summary><span class="l3-pregunta-tema">salir.</span><span class="l3-pregunta-q">¿Puedo llevarme mis datos o borrar mi cuenta?</span><i aria-hidden="true"></i></summary><p>Sí, siempre. En Ajustes descargas todo en un archivo o eliminas tu cuenta y todo lo que hay en ella para siempre.</p></details>
+        <details><summary><span class="l3-pregunta-tema">dónde.</span><span class="l3-pregunta-q">¿Funciona en el móvil y en el ordenador?</span><i aria-hidden="true"></i></summary><p>Sí. En el ordenador se abre en el navegador; en iPhone y Android se instala desde el navegador como una app. Se sincroniza al momento y sigue funcionando sin conexión.</p></details>
+        <details><summary><span class="l3-pregunta-tema">tu ia.</span><span class="l3-pregunta-q">¿Conectar Claude o ChatGPT cuesta más?</span><i aria-hidden="true"></i></summary><p>No. Funciona con tu propia cuenta de Claude o ChatGPT mediante el conector de Bitácora, y es totalmente opcional.</p></details>
     </div>
 </section>
 
@@ -468,7 +472,8 @@
 <!-- El archivador: la carpeta abierta a casi toda la pantalla, con las demás solapas arriba -->
 <!-- CÓMO FUNCIONA: una carpeta más, que solo abre el archivador (desde la barra de arriba o su solapa) -->
 <div class="l3-guardadas" id="l3-guardadas" hidden>
-<div class="l3-hoja l3-hoja-como" id="l3-como" aria-labelledby="l3-como-t">
+<div data-guardada="como">
+<div class="l3-hoja l3-hoja-larga l3-hoja-como" id="l3-como" aria-labelledby="l3-como-t">
     <div class="l3-como-cab">
         <h3 id="l3-como-t">cómo funciona <em>bitácora.</em></h3>
         <p>Una agenda con separadores, como un cuaderno de anillas: un apartado para cada parte de tu vida y una sola forma de apuntar. Esto es lo que pasa desde que escribes algo hasta que lo tienes delante.</p>
@@ -525,6 +530,22 @@
     </div>
 </div>
 </div>
+<div data-guardada="novedades">
+<div class="l3-hoja l3-hoja-larga l3-hoja-nov" id="l3-novedades" aria-labelledby="l3-nov-t">
+    <div class="l3-como-cab">
+        <h3 id="l3-nov-t">lo último <em>en bitácora.</em></h3>
+        <p>Todo lo que ha ido llegando a la app, lo último primero: qué es, para quién y en qué rama.</p>
+    </div>
+    <div class="novedades" id="l3-nov-lista"></div>
+    <button type="button" class="novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>
+    <div class="l3-como-fin">
+        <button type="button" class="l3-cta" onclick="goToSignup()">accede a bitácora.</button>
+        <button type="button" class="l3-como-volver" onclick="l3Cerrar()">volver al inicio.</button>
+    </div>
+</div>
+</div>
+</div>
+
 
 <div class="l3-archivo" id="l3-archivo" hidden>
     <div class="l3-arch-velo" onclick="l3Cerrar()"></div>
@@ -536,33 +557,12 @@
         <div class="l3-arch-hoja" id="l3-arch-hoja"></div>
     </div>
 </div>
-<div id="modal-container"></div>
 <script>
     function vtReducido() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
     function goToLogin() { location.href = '/app/'; }
     function goToSignup() { location.href = '/app/?alta'; }
-    function closeModal() {
-        const velo = document.querySelector('#modal-container .modal-overlay');
-        velo?.querySelector('video')?.pause();
-        document.removeEventListener('keydown', cerrarConEsc);
-        if (!velo) return;
-        if (vtReducido()) { velo.remove(); return; }
-        velo.classList.add('cierra');
-        setTimeout(() => velo.remove(), 440);
-    }
-    function cerrarConEsc(e) { if (e.key === 'Escape') closeModal(); }
-    // En la portada, cualquier ventana es una hoja que sube con su pestaña y vuelve al inicio al cerrarse.
-    function showModal(html) {
-        const pesta = /class="novedades"/.test(html) ? 'novedades.' : 'el vídeo.';
-        document.getElementById('modal-container').innerHTML = '<div class="modal-overlay" onclick="if(event.target===this) closeModal()"><div class="modal-sheet" role="dialog" aria-modal="true"><span class="l3-modal-pesta">' + pesta + '</span><div class="l3-modal-in">' + html + '<button type="button" class="l3-modal-volver" onclick="closeModal()">volver al inicio.</button></div></div></div>';
-        document.addEventListener('keydown', cerrarConEsc);
-        document.querySelector('.l3-top')?.classList.remove('oculta');
-    }
-    function openPromoVideo() {
-        showModal('<div class="modal-title">Bitácora en 40 segundos<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class="ico ico-x" aria-hidden="true"></i></button></div><div class="promo-video-modal"><video src="promo.mp4" controls autoplay playsinline></video></div>');
-    }
 </script>
-<script src="js/landing.js?v=20261217-lp13"></script>
-<script src="js/invitar.js?v=20261217-lp13"></script>
+<script src="js/landing.js?v=20261217-lp14"></script>
+<script src="js/invitar.js?v=20261217-lp14"></script>
 </body>
 </html>

@@ -199,10 +199,10 @@ montarCerebro();
 // (cada carpeta redirige a /?perfil=...) cambian el titular de la portada y suben su bloque al principio.
 // El resto de la portada es la misma. Cada una se mide en el pulso por su ?ref=.
 const PORTADAS = {
-    estudiantes: { titulo: 'Tus estudios, <span class="login-brand-accent">sin perder el hilo.</span>', sub: 'Asignaturas, horario, exámenes y entregas en un sitio, conectados con tu calendario y tu día. Para el instituto, la carrera, la FP o las oposiciones, con pomodoro, tarjetas de repaso y tests para jugar con tus amigos.', bloque: 2 },
-    profes: { titulo: 'Tus clases, <span class="login-brand-accent">siempre al día.</span>', sub: 'El cuadrante de cada grupo, los días no lectivos que corren las sesiones solas, el cuaderno de notas y los deberes, junto a tu calendario y tu vida. Pásale tu programación a una IA y Bitácora la reparte por días.', bloque: 0 },
-    finanzas: { titulo: 'Tu dinero, <span class="login-brand-accent">a la vista.</span>', sub: 'Importa el extracto del banco y Bitácora lo ordena por categorías, lo cuadra con tu saldo real y te dice a qué ritmo gastas este mes. Con presupuestos, metas de ahorro, suscripciones vigiladas y los gastos de cada viaje aparte.', bloque: 1 },
-    trabajo: { titulo: 'Tu trabajo y tu vida, <span class="login-brand-accent">cada uno en su sitio.</span>', sub: 'Tu horario, turnos, reuniones y plazos en una agenda propia que entra o no en tu calendario, tu vida laboral ordenada y tu CV en PDF paso a paso.', bloque: 3 },
+    estudiantes: { titulo: 'tus estudios, <span class="login-brand-accent">sin perder el hilo.</span>', sub: 'Asignaturas, horario, exámenes y entregas en un sitio, conectados con tu calendario y tu día. Para el instituto, la carrera, la FP o las oposiciones, con pomodoro, tarjetas de repaso y tests para jugar con tus amigos.', bloque: 2 },
+    profes: { titulo: 'tus clases, <span class="login-brand-accent">siempre al día.</span>', sub: 'El cuadrante de cada grupo, los días no lectivos que corren las sesiones solas, el cuaderno de notas y los deberes, junto a tu calendario y tu vida. Pásale tu programación a una IA y Bitácora la reparte por días.', bloque: 0 },
+    finanzas: { titulo: 'tu dinero, <span class="login-brand-accent">a la vista.</span>', sub: 'Importa el extracto del banco y Bitácora lo ordena por categorías, lo cuadra con tu saldo real y te dice a qué ritmo gastas este mes. Con presupuestos, metas de ahorro, suscripciones vigiladas y los gastos de cada viaje aparte.', bloque: 1 },
+    trabajo: { titulo: 'tu trabajo y tu vida, <span class="login-brand-accent">cada uno en su sitio.</span>', sub: 'Tu horario, turnos, reuniones y plazos en una agenda propia que entra o no en tu calendario, tu vida laboral ordenada y tu CV en PDF paso a paso.', bloque: 3 },
 };
 function aplicarPortadaPerfil() {
     const perfil = new URLSearchParams(location.search).get('perfil');
@@ -210,7 +210,9 @@ function aplicarPortadaPerfil() {
     if (!p) return;
     const hero = document.querySelector('#landing-screen .lp-hero-texto');
     if (!hero) return;
-    hero.querySelector('.landing-title').innerHTML = p.titulo;
+    // Solo cambia la línea de debajo del nombre: «bitácora.» se queda (antes se sustituía el h1 entero).
+    const linea = hero.querySelector('.l3-h1-sub');
+    if (linea) linea.innerHTML = p.titulo.replace('<span class="login-brand-accent">', '<span>');
     hero.querySelector('.landing-sub').textContent = p.sub;
     if (perfil === 'trabajo') lp2CambiarPerfilFig('trabajo');
     const bloques = document.querySelectorAll('#lp-funciones .lp-bloque');
@@ -322,17 +324,20 @@ function novedadesFilas(desde, hasta) {
         ultimoMes = m;
         return `${cab}<article class="novedad">
             <div class="novedad-cab"><span class="novedad-nuevo">nuevo en bitácora.</span><span class="novedad-rama">bitácora<b>#${n.rama}</b></span></div>
-            <h3>${n.nombre.toUpperCase()}.</h3>
+            <h4>${n.nombre}.</h4>
             <p>${n.texto}</p>
             <div class="novedad-para">para ${n.para}</div>
         </article>`;
     }).join('');
 }
+// Novedades es una carpeta más del archivador; se pinta al abrirla la primera vez.
 function openNovedades() {
-    showModal(`<div class="modal-title">actualizaciones.<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
-        <p class="finance-modal-note" style="margin-top:0">Todo lo que ha ido llegando a Bitácora, lo último primero.</p>
-        <div class="novedades">${novedadesFilas(0, 12)}</div>
-        ${NOVEDADES.length > 12 ? '<button class="btn-secondary novedades-mas" onclick="novedadesMas(this)">ver anteriores.</button>' : ''}`);
+    const lista = document.getElementById('l3-nov-lista');
+    if (lista && !lista.children.length) {
+        lista.innerHTML = novedadesFilas(0, 12);
+        if (NOVEDADES.length <= 12) lista.nextElementSibling?.remove();
+    }
+    window.l3Abrir?.('novedades');
 }
 function novedadesMas(btn) {
     const caja = btn.previousElementSibling;
@@ -618,22 +623,24 @@ function novedadesMas(btn) {
     const baja = 'cubic-bezier(.55, 0, .75, .2)';
     const ORDEN = ['apunta', 'hoy', 'panorama', 'dinero', 'estudios', 'despensa', 'social', 'rutinas', 'ia', 'pronto'];
     // «cómo funciona.» es una carpeta más del archivador, pero no está en el montón: su hoja espera guardada.
-    const PESTAS = [...ORDEN, 'como'];
+    const GUARDADAS = { como: 'cómo funciona.', novedades: 'novedades.' };
+    const VUELTA = { como: '.l3-top-ancla', novedades: '.l3-top-nav button' };
+    const PESTAS = [...ORDEN, ...Object.keys(GUARDADAS)];
     const guardadas = document.getElementById('l3-guardadas');
     let tocadoCuaderno = false, abierta = null, cerrando = false, conTeclado = false;
     addEventListener('keydown', () => { conTeclado = true; }, true);
     addEventListener('pointerdown', () => { conTeclado = false; }, true);
-    const carpetaDe = sep => sep === 'como' ? guardadas : monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
+    const carpetaDe = sep => GUARDADAS[sep] ? guardadas.querySelector(`[data-guardada="${sep}"]`) : monton.querySelector(`.l3-carpeta[data-sep="${sep}"]`);
     // Dos bloques por hoja (el texto y la pieza de la app): animar cada línea por separado creaba una capa por
     // elemento y daba tirones en el móvil.
-    const piezasDe = hoja => [...hoja.children].slice(0, hoja.classList.contains('l3-hoja-como') ? 2 : undefined);
+    const piezasDe = hoja => [...hoja.children].slice(0, hoja.classList.contains('l3-hoja-larga') ? 2 : undefined);
 
     if (pestas) {
         pestas.innerHTML = PESTAS.map(sep => {
-            const nombre = sep === 'como' ? 'cómo funciona.' : carpetaDe(sep).querySelector('.l3-pesta').textContent;
+            const nombre = GUARDADAS[sep] || carpetaDe(sep).querySelector('.l3-pesta').textContent;
             return `<button type="button" role="tab" class="l3-arch-pesta" data-sep="${sep}">${nombre}</button>`;
         }).join('');
-        pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (b) mostrar(b.dataset.sep, true); });
+        pestas.addEventListener('click', e => { const b = e.target.closest('.l3-arch-pesta'); if (!b) return; if (b.dataset.sep === 'novedades') openNovedades(); else mostrar(b.dataset.sep, true); });
         // Tocar fuera de la carpeta la cierra: el velo y también el hueco de la fila de solapas.
         marco.querySelector('.l3-arch-arriba')?.addEventListener('click', e => { if (e.target === pestas || e.target === e.currentTarget) l3Cerrar(); });
     }
@@ -709,7 +716,7 @@ function novedadesMas(btn) {
             [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
             const sep = abierta;
             abierta = null; cerrando = false;
-            if (conTeclado) (sep === 'como' ? document.querySelector('.l3-top-ancla') : carpetaDe(sep)?.querySelector('.l3-pesta'))?.focus({ preventScroll: true });
+            if (conTeclado) (VUELTA[sep] ? document.querySelector(VUELTA[sep]) : carpetaDe(sep)?.querySelector('.l3-pesta'))?.focus({ preventScroll: true });
             if (typeof luego === 'function') luego();
         };
         if (reducido) return acabar();
@@ -721,7 +728,7 @@ function novedadesMas(btn) {
         if (e.key === 'Escape') l3Cerrar();
         if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest?.('.l3-arch-pestas')) {
             const i = PESTAS.indexOf(abierta), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + PESTAS.length) % PESTAS.length;
-            mostrar(PESTAS[j], true);
+            if (PESTAS[j] === 'novedades') openNovedades(); else mostrar(PESTAS[j], true);
             pestas.querySelector(`[data-sep="${PESTAS[j]}"]`)?.focus({ preventScroll: true });
         }
     });
