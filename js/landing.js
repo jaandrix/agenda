@@ -375,9 +375,7 @@ function novedadesMas(btn) {
         if (e) e.textContent = 'volver a mi bitácora.';
         document.documentElement.classList.add('l3-desde-app');
     }
-    // Las carpetas de atrás, algo más estrechas: el montón se lee como un montón.
     const lasCarpetas = [...document.querySelectorAll('#l3-carpetas .l3-carpeta')];
-    lasCarpetas.forEach((c, i) => c.style.setProperty('--hondo', lasCarpetas.length - 1 - i));
     // Entrada: las letras del nombre suben desde su renglón, el punto llega rodando y
     // luego se colocan las carpetas, de la de atrás a la de delante, como quien las deja una sobre otra.
     const marca = hero.querySelector('.l3-marca-h');
@@ -422,6 +420,24 @@ function novedadesMas(btn) {
 
     let tocado = false;
     let tanda = 0;
+    // El cursor de mentira sigue al texto mientras se escribe solo: así se lee como un campo donde se escribe.
+    const vivoCaja = campo.closest('.l3-vivo');
+    const form = campo.closest('form');
+    const aro = document.createElement('span'), cursor = document.createElement('span');
+    aro.className = 'l3-aro'; cursor.className = 'l3-cursor';
+    aro.setAttribute('aria-hidden', 'true'); cursor.setAttribute('aria-hidden', 'true');
+    form?.append(aro, cursor);
+    const regla = document.createElement('canvas').getContext('2d');
+    function moverCursor() {
+        if (tocado || !form) return;
+        const cs = getComputedStyle(campo);
+        regla.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        campo.scrollLeft = campo.scrollWidth;
+        const max = campo.clientWidth - 12;
+        cursor.style.left = Math.min(40 + regla.measureText(campo.value).width, max) + 'px';
+    }
+    function medirBoton() { form?.style.setProperty('--boton', (form.querySelector('.l3-apuntar-btn')?.offsetWidth || 100) + 10 + 'px'); }
+    medirBoton();
 
     function pintar(piezas) {
         const mia = ++tanda;
@@ -450,23 +466,25 @@ function novedadesMas(btn) {
         if (!destino || !origen || reducido || !li.offsetParent) return;
         const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
         if (b.bottom < 0 || a.top > innerHeight) return;
+        // Su carpeta aún está más abajo: el punto baja hasta el borde de la pantalla, hacia ella, y se apaga.
+        const lejos = b.top > innerHeight - 10;
         const p = document.createElement('span');
         p.className = 'l3-volando';
         p.style.background = getComputedStyle(destino).getPropertyValue('--sc') || '';
         p.style.left = a.left + 'px';
         p.style.top = a.top + 'px';
         document.body.appendChild(p);
-        const dx = b.left + b.width / 2 - a.left - 6, dy = b.top + b.height / 2 - a.top - 6;
+        const dx = b.left + b.width / 2 - a.left - 6, dy = (lejos ? innerHeight + 16 : b.top + b.height / 2) - a.top - 6;
         const anim = p.animate([
             { transform: 'translate(0,0) scale(1)' },
             { transform: `translate(${dx * .5}px, ${dy * .5 - 60}px) scale(1.6)`, offset: .55 },
-            { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: .9 },
-        ], { duration: 720, easing: 'cubic-bezier(.5,0,.2,1)' });
+            { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: lejos ? 0 : .9 },
+        ], { duration: lejos ? 820 : 720, easing: 'cubic-bezier(.5,0,.2,1)' });
         anim.onfinish = () => {
             p.remove();
-            const c = enArchivo ? destino : destino.parentElement;
-            if (c.classList.contains('abierta') || c.classList.contains('on')) return;
-            c.animate([{ transform: 'none' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+            if (lejos) return;
+            if (destino.classList.contains('on')) return;
+            destino.animate([{ transform: 'none' }, { transform: 'translateY(-6px)', offset: .4 }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.45, 0, .2, 1)' });
         };
     }
 
@@ -520,6 +538,7 @@ function novedadesMas(btn) {
     window.l3Apuntar = async function (e) {
         e.preventDefault();
         tocado = true;
+        vivoCaja?.classList.add('tocado');
         const frase = campo.value.trim();
         if (!frase) { campo.focus(); return; }
         pintar(await interpretar(frase));
@@ -532,12 +551,14 @@ function novedadesMas(btn) {
         if (reducido) { campo.value = frase; pintar(piezas); return; }
         let i = 0;
         campo.value = '';
+        moverCursor();
         lista.querySelectorAll('.l3-pieza').forEach(li => li.classList.add('viejo'));
         // Con el intérprete ya bajado, la lista se va rellenando mientras se escribe, como en la app.
         const vivo = async () => { const mio = ++pedido; const p = await interpretar(campo.value); if (mio === pedido && !tocado) pintarVivo(p); };
         const paso = () => {
             if (tocado) return;
             campo.value = frase.slice(0, ++i);
+            moverCursor();
             if (interpreteListo && /[ .]/.test(frase[i] || '') && i > 6) vivo();
             if (i < frase.length) return setTimeout(paso, 34 + Math.random() * 34);
             if (!interpreteListo) pintar(piezas);
@@ -594,7 +615,7 @@ function novedadesMas(btn) {
             if (mio === pedido) pintarVivo(piezas);
         }, 140);
     });
-    const parar = () => { if (tocado) return; tocado = true; cargarInterprete().catch(() => { }); };
+    const parar = () => { if (tocado) return; tocado = true; vivoCaja?.classList.add('tocado'); cargarInterprete().catch(() => { }); };
     document.querySelector('.l3-ejemplos')?.addEventListener('click', e => {
         const b = e.target.closest('button[data-frase]');
         if (!b) return;
@@ -608,9 +629,9 @@ function novedadesMas(btn) {
     setTimeout(() => escribir(0), reducido ? 0 : 1500);
     (window.requestIdleCallback || setTimeout)(() => cargarInterprete().catch(() => { }), { timeout: 3000 });
 
-    // El archivador: tocar una pestaña abre su carpeta a casi toda la pantalla, que sube desde abajo como una
-    // carpeta que se saca del cajón; arriba quedan todas las solapas para saltar entre ellas y «volver al inicio.»
-    // la baja. Solo se anima transform y opacity (el recorte animado daba tirones). La hoja es la misma del
+    // El archivador: «cómo funciona.» y «novedades.» abren su carpeta a casi toda la pantalla, que sube desde abajo
+    // como una carpeta que se saca del cajón; arriba quedan todas las solapas para saltar entre ellas y «volver al
+    // inicio.» la baja. Solo se anima transform y opacity (el recorte animado daba tirones). La hoja es la misma del
     // montón: se mueve al archivador y vuelve, no se copia.
     const monton = document.getElementById('l3-carpetas');
     const pista = document.getElementById('l3-pista');
@@ -716,6 +737,7 @@ function novedadesMas(btn) {
             [marco, velo].forEach(el => el.getAnimations().forEach(a => a.cancel()));
             const sep = abierta;
             abierta = null; cerrando = false;
+            if (pendienteAlCerrar) { pendienteAlCerrar = false; medirMonton(); }
             if (conTeclado) (VUELTA[sep] ? document.querySelector(VUELTA[sep]) : carpetaDe(sep)?.querySelector('.l3-pesta'))?.focus({ preventScroll: true });
             if (typeof luego === 'function') luego();
         };
@@ -743,107 +765,69 @@ function novedadesMas(btn) {
         e.preventDefault();
         l3Cerrar(() => document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth' }));
     });
+    // Tocar una pestaña lleva a su carpeta: el scroll justo donde se ha posado y aún no la tapa la siguiente.
+    // Cada carpeta lleva delante una marca sin altura que no es sticky: de ella sale su sitio en la página.
+    lasCarpetas.forEach(c => { const m = document.createElement('i'); m.className = 'l3-marca-c'; m.setAttribute('aria-hidden', 'true'); c.before(m); });
+    function irACarpeta(c) {
+        const marca = c.previousElementSibling;
+        const arriba = parseFloat(getComputedStyle(c).top) || 0;
+        const y = marca.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(c).marginTop) - arriba + 2;
+        scrollTo({ top: Math.max(0, y), behavior: reducido ? 'auto' : 'smooth' });
+    }
     monton?.addEventListener('click', e => {
-        if (e.target.closest('a, form, input, .l3-pieza, .l3-vivo')) return;
-        const c = e.target.closest('.l3-carpeta');
-        if (!c) return;
-        if (c.classList.contains('abierta') && !e.target.closest('.l3-pesta')) return;
-        l3Abrir(c.dataset.sep);
+        const t = e.target.closest('.l3-pesta');
+        if (t) irACarpeta(t.parentElement);
     });
-    // Entrada: cada carpeta baja un poco ladeada y se asienta sobre la anterior; la hoja abierta llega la última.
+    // Entrada: la carpeta de «apuntar.» sube y se asienta después del nombre; luego llegan su texto y el campo.
     if (monton && !reducido) {
-        [...monton.children].forEach((c, i) => c.animate([
-            { transform: `translateY(-46px) rotate(${i % 2 ? .9 : -.9}deg)`, opacity: 0 },
-            { opacity: 1, offset: .35 },
-            { transform: 'translateY(3px) rotate(0deg)', offset: .72 },
-            { transform: 'none', opacity: 1 },
-        ], { duration: 760, delay: 640 + i * 62, easing: 'cubic-bezier(.3, .7, .3, 1)', fill: 'backwards' }));
-        entrarHoja(monton.querySelector('.l3-carpeta.abierta .l3-hoja'), 640 + monton.children.length * 62 + 260);
+        lasCarpetas[0].animate([{ transform: 'translateY(56px)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1 }],
+            { duration: 900, delay: 620, easing: sube, fill: 'backwards' });
+        entrarHoja(lasCarpetas[0].querySelector('.l3-hoja'), 900);
     }
 
-    // Recorrido: en el ordenador con pantalla de sobra, la portada se queda quieta mientras se baja. El primer
-    // tramo sube el titular y deja el cuaderno a pantalla completa; cada tramo siguiente abre la carpeta de
-    // detrás. Abrir es un FLIP: se apunta dónde estaba cada carpeta, se cambia cuál está abierta y las que se han
-    // movido vuelven desde su sitio anterior (solo transform). La hoja abierta tiene siempre la misma altura,
-    // así el montón no cambia de alto y la página no salta. En el móvil sigue el archivador al tocar.
+    // El montón: cada carpeta se posa un --paso más abajo que la anterior. Con su altura natural, todas igual de
+    // altas (la más alta manda) para que la de debajo no asome por abajo, y sin pasar de lo que cabe en pantalla: si
+    // no cabe, fuera las listas; si aún no cabe, esa carpeta se posa más arriba para verla entera antes de taparla.
+    // Las pestañas, una al lado de otra a lo ancho; si no caben, todas en el mismo sitio (.misma).
     const heroPista = document.getElementById('l3-hero-pista');
-    const txt = hero.querySelector('.l3-hero-txt');
-    const cuaderno = hero.querySelector('.l3-cuaderno');
-    const avance = document.createElement('div');
-    avance.className = 'l3-avance';
-    avance.setAttribute('aria-hidden', 'true');
-    avance.innerHTML = '<span></span><i></i>';
-    hero.appendChild(avance);
-    let recorre = false, enMonton = 'apunta', subir = 0, tramo = 0, alzada = 0, bajada = 0;
-    const pistaTexto = pista?.innerHTML;
-    function abrirEnMonton(sep, animar) {
-        if (sep === enMonton) return;
-        const cs = [...monton.children];
-        const antes = cs.map(c => c.getBoundingClientRect().top);
-        cs.forEach(c => c.classList.toggle('abierta', c.dataset.sep === sep));
-        enMonton = sep;
-        if (!animar || reducido) return;
-        cs.forEach((c, i) => {
-            const d = antes[i] - c.getBoundingClientRect().top;
-            if (Math.abs(d) > 1) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 700, easing: sube });
-        });
-        entrarHoja(carpetaDe(sep).querySelector('.l3-hoja'), 120);
-    }
-    function recorreMedir() {
-        const puede = !!heroPista && !reducido && innerWidth >= 900 && innerHeight >= 720;
-        document.documentElement.classList.toggle('l3-recorre', puede);
-        txt.style.transform = cuaderno.style.transform = txt.style.opacity = '';
-        if (!puede) {
-            recorre = false;
-            heroPista && (heroPista.style.height = '');
-            abrirEnMonton(null, false);
-            if (pista && pistaTexto) pista.innerHTML = pistaTexto;
-            return;
+    let medirPend = 0, pendienteAlCerrar = false;
+    function medirMonton() {
+        if (!monton || !lasCarpetas.length) return;
+        if (archivo && !archivo.hidden) { pendienteAlCerrar = true; return; }
+        monton.classList.remove('misma');
+        lasCarpetas.forEach((c, i) => { c.classList.remove('justo'); c.style.removeProperty('--alto'); c.style.removeProperty('--top'); c.style.setProperty('--i', i); });
+        const pestas = lasCarpetas.map(c => c.querySelector('.l3-pesta'));
+        pestas.forEach(p => p.style.removeProperty('--tx'));
+        const anchos = pestas.map(p => p.offsetWidth);
+        const libre = monton.clientWidth - 36 - anchos.reduce((x, y) => x + y, 0);
+        if (innerWidth < 900 || libre < (anchos.length - 1) * 4) monton.classList.add('misma');
+        else {
+            const hueco = Math.min(libre / (anchos.length - 1), 56);
+            let x = 18;
+            pestas.forEach((p, i) => { p.style.setProperty('--tx', x + 'px'); x += anchos[i] + hueco; });
         }
-        recorre = true;
-        const antes = enMonton;
-        abrirEnMonton('apunta', false);
-        // La altura de la hoja: lo que queda de pantalla bajo la barra, con todas las solapas cerradas encima.
-        hero.style.setProperty('--hoja-alto', '0px');
-        const cerrado = monton.offsetHeight;
-        const arriba = 64 + 44;
-        const alto = Math.max(300, innerHeight - arriba - cerrado - 20);
-        hero.style.setProperty('--hoja-alto', alto + 'px');
-        document.documentElement.classList.toggle('l3-justo', alto < 400);
-        const arribaHero = hero.getBoundingClientRect().top;
-        alzada = Math.max(0, monton.getBoundingClientRect().top - arribaHero - arriba);
-        // Al llegar, el montón espera más abajo: de la carpeta de delante se ve la pestaña y un filo de cuerpo, no
-        // lo que tiene escrito. Al bajar sube con el titular y la hoja sale entera.
-        bajada = Math.max(0, innerHeight - 24 - (monton.getBoundingClientRect().top - arribaHero + carpetaDe('apunta').offsetTop));
-        abrirEnMonton(antes, false);
-        subir = innerHeight * .45;
-        tramo = innerHeight * .42;
-        heroPista.style.height = (innerHeight + subir + ORDEN.length * tramo) + 'px';
-        if (pista) pista.innerHTML = '<span class="l3-pista-punto" aria-hidden="true"></span>Baja para ir abriendo carpetas, o toca una pestaña para verla en grande.';
-        recorreScroll();
+        const cs = getComputedStyle(monton);
+        const arriba = parseFloat(cs.getPropertyValue('--arriba')) || 106, paso = parseFloat(cs.getPropertyValue('--paso')) || 14;
+        const tops = lasCarpetas.map((c, i) => arriba + i * paso);
+        const cabe = innerHeight - tops[tops.length - 1] - 14;
+        let altos = lasCarpetas.map(c => c.offsetHeight);
+        lasCarpetas.forEach((c, i) => { if (altos[i] > cabe) c.classList.add('justo'); });
+        altos = lasCarpetas.map(c => c.offsetHeight);
+        const alto = Math.min(Math.max(...altos), cabe);
+        lasCarpetas.forEach((c, i) => {
+            c.style.setProperty('--alto', alto + 'px');
+            if (altos[i] > alto) c.style.setProperty('--top', Math.min(tops[i], innerHeight - altos[i] - 14) + 'px');
+        });
     }
-    function recorreScroll() {
-        if (!recorre) return;
-        const s = -heroPista.getBoundingClientRect().top;
-        const t = Math.max(0, Math.min(1, s / subir));
-        const e = 1 - Math.pow(1 - t, 2);
-        txt.style.transform = `translate3d(0, ${(-alzada * e).toFixed(1)}px, 0)`;
-        txt.style.opacity = String(Math.max(0, 1 - t * 1.6));
-        cuaderno.style.transform = `translate3d(0, ${(bajada * (1 - e) - alzada * e).toFixed(1)}px, 0)`;
-        pista?.classList.toggle('fuera', t > .2);
-        const k = Math.max(0, Math.min(ORDEN.length - 1, Math.floor((s - subir) / tramo)));
-        if (t >= 1 || ORDEN[k] !== 'apunta') abrirEnMonton(ORDEN[k], true);
-        else abrirEnMonton('apunta', true);
-        avance.classList.toggle('ve', t >= 1 && s < subir + ORDEN.length * tramo);
-        avance.firstChild.textContent = `${k + 1} de ${ORDEN.length}`;
-        avance.style.setProperty('--p', Math.max(0, Math.min(1, (s - subir) / (ORDEN.length * tramo))).toFixed(3));
-        if (s > 40) tocadoCuaderno = true;
-    }
-    addEventListener('scroll', recorreScroll, { passive: true });
-    let medirPend = 0;
-    addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(recorreMedir, 150); });
-    if (document.fonts?.ready) document.fonts.ready.then(recorreMedir); else recorreMedir();
-    recorreMedir();
+    addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(medirMonton, 150); });
+    if (document.fonts?.ready) document.fonts.ready.then(() => { medirMonton(); medirBoton(); });
+    medirMonton();
+    // Lo que se anima dentro de una carpeta (las barras) empieza cuando la carpeta asoma.
+    if ('IntersectionObserver' in window && !reducido) {
+        const ver = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vista'); ver.unobserve(e.target); } }), { threshold: .3 });
+        lasCarpetas.forEach(c => ver.observe(c));
+    } else lasCarpetas.forEach(c => c.classList.add('vista'));
+    addEventListener('scroll', () => { if (scrollY > 40) pista?.classList.add('fuera'); }, { passive: true });
 
     // Cómo funciona: la primera figura escribe la frase al verla y después aparece dónde va.
     const figTexto = document.querySelector('.l3-fig-texto');
@@ -944,8 +928,14 @@ function novedadesMas(btn) {
     };
 
     // Preguntas: solo una abierta
+    // Solo una abierta. Al cerrarse la de arriba, la que se abre subía de golpe y se escapaba de debajo del dedo:
+    // se corrige el scroll en el mismo fotograma para que la pregunta tocada no se mueva.
     document.querySelectorAll('.l3-fichas details').forEach(d => d.addEventListener('toggle', () => {
-        if (d.open) document.querySelectorAll('.l3-fichas details[open]').forEach(o => { if (o !== d) o.open = false; });
+        if (!d.open) return;
+        const antes = d.getBoundingClientRect().top;
+        document.querySelectorAll('.l3-fichas details[open]').forEach(o => { if (o !== d) o.open = false; });
+        const salto = d.getBoundingClientRect().top - antes;
+        if (Math.abs(salto) > 1) scrollBy({ top: salto, behavior: 'instant' });
     }));
 
     // Entradas escalonadas al llegar

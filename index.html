@@ -22,7 +22,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261217-lp14">
+    <meta name="bitacora-build" content="20261217-lp15">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=5">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
@@ -45,7 +45,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" crossorigin="anonymous">
-    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp14">
+    <link rel="stylesheet" href="css/landing-v3.css?v=20261217-lp15">
     <script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="lp3">
@@ -75,173 +75,44 @@
     </div>
 
     <div class="l3-cuaderno">
-        <p class="l3-pista" id="l3-pista"><span class="l3-pista-punto" aria-hidden="true"></span>Toca una pestaña para abrir su carpeta en grande.</p>
+        <p class="l3-pista" id="l3-pista"><span class="l3-pista-punto" aria-hidden="true"></span>Debajo hay nueve carpetas más. Baja y se van colocando una sobre otra.</p>
         <div class="l3-carpetas" id="l3-carpetas">
-            <div class="l3-carpeta" data-sep="pronto" style="--x: 85.5%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-pronto">próximamente.</button>
-                <div class="l3-hoja" id="l3-h-pronto">
+            <div class="l3-carpeta" data-sep="apunta" style="--x: 0%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-apunta">apuntar.</button>
+                <div class="l3-hoja" id="l3-h-apunta">
                     <div class="l3-hoja-txt">
-                        <h3>lo que estamos <em>construyendo.</em></h3>
-                        <p>Bitácora crece a partir de cómo se usa de verdad. Esto es lo que ya está en marcha.</p>
+                        <h3>apuntar, <em>como hablas.</em></h3>
+                        <p>Escribe varias cosas seguidas, como se las dirías a alguien. Bitácora separa cada una, entiende cuándo es y cuánto cuesta, y la lleva a su sitio.</p>
                         <ul class="l3-lista">
-                            <li><b>App de iPhone.</b> Nativa, con widgets en la pantalla de inicio, Face ID para tus finanzas y avisos antes de cada evento. Ya la usamos a diario en pruebas.</li>
-                            <li><b>App de Android.</b> La siguiente. Mientras tanto, Bitácora se instala desde el navegador y funciona sin conexión.</li>
-                            <li><b>Más bancos y más automático.</b> Importar el extracto de más bancos y que lo de siempre se ordene solo.</li>
+                            <li><b>Fechas y horas.</b> «el martes a las 10», «del 3 al 7 de mayo», «mañana por la tarde».</li>
+                            <li><b>Dinero.</b> «12 € de gasolina» va a finanzas; «comprar pan», a la despensa.</li>
+                            <li><b>Lo que se repite.</b> «gimnasio los lunes y jueves» se convierte en rutina.</li>
                         </ul>
                     </div>
-                    <div class="l3-frag l3-frag-pronto" data-ui>
-                        <div class="l3-frag-cab">en camino.</div>
-                        <div class="l3-frag-f"><span>iPhone, nativa</span><b>en pruebas</b></div>
-                        <div class="l3-barra" style="--p: 78%"><span>widgets, Face ID, avisos</span></div>
-                        <div class="l3-frag-f"><span>Android</span><b>después</b></div>
-                        <div class="l3-barra" style="--p: 18%"><span>diseño</span></div>
-                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>lo que ya tienes en Bitácora viaja contigo a cada app.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="ia" style="--x: 76%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-ia">tu ia.</button>
-                <div class="l3-hoja" id="l3-h-ia">
-                    <div class="l3-hoja-txt">
-                        <h3>se lo dices <em>a claude o a chatgpt.</em></h3>
-                        <p>Conectas Bitácora a tu propia cuenta de Claude o ChatGPT una vez. Desde entonces, en una conversación normal, tu IA puede leer tu agenda y apuntar cosas en ella.</p>
-                        <ul class="l3-lista">
-                            <li><b>Pregunta.</b> «¿Qué tengo esta semana?» o «¿cuánto llevo gastado en comida?», con tus datos de verdad.</li>
-                            <li><b>Apunta.</b> Eventos, tareas, notas o la lista de la compra entran solos, con su deshacer.</li>
-                            <li><b>Tú decides.</b> Lo que toca tu dinero o borra algo espera en la bandeja a que digas que sí.</li>
-                        </ul>
-                        <a class="l3-hoja-mas" href="#l3-ia">verlo paso a paso.</a>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-burbuja tu">apúntame la cena con Ana el viernes a las nueve, 24 €.</div>
-                        <div class="l3-burbuja ella">Hecho: el evento ya está en tu calendario y el gasto te espera en la bandeja.</div>
-                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>bandeja, 1 por validar.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="rutinas" style="--x: 66.5%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-rutinas">rutinas.</button>
-                <div class="l3-hoja" id="l3-h-rutinas">
-                    <div class="l3-hoja-txt">
-                        <h3>lo que quieres hacer <em>cada día.</em></h3>
-                        <p>Cada rutina tiene su momento del día, los días que toca y sus pasos. Se marca en un toque desde el inicio.</p>
-                        <ul class="l3-lista">
-                            <li><b>Rachas justas.</b> Si un día no toca, la racha no se rompe.</li>
-                            <li><b>Por pasos.</b> «Estirar» puede ser cuatro ejercicios, y ves cuántos llevas.</li>
-                            <li><b>A tu ritmo.</b> Diaria, ciertos días o tantas veces por semana.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-frag-f"><span>leer 20 minutos</span><b>racha, 12 días</b></div>
-                        <div class="l3-bolitas"><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i></i><i class="hoy"></i></div>
-                        <div class="l3-frag-f"><span>correr, lunes y jueves</span><b>3 de 4 esta semana</b></div>
-                        <div class="l3-frag-f"><span>estirar</span><b>2 de 4 pasos</b></div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="social" style="--x: 57%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-social">social.</button>
-                <div class="l3-hoja" id="l3-h-social">
-                    <div class="l3-hoja-txt">
-                        <h3>las cuentas claras <em>con tus amigos.</em></h3>
-                        <p>Lo que compartes con otras personas, sin que tengan que usar otra app.</p>
-                        <ul class="l3-lista">
-                            <li><b>Gastos en grupo.</b> El piso, el viaje o la cena: quién pagó, quién debe y cuánto.</li>
-                            <li><b>Quedadas.</b> Mandas un enlace, votan la fecha sin registrarse y el plan entra en tu calendario.</li>
-                            <li><b>Listas y viajes.</b> Comparte una lista para que tachen y añadan, o el plan de un viaje.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-frag-cab">piso de la calle Predicadores.</div>
-                        <div class="l3-frag-f"><span>luz de noviembre, entre 3</span><b>48,60 €</b></div>
-                        <div class="l3-frag-f"><span>Marta te debe</span><b class="mas">16,20 €</b></div>
-                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>cena del viernes, votan 4 de 5.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="despensa" style="--x: 47.5%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-despensa">despensa.</button>
-                <div class="l3-hoja" id="l3-h-despensa">
-                    <div class="l3-hoja-txt">
-                        <h3>la compra, <em>ordenada por pasillos.</em></h3>
-                        <p>Apuntas «leche, plátanos, pan» y la lista se coloca sola por secciones del súper.</p>
-                        <ul class="l3-lista">
-                            <li><b>Lo de siempre.</b> Lo que compras cada semana, a un toque.</li>
-                            <li><b>Con el ticket.</b> Sabe qué te costó cada cosa y qué ha subido.</li>
-                            <li><b>Menú de la semana.</b> Planifica comidas y pasa sus ingredientes a la lista.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-frag-cab">fruta y verdura.</div>
-                        <div class="l3-frag-f"><span><i class="l3-check si"></i>plátanos</span><b>1,49 €</b></div>
-                        <div class="l3-frag-f"><span><i class="l3-check"></i>tomates</span><b class="menos">sube 0,20 €</b></div>
-                        <div class="l3-frag-cab">lácteos.</div>
-                        <div class="l3-frag-f"><span><i class="l3-check"></i>leche, 6</span><b>lo de siempre</b></div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="estudios" style="--x: 38%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-estudios">estudios.</button>
-                <div class="l3-hoja" id="l3-h-estudios">
-                    <div class="l3-hoja-txt">
-                        <h3>la nota que te falta, <em>sin calculadora.</em></h3>
-                        <p>Tus asignaturas con sus exámenes, trabajos y horario, del instituto a la universidad.</p>
-                        <ul class="l3-lista">
-                            <li><b>Notas con peso.</b> Te dice qué necesitas en el final para aprobar.</li>
-                            <li><b>Entregas al plan.</b> Cada trabajo aparece en tu planificador el día que toca.</li>
-                            <li><b>Repaso.</b> Pomodoro y tarjetas que te preguntan justo antes de olvidarlas.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-frag-f"><span>Estadística</span><b>llevas un 6,2</b></div>
-                        <div class="l3-frag-f"><span>final, 40 %</span><b class="mas">te basta un 4,1</b></div>
-                        <div class="l3-frag-f"><span>trabajo de grupo</span><b>jueves</b></div>
-                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>examen el 20 de enero, quedan 35 días.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="dinero" style="--x: 28.5%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-dinero">finanzas.</button>
-                <div class="l3-hoja" id="l3-h-dinero">
-                    <div class="l3-hoja-txt">
-                        <h3>tu dinero <em>cuadra solo.</em></h3>
-                        <p>Subes el extracto de tu banco (Revolut, BBVA, ING, Sabadell, N26 y más) y Bitácora lo ordena por categorías y lo cuadra con tu saldo real.</p>
-                        <ul class="l3-lista">
-                            <li><b>Presupuestos.</b> Repartes el sueldo en casillas y ves cuánto te queda de cada una.</li>
-                            <li><b>Suscripciones.</b> Detecta lo que se cobra cada mes y te avisa si siguen cobrando una que diste de baja.</li>
-                            <li><b>Patrimonio.</b> Cuentas, ahorro e inversión en una sola cifra que puedes ocultar.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag" data-ui>
-                        <div class="l3-frag-f"><span>Mercadona</span><b class="menos">-32,40 €</b></div>
-                        <div class="l3-frag-f"><span>Nómina</span><b class="mas">+1.240,00 €</b></div>
-                        <div class="l3-barra" style="--p: 71%"><span>comida, 212 de 300 €</span></div>
-                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>saldo del banco 1.862,15 €, cuadra.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="l3-carpeta" data-sep="panorama" style="--x: 19%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-panorama">panorama.</button>
-                <div class="l3-hoja" id="l3-h-panorama">
-                    <div class="l3-hoja-txt">
-                        <h3>tu vida <em>de un vistazo.</em></h3>
-                        <p>Una página que junta lo importante de todos los apartados, para empezar el día sabiendo dónde estás.</p>
-                        <ul class="l3-lista">
-                            <li><b>A tener en cuenta.</b> Un examen cerca, un mes que gastas más de la cuenta, una semana cargada.</li>
-                            <li><b>Tus tarjetas.</b> Eliges qué ves: dinero, rutinas, entregas, el próximo viaje.</li>
-                            <li><b>Tu mes.</b> Al acabar, una tarjeta con tu mes para guardar o compartir.</li>
-                        </ul>
-                    </div>
-                    <div class="l3-frag l3-frag-rejilla" data-ui>
-                        <div><small>a tener en cuenta.</small><b>examen el viernes</b></div>
-                        <div><small>este mes.</small><b>612 € gastados</b></div>
-                        <div><small>rutinas.</small><b>12 días leyendo</b></div>
-                        <div><small>próximo viaje.</small><b>Lisboa, en 18 días</b></div>
+                    <div class="l3-vivo" data-ui>
+                        <p class="l3-prueba" id="l3-prueba"><span class="l3-vivo-punto" aria-hidden="true"></span>pruébalo aquí: escribe algo que tengas que hacer, pagar o comprar.</p>
+                        <form class="l3-apunta" id="l3-apunta" onsubmit="l3Apuntar(event)">
+                            <label class="l3-sr" for="l3-frase">escribe algo que tengas que hacer, pagar o recordar</label>
+                            <input id="l3-frase" type="text" aria-describedby="l3-prueba" placeholder="por ejemplo, cena con Ana el viernes a las 21" autocomplete="off" spellcheck="false" value="dentista el martes a las 10. 12 € de gasolina. comprar pan">
+                            <button type="submit" class="l3-apuntar-btn">apuntar.</button>
+                        </form>
+                        <div class="l3-ejemplos" aria-label="probar con un ejemplo">
+                            <button type="button" data-frase="cena con Ana el viernes a las 21">una cita.</button>
+                            <button type="button" data-frase="24 euros de gasolina">un gasto.</button>
+                            <button type="button" data-frase="comprar leche, plátanos y pan">la compra.</button>
+                            <button type="button" data-frase="examen de inglés el 14 de enero">un examen.</button>
+                        </div>
+                        <ol class="l3-piezas" id="l3-piezas" aria-live="polite">
+                            <li class="l3-pieza visto" data-sep="hoy"><span class="l3-pieza-punto"></span><span><b>Dentista</b>, martes, 10:00</span><span class="l3-pieza-a">va a <em>calendario.</em></span></li>
+                            <li class="l3-pieza visto" data-sep="dinero"><span class="l3-pieza-punto"></span><span><b>Gasolina</b>, 12,00 €</span><span class="l3-pieza-a">va a <em>finanzas.</em></span></li>
+                            <li class="l3-pieza visto" data-sep="despensa"><span class="l3-pieza-punto"></span><span><b>Pan</b>, despensa</span><span class="l3-pieza-a">va a <em>despensa.</em></span></li>
+                        </ol>
+                        <p class="l3-nota"><span class="l3-vivo-punto" aria-hidden="true"></span>Se interpreta mientras escribes, con lo mismo que usa la app. Escribe la tuya o toca un ejemplo.</p>
                     </div>
                 </div>
             </div>
             <div class="l3-carpeta" data-sep="hoy" style="--x: 9.5%">
-                <button type="button" class="l3-pesta" aria-expanded="false" aria-controls="l3-h-hoy">hoy.</button>
+                <button type="button" class="l3-pesta" aria-controls="l3-h-hoy">hoy.</button>
                 <div class="l3-hoja" id="l3-h-hoy">
                     <div class="l3-hoja-txt">
                         <h3>tu día, <em>en orden.</em></h3>
@@ -261,36 +132,166 @@
                     </div>
                 </div>
             </div>
-            <div class="l3-carpeta abierta" data-sep="apunta" style="--x: 0%">
-                <button type="button" class="l3-pesta" aria-expanded="true" aria-controls="l3-h-apunta">apunta.</button>
-                <div class="l3-hoja" id="l3-h-apunta">
+            <div class="l3-carpeta" data-sep="panorama" style="--x: 19%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-panorama">panorama.</button>
+                <div class="l3-hoja" id="l3-h-panorama">
                     <div class="l3-hoja-txt">
-                        <h3>apunta <em>como hablas.</em></h3>
-                        <p>Escribe varias cosas seguidas, como se las dirías a alguien. Bitácora separa cada una, entiende cuándo es y cuánto cuesta, y la lleva a su sitio.</p>
+                        <h3>tu vida <em>de un vistazo.</em></h3>
+                        <p>Una página que junta lo importante de todos los apartados, para empezar el día sabiendo dónde estás.</p>
                         <ul class="l3-lista">
-                            <li><b>Fechas y horas.</b> «el martes a las 10», «del 3 al 7 de mayo», «mañana por la tarde».</li>
-                            <li><b>Dinero.</b> «12 € de gasolina» va a finanzas; «comprar pan», a la despensa.</li>
-                            <li><b>Lo que se repite.</b> «gimnasio los lunes y jueves» se convierte en rutina.</li>
+                            <li><b>A tener en cuenta.</b> Un examen cerca, un mes que gastas más de la cuenta, una semana cargada.</li>
+                            <li><b>Tus tarjetas.</b> Eliges qué ves: dinero, rutinas, entregas, el próximo viaje.</li>
+                            <li><b>Tu mes.</b> Al acabar, una tarjeta con tu mes para guardar o compartir.</li>
                         </ul>
                     </div>
-                    <div class="l3-vivo" data-ui>
-                        <form class="l3-apunta" id="l3-apunta" onsubmit="l3Apuntar(event)">
-                            <label class="l3-sr" for="l3-frase">escribe algo que tengas que hacer, pagar o recordar</label>
-                            <input id="l3-frase" type="text" autocomplete="off" spellcheck="false" value="dentista el martes a las 10. 12 € de gasolina. comprar pan">
-                            <button type="submit" class="l3-apuntar-btn">apuntar.</button>
-                        </form>
-                        <div class="l3-ejemplos" aria-label="probar con un ejemplo">
-                            <button type="button" data-frase="cena con Ana el viernes a las 21">una cita.</button>
-                            <button type="button" data-frase="24 euros de gasolina">un gasto.</button>
-                            <button type="button" data-frase="comprar leche, plátanos y pan">la compra.</button>
-                            <button type="button" data-frase="examen de inglés el 14 de enero">un examen.</button>
-                        </div>
-                        <ol class="l3-piezas" id="l3-piezas" aria-live="polite">
-                            <li class="l3-pieza visto" data-sep="hoy"><span class="l3-pieza-punto"></span><span><b>Dentista</b>, martes, 10:00</span><span class="l3-pieza-a">va a <em>calendario.</em></span></li>
-                            <li class="l3-pieza visto" data-sep="dinero"><span class="l3-pieza-punto"></span><span><b>Gasolina</b>, 12,00 €</span><span class="l3-pieza-a">va a <em>finanzas.</em></span></li>
-                            <li class="l3-pieza visto" data-sep="despensa"><span class="l3-pieza-punto"></span><span><b>Pan</b>, despensa</span><span class="l3-pieza-a">va a <em>despensa.</em></span></li>
-                        </ol>
-                        <p class="l3-nota"><span class="l3-vivo-punto" aria-hidden="true"></span>Se interpreta mientras escribes, con lo mismo que usa la app. Escribe la tuya o toca un ejemplo.</p>
+                    <div class="l3-frag l3-frag-rejilla" data-ui>
+                        <div><small>a tener en cuenta.</small><b>examen el viernes</b></div>
+                        <div><small>este mes.</small><b>612 € gastados</b></div>
+                        <div><small>rutinas.</small><b>12 días leyendo</b></div>
+                        <div><small>próximo viaje.</small><b>Lisboa, en 18 días</b></div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="dinero" style="--x: 28.5%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-dinero">finanzas.</button>
+                <div class="l3-hoja" id="l3-h-dinero">
+                    <div class="l3-hoja-txt">
+                        <h3>tu dinero <em>cuadra solo.</em></h3>
+                        <p>Subes el extracto de tu banco (Revolut, BBVA, ING, Sabadell, N26 y más) y Bitácora lo ordena por categorías y lo cuadra con tu saldo real.</p>
+                        <ul class="l3-lista">
+                            <li><b>Presupuestos.</b> Repartes el sueldo en casillas y ves cuánto te queda de cada una.</li>
+                            <li><b>Suscripciones.</b> Detecta lo que se cobra cada mes y te avisa si siguen cobrando una que diste de baja.</li>
+                            <li><b>Patrimonio.</b> Cuentas, ahorro e inversión en una sola cifra que puedes ocultar.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-frag-f"><span>Mercadona</span><b class="menos">-32,40 €</b></div>
+                        <div class="l3-frag-f"><span>Nómina</span><b class="mas">+1.240,00 €</b></div>
+                        <div class="l3-barra" style="--p: 71%"><span>comida, 212 de 300 €</span></div>
+                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>saldo del banco 1.862,15 €, cuadra.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="estudios" style="--x: 38%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-estudios">estudios.</button>
+                <div class="l3-hoja" id="l3-h-estudios">
+                    <div class="l3-hoja-txt">
+                        <h3>la nota que te falta, <em>sin calculadora.</em></h3>
+                        <p>Tus asignaturas con sus exámenes, trabajos y horario, del instituto a la universidad.</p>
+                        <ul class="l3-lista">
+                            <li><b>Notas con peso.</b> Te dice qué necesitas en el final para aprobar.</li>
+                            <li><b>Entregas al plan.</b> Cada trabajo aparece en tu planificador el día que toca.</li>
+                            <li><b>Repaso.</b> Pomodoro y tarjetas que te preguntan justo antes de olvidarlas.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-frag-f"><span>Estadística</span><b>llevas un 6,2</b></div>
+                        <div class="l3-frag-f"><span>final, 40 %</span><b class="mas">te basta un 4,1</b></div>
+                        <div class="l3-frag-f"><span>trabajo de grupo</span><b>jueves</b></div>
+                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>examen el 20 de enero, quedan 35 días.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="despensa" style="--x: 47.5%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-despensa">despensa.</button>
+                <div class="l3-hoja" id="l3-h-despensa">
+                    <div class="l3-hoja-txt">
+                        <h3>la compra, <em>ordenada por pasillos.</em></h3>
+                        <p>Apuntas «leche, plátanos, pan» y la lista se coloca sola por secciones del súper.</p>
+                        <ul class="l3-lista">
+                            <li><b>Lo de siempre.</b> Lo que compras cada semana, a un toque.</li>
+                            <li><b>Con el ticket.</b> Sabe qué te costó cada cosa y qué ha subido.</li>
+                            <li><b>Menú de la semana.</b> Planifica comidas y pasa sus ingredientes a la lista.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-frag-cab">fruta y verdura.</div>
+                        <div class="l3-frag-f"><span><i class="l3-check si"></i>plátanos</span><b>1,49 €</b></div>
+                        <div class="l3-frag-f"><span><i class="l3-check"></i>tomates</span><b class="menos">sube 0,20 €</b></div>
+                        <div class="l3-frag-cab">lácteos.</div>
+                        <div class="l3-frag-f"><span><i class="l3-check"></i>leche, 6</span><b>lo de siempre</b></div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="social" style="--x: 57%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-social">social.</button>
+                <div class="l3-hoja" id="l3-h-social">
+                    <div class="l3-hoja-txt">
+                        <h3>las cuentas claras <em>con tus amigos.</em></h3>
+                        <p>Lo que compartes con otras personas, sin que tengan que usar otra app.</p>
+                        <ul class="l3-lista">
+                            <li><b>Gastos en grupo.</b> El piso, el viaje o la cena: quién pagó, quién debe y cuánto.</li>
+                            <li><b>Quedadas.</b> Mandas un enlace, votan la fecha sin registrarse y el plan entra en tu calendario.</li>
+                            <li><b>Listas y viajes.</b> Comparte una lista para que tachen y añadan, o el plan de un viaje.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-frag-cab">piso de la calle Predicadores.</div>
+                        <div class="l3-frag-f"><span>luz de noviembre, entre 3</span><b>48,60 €</b></div>
+                        <div class="l3-frag-f"><span>Marta te debe</span><b class="mas">16,20 €</b></div>
+                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>cena del viernes, votan 4 de 5.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="rutinas" style="--x: 66.5%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-rutinas">rutinas.</button>
+                <div class="l3-hoja" id="l3-h-rutinas">
+                    <div class="l3-hoja-txt">
+                        <h3>lo que quieres hacer <em>cada día.</em></h3>
+                        <p>Cada rutina tiene su momento del día, los días que toca y sus pasos. Se marca en un toque desde el inicio.</p>
+                        <ul class="l3-lista">
+                            <li><b>Rachas justas.</b> Si un día no toca, la racha no se rompe.</li>
+                            <li><b>Por pasos.</b> «Estirar» puede ser cuatro ejercicios, y ves cuántos llevas.</li>
+                            <li><b>A tu ritmo.</b> Diaria, ciertos días o tantas veces por semana.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-frag-f"><span>leer 20 minutos</span><b>racha, 12 días</b></div>
+                        <div class="l3-bolitas"><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i class="si"></i><i></i><i class="hoy"></i></div>
+                        <div class="l3-frag-f"><span>correr, lunes y jueves</span><b>3 de 4 esta semana</b></div>
+                        <div class="l3-frag-f"><span>estirar</span><b>2 de 4 pasos</b></div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="ia" style="--x: 76%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-ia">tu ia.</button>
+                <div class="l3-hoja" id="l3-h-ia">
+                    <div class="l3-hoja-txt">
+                        <h3>se lo dices <em>a claude o a chatgpt.</em></h3>
+                        <p>Conectas Bitácora a tu propia cuenta de Claude o ChatGPT una vez. Desde entonces, en una conversación normal, tu IA puede leer tu agenda y apuntar cosas en ella.</p>
+                        <ul class="l3-lista">
+                            <li><b>Pregunta.</b> «¿Qué tengo esta semana?» o «¿cuánto llevo gastado en comida?», con tus datos de verdad.</li>
+                            <li><b>Apunta.</b> Eventos, tareas, notas o la lista de la compra entran solos, con su deshacer.</li>
+                            <li><b>Tú decides.</b> Lo que toca tu dinero o borra algo espera en la bandeja a que digas que sí.</li>
+                        </ul>
+                        <a class="l3-hoja-mas" href="#l3-ia">verlo paso a paso.</a>
+                    </div>
+                    <div class="l3-frag" data-ui>
+                        <div class="l3-burbuja tu">apúntame la cena con Ana el viernes a las nueve, 24 €.</div>
+                        <div class="l3-burbuja ella">Hecho: el evento ya está en tu calendario y el gasto te espera en la bandeja.</div>
+                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>bandeja, 1 por validar.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="l3-carpeta" data-sep="pronto" style="--x: 85.5%">
+                <button type="button" class="l3-pesta" aria-controls="l3-h-pronto">próximamente.</button>
+                <div class="l3-hoja" id="l3-h-pronto">
+                    <div class="l3-hoja-txt">
+                        <h3>lo que estamos <em>construyendo.</em></h3>
+                        <p>Bitácora crece a partir de cómo se usa de verdad. Esto es lo que ya está en marcha.</p>
+                        <ul class="l3-lista">
+                            <li><b>App de iPhone.</b> Nativa, con widgets en la pantalla de inicio, Face ID para tus finanzas y avisos antes de cada evento. Ya la usamos a diario en pruebas.</li>
+                            <li><b>App de Android.</b> La siguiente. Mientras tanto, Bitácora se instala desde el navegador y funciona sin conexión.</li>
+                            <li><b>Más bancos y más automático.</b> Importar el extracto de más bancos y que lo de siempre se ordene solo.</li>
+                        </ul>
+                    </div>
+                    <div class="l3-frag l3-frag-pronto" data-ui>
+                        <div class="l3-frag-cab">en camino.</div>
+                        <div class="l3-frag-f"><span>iPhone, nativa</span><b>en pruebas</b></div>
+                        <div class="l3-barra" style="--p: 78%"><span>widgets, Face ID, avisos</span></div>
+                        <div class="l3-frag-f"><span>Android</span><b>después</b></div>
+                        <div class="l3-barra" style="--p: 18%"><span>diseño</span></div>
+                        <div class="l3-frag-pie"><span class="l3-pieza-punto"></span>lo que ya tienes en Bitácora viaja contigo a cada app.</div>
                     </div>
                 </div>
             </div>
@@ -562,7 +563,7 @@
     function goToLogin() { location.href = '/app/'; }
     function goToSignup() { location.href = '/app/?alta'; }
 </script>
-<script src="js/landing.js?v=20261217-lp14"></script>
-<script src="js/invitar.js?v=20261217-lp14"></script>
+<script src="js/landing.js?v=20261217-lp15"></script>
+<script src="js/invitar.js?v=20261217-lp15"></script>
 </body>
 </html>

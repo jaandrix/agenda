@@ -3,8 +3,9 @@
    profundidad (capas que se tapan y proyectan sombra, no formas
    sueltas) y el color de cada apartado solo donde informa: su punto,
    sus cifras y la segunda línea de su título, en dos tonos como la app.
-   La portada es un montón de carpetas; bajar las va abriendo y tocar
-   una pestaña la saca en grande (el archivador).
+   La portada es un montón de carpetas: al bajar, cada una se posa sobre
+   la anterior (lp15). «cómo funciona.» y «novedades.» salen en grande
+   en el archivador.
    ============================================================ */
 body.lp3 {
     --noche: #0A111C;
@@ -72,7 +73,6 @@ body.lp3 ::selection { background: var(--accent); color: var(--paper-ink); }
 body.lp3 :focus-visible { outline: 2px solid #82A9F2; outline-offset: 3px; }
 .l3-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html:has(body.lp3) { scroll-padding-top: 64px; scrollbar-gutter: stable; color-scheme: dark; }
-html.l3-archivando:not(.l3-recorre) { overflow: hidden; }
 @view-transition { navigation: auto; }
 
 /* Punto vivo: quieto, con una onda que sale y se apaga (antes latía cambiando de tamaño) */
@@ -107,18 +107,17 @@ html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
 .l3-top-entrar { font-weight: 600; background: var(--claro); color: var(--ink) !important; padding: 0 14px !important; height: 36px; display: inline-flex; align-items: center; border-radius: 10px; transition: transform .2s var(--ease), background-color .2s ease; }
 .l3-top.claro .l3-top-entrar { background: var(--ink); color: var(--paper-ink) !important; }
 .l3-top-entrar:hover { transform: translateY(-1px); }
-@media (max-width: 760px) { .l3-top-ancla { display: none; } .l3-top { justify-content: flex-start; } }
+@media (max-width: 1100px) { .l3-top { justify-content: flex-start; } }
+@media (max-width: 760px) { .l3-top-ancla { display: none; } }
 @media (max-width: 640px) { .l3-top-nav button { display: none; } }
 
 /* ---------- Portada ---------- */
 .l3-hero {
-    position: relative; overflow: hidden;
+    position: relative; overflow-x: clip;
     color: var(--claro);
     background: var(--noche);
     background-image: radial-gradient(120% 70% at 50% -10%, #182A44 0%, rgba(24, 42, 68, 0) 62%);
-    min-height: 100svh;
-    padding: 104px 0 clamp(20px, 3vw, 40px);
-    display: flex; flex-direction: column;
+    padding: 104px 0 clamp(64px, 10vh, 120px);
 }
 .l3-hero.lp-hero-texto { max-width: none; margin: 0; }
 .l3-hero-txt { position: relative; z-index: 2; padding: 0 var(--m) 0 calc(var(--borde) + 18px); width: 100%; }
@@ -155,64 +154,55 @@ html.l3-archivando .l3-top { opacity: 0; pointer-events: none; }
 
 /* Portadas por perfil (?perfil=): titular de frase */
 
-/* ---------- El montón de carpetas ---------- */
-.l3-cuaderno { position: relative; z-index: 1; width: 100%; margin-top: auto; padding: 28px var(--borde) 0; }
-.l3-pista { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--suave); margin: 0 0 54px; padding: 0 18px; transition: opacity .4s ease, transform .4s var(--ease); }
+/* ---------- El montón de carpetas ----------
+   Separadores de cuaderno: cada carpeta es sticky y, al bajar, sube desde abajo y se posa sobre la anterior un poco
+   más abajo (--paso). Las pestañas van escalonadas a lo ancho (--tx, lo calcula landing.js con su ancho real) y las
+   de debajo siguen a la vista: tocar una vuelve a ella. Sin código en el scroll: lo hace el navegador. Con poco
+   ancho todas van en el mismo sitio y de las de debajo queda un filo, como un fajo. */
+.l3-cuaderno { position: relative; z-index: 1; width: 100%; margin-top: clamp(28px, 5vh, 52px); padding: 0 var(--borde); }
+.l3-pista { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 14px; color: var(--suave); margin: 0 0 -26px; padding: 0 18px; min-height: 26px; transition: opacity .4s ease, transform .4s var(--ease); }
 .l3-pista.fuera { opacity: 0; transform: translateY(-6px); }
 
-.l3-carpetas { --paso: 32px; --solapa: 16px; position: relative; display: flex; flex-direction: column; }
-/* Cada carpeta, más honda cuanto más atrás: más oscura y un poco más estrecha, con un filo de luz arriba y su
-   sombra sobre la de detrás. Al pasar el ratón se levanta y se aclara; la pestaña y el cuerpo, del mismo color. */
+.l3-carpetas { --arriba: 106px; --paso: 14px; --pesta: 34px; position: relative; }
 .l3-carpeta {
-    --c: color-mix(in srgb, #111C2D calc(var(--hondo, 0) * 10%), #2B4262);
-    position: relative; z-index: 1;
-    height: calc(var(--paso) + var(--solapa)); margin-bottom: calc(-1 * var(--solapa));
-    margin-inline: calc(var(--hondo, 0) * .45%);
-    background: var(--c); color: var(--claro);
-    border-radius: 16px 16px 0 0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 -14px 26px -14px rgba(0, 0, 0, .85);
-    cursor: pointer;
-    transition: transform .45s var(--sube), background-color .3s ease;
-    will-change: transform;
-}
-.l3-pesta {
-    position: absolute; bottom: calc(100% - 1px); left: clamp(18px, var(--x), calc(100% - 140px));
-    height: 34px; padding: 0 18px 0 16px; border: 0; border-radius: 10px 10px 0 0;
-    display: inline-flex; align-items: center; gap: 9px;
-    background: var(--c); color: color-mix(in srgb, var(--claro) calc(100% - var(--hondo, 0) * 3%), var(--suave)) !important;
-    font: 600 14px/1 'Poppins', sans-serif; white-space: nowrap;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 -10px 20px -12px rgba(0, 0, 0, .75);
-    transition: background-color .3s ease, color .3s ease;
-}
-.l3-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; transition: transform .35s var(--sube); }
-@media (hover: hover) {
-    .l3-carpeta:not(.abierta):hover, .l3-carpeta:not(.abierta):hover > .l3-pesta { background-color: color-mix(in srgb, #FFFFFF 9%, var(--c)); }
-    .l3-carpeta:not(.abierta):hover { transform: translateY(-12px); }
-    .l3-carpeta:not(.abierta):hover > .l3-pesta { color: #FFFFFF !important; }
-    .l3-carpeta:hover > .l3-pesta::before { transform: scale(1.45); }
-}
-.l3-carpeta.abierta {
     --c: #223754;
-    height: auto; margin-bottom: 0; cursor: auto; border-radius: 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 -18px 34px -16px rgba(0, 0, 0, .85), 0 30px 60px -30px rgba(0, 0, 0, .6);
+    position: sticky; top: var(--top, calc(var(--arriba) + var(--i, 0) * var(--paso)));
+    margin-top: calc(var(--pesta) + 40px); min-height: var(--alto, 0);
+    display: grid; align-content: center;
+    background: var(--c); color: var(--claro);
+    border-radius: 16px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 -16px 30px -16px rgba(0, 0, 0, .9), 0 30px 60px -30px rgba(0, 0, 0, .6);
 }
-.l3-carpeta.abierta > .l3-pesta { cursor: pointer; color: #FFFFFF !important; }
-@media (max-width: 760px) { .l3-carpeta { margin-inline: calc(var(--hondo, 0) * .6%); } }
+.l3-carpeta:first-child { margin-top: var(--pesta); }
+.l3-pesta {
+    position: absolute; bottom: calc(100% - 1px); left: var(--tx, clamp(18px, var(--x), calc(100% - 160px)));
+    height: var(--pesta); padding: 0 18px 0 16px; border: 0; border-radius: 10px 10px 0 0;
+    display: inline-flex; align-items: center; gap: 9px;
+    background: var(--c); color: var(--claro) !important;
+    font: 600 14px/1 'Poppins', sans-serif; white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -10px 20px -12px rgba(0, 0, 0, .75);
+    transition: background-color .25s ease, transform .3s var(--sube);
+}
+.l3-pesta::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); flex-shrink: 0; transition: transform .3s var(--sube); }
+@media (hover: hover) {
+    .l3-pesta:hover { background-color: #2E4769; transform: translateY(-3px); }
+    .l3-pesta:hover::before { transform: scale(1.45); }
+}
+.l3-pesta:active { transform: translateY(-1px); transition-duration: .1s; }
+.l3-carpetas.misma { --arriba: 104px; --paso: 5px; --pesta: 38px; }
+.l3-carpetas.misma .l3-pesta { left: 12px; width: 168px; }
+.l3-carpetas.misma .l3-carpeta { align-content: start; }
+.l3-carpeta.justo .l3-lista { display: none; }
 @media (max-width: 640px) {
-    .l3-carpetas { --paso: 40px; --solapa: 14px; }
-    .l3-pesta { height: 40px; padding: 0 14px; font-size: 14px; left: clamp(6px, var(--x), calc(100% - 120px)); }
-    .l3-carpeta[data-sep="pronto"] .l3-pesta { left: auto; right: 6px; }
     .l3-cuaderno { padding-left: 0; padding-right: 0; }
-    .l3-pista { padding: 0 var(--m); }
+    .l3-pista { justify-content: flex-start; margin: 0 0 18px; padding: 0 var(--m); }
     .l3-hero-txt { padding: 0 var(--m); }
+    .l3-carpeta { border-radius: 16px 16px 0 0; }
 }
-/* La de delante, cerrada, enseña un poco de cuerpo para que se lea como la tapa del montón */
-html:not(.l3-recorre) .l3-carpeta:last-child:not(.abierta) { height: calc(var(--paso) + 30px); margin-bottom: 0; }
-html:not(.l3-recorre) .l3-hero { padding-bottom: 0; }
 
 /* ---------- La hoja de cada carpeta (en el montón y en el archivador) ---------- */
-.l3-hoja { display: none; color: var(--claro); }
-.l3-carpeta.abierta .l3-hoja { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; padding: 26px 20px 30px; }
+.l3-hoja { color: var(--claro); }
+.l3-carpeta .l3-hoja { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; padding: 26px 20px 30px; }
 .l3-hoja-txt { min-width: 0; }
 .l3-hoja h3 { margin: 0; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; max-width: 20ch; color: var(--claro); }
 .l3-hoja h3 em { color: var(--sc); }
@@ -226,11 +216,10 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 .l3-hoja-mas:hover { gap: 16px; }
 .l3-hoja > .l3-frag, .l3-hoja > .l3-vivo { width: 100%; }
 @media (min-width: 900px) {
-    .l3-carpeta.abierta .l3-hoja { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 80px); align-items: center; padding: 30px clamp(24px, 3vw, 44px) 34px; }
+    .l3-carpeta .l3-hoja { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 80px); align-items: center; padding: 30px clamp(24px, 3vw, 44px) 34px; }
     .l3-hoja > .l3-hoja-txt { grid-column: 1; grid-row: 1; }
     .l3-hoja > .l3-frag, .l3-hoja > .l3-vivo { grid-column: 2; grid-row: 1; max-width: 540px; justify-self: end; }
 }
-@media (min-width: 1100px) { .l3-carpeta.abierta .l3-hoja { min-height: 300px; } }
 
 /* Pieza de la app: papel que flota sobre la hoja */
 .l3-frag { background: var(--papel); color: var(--ink); border-radius: 14px; padding: 16px 20px; font-size: 14px; box-shadow: var(--sombra-hoja); }
@@ -254,7 +243,7 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 .l3-bolitas i.hoy { background: transparent; box-shadow: inset 0 0 0 2px var(--sc2); }
 .l3-barra { position: relative; margin-top: 8px; height: 34px; background: var(--papel-2); border-radius: 8px; overflow: hidden; display: flex; align-items: center; padding: 0 12px; font-size: 13px; }
 .l3-barra::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: color-mix(in srgb, var(--sc2) 22%, transparent); transform-origin: left; }
-.l3-carpeta.abierta .l3-barra::before, .l3-arch-hoja .l3-barra::before { animation: l3-llena 1.1s var(--sube) .3s backwards; }
+.l3-carpeta.vista .l3-barra::before, .l3-arch-hoja .l3-barra::before { animation: l3-llena 1.1s var(--sube) .3s backwards; }
 @keyframes l3-llena { from { transform: scaleX(0); } }
 .l3-barra span { position: relative; }
 .l3-frag-pronto .l3-barra { margin: 4px 0 10px; }
@@ -269,15 +258,32 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 
 /* Apuntar en directo */
 .l3-vivo { background: var(--papel); border-radius: 16px; padding: 14px; color: var(--ink); box-shadow: var(--sombra-hoja); }
-.l3-apunta { display: flex; align-items: center; gap: 10px; }
+/* El campo se ve escribible: una línea que invita, un lápiz, el cursor parpadeando y un aro del color de «apuntar.»
+   que respira hasta que la persona lo toca. */
+.l3-prueba { display: flex; align-items: center; gap: 10px; margin: 2px 2px 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.l3-prueba .l3-vivo-punto { background: #C23A55; }
+.l3-apunta { position: relative; display: flex; align-items: center; gap: 10px; }
+.l3-apunta::before {
+    content: ''; position: absolute; left: 15px; top: 16px; width: 16px; height: 16px; z-index: 1; pointer-events: none;
+    background: var(--muted);
+    -webkit-mask: var(--lapiz) center / contain no-repeat; mask: var(--lapiz) center / contain no-repeat;
+    --lapiz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M66 8l26 26-56 56H10V64zM58 30L22 66v12h12l36-36z'/%3E%3C/svg%3E");
+}
+.l3-apunta .l3-aro { position: absolute; left: -4px; top: -4px; bottom: -4px; width: calc(100% - var(--boton, 112px) + 8px); border-radius: 15px; box-shadow: 0 0 0 2px #C23A55; opacity: 0; pointer-events: none; }
+.l3-vivo:not(.tocado) .l3-aro { animation: l3-aro 2.4s ease-in-out infinite; }
+@keyframes l3-aro { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
+.l3-cursor { position: absolute; top: 14px; width: 2px; height: 20px; border-radius: 1px; background: var(--ink); pointer-events: none; animation: l3-parpadeo 1s steps(1) infinite; }
+.l3-vivo.tocado .l3-cursor { display: none; }
+@keyframes l3-parpadeo { 50% { opacity: 0; } }
 .l3-apunta input {
-    flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+    flex: 1; min-width: 0; height: 48px; padding: 0 14px 0 40px;
     font: 500 15px/1.2 'Poppins', sans-serif; color: var(--ink);
     background: var(--blanco); border: 0; border-radius: 12px;
     box-shadow: inset 0 0 0 1px rgba(18, 35, 58, .1);
     transition: box-shadow .2s ease;
 }
 .l3-apunta input:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--ink); }
+.l3-apunta input::placeholder { color: #7B8798; }
 .l3-apuntar-btn { flex-shrink: 0; height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: var(--paper-ink) !important; font: 600 15px/1 'Poppins', sans-serif; transition: transform .2s var(--ease), background-color .2s ease; }
 .l3-apuntar-btn:hover { background: #771C2B; transform: translateY(-1px); }
 .l3-apuntar-btn:active { transform: scale(.96); transition-duration: .1s; }
@@ -302,24 +308,15 @@ body.lp3 .l3-hoja-mas { display: inline-flex; align-items: center; gap: 10px; ma
 .l3-nota { font-size: 13px; color: var(--muted); }
 .l3-vivo .l3-nota { display: flex; align-items: center; gap: 10px; margin: 12px 2px 2px; }
 @media (max-width: 640px) {
-    .l3-pieza { grid-template-columns: auto 1fr; }
-    .l3-pieza-a { grid-column: 2; }
-    .l3-ejemplos button { height: 40px; }
-    .l3-carpeta.abierta .l3-hoja { padding: 24px 18px 28px; }
+    .l3-pieza { gap: 10px; padding: 10px; font-size: 13px; }
+    .l3-pieza-a { font-size: 0; }
+    .l3-pieza-a em { font-size: 13px; }
+    .l3-ejemplos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+    .l3-ejemplos::-webkit-scrollbar { display: none; }
+    .l3-ejemplos button { height: 40px; flex-shrink: 0; }
+    .l3-piezas { min-height: 0; }
+    .l3-carpeta .l3-hoja { padding: 22px 18px 24px; gap: 22px; }
 }
-
-/* ---------- Recorrido: en el ordenador, bajar abre las carpetas una a una ---------- */
-html.l3-recorre .l3-hero { position: sticky; top: 0; height: 100svh; min-height: 0; overflow: hidden; padding-bottom: 0; }
-html.l3-recorre .l3-hero-txt, html.l3-recorre .l3-cuaderno { flex-shrink: 0; will-change: transform; }
-html.l3-recorre .l3-cuaderno { margin-top: 36px; }
-html.l3-recorre .l3-carpetas { --paso: clamp(30px, 4vh, 40px); }
-html.l3-recorre .l3-carpeta.abierta .l3-hoja { height: var(--hoja-alto); min-height: 0; overflow: hidden; align-content: center; }
-html.l3-recorre.l3-justo .l3-carpeta.abierta .l3-lista { display: none; }
-.l3-avance { position: absolute; right: var(--m); bottom: 18px; z-index: 5; display: none; align-items: center; gap: 12px; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
-html.l3-recorre .l3-avance { display: flex; }
-.l3-avance.ve { opacity: 1; }
-.l3-avance i { width: 72px; height: 3px; border-radius: 2px; background: rgba(237, 241, 246, .16); overflow: hidden; position: relative; }
-.l3-avance i::after { content: ''; position: absolute; inset: 0; background: var(--claro); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .25s linear; }
 
 /* ---------- El archivador: la carpeta en grande ---------- */
 .l3-archivo { position: fixed; inset: 0; z-index: 200; }
@@ -707,6 +704,8 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
 .novedades-mas:hover { background: #34507A; }
 
 @media (prefers-reduced-motion: reduce) {
+    .l3-vivo:not(.tocado) .l3-aro { animation: none; opacity: .85; }
+    .l3-cursor { animation: none; }
     body.lp3 *, body.lp3 *::before, body.lp3 *::after { transition-duration: .01ms !important; animation: none !important; transition-delay: 0s !important; }
-    .l3-js .l3-entra, .l3-js .l3-banda, .l3-js .l3-carpeta, .l3-js .l3-cuaderno, .l3-js :is(.l3-hero-sub, .l3-hero-accion, .l3-seguro, .l3-h1-sub, .l3-pista), .l3-pieza, .l3-js .l3-fig-fila, .l3-js .l3-fig-fila em, .l3-js .l3-fig-delante > * { opacity: 1; transform: none; }
+    .l3-js .l3-entra, .l3-js .l3-banda, .l3-js .l3-cuaderno, .l3-js :is(.l3-hero-sub, .l3-hero-accion, .l3-seguro, .l3-h1-sub, .l3-pista), .l3-pieza, .l3-js .l3-fig-fila, .l3-js .l3-fig-fila em, .l3-js .l3-fig-delante > * { opacity: 1; transform: none; }
 }

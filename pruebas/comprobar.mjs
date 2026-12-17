@@ -110,7 +110,10 @@ if (cambiados && versionSubida === versiones[0]) fallos.push(`hay cambios en js/
 // inexistentes todos los scripts aunque estuvieran versionados. Para acceder al disco, reparte los segmentos con join.
 const enlazados = [...html.matchAll(/<script\b[^>]*\bsrc=["'](js\/[^"'?]+\.js)(?:\?[^"']*)?["'][^>]*>/gi)].map(m => m[1].replaceAll('\\', '/'));
 for (const src of enlazados) if (!existsSync(join(raiz, ...src.split('/')))) fallos.push(`script enlazado inexistente: ${src}`);
-const conjuntoEnlazados = new Set(enlazados.map(src => src.toLowerCase()));
+// La portada (index.html de la raíz) carga los suyos aparte: landing.js solo hace falta allí.
+const htmlPortada = readFileSync(join(raiz, 'index.html'), 'utf8');
+const enlazadosPortada = [...htmlPortada.matchAll(/<script\b[^>]*\bsrc=["'](js\/[^"'?]+\.js)(?:\?[^"']*)?["'][^>]*>/gi)].map(m => m[1]);
+const conjuntoEnlazados = new Set([...enlazados, ...enlazadosPortada].map(src => src.toLowerCase()));
 const swTexto = readFileSync(join(raiz, 'service-worker.js'), 'utf8');
 const nucleoTexto = readFileSync(join(carpetaJs, 'nucleo.js'), 'utf8');
 for (const archivo of archivosJs.filter(a => a.startsWith('bajo-demanda/'))) {
