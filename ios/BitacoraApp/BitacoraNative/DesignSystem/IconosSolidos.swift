@@ -9,6 +9,7 @@ struct IconoSolido: View {
 
     // id del catálogo de `Icono` → icono nuevo. Esfuerzo diario y agente de carrera no tienen apartado propio en iOS.
     static let delCatalogo: [String: String] = [
+        "inicio": "inicio", "menu": "menu",
         "calendario": "calendario", "plan": "planificador", "finanzas": "finanzas", "estudios": "estudios",
         "rutinas": "habitos", "notas": "notas", "viajes": "viajes", "coleccionables": "coleccionables", "ocio": "ocio",
         "objetivos": "objetivos", "proyectos": "proyectos", "empleo": "agenda-laboral", "profesorado": "profesorado",
@@ -40,6 +41,10 @@ struct IconoSolido: View {
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     private static func dibujar(_ nombre: String, en c: inout GraphicsContext) {
         switch nombre {
+        case "inicio":
+            concavo(Path { p in p.move(to: CGPoint(x: 11.52, y: 11.52)); p.addQuadCurve(to: CGPoint(x: 84.48, y: 11.52), control: CGPoint(x: 48, y: 17.28)); p.addQuadCurve(to: CGPoint(x: 84.48, y: 84.48), control: CGPoint(x: 78.72, y: 48)); p.addQuadCurve(to: CGPoint(x: 11.52, y: 84.48), control: CGPoint(x: 48, y: 78.72)); p.addQuadCurve(to: CGPoint(x: 11.52, y: 11.52), control: CGPoint(x: 17.28, y: 48)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 36.48, y: 36.48, width: 23.04, height: 23.04)) }, en: &c)
+        case "menu":
+            concavo(Path { p in p.move(to: CGPoint(x: 9.6, y: 17.28)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 17.28), control: CGPoint(x: 48, y: 22.08)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 30.72), control: CGPoint(x: 82.56, y: 24)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 30.72), control: CGPoint(x: 48, y: 25.92)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 17.28), control: CGPoint(x: 13.44, y: 24)); p.closeSubpath(); p.move(to: CGPoint(x: 9.6, y: 44.16)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 44.16), control: CGPoint(x: 48, y: 48.96)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 57.6), control: CGPoint(x: 82.56, y: 50.88)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 57.6), control: CGPoint(x: 48, y: 52.8)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 44.16), control: CGPoint(x: 13.44, y: 50.88)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 11.52, y: 67.2, width: 19.2, height: 19.2)) }, en: &c)
         case "calendario":
             concavo(Path { p in p.move(to: CGPoint(x: 9.6, y: 17.28)); p.addQuadCurve(to: CGPoint(x: 24.96, y: 17.28), control: CGPoint(x: 20.16, y: 18.34)); p.addQuadCurve(to: CGPoint(x: 28.8, y: 3.84), control: CGPoint(x: 28.9, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 34.56, y: 17.28), control: CGPoint(x: 33.22, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 59.52, y: 17.28), control: CGPoint(x: 47.04, y: 18.34)); p.addQuadCurve(to: CGPoint(x: 65.28, y: 3.84), control: CGPoint(x: 60.96, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 69.12, y: 17.28), control: CGPoint(x: 65.28, y: 12.19)); p.addQuadCurve(to: CGPoint(x: 86.4, y: 15.36), control: CGPoint(x: 74.88, y: 17.47)); p.addQuadCurve(to: CGPoint(x: 84.48, y: 86.4), control: CGPoint(x: 81.79, y: 48.67)); p.addQuadCurve(to: CGPoint(x: 11.52, y: 84.48), control: CGPoint(x: 47.9, y: 79.97)); p.addQuadCurve(to: CGPoint(x: 9.6, y: 17.28), control: CGPoint(x: 14.11, y: 48.67)); p.closeSubpath(); p.addEllipse(in: CGRect(x: 51.84, y: 51.84, width: 19.2, height: 19.2)) }, en: &c)
         case "planificador":
