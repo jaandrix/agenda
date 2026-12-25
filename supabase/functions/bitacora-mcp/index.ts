@@ -115,6 +115,15 @@ function diaSemana(iso: string): string {
 }
 const esFecha = (s: unknown) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// Un ahorro con cuenta_inversion es una aportación o una retirada de esa cuenta: como ahorro no la movería y contaría dos veces.
+function ahorroAInversion(a: any) {
+    if (!String(a.cuenta_inversion || '').trim()) return;
+    if (a.tipo === 'ahorro') a.tipo = 'inversion';
+    else if (a.tipo === 'sacar_ahorro') a.tipo = 'sacar_inversion';
+}
+const cuentaInvNombrada = (data: any, texto: string) => (data.financeProfile?.investmentAccounts || [])
+    .filter((c: any) => norm(c.name).trim() && norm(texto).includes(norm(c.name).trim()))
+    .sort((x: any, y: any) => String(y.name).length - String(x.name).length)[0];
 const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
 // ---------------------------------------------------------------- bandeja
@@ -1145,7 +1154,7 @@ const HERRAMIENTAS = [
     },
     {
         name: 'registrar_movimiento',
-        description: 'Registra un movimiento de dinero. tipo gasto o ingreso: lo de siempre (por ejemplo a partir de un ticket o una factura); la categoría debe ser una de las del usuario, y si no está clara déjala vacía y Bitácora la marcará para revisar. tipo traspaso: dinero que pasa de una cuenta de Bitácora a otra (cuenta → a_cuenta); no es gasto ni ingreso. tipo ahorro: dinero que sale de una cuenta hacia un ahorro que no es una cuenta de Bitácora (un bolsillo, una cuenta remunerada, el fondo de emergencia manual); no cuenta como gasto. tipo sacar_ahorro: lo contrario, vuelve de un ahorro a una cuenta; no cuenta como ingreso. Con fondo_emergencia=true, el ahorro suma al fondo de emergencia manual y sacar_ahorro le resta. tipo inversion: dinero que sale de una cuenta hacia una cuenta de inversión o remunerada de Bitácora (indica cuenta_inversion); no cuenta como gasto y sube lo aportado y el valor de esa cuenta. tipo sacar_inversion: dinero que vuelve de una cuenta de inversión a una cuenta bancaria (no cuenta como ingreso). Si el usuario no dice la cuenta, usa la de bancos. Un ahorro que ya tenías y solo cambia de sitio (por ejemplo de un bolsillo a la cuenta y de ahí a una cuenta remunerada) se apunta como sacar_ahorro sin fondo_emergencia y luego inversion hacia la cuenta destino (y poniendo el apartado anterior a 0 si estaba ahí): así no cuenta como gasto ni ingreso ni duplica el patrimonio. Nunca registres un traspaso, ahorro o inversión como gasto. Antes, mira con finanzas el saldo de la cuenta: si ya recoge el movimiento (por un extracto o un ajuste de saldo), no lo registres, porque restaría dos veces. Espera validación en la bandeja.',
+        description: 'Registra un movimiento de dinero. tipo gasto o ingreso: lo de siempre (por ejemplo a partir de un ticket o una factura); la categoría debe ser una de las del usuario, y si no está clara déjala vacía y Bitácora la marcará para revisar. tipo traspaso: dinero que pasa de una cuenta de Bitácora a otra (cuenta → a_cuenta); no es gasto ni ingreso. tipo ahorro: dinero que sale de una cuenta hacia un ahorro que no es una cuenta de Bitácora (un bolsillo, una cuenta remunerada, el fondo de emergencia manual); no cuenta como gasto. tipo sacar_ahorro: lo contrario, vuelve de un ahorro a una cuenta; no cuenta como ingreso (si vuelve de una cuenta de inversión de Bitácora, usa sacar_inversion: sacar_ahorro no baja esa cuenta y el dinero contaría dos veces). Con fondo_emergencia=true, el ahorro suma al fondo de emergencia manual y sacar_ahorro le resta. tipo inversion: dinero que sale de una cuenta hacia una cuenta de inversión o remunerada de Bitácora (indica cuenta_inversion); no cuenta como gasto y sube lo aportado y el valor de esa cuenta. tipo sacar_inversion: dinero que vuelve de una cuenta de inversión a una cuenta normal, por ejemplo lo cobrado al vender y transferido al banco (indica cuenta_inversion); baja esa cuenta, sube la de destino y no cuenta como ingreso. Si el usuario no dice la cuenta, usa la de bancos. Un ahorro que ya tenías y solo cambia de sitio (por ejemplo de un bolsillo a la cuenta y de ahí a una cuenta remunerada) se apunta como sacar_ahorro sin fondo_emergencia y luego inversion hacia la cuenta destino (y poniendo el apartado anterior a 0 si estaba ahí): así no cuenta como gasto ni ingreso ni duplica el patrimonio. Nunca registres un traspaso, ahorro o inversión como gasto. Antes, mira con finanzas el saldo de la cuenta: si ya recoge el movimiento (por un extracto o un ajuste de saldo), no lo registres, porque restaría dos veces. Espera validación en la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -1170,7 +1179,7 @@ const HERRAMIENTAS = [
     },
     {
         name: 'editar_movimiento',
-        description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta), un ahorro (tipo ahorro/sacar_ahorro; con fondo_emergencia=true suma o resta en el fondo manual) o una aportación/retirada de una cuenta de inversión o remunerada (tipo inversion/sacar_inversion con cuenta_inversion). Busca antes su id con movimientos.',
+        description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta), un ahorro (tipo ahorro/sacar_ahorro; con fondo_emergencia=true suma o resta en el fondo manual) o una aportación/retirada de una cuenta de inversión o remunerada (tipo inversion/sacar_inversion con cuenta_inversion; también sirve para enlazar a una cuenta de inversión un sacar_ahorro ya apuntado). Busca antes su id con movimientos.',
         inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string' }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string' } }, required: ['id'] },
     },
     {
@@ -1406,7 +1415,7 @@ const HERRAMIENTAS = [
     },
     {
         name: 'posicion',
-        description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, los ajustes de la cuenta (horizonte, riesgo, en_patrimonio, es_emergencia), o un abono de intereses de una cuenta remunerada (accion=interes: sube la ganancia y el valor de la cuenta sin contar como ingreso del mes ni como aportación, guardando bruto, retención y neto). Si la cuenta no existe, se crea. Se aplica sola.',
+        description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, los ajustes de la cuenta (horizonte, riesgo, en_patrimonio, es_emergencia), o un abono de intereses de una cuenta remunerada (accion=interes: sube la ganancia y el valor de la cuenta sin contar como ingreso del mes ni como aportación, guardando bruto, retención y neto). Lo cobrado en una venta se queda como efectivo dentro de la cuenta; si el usuario lo pasa a su banco, apúntalo aparte con registrar_movimiento tipo sacar_inversion. Si la cuenta no existe, se crea. Se aplica sola.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -1860,6 +1869,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             return (fecha && hora ? `Tarea apuntada en el planificador el ${fecha} a las ${hora}` : 'Tarea apuntada en "tareas pendientes"') + (fechaLimite ? `, con fecha límite el ${fechaLimite}${horaLimite ? ' a las ' + horaLimite : ''}.` : '.') + SOLO;
         }
         case 'registrar_movimiento': {
+            ahorroAInversion(a);
             const importe = Math.abs(Number(a.importe));
             if (!(importe > 0)) throw new Error('Importe no válido');
             const cuenta = resolverCuenta(data, a.cuenta) || 'bancos';
@@ -1878,8 +1888,10 @@ async function llamar(userId: string, nombre: string, a: any) {
             }
             if (a.tipo === 'ahorro' || a.tipo === 'sacar_ahorro') {
                 const aFondo = a.tipo === 'ahorro';
+                const inv = cuentaInvNombrada(data, String(a.concepto || ''));
+                const avisoInv = inv ? ` Ojo: «${inv.name}» es una cuenta de inversión de Bitácora y así no cambia, con lo que el dinero contaría dos veces. Si ${aFondo ? 'va a' : 'sale de'} ella, que el usuario descarte esto en la bandeja y regístralo con tipo ${aFondo ? 'inversion' : 'sacar_inversion'} y cuenta_inversion «${inv.name}».` : '';
                 await encolar(userId, { tipo: 'movimiento', clase: 'ahorro', type: aFondo ? 'expense' : 'income', importe, concepto: String(a.concepto || ''), fecha, cuenta, emergencia: !!a.fondo_emergencia, cuando: new Date().toISOString() });
-                return `${aFondo ? 'Ahorro' : 'Vuelta de un ahorro'}: ${euros(importe)} ${aFondo ? 'sale de' : 'entra en'} ${nombreCuenta(cuenta)} el ${fecha} (${a.concepto}); no cuenta como ${aFondo ? 'gasto' : 'ingreso'}.${a.fondo_emergencia ? ` El fondo de emergencia ${aFondo ? 'sube' : 'baja'} ${euros(importe)}.` : ''} Queda en la bandeja para validar.${aviso}`;
+                return `${aFondo ? 'Ahorro' : 'Vuelta de un ahorro'}: ${euros(importe)} ${aFondo ? 'sale de' : 'entra en'} ${nombreCuenta(cuenta)} el ${fecha} (${a.concepto}); no cuenta como ${aFondo ? 'gasto' : 'ingreso'}.${a.fondo_emergencia ? ` El fondo de emergencia ${aFondo ? 'sube' : 'baja'} ${euros(importe)}.` : ''} Queda en la bandeja para validar.${aviso}${avisoInv}`;
             }
             if (a.tipo === 'inversion' || a.tipo === 'sacar_inversion') {
                 const aInv = a.tipo === 'inversion';
@@ -1930,6 +1942,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             return `Cambiado: «${it.title}»${cambios.hecha === true ? ' marcada como hecha' : cambios.hecha === false ? ' marcada como pendiente' : ''}${cambios.sinFecha ? ', pasa a tareas pendientes' : cambios.fecha || cambios.hora ? `, movida a ${cambios.fecha || loc.dia || 'su día'}${cambios.hora || it.time ? ' a las ' + (cambios.hora || it.time) : ''}` : ''}.${SOLO}`;
         }
         case 'editar_movimiento': {
+            ahorroAInversion(a);
             const t = (data.financePro?.transactions || []).find((x: any) => x?.id === a.id);
             if (!t) throw new Error('No encuentro ese movimiento; busca su id con movimientos');
             const cambios: any = {};
@@ -2443,7 +2456,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             op.operacion = { fecha, tipo: accion, cantidad, precio, comision: Number(a.comision) > 0 ? Number(a.comision) : 0 };
             await encolar(userId, op);
             const total = Math.round((cantidad * precio + (accion === 'compra' ? 1 : -1) * op.operacion.comision) * 100) / 100;
-            return `${accion === 'compra' ? 'Compra' : 'Venta'} de ${cantidad} ${activo.simbolo || activo.nombre} a ${precio} € en «${op.cuenta}»${acc ? '' : ' (cuenta nueva)'}, ${fecha}: ${total} €. Su precio se sigue en directo (${activo.fuente === 'coingecko' ? 'CoinGecko' : 'Yahoo Finance'}, ${activo.id}).${SOLO}`;
+            return `${accion === 'compra' ? 'Compra' : 'Venta'} de ${cantidad} ${activo.simbolo || activo.nombre} a ${precio} € en «${op.cuenta}»${acc ? '' : ' (cuenta nueva)'}, ${fecha}: ${total} €. Su precio se sigue en directo (${activo.fuente === 'coingecko' ? 'CoinGecko' : 'Yahoo Finance'}, ${activo.id}).${accion === 'venta' ? ` Los ${euros(total)} quedan como efectivo dentro de «${op.cuenta}»; si el usuario ya los ha pasado a otra cuenta, regístralo con registrar_movimiento tipo sacar_inversion y cuenta_inversion «${op.cuenta}».` : ''}${SOLO}`;
         }
         case 'inversion': {
             const mes = String(a.mes || '').trim();

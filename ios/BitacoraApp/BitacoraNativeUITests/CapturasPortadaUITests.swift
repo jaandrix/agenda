@@ -7,10 +7,27 @@ final class CapturasPortadaUITests: XCTestCase {
     private static let carpeta = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("capturas-portada")
 
+    // El documento está escrito para el 17-12-2026: se corren todas sus fechas para que ese día sea hoy.
+    private static func alDiaDeHoy(_ texto: String) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let cal = f.calendar!
+        guard let origen = f.date(from: "2026-12-17"), let regex = try? NSRegularExpression(pattern: "20\\d\\d-\\d\\d-\\d\\d"),
+              let dias = cal.dateComponents([.day], from: origen, to: cal.startOfDay(for: Date())).day, dias != 0 else { return texto }
+        let salida = NSMutableString(string: texto)
+        for m in regex.matches(in: texto, range: NSRange(location: 0, length: salida.length)).reversed() {
+            guard let d = f.date(from: salida.substring(with: m.range)), let nueva = cal.date(byAdding: .day, value: dias, to: d) else { continue }
+            salida.replaceCharacters(in: m.range, with: f.string(from: nueva))
+        }
+        return salida as String
+    }
+
     func testCapturasDeLaPortada() throws {
         guard ProcessInfo.processInfo.environment["CAPTURAS_PORTADA"] == "1" else { throw XCTSkip("solo para las capturas de la portada") }
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "demo-portada", withExtension: "json"), "falta demo-portada.json")
-        let documento = try String(contentsOf: url, encoding: .utf8)
+        let documento = Self.alDiaDeHoy(try String(contentsOf: url, encoding: .utf8))
         try FileManager.default.createDirectory(at: Self.carpeta, withIntermediateDirectories: true)
         for apariencia in ["claro", "oscuro"] {
             for pestana in ["inicio", "plan", "calendario", "finanzas"] {

@@ -935,6 +935,35 @@ test('posiciones: la compra de bitcoin con su comisión, una venta a coste medio
     assert.equal(r.mes.deCotizacion, true);
 });
 
+test('posiciones: enlazar a la cuenta lo cobrado en una venta y pasado al banco baja su efectivo', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        __vaciar();
+        const btc = { fuente: 'coingecko', id: 'bitcoin', simbolo: 'BTC', nombre: 'Bitcoin', tipo: 'cripto' };
+        const tr = { id: 'i_tr', name: 'Trade Republic', traspasoTexto: 'trade republic', enPatrimonio: false, contributions: [] };
+        financeProfile.investmentAccounts = [tr, { id: 'i_em', name: 'Trade Republic (Emergencia)', traspasoTexto: 'trade republic (emergencia)', contributions: [] }];
+        financePro.transactions = [
+            { id: 'compra', date: '2026-12-05', account: 'online', type: 'expense', amount: 300, category: 'cat_inversion_gasto', note: 'Trade Republic, bitcoin' },
+            { id: 'vuelta', date: '2026-12-25', account: 'online', type: 'income', amount: 99, ahorro: true, note: 'Venta desde Trade Republic' }];
+        invSincronizarMovimientos();
+        invApuntarOperacion(tr, btc, { fecha: '2026-12-06', tipo: 'compra', cantidad: 0.006, precio: 50000, comision: 0 });
+        invApuntarOperacion(tr, btc, { fecha: '2026-12-25', tipo: 'venta', cantidad: 0.002, precio: 50000, comision: 1 });
+        invPrecios = { 'coingecko:bitcoin': { eur: 50000, cambio24h: 1, moneda: 'EUR', en: new Date().toISOString() } };
+        const foto = () => { invalidarCachesDerivadas(); return { tr: investmentAccountValue(tr), efectivo: invValorConPosiciones(tr).efectivo, online: finRedondo(financeProAccountBalance('online')), ingresos: financeProMonthTotals('2026-12').income }; };
+        const antes = foto();
+        const l = aplicarOpConector({ tipo: 'editar_movimiento', id: 'vuelta', tipoNuevo: 'sacar_inversion', resumen: 'vuelta', cambios: { type: 'income', category: 'cat_inversion_ing', needsReview: false, investmentAccountId: 'i_tr' }, quitar: ['ahorro', 'transferTo', 'categoriaAuto', 'reembolsoDe'] }, 'e1');
+        const despues = foto();
+        return JSON.stringify({ antes, despues, linea: !!l });
+    })()`));
+    assert.equal(r.linea, true);
+    assert.equal(r.antes.efectivo, 99, 'sin enlazar, lo cobrado sigue dentro de la cuenta');
+    assert.equal(r.antes.tr, 299);
+    assert.equal(r.despues.efectivo, 0);
+    assert.equal(r.despues.tr, 200, 'enlazado, solo queda lo que vale el bitcoin');
+    assert.equal(r.despues.online, r.antes.online, 'el saldo de la cuenta de destino no cambia');
+    assert.equal(r.despues.ingresos, r.antes.ingresos, 'no cuenta como ingreso');
+});
+
 test('posiciones: la ficha de la cuenta y el panel de todo tu dinero se abren', () => {
     const fallos = JSON.parse(runPos(`(() => {
         showModal = h => { globalThis.__modal = String(h); }; ponerModal = showModal; modoCapa = () => {}; openSheet = ({ content }) => showModal(content);
