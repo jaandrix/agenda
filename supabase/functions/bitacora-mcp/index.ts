@@ -2465,7 +2465,10 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (!isFinite(valor) || valor < 0) throw new Error('Falta el valor de la cartera');
             const cuentas = (data.financeProfile?.investmentAccounts || []);
             const buscada = String(a.cuenta || 'MyInvestor');
-            const acc = cuentas.find((c: any) => norm(c.name).includes(norm(buscada).trim())) || (cuentas.length === 1 ? cuentas[0] : null);
+            const acc = cuentas.find((c: any) => norm(c.name).includes(norm(buscada).trim()))
+                || (cuentas.length === 1 ? cuentas[0] : null)
+                // Si le han cambiado el nombre, la única que ya recibía este correo: sin esto se crearía otra cuenta.
+                || (() => { const conCorreo = cuentas.filter((c: any) => (c.contributions || []).some((x: any) => x?.correo)); return conCorreo.length === 1 ? conCorreo[0] : null; })();
             const num = (v: any) => (v === undefined || v === null || v === '' || !isFinite(Number(v))) ? undefined : Number(v);
             const correo: any = { valor, aportadoMes: num(a.aportado_mes), aportadoAnio: num(a.aportado_anio), gananciasMes: num(a.ganancias_mes), gananciasAnio: num(a.ganancias_anio), gananciasInicio: num(a.ganancias_inicio), rentMes: num(a.rentabilidad_mes), rentAnio: num(a.rentabilidad_anio), rentInicio: num(a.rentabilidad_inicio) };
             Object.keys(correo).forEach(k => correo[k] === undefined && delete correo[k]);

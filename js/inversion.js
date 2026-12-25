@@ -507,6 +507,7 @@
             const sel = (campo, opciones, vacio) => `<select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','${campo}',this.value)" aria-label="${campo}">
                 <option value="">${vacio}</option>${Object.entries(opciones).map(([k, t]) => `<option value="${k}" ${acc[campo] === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
             return `<div class="inv-ajustes">
+                <label class="inv-ajuste-tae">nombre. <input type="text" class="inv-ajuste" maxlength="60" value="${escapeHtml(acc.name || '')}" onchange="invCambiarAjuste('${jsAttr(acc.id)}','nombre',this.value)"></label>
                 <select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','esEmergencia',this.value==='emergencia')" aria-label="tipo de cuenta">
                     <option value="inversion" ${acc.esEmergencia ? '' : 'selected'}>inversión</option>
                     <option value="emergencia" ${acc.esEmergencia ? 'selected' : ''}>emergencia</option>
@@ -522,7 +523,13 @@
             commitFinanceChange(() => {
                 const acc = invCuenta(id);
                 if (!acc) return false;
-                if (campo === 'esEmergencia') {
+                if (campo === 'nombre') {
+                    // Los movimientos se enlazan por id o por traspasoTexto, que no cambia: el nombre es solo lo que se lee.
+                    const nombre = String(valor || '').trim().slice(0, 60);
+                    if (!nombre || nombre === acc.name) return false;
+                    if ((financeProfile.investmentAccounts || []).some(a => a !== acc && financeProNormalizar(a.name || '').trim() === financeProNormalizar(nombre).trim())) { showToast('Ya hay otra cuenta con ese nombre', true); return false; }
+                    acc.name = nombre;
+                } else if (campo === 'esEmergencia') {
                     if (valor) {
                         acc.esEmergencia = true;
                         delete acc.enPatrimonio;

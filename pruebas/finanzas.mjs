@@ -1278,3 +1278,21 @@ test('fijos que quedan: reconoce un gasto fijo ya pagado como aportación a inve
         ];`);
     assert.equal(run('Math.round(suscripcionesPorCobrarMes() * 100)'), 2197);
 });
+
+test('cambiar el nombre de una cuenta de inversión conserva sus aportaciones y no deja repetirlo', async () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(await run(`(async () => {
+        __vaciar();
+        commitFinanceChange = async m => m() !== false; showToast = () => {};
+        financeProfile.investmentAccounts = [{ id: 'i1', name: 'Fondo Uno', contributions: [] }, { id: 'i2', name: 'Otra', traspasoTexto: 'otra', contributions: [] }];
+        financePro.transactions = [{ id: 'a', date: '2026-12-03', account: 'online', type: 'expense', amount: 130, category: 'cat_inversion_gasto', investmentAccountId: 'i1' }];
+        invCambiarAjuste('i1', 'nombre', '  Fondo Nuevo ');
+        invCambiarAjuste('i2', 'nombre', 'fondo nuevo');
+        invCambiarAjuste('i2', 'nombre', '  ');
+        invSincronizarMovimientos();
+        return JSON.stringify({ n: financeProfile.investmentAccounts.map(a => a.name), aportado: investmentAccountInvested(invCuenta('i1')), campo: invAjustesHtml(invCuenta('i1')).includes('value="Fondo Nuevo"') });
+    })()`));
+    assert.deepEqual(r.n, ['Fondo Nuevo', 'Otra']);
+    assert.equal(r.aportado, 130);
+    assert.equal(r.campo, true);
+});

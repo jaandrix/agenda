@@ -218,9 +218,9 @@ struct FichaInversionView: View {
                 FilaDato(etiqueta: "media al mes", valor: pct(d.media, 2) + (d.anual.map { ", \(pct($0)) al año" } ?? ""))
             } footer: { Text("La ganancia es lo que ha puesto el fondo, no tú.") }
 
-            SeccionesPosiciones(d: posiciones, oculto: oculto, abrir: { hojaPos = $0 }, ajustar: { campo, valor in
+            SeccionesPosiciones(nombre: d.nombre, d: posiciones, oculto: oculto, abrir: { hojaPos = $0 }, ajustar: { campo, valor in
                 Task {
-                    do { _ = try await escribirFinanzas(c, "inversionAjuste", [id, campo, valor]); await cargarPosiciones() }
+                    do { _ = try await escribirFinanzas(c, "inversionAjuste", [id, campo, valor]); await cargarPosiciones(); if campo == "nombre" { await cargar(mes) } }
                     catch { aviso = mensajeMotor(error, "no se pudo guardar.") }
                 }
             })

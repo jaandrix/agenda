@@ -837,7 +837,12 @@
         inversionAjuste: function (id, campo, valor) {
             return JSON.stringify(enCopia(function () {
                 var acc = cuentaInv(id);
-                if (campo === 'enPatrimonio') { if (valor === 'true') delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
+                if (campo === 'nombre') {
+                    var nombre = String(valor || '').trim().slice(0, 60);
+                    if (!nombre) throw new Error('ponle un nombre a la cuenta.');
+                    if ((financeProfile.investmentAccounts || []).some(function (a) { return a !== acc && financeProNormalizar(a.name || '').trim() === financeProNormalizar(nombre).trim(); })) throw new Error('ya hay otra cuenta con ese nombre.');
+                    acc.name = nombre;
+                } else if (campo === 'enPatrimonio') { if (valor === 'true') delete acc.enPatrimonio; else acc.enPatrimonio = false; syncInvestedTotal(); }
                 else if (campo === 'horizonte' || campo === 'riesgo') { if (valor) acc[campo] = valor; else delete acc[campo]; }
                 else throw new Error('Ajuste desconocido');
                 return true;

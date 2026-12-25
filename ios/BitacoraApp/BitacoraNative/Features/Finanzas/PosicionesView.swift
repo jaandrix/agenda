@@ -278,6 +278,7 @@ enum HojaPosicion: Identifiable {
 /// invAjustesHtml e invPosicionesHtml, como secciones de la ficha (FichaInversionView, que lleva el estado y las hojas:
 /// un `.sheet` o un `.task` dentro de un Form se aplicaría a cada fila).
 struct SeccionesPosiciones: View {
+    let nombre: String
     let d: DatosPosiciones?
     let oculto: Bool
     let abrir: (HojaPosicion) -> Void
@@ -287,6 +288,7 @@ struct SeccionesPosiciones: View {
 
     var body: some View {
         Section {
+            CampoNombreCuenta(nombre: nombre) { ajustar("nombre", $0) }
             Picker("horizonte.", selection: Binding(get: { d?.horizonte ?? "" }, set: { ajustar("horizonte", $0) })) {
                 ForEach(horizontesInversion, id: \.0) { Text($0.1).tag($0.0) }
             }
@@ -340,6 +342,30 @@ struct SeccionesPosiciones: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityHint("abre sus operaciones y su plan")
+    }
+}
+
+/// El nombre de la cuenta: se guarda al pulsar «hecho» en el teclado o al salir del campo.
+private struct CampoNombreCuenta: View {
+    let nombre: String
+    let guardar: (String) -> Void
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        LabeledContent("nombre.") {
+            TextField("nombre", text: $texto)
+                .multilineTextAlignment(.trailing)
+                .submitLabel(.done)
+                .focused($enfocado)
+        }
+        .onAppear { texto = nombre }
+        .onChange(of: nombre) { _, n in texto = n }
+        .onChange(of: enfocado) { _, dentro in
+            guard !dentro else { return }
+            let t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { texto = nombre } else if t != nombre { guardar(t) }
+        }
     }
 }
 
