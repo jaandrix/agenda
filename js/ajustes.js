@@ -868,10 +868,13 @@
                 const r = await res.json();
                 if (!res.ok) throw new Error(r.error || 'No se pudo eliminar la cuenta');
                 closeModal();
-                await sb.auth.signOut().catch(() => {});
-                try { localStorage.clear(); } catch (e) {}
-                resetToLoginScreen();
+                const uid = copiaUid;
+                dejarDeCopiar();
                 showToast('Tu cuenta se ha eliminado. Gracias por haber probado Bitácora.');
+                await sb.auth.signOut().catch(() => {});
+                await olvidarDispositivo(uid);
+                try { localStorage.clear(); } catch (e) {}
+                setTimeout(resetToLoginScreen, 2000);
             } catch (e) {
                 console.error(e);
                 showToast(e.message, true);

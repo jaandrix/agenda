@@ -143,11 +143,10 @@
 
         function resetToLoginScreen() {
             document.getElementById('app').classList.remove('ready');
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('login-email').value = '';
-            document.getElementById('login-password').value = '';
-            showAuthMode('login');
-            if (isMobileStandaloneMode()) goToLogin();
+            cambiarSuperficieActiva('login');
+            // Siempre con una página nueva: sin recargar, lo de esta cuenta seguía en memoria y pasaba a la siguiente que
+            // entrara en el mismo aparato. En la app instalada se vuelve al acceso; en el navegador, a la portada.
+            if (isMobileStandaloneMode()) location.replace('/app/');
             else showLandingScreen();
         }
 
@@ -202,20 +201,26 @@
         async function handleLogout() {
             // Solo este dispositivo: sin scope, Supabase cierra todas las sesiones y los demás dispositivos dejaban de
             // guardar (17-12). Para cerrarlas todas está «cerrar sesión en todos los dispositivos.».
-            await sb.auth.signOut({ scope: 'local' });
+            const uid = copiaUid;
+            if (await quedaSinSubir() && !confirm('Hay cambios que todavía no se han subido a la nube. Si cierras la sesión ahora, se pierden.\n\n¿Cerrar la sesión de todas formas?')) return;
+            dejarDeCopiar();
+            await sb.auth.signOut({ scope: 'local' }).catch(e => console.error(e));
+            await olvidarDispositivo(uid);
             resetToLoginScreen();
         }
 
         async function handleLogoutAllDevices() {
             const confirmed = confirm('Esto cerrará tu sesión en todos los dispositivos donde hayas iniciado sesión. ¿Continuar?');
             if (!confirmed) return;
-            try {
-                await sb.auth.signOut({ scope: 'global' });
-            } catch (e) {
-                console.error('Error cerrando sesión global:', e);
-            }
-            resetToLoginScreen();
+            const uid = copiaUid;
+            if (await quedaSinSubir() && !confirm('Hay cambios que todavía no se han subido a la nube. Si cierras la sesión ahora, se pierden.\n\n¿Cerrar la sesión de todas formas?')) return;
+            // Sin respuesta del servidor las demás sesiones siguen abiertas: no se da por hecho.
+            const { error } = await sb.auth.signOut({ scope: 'global' }).catch(e => ({ error: e }));
+            if (error) { console.error('Error cerrando sesión global:', error); showToast('No se pudo cerrar la sesión en los demás dispositivos. Inténtalo otra vez con conexión.', true); return; }
+            dejarDeCopiar();
             showToast('Sesión cerrada en todos los dispositivos');
+            await olvidarDispositivo(uid);
+            setTimeout(resetToLoginScreen, 1200);
         }
 
         // Contraseña nueva: al menos 8 caracteres, no trivial y que no salga en
@@ -243,7 +248,7 @@
             if (!user) {
                 const { data, error: errorUsuario } = await authConRed(() => sb.auth.getUser());
                 user = data?.user || null;
-                if (!user && esErrorDeRed(errorUsuario)) user = usuarioGuardado();
+                if (!user && esErrorDeRed(errorUsuario)) user = sesionGuardadaLocal();
             }
             if (!user) { document.body.classList.remove('pwa'); goToLogin(); return; }
             usuarioArranque = user;
@@ -462,14 +467,21 @@
                 await startApp(guardado);
                 const { data: { session }, error } = await comprobacion;
                 // Solo una respuesta clara del servidor (sesión revocada o caducada del todo) saca de la app; sin red, se sigue.
-                if (!session && !(navigator.onLine === false || esErrorDeRed(error))) resetToLoginScreen();
+                if (!session && !(navigator.onLine === false || esErrorDeRed(error))) {
+                    // Lo que falte por subir se queda en la copia hasta que vuelva a entrar esta cuenta; si no falta nada, se borra.
+                    await guardarCopiaLocal();
+                    const uid = copiaUid, pendiente = copiaPendiente || quedanCambios();
+                    dejarDeCopiar();
+                    if (!pendiente && uid) await borrarCopiaLocal(uid);
+                    resetToLoginScreen();
+                }
                 return;
             }
             const { data: { session }, error: errorSesion } = await authConRed(() => sb.auth.getSession());
             document.getElementById('boot-loading').style.display = 'none';
             // Sin red, la sesión caducada no se puede renovar, pero sigue en
             // el dispositivo: se entra con la copia local de los datos.
-            if (session || ((navigator.onLine === false || esErrorDeRed(errorSesion)) && usuarioGuardado())) {
+            if (session || ((navigator.onLine === false || esErrorDeRed(errorSesion)) && sesionGuardadaLocal())) {
                 await startApp(session?.user);
             } else {
                 document.body.classList.remove('pwa');

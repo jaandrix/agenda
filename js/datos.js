@@ -16,6 +16,16 @@
         let copiaUid = null;
         let copiaTemporizador = 0;
         let avisoGuardadoSinConexion = false;
+        // Hay un cambio en memoria que el guardado en marcha aún no ha confirmado en la nube. Va en la copia: si la app se
+        // cierra a medias, al reabrir se sube (antes se veía en ese dispositivo y no llegaba a los demás).
+        let cambiosHechos = 0, cambiosSubidos = 0;
+        const quedanCambios = () => cambiosHechos !== cambiosSubidos;
+        // Cada escritura de la copia lleva un sello propio: así una pestaña sabe si otra escribió después que ella.
+        const copiaPestana = Math.random().toString(36).slice(2);
+        let copiaEscrituras = 0;
+        let copiaSelloVisto = null;
+        // Lo último leído de la nube: la huella de cada bloque y los bloques que no están en datosBase (ver leerNubeConHuellas).
+        let nubeVista = null;
 
         // Cambia el modo y su aviso fijo («sin conexión.» en la barra de
         // arriba del móvil y junto al reloj en el ordenador).
@@ -49,24 +59,8 @@
             return /failed to fetch|networkerror|network request failed|load failed|fetch failed|AuthRetryableFetchError|the internet connection appears to be offline/i.test(t);
         }
 
-        // El usuario de la última sesión, sacado de lo que Supabase guarda en
-        // el dispositivo: sin red no se puede preguntar al servidor.
-        function usuarioGuardado() {
-            try {
-                for (const k of Object.keys(localStorage)) {
-                    if (!/^sb-.+-auth-token$/.test(k)) continue;
-                    const s = JSON.parse(localStorage.getItem(k) || 'null');
-                    const u = s?.user || s?.currentSession?.user;
-                    if (u?.id) return u;
-                }
-                const ultimo = JSON.parse(localStorage.getItem('bitacora-ultimo-usuario') || 'null');
-                if (ultimo?.id) return ultimo;
-            } catch (_) { /* sin almacenamiento */ }
-            return null;
-        }
-
-        // Solo la sesión que Supabase guarda en el dispositivo (sin «bitacora-ultimo-usuario», que sobrevive a cerrar
-        // sesión): es la que permite entrar ya con la copia local y comprobar la sesión después.
+        // La sesión que Supabase guarda en el dispositivo: permite entrar ya con la copia local, también sin red, y
+        // comprobar la sesión después. Sin sesión guardada no se entra, haya red o no.
         function sesionGuardadaLocal() {
             try {
                 for (const k of Object.keys(localStorage)) {
@@ -77,6 +71,51 @@
                 }
             } catch (_) { /* sin almacenamiento */ }
             return null;
+        }
+
+        // Al salir no queda nada de la cuenta en el dispositivo: ni la copia, ni la sesión, ni lo que recuerda el navegador,
+        // salvo lo que es del aparato (tema, letra). La página se recarga después (resetToLoginScreen).
+        const RECUERDOS_DEL_APARATO = /^(bitacora_theme|bitacora_font|bitacora_tamano_letra|bitacora-borde-a-borde|bitacora-franja-estable|bitacora-instalar-visto|bitacora-uso-no-contar|bitacora-uso-dia|bitacora-apuntar-ayuda-vista|bitacora-amigo|bitacora-despensa-pendiente)$/;
+        function dejarDeCopiar() {
+            clearTimeout(copiaTemporizador);
+            copiaUid = null;
+            datosBase = null;
+            nubeVista = null;
+        }
+        async function olvidarDispositivo(uid) {
+            uid = uid || copiaUid;
+            dejarDeCopiar();
+            try {
+                Object.keys(localStorage).forEach(k => { if (/^sb-.+-auth-token/.test(k) || (/^bitacora/i.test(k) && !RECUERDOS_DEL_APARATO.test(k))) localStorage.removeItem(k); });
+                // Las demás pestañas de este navegador dejan también la cuenta (y no vuelven a escribir su copia).
+                if (uid) { localStorage.setItem('bitacora-salida', uid + ' ' + Date.now()); localStorage.removeItem('bitacora-salida'); }
+                sessionStorage.clear();
+            } catch (_) { /* sin almacenamiento */ }
+            if (uid) await borrarCopiaLocal(uid);
+        }
+        async function borrarCopiaLocal(uid) {
+            try {
+                const db = await copiaDb();
+                await new Promise((ok, mal) => {
+                    const t = db.transaction('copias', 'readwrite');
+                    [uid, uid + ':sello', 'importaciones-' + uid].forEach(k => t.objectStore('copias').delete(k));
+                    t.oncomplete = ok;
+                    t.onerror = () => mal(t.error);
+                });
+            } catch (e) { console.error('No se pudo borrar la copia local:', e); }
+        }
+        window.addEventListener('storage', e => {
+            if (e.key !== 'bitacora-salida' || !e.newValue || !copiaUid || e.newValue.split(' ')[0] !== copiaUid) return;
+            dejarDeCopiar();
+            resetToLoginScreen();
+        });
+        // Antes de salir: true si hay algo que solo está en este dispositivo, tras intentar subirlo.
+        async function quedaSinSubir() {
+            if (!copiaUid) return false;
+            const enCopia = async () => { const s = await leerSelloCopia(copiaUid); return !!s?.pendiente && s.sello !== copiaSelloVisto; };
+            if (!copiaPendiente && !quedanCambios() && !await enCopia()) return false;
+            await Promise.race([saveData().catch(() => {}), new Promise(ok => setTimeout(ok, 12000))]);
+            return copiaPendiente || quedanCambios() || await enCopia();
         }
 
         // La copia leída para decidir el arranque se guarda para loadData: leerla dos veces era copiar los datos dos veces.
@@ -117,25 +156,69 @@
                 const db = await copiaDb();
                 return await new Promise((ok, mal) => {
                     const r = db.transaction('copias').objectStore('copias').get(uid);
-                    r.onsuccess = () => ok(r.result || null);
+                    r.onsuccess = () => { if (r.result?.sello) copiaSelloVisto = r.result.sello; ok(r.result || null); };
                     r.onerror = () => mal(r.error);
                 });
             } catch (e) { console.error('No se pudo leer la copia local:', e); return null; }
         }
 
+        async function leerSelloCopia(uid) {
+            try {
+                const db = await copiaDb();
+                return await new Promise((ok, mal) => {
+                    const r = db.transaction('copias').objectStore('copias').get(uid + ':sello');
+                    r.onsuccess = () => ok(r.result || null);
+                    r.onerror = () => mal(r.error);
+                });
+            } catch (_) { return null; }
+        }
+
+        // Otra pestaña dejó en la copia cambios sin subir: se funden con los de esta (la base común es la más antigua de las
+        // dos) y pasan también a la memoria. Antes la última pestaña que se cerraba borraba lo apuntado en la otra.
+        function fundirCopiaAjena(ajena) {
+            if (!ajena?.base || !ajena.local || !datosBase) return;
+            const masAntigua = (ajena.baseCuando || 0) <= datosBaseCuando ? ajena.base : datosBase;
+            let cambiado = false;
+            Object.entries(DATOS_SINCRONIZADOS).forEach(([k, [leer, escribir]]) => {
+                const local = leer();
+                const v = fundirBloque(k, masAntigua[k], local, ajena.local[k]);
+                if (v !== undefined && !mismoValor(v, local)) { escribir(v); cambiado = true; }
+            });
+            if ((ajena.baseCuando || 0) > datosBaseCuando) { datosBase = ajena.base; datosBaseCuando = ajena.baseCuando; nubeVista = null; }
+            if (ajena.pendiente === true) copiaPendiente = true;
+            else cambiosHechos++;
+            if (cambiado) setTimeout(() => { invalidarCachesDerivadas(); repintarTrasModal(); }, 0);
+            if (navigator.onLine !== false && !modoSinConexion) setTimeout(() => saveData().catch(e => console.error(e)), 0);
+        }
+
         async function guardarCopiaLocal() {
             if (!copiaUid || !datosBase) return;
+            const uid = copiaUid;
             try {
-                const local = {};
-                Object.entries(DATOS_SINCRONIZADOS).forEach(([k, [leer]]) => { local[k] = leer(); });
-                // IndexedDB ya copia lo que guarda: pasarlo antes por JSON era copiarlo todo dos veces. Solo si algo no
-                // se puede copiar así (un valor raro dentro de los datos) se vuelve al JSON.
-                let copia = { uid: copiaUid, cuando: Date.now(), base: datosBase, local, apuntes, pendiente: copiaPendiente };
                 const db = await copiaDb();
                 await new Promise((ok, mal) => {
-                    const t = db.transaction('copias', 'readwrite');
-                    try { t.objectStore('copias').put(copia, copiaUid); }
-                    catch (e) { copia = JSON.parse(JSON.stringify(copia)); t.objectStore('copias').put(copia, copiaUid); }
+                    const t = db.transaction('copias', 'readwrite'), almacen = t.objectStore('copias');
+                    const escribir = () => {
+                        // Mientras se abría la base se pudo cerrar la sesión: entonces no se escribe nada.
+                        if (copiaUid !== uid || !datosBase) return;
+                        const local = {};
+                        Object.entries(DATOS_SINCRONIZADOS).forEach(([k, [leer]]) => { local[k] = leer(); });
+                        const sello = copiaPestana + ':' + (++copiaEscrituras);
+                        const pendiente = copiaPendiente ? true : quedanCambios() ? 'sin-subir' : false;
+                        // IndexedDB ya copia lo que guarda: pasarlo antes por JSON era copiarlo todo dos veces. Solo si algo
+                        // no se puede copiar así (un valor raro dentro de los datos) se vuelve al JSON.
+                        const copia = { uid, cuando: Date.now(), base: datosBase, baseCuando: datosBaseCuando, nube: nubeVista, local, apuntes, pendiente, sello };
+                        try { almacen.put(copia, uid); }
+                        catch (e) { almacen.put(JSON.parse(JSON.stringify(copia)), uid); }
+                        almacen.put({ sello, pendiente }, uid + ':sello');
+                        copiaSelloVisto = sello;
+                    };
+                    const s = almacen.get(uid + ':sello');
+                    s.onsuccess = () => {
+                        if (!s.result?.pendiente || s.result.sello === copiaSelloVisto) { escribir(); return; }
+                        const c = almacen.get(uid);
+                        c.onsuccess = () => { try { fundirCopiaAjena(c.result); } catch (e) { console.error(e); } escribir(); };
+                    };
                     t.oncomplete = ok;
                     t.onerror = () => mal(t.error);
                 });
@@ -162,13 +245,14 @@
         window.addEventListener('pagehide', () => { if (copiaUid) { clearTimeout(copiaTemporizador); guardarCopiaLocal(); } });
 
         async function loadData() {
+            let sinFila = false;
             try {
                 let user = usuarioArranque;
                 usuarioArranque = null;
                 if (!user) {
                     const { data: u, error: errorUsuario } = await authConRed(() => sb.auth.getUser());
                     user = u?.user || null;
-                    if (!user && esErrorDeRed(errorUsuario)) user = usuarioGuardado();
+                    if (!user && esErrorDeRed(errorUsuario)) user = sesionGuardadaLocal();
                 }
                 if (!user) {
                     entries = [];
@@ -186,28 +270,36 @@
                 copiaArranque = null;
                 // Con copia en el dispositivo se pinta ya con ella y la nube llega después (sincronizarDesdeNube la
                 // funde a tres bandas, como cualquier otro dispositivo): la primera pantalla no espera a la red.
-                const deCopia = !!(copia && !copia.pendiente && copia.base && copia.local);
-                const { data, error } = deCopia ? { data: null, error: null } : await consultaConRed(() => sb.from('bitacora').select('data').eq('user_id', user.id).maybeSingle());
+                const deCopia = !!(copia && copia.pendiente !== true && copia.base && copia.local);
+                let leida = null, error = null;
+                // leer_bitacora solo responde con sesión: una lectura sin ella da error. Con la consulta suelta venía vacía,
+                // como si la cuenta fuera nueva, y el siguiente guardado podía poner a cero parte de Finanzas.
+                if (!deCopia) try { leida = await leerNubeConHuellas(user.id, true); } catch (e) { error = e; }
                 if (error && !(esErrorDeRed(error) && copia)) throw error;
                 if (deCopia) {
-                    datosBase = copia.base;
+                    ponerDatosBase(copia.base, copia.baseCuando);
+                    nubeVista = copia.nube || null;
                     saved = { ...copia.local, apuntes: copia.apuntes };
                     copiaPendiente = false;
                     marcarConexion(false);
-                    setTimeout(() => { ultimaSincronizacion = 0; sincronizarDesdeNube(); }, 0);
+                    // La app se cerró con un guardado a medias: se sube al empezar, sin esperar al siguiente cambio.
+                    if (copia.pendiente) setTimeout(() => saveData().catch(e => console.error(e)), 0);
+                    else setTimeout(() => { ultimaSincronizacion = 0; sincronizarDesdeNube(); }, 0);
                 } else if (copia?.pendiente || error) {
                     // Sin red, o con cambios hechos sin conexión que aún no
                     // llegaron a la nube: se arranca con la copia. Si hay red,
                     // el saveData de init los fusiona con la nube.
-                    datosBase = copia.base;
+                    ponerDatosBase(copia.base, copia.baseCuando);
+                    nubeVista = copia.nube || null;
                     saved = { ...copia.local, apuntes: copia.apuntes };
                     copiaPendiente = !!copia.pendiente;
                     marcarConexion(!!error);
                 } else {
-                    saved = (data && data.data) ? data.data : {};
-                    datosBase = Object.fromEntries(Object.keys(DATOS_SINCRONIZADOS).map(k => [k, clonarDatos(saved[k])]));
+                    saved = leida.data;
+                    sinFila = !leida.hayFila;
+                    ponerDatosBase(baseDe(saved));
+                    nubeVista = vistaDeNube(leida);
                     marcarConexion(false);
-                    try { localStorage.setItem('bitacora-ultimo-usuario', JSON.stringify({ id: user.id, email: user.email, created_at: user.created_at })); } catch (_) { /* sin almacenamiento */ }
                     programarCopiaLocal(400);
                 }
                 entries = saved.entries || [];
@@ -264,7 +356,7 @@
                 financeProfile.savingsGoals = Array.isArray(financeProfile.savingsGoals) ? financeProfile.savingsGoals : [];
                 financeProfile.recordatorioDia = Number.isFinite(financeProfile.recordatorioDia) ? financeProfile.recordatorioDia : null;
                 financeProfile.ultimoCierreMensual = financeProfile.ultimoCierreMensual || null;
-                financePro = saved.financePro || financePro;
+                financePro = saved.financePro || { enabled: true };
                 // Solo existe un sistema de finanzas; enabled se conserva por los datos ya guardados.
                 financePro.enabled = true;
                 financePro.accounts = (financePro.accounts && typeof financePro.accounts === 'object') ? financePro.accounts : {};
@@ -381,6 +473,9 @@
             if (!categories || categories.length === 0) categories = getDefaultCategories();
             categories.forEach(c => { if (!c.id) c.id = 'cat_' + Date.now() + '_' + Math.random().toString(36).substr(2,
                     6); });
+            // Cuenta sin nada guardado: la base son los valores de fábrica. Si la nube contestó vacía por error, el siguiente
+            // guardado los ve como lo que son (algo que aquí nadie ha tocado) y manda lo que haya de verdad en la cuenta.
+            if (sinFila) ponerDatosBase(baseDe(Object.fromEntries(Object.entries(DATOS_SINCRONIZADOS).map(([k, [leer]]) => [k, leer()]))));
             filteredEntries = [...entries];
             invalidarCachesDerivadas();
             updatePageTitle();
@@ -452,11 +547,32 @@
             listasPanorama: [() => listasPanorama, v => { listasPanorama = Array.isArray(v) ? v : []; }]
         };
         let datosBase = null;
+        let datosBaseCuando = 0;
+        function ponerDatosBase(base, cuando) { datosBase = base; datosBaseCuando = cuando || Date.now(); }
+        const baseDe = nube => Object.fromEntries(Object.keys(DATOS_SINCRONIZADOS).map(k => [k, clonarDatos(nube[k])]));
         const clonarDatos = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
         // Comparación sin depender del orden de las claves: la nube (jsonb)
         // devuelve los objetos con las claves en otro orden que la memoria.
-        const canonico = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => (o[c] = x[c], o), {}) : x);
-        const mismoValor = (a, b) => canonico(a) === canonico(b);
+        // Recorre los dos valores a la vez y para en la primera diferencia: ordenar y pasar todo a texto era lo más lento de
+        // guardar en el móvil. Los valores se miran como los guarda JSON (sin `undefined`, NaN como null, fechas en texto).
+        function mismoValor(a, b) {
+            if (a === b) return true;
+            if (a && typeof a.toJSON === 'function') a = a.toJSON();
+            if (b && typeof b.toJSON === 'function') b = b.toJSON();
+            if (typeof a === 'number' && !Number.isFinite(a)) a = null;
+            if (typeof b === 'number' && !Number.isFinite(b)) b = null;
+            if (a === b) return true;
+            if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+            if (Array.isArray(a) || Array.isArray(b)) {
+                if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+                for (let i = 0; i < a.length; i++) if (!mismoValor(a[i] === undefined ? null : a[i], b[i] === undefined ? null : b[i])) return false;
+                return true;
+            }
+            let n = 0;
+            for (const k in a) if (a[k] !== undefined) { if (b[k] === undefined || !mismoValor(a[k], b[k])) return false; n++; }
+            for (const k in b) if (b[k] !== undefined) n--;
+            return n === 0;
+        }
         const esObjetoPlano = v => !!v && typeof v === 'object' && !Array.isArray(v);
         const idsUnicos = a => a.every(x => esObjetoPlano(x) && x.id != null) && new Set(a.map(x => String(x.id))).size === a.length;
 
@@ -493,7 +609,50 @@
                 });
                 return r;
             }
+            if (Array.isArray(local) && Array.isArray(nube) && Array.isArray(base)) return fusionarListaSinId(base, local, nube);
             return local;
+        }
+
+        // Listas sin id (clases del horario, compras de una posición, hitos): antes ganaba entera la de este dispositivo y se
+        // perdía lo añadido en el otro. Con las tres del mismo largo se comparan puesto a puesto (listas de tamaño fijo);
+        // si no, se quita lo que la nube quitó y se añade lo que añadió.
+        function fusionarListaSinId(base, local, nube) {
+            if (base.length > 2000 || local.length > 2000 || nube.length > 2000) return local;
+            if (local.length === base.length && nube.length === base.length) {
+                const choca = i => !mismoValor(local[i], base[i]) && !mismoValor(nube[i], base[i]) && !mismoValor(local[i], nube[i]);
+                const desplazada = lista => lista.some((x, i) => !mismoValor(x, base[i]) && base.some((y, j) => j !== i && mismoValor(x, y)));
+                if (!base.some((_, i) => choca(i)) || (!desplazada(local) && !desplazada(nube))) return base.map((b, i) => fusionarTresBandas(b, local[i], nube[i]));
+            }
+            const sobra = (lista, de) => { const quedan = [...de]; return lista.filter(x => { const i = quedan.findIndex(y => mismoValor(x, y)); if (i < 0) return true; quedan.splice(i, 1); return false; }); };
+            const quitados = sobra(base, nube);
+            const r = local.filter(x => { const i = quitados.findIndex(y => mismoValor(x, y)); if (i < 0) return true; quitados.splice(i, 1); return false; });
+            sobra(sobra(nube, base), sobra(local, base)).forEach(x => r.push(x));
+            return r;
+        }
+
+        // Una tarea pasada a otro día en un dispositivo y editada en el otro salía en los dos días: se queda en el día nuevo
+        // y con los dos cambios.
+        function unirTareasMovidas(base, local, nube, v) {
+            if (![base, local, nube, v].every(x => esObjetoPlano(x?.days))) return v;
+            const sitios = p => {
+                const m = new Map();
+                const anotar = (lugar, l) => (Array.isArray(l) ? l : []).forEach(t => { if (t?.id != null) { if (!m.has(t.id)) m.set(t.id, []); m.get(t.id).push([lugar, t]); } });
+                Object.entries(p.days).forEach(([d, l]) => anotar(d, l));
+                anotar('backlog', p.backlog);
+                return m;
+            };
+            const B = sitios(base), L = sitios(local), N = sitios(nube);
+            for (const [id, donde] of sitios(v)) {
+                const b = B.get(id), l = L.get(id), n = N.get(id);
+                if (donde.length !== 2 || b?.length !== 1 || l?.length !== 1 || n?.length !== 1 || l[0][0] === n[0][0]) continue;
+                const [nuevo] = [l[0], n[0]].filter(x => x[0] !== b[0][0]);
+                if (!nuevo || (l[0][0] !== b[0][0] && n[0][0] !== b[0][0])) continue;
+                const lista = lugar => lugar === 'backlog' ? v.backlog : v.days[lugar];
+                const fundida = fusionarTresBandas(b[0][1], l[0][1], n[0][1]);
+                lista(b[0][0]).splice(lista(b[0][0]).findIndex(t => t.id === id), 1);
+                lista(nuevo[0])[lista(nuevo[0]).findIndex(t => t.id === id)] = fundida;
+            }
+            return v;
         }
 
         // A las 4:00 cada dispositivo arrastra a hoy las tareas sin hacer de días pasados. Si solo lo había hecho uno de los
@@ -503,16 +662,23 @@
             dayPlanner: v => esObjetoPlano(v) && typeof arrastrarPlanner === 'function' ? arrastrarPlanner(clonarDatos(v)) : v
         };
 
+        function fundirBloque(k, base, local, nube) {
+            const preparar = PREPARAR_FUSION[k] || (x => x);
+            const b = preparar(base), l = preparar(local), n = preparar(nube);
+            let v = fusionarTresBandas(b, l, n);
+            if (k !== 'dayPlanner' || v === undefined) return v;
+            if (v !== l && v !== n) v = unirTareasMovidas(b, l, n, v);
+            return typeof limpiarCopiasDeTrabajos === 'function' ? limpiarCopiasDeTrabajos(v) : v;
+        }
+
         // Fusiona la nube con la memoria y deja la memoria con el resultado.
         function aplicarFusionConNube(nube) {
             const fusion = {};
             let cambiado = false;
             Object.entries(DATOS_SINCRONIZADOS).forEach(([k, [leer, escribir]]) => {
                 const local = leer();
-                const preparar = PREPARAR_FUSION[k] || (x => x);
-                let v = datosBase ? fusionarTresBandas(preparar(datosBase[k]), preparar(local), preparar(nube[k])) : local;
+                let v = datosBase ? fundirBloque(k, datosBase[k], local, nube[k]) : local;
                 if (v === undefined) v = local;
-                if (k === 'dayPlanner' && typeof limpiarCopiasDeTrabajos === 'function') v = limpiarCopiasDeTrabajos(v);
                 fusion[k] = v;
                 if (v !== local && !mismoValor(v, local)) { escribir(v); cambiado = true; if (k === 'apartadosConfig') renderAllNavs(); }
             });
@@ -528,12 +694,13 @@
             ultimaSincronizacion = Date.now();
             saveChain = saveChain.then(async () => {
                 const { data: { user } } = await authConRed(() => sb.auth.getUser());
-                if (!user) return;
-                const { data, error } = await consultaConRed(() => sb.from('bitacora').select('data').eq('user_id', user.id).maybeSingle());
-                if (error || !data) return;
-                const nube = data.data || {};
-                const { cambiado } = aplicarFusionConNube(nube);
-                datosBase = Object.fromEntries(Object.keys(DATOS_SINCRONIZADOS).map(k => [k, clonarDatos(nube[k])]));
+                if (!user || !datosBase) return;
+                const leida = await leerNubeConHuellas(user.id);
+                if (!leida.hayFila || !datosBase) return;
+                const base = baseTrasLeer(leida.data);
+                const { cambiado } = aplicarFusionConNube(leida.data);
+                ponerDatosBase(base);
+                nubeVista = vistaDeNube(leida);
                 marcarConexion(false);
                 programarCopiaLocal();
                 if (cambiado) { invalidarCachesDerivadas(); repintarTrasModal(); }
@@ -556,6 +723,8 @@
         }
         async function volverAEntrar() {
             await guardarCopiaLocal();
+            // La copia se queda, con lo pendiente, para cuando vuelva a entrar esta misma cuenta.
+            dejarDeCopiar();
             resetToLoginScreen();
         }
 
@@ -566,6 +735,7 @@
             invalidarCachesDerivadas();
             if (saveEnCola) return saveEnCola;
             const empezar = () => { saveEnCola = null; return doSaveData(); };
+            cambiosHechos++;
             // Sin red, el cambio se queda en la copia del dispositivo y se
             // da por guardado: se subirá al volver la conexión.
             const attempt = saveChain.then(empezar, empezar).catch(async e => {
@@ -622,14 +792,36 @@
 
         const funcionNoExiste = e => !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || ''));
 
-        async function leerNubeConHuellas(uid) {
+        // Con lo leído antes en memoria (datosBase y nubeVista), el servidor manda solo los bloques cuya huella ha cambiado
+        // (leer_bitacora_cambios, supabase/sql/leer_bitacora_cambios.sql): antes cada guardado bajaba todo el documento.
+        let lecturaPorCambios = true;
+        async function leerNubeConHuellas(uid, entera) {
+            if (!entera && lecturaPorCambios && datosBase && nubeVista?.huellas) {
+                const r = await consultaConRed(() => sb.rpc('leer_bitacora_cambios', { p_huellas: nubeVista.huellas }));
+                if (!r.error && r.data?.huellas) {
+                    const huellas = r.data.huellas, data = {};
+                    let completa = true;
+                    Object.keys(huellas).forEach(k => {
+                        if (k in (r.data.data || {})) data[k] = r.data.data[k];
+                        else if (k in DATOS_SINCRONIZADOS && datosBase[k] !== undefined) data[k] = datosBase[k];
+                        else if (k in nubeVista.otros) data[k] = nubeVista.otros[k];
+                        else completa = false;
+                    });
+                    if (completa) return { data, huellas, hayFila: true };
+                } else if (r.error && esErrorDeRed(r.error)) throw r.error;
+                // Con cualquier otro fallo se lee entera, como siempre.
+                else lecturaPorCambios = false;
+            }
             const r = await consultaConRed(() => sb.rpc('leer_bitacora'));
-            if (!r.error) return { data: (r.data && r.data.data) || {}, huellas: (r.data && r.data.huellas) || {} };
+            if (!r.error) return { data: (r.data && r.data.data) || {}, huellas: (r.data && r.data.huellas) || {}, hayFila: !!r.data };
             if (!funcionNoExiste(r.error)) throw r.error;
             const { data, error } = await consultaConRed(() => sb.from('bitacora').select('data').eq('user_id', uid).maybeSingle());
             if (error) throw error;
-            return { data: (data && data.data) || {}, huellas: null };
+            return { data: (data && data.data) || {}, huellas: null, hayFila: !!data };
         }
+        const vistaDeNube = ({ data, huellas }) => huellas ? { huellas, otros: Object.fromEntries(Object.entries(data).filter(([k]) => !(k in DATOS_SINCRONIZADOS))) } : null;
+        // Copia de lo leído para usarlo de base. Lo que no ha cambiado ya es la base de antes y no se vuelve a copiar.
+        const baseTrasLeer = nube => Object.fromEntries(Object.keys(DATOS_SINCRONIZADOS).map(k => [k, datosBase && nube[k] === datosBase[k] ? datosBase[k] : clonarDatos(nube[k])]));
 
         // true si escribió; false si otro dispositivo cambió alguno de esos bloques desde la lectura. Nunca escribe sin
         // comprobar: sin las funciones del servidor, falla y el cambio se queda en memoria hasta el siguiente guardado.
@@ -651,28 +843,38 @@
             throw r2.error;
         }
 
+        let semanaCopiada = '';
+        let copiandoSemana = null;
         async function doSaveData() {
             // Si se importan apuntes mientras este guardado espera a la red, no se puede dar por enviado lo nuevo.
             const revisionApuntes = apuntesRevision;
             const enviarApuntes = apuntesDirty;
+            const cuenta = copiaUid;
+            // La sesión se comprueba a la vez que se lee la nube: esperar a una para pedir la otra era un viaje de más.
+            const lecturaInicial = leerNubeConHuellas(cuenta).then(leida => ({ leida }), fallo => ({ fallo }));
             const { data: { user }, error: errorUsuario } = await authConRed(() => sb.auth.getUser());
             if (!user) {
                 if (errorUsuario && esErrorDeRed(errorUsuario)) throw errorUsuario;
                 throw Object.assign(new Error('No hay sesión activa'), { sinSesion: true });
             }
             sesionCerrada = false;
+            // Nunca se guarda en una cuenta lo que se cargó de otra.
+            if (cuenta && user.id !== cuenta) throw Object.assign(new Error('La sesión es de otra cuenta'), { sinSesion: true });
 
             // Leer lo último (con la huella de cada bloque), fusionar y escribir solo si nadie cambió esos bloques entretanto
             // (guardar_bitacora, supabase/sql/guardar_bitacora.sql). Si otro dispositivo escribió en medio, se vuelve a
             // leer y fusionar sobre lo nuevo. Antes se escribía sin comprobar y lo del iPhone podía perderse.
-            let latestData, latestApuntes, needsSnapshot, currentWeek, fusion, cambiado = false;
+            let latestData, latestApuntes, needsSnapshot, currentWeek, fusion, mergedData, enviadas = [], leida, cambiado = false, cambiosEnviados = 0;
             for (let intento = 0; ; intento++) {
-                const leida = await leerNubeConHuellas(user.id);
+                if (intento) leida = await leerNubeConHuellas(user.id);
+                else { const r = await lecturaInicial; if (r.fallo) throw r.fallo; leida = r.leida; }
+                if (cuenta && copiaUid !== cuenta) return;
                 latestData = leida.data;
+                const baseLeida = baseTrasLeer(latestData);
                 latestApuntes = Array.isArray(latestData.apuntes) ? latestData.apuntes : [];
                 currentWeek = isoWeekKey();
                 const lastSnapshotWeek = latestData._meta?.lastSnapshotWeek || '';
-                needsSnapshot = lastSnapshotWeek !== currentWeek;
+                needsSnapshot = lastSnapshotWeek !== currentWeek && semanaCopiada !== currentWeek;
 
                 const { fusion: fusionViva, cambiado: cambioAhora } = aplicarFusionConNube(latestData);
                 cambiado = cambiado || cambioAhora;
@@ -680,29 +882,36 @@
                 // tarea, esa marca acababa en datosBase sin haberse enviado, y el guardado siguiente la deshacía (tareas y
                 // compra que se desmarcaban solas). Lo enviado y la nueva base salen de una copia hecha aquí.
                 fusion = clonarDatos(fusionViva);
-                const mergedData = {
+                cambiosEnviados = cambiosHechos;
+                // Lo leído ya está fundido en memoria: es la base desde ahora. Si la escritura falla o choca con otra, el
+                // siguiente intento compara con esto; con la base de antes, un valor viejo pisaba el nuevo del otro dispositivo.
+                ponerDatosBase(baseLeida);
+                nubeVista = vistaDeNube(leida);
+                mergedData = {
                     ...latestData,
                     ...fusion,
                     // Solo sustituir los apuntes remotos cuando el usuario ha
                     // importado deliberadamente un archivo que los contiene.
                     apuntes: enviarApuntes ? apuntes : latestApuntes,
-                    _meta: { ...(latestData._meta || {}), lastSnapshotWeek: needsSnapshot ? currentWeek : lastSnapshotWeek }
+                    _meta: { ...(latestData._meta || {}), lastSnapshotWeek: semanaCopiada === currentWeek ? currentWeek : lastSnapshotWeek }
                 };
 
                 // Solo lo que cambió desde la lectura de arriba, clave a clave de primer nivel.
                 const patch = {};
                 Object.keys(mergedData).forEach(key => {
-                    if (JSON.stringify(mergedData[key]) !== JSON.stringify(latestData[key])) {
-                        patch[key] = mergedData[key];
-                    }
+                    if (!mismoValor(mergedData[key], latestData[key])) patch[key] = mergedData[key];
                 });
-                if (!Object.keys(patch).length || await escribirNubeProtegido(patch, latestData, leida.huellas)) break;
+                enviadas = Object.keys(patch);
+                if (!enviadas.length || await escribirNubeProtegido(patch, latestData, leida.huellas)) break;
                 if (intento >= 3) throw new Error('Otro dispositivo está guardando a la vez. Se reintentará.');
-                // Lo leído ya está fundido en memoria: es la base para la siguiente vuelta, o se tomaría como cambio propio.
-                datosBase = Object.fromEntries(Object.keys(DATOS_SINCRONIZADOS).map(k => [k, clonarDatos(latestData[k])]));
             }
 
-            datosBase = clonarDatos(fusion);
+            // Se cerró la sesión mientras se escribía: no se vuelve a dejar nada en memoria.
+            if (cuenta && !copiaUid) return;
+            ponerDatosBase(fusion);
+            cambiosSubidos = cambiosEnviados;
+            // La huella de lo que se acaba de escribir ya no vale: esos bloques se vuelven a pedir en la próxima lectura.
+            if (nubeVista) enviadas.forEach(k => { delete nubeVista.huellas[k]; });
             if (cambiado) setTimeout(() => { invalidarCachesDerivadas(); repintarTrasModal(); }, 0);
             if (copiaPendiente) { copiaPendiente = false; avisoGuardadoSinConexion = false; showToast('Conectado de nuevo: lo que apuntaste sin red ya está en la nube.'); }
             marcarConexion(false);
@@ -715,15 +924,18 @@
                 apuntesDirty = false;
             }
 
-            // Snapshot semanal de seguridad: como mucho una escritura extra
-            // por semana (no en cada guardado), y solo se conservan las
-            // últimas 12. Si la tabla bitacora_snapshots no existe todavía
-            // en Supabase, esto falla en silencio sin romper el guardado
-            // normal — ver nota de configuración.
+            // Snapshot semanal de seguridad: como mucho una escritura extra por semana, y solo se conservan las últimas 12.
             // Sin esperarla: subir la copia entera retenía el siguiente guardado (una vez por semana, justo al tocar algo).
-            if (needsSnapshot) (async () => {
+            // La semana se da por copiada solo si la copia entró (del 8-11 al 26-12 se marcaba igual y no se hacía ninguna).
+            if (needsSnapshot && !copiandoSemana) copiandoSemana = (async () => {
                 try {
-                    await sb.from('bitacora_snapshots').insert({ user_id: user.id, week_key: currentWeek, data: mergedData });
+                    const { data: hechas, error: errorMirar } = await sb.from('bitacora_snapshots').select('id').eq('user_id', user.id).eq('week_key', currentWeek).limit(1);
+                    if (errorMirar) throw errorMirar;
+                    if (!hechas?.length) {
+                        const { error: errorCopia } = await sb.from('bitacora_snapshots').insert({ user_id: user.id, week_key: currentWeek, data: mergedData });
+                        if (errorCopia) throw errorCopia;
+                    }
+                    semanaCopiada = currentWeek;
                     const { data: oldSnapshots } = await sb.from('bitacora_snapshots')
                         .select('id').eq('user_id', user.id).order('created_at', { ascending: false });
                     if (Array.isArray(oldSnapshots) && oldSnapshots.length > 12) {
@@ -732,7 +944,7 @@
                     }
                 } catch (snapErr) {
                     console.error('No se pudo guardar el snapshot semanal:', snapErr);
-                }
+                } finally { copiandoSemana = null; }
             })();
 
             bitacoraNativeSyncSnapshot();

@@ -11,10 +11,11 @@ import vm from 'node:vm';
 const raiz = new URL('..', import.meta.url);
 const stub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub(), apply: () => stub(), construct: () => stub(), set: () => true });
 
-export function cargarApp() {
+export function cargarApp(propio = {}) {
     const ctx = { console: { log() {}, error() {}, warn() {}, info() {} }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, TextDecoder, Intl, structuredClone, URLSearchParams, URL, Blob };
     ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
     for (const k of ['document', 'navigator', 'localStorage', 'sessionStorage', 'location', 'history', 'supabase', 'matchMedia', 'addEventListener', 'indexedDB', 'requestAnimationFrame', 'visualViewport', 'CSS', 'screen', 'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'Document', 'Element', 'Node', 'HTMLElement', 'Event']) ctx[k] = stub();
+    Object.assign(ctx, propio);
     vm.createContext(ctx);
     const scripts = [...new Set(readFileSync(new URL('app/index.html', raiz), 'utf8').match(/js\/[\w-]+\.js/g))];
     scripts.forEach(f => vm.runInContext(readFileSync(new URL(f, raiz), 'utf8'), ctx, { filename: f }));
