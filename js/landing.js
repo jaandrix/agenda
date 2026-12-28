@@ -231,6 +231,7 @@ aplicarPortadaPerfil();
 //  grande, se apunta aquí arriba del todo.
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'tu gente', para: 'quien quiere cuidar a su gente.', texto: 'En Social, una ficha por persona con su cumpleaños, los planes que habéis hecho, las cuentas pendientes, tus notas y las ideas de regalo. Privada: solo la ves tú.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'la cena, según el día', para: 'quien planifica las comidas.', texto: 'En la planificación de la Despensa, junto a cada día, lo que ya tienes: un plan por la noche, una clase que acaba tarde, un turno, un viaje o una comida fuera.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'antes de irte', para: 'quien se va de viaje.', texto: 'En la ficha del viaje, todo lo que ya tenías apuntado para esas fechas: clases, turnos, exámenes, tareas, cobros, platos y paquetes. No mueve nada; lo decides tú.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'avisos dentro de la app', para: 'todos.', texto: 'La campana junta lo de hoy, lo pendiente y lo de tus amigos, dice cuántos no has visto y deja quitarlos. Y cuando un evento está a punto de empezar, sale una tarjeta arriba.' },

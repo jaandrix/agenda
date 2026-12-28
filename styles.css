@@ -9878,3 +9878,38 @@ body:has(.hoja-una-cosa) #toast { z-index:1200; }
 .irte-acciones { display:flex; flex-wrap:wrap; gap:0 18px; }
 .irte-grupo .pl-enlace { min-height:36px; margin:0; padding:4px 0; font-size:13.5px; text-align:left; }
 .irte-nota { margin:8px 0 0; font-size:12.5px; line-height:1.5; color:var(--text-secondary); }
+
+/* ===== Tu gente (28-12): js/bajo-demanda/gente.js ===== */
+.gente-entrada { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; margin:12px 0 0; padding:14px 16px; box-sizing:border-box; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); color:var(--text-primary); font-family:var(--font-family); text-align:left; cursor:pointer; }
+.gente-entrada:hover { border-color:var(--text-primary); }
+.gente-entrada b { display:block; font-size:15.5px; font-weight:700; }
+.gente-entrada small { display:block; margin-top:2px; font-size:13px; line-height:1.4; color:var(--text-secondary); }
+.gente-entrada .ico { flex:none; font-size:14px; }
+.gente-volver { align-self:flex-start; justify-self:start; width:max-content; margin:0 0 20px; }
+.gente-cab { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px 20px; margin:0 0 22px; }
+#social { scroll-margin-top:84px; }
+.gente-titulo { margin:0; font-size:26px; font-weight:800; letter-spacing:-.03em; line-height:1.1; }
+.gente-sub { margin:6px 0 0; font-size:14.5px; line-height:1.45; color:var(--text-secondary); }
+.gente-fila { display:flex; align-items:center; gap:8px; }
+.gente-fila .irte-linea { flex:1; min-width:0; }
+.gente-duda { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin:0 0 10px; padding:12px 16px; border-radius:14px; background:var(--bg-input); font-size:14px; }
+.gente-duda p { margin:0; overflow-wrap:anywhere; }
+.gente-duda div { display:flex; gap:8px; }
+.gente-lista { margin:14px 0; padding:0; list-style:none; border-top:1px solid var(--border); }
+.gente-lista button { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 16px; width:100%; min-height:52px; padding:13px 2px; border:0; border-bottom:1px solid var(--border); background:none; color:var(--text-primary); font:inherit; text-align:left; cursor:pointer; }
+.gente-lista button:hover b { text-decoration:underline; text-underline-offset:3px; }
+.gente-lista b { font-size:15.5px; font-weight:600; overflow-wrap:anywhere; }
+.gente-lista small { font-size:13px; color:var(--text-secondary); }
+.gente-ocultas { min-height:44px; margin:0; font-size:13.5px; }
+.gente-datos { margin:14px 0 0; }
+.gente-datos:empty { display:none; }
+.gente-dato { display:grid; grid-template-columns:118px minmax(0, 1fr); gap:12px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14.5px; line-height:1.45; }
+.gente-dato dt { color:var(--text-secondary); }
+.gente-dato dd { margin:0; white-space:pre-line; overflow-wrap:anywhere; }
+.gente-regalo { display:flex; align-items:center; gap:8px; }
+.gente-regalo .minimos-fila { flex:1; min-width:0; overflow-wrap:anywhere; }
+.gente-regalo-nuevo { display:flex; gap:8px; margin-top:12px; }
+.gente-regalo-nuevo .modal-input { flex:1; min-width:0; margin:0; }
+.gente-pie { display:flex; gap:10px; margin-top:26px; }
+.gente-pie .btn-secondary { flex:1; }
+.gente-entrada:focus-visible, .gente-lista button:focus-visible, .gente-ocultas:focus-visible { outline:2px solid var(--text-primary); outline-offset:2px; }
