@@ -27,6 +27,7 @@
                 prepararFinanzasYGuardar();
                 // Pasar los ajustes de saldo antiguos a la marca se hacía al pintar Finanzas (y guardaba desde el pintado).
                 if (financeProUnificarAjustes()) saveData().catch(e => console.error(e));
+                if (examenesAEstudios()) { repintarTrasModal(); saveData().catch(e => console.error(e)); }
                 convertirCinesEnPeliculas();
                 // «reintentar.» vuelve a llamar a init: los escuchadores y el intervalo, una sola vez.
                 if (!cicloAppIniciado) {
