@@ -168,7 +168,7 @@ function renderAjustesNativoCuerpo() {
                     <div class="avisos-tipo-titulo">${titulo}</div>
                     <div class="avisos-tipo-desc">${texto}</div>
                 </div>
-                <button class="finance-pro-switch ${on ? 'on' : ''}" onclick="nativoCambiarAjuste('${clave}')" aria-label="${titulo}" title="${on ? 'Desactivar' : 'Activar'}">
+                <button class="finance-pro-switch ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" onclick="nativoCambiarAjuste('${clave}')" aria-label="${titulo}" title="${on ? 'Desactivar' : 'Activar'}">
                     <span class="finance-pro-switch-knob"></span>
                 </button>
             </div>`;

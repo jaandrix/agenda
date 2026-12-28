@@ -40,7 +40,7 @@
     #content .event-sq-day:is(.event-sq-day-en-0, .event-sq-day-en-1, .event-sq-day-en-2, .event-sq-day-en-3) { min-width: 32px; height: 32px; border-radius: 10px; }
     #content .event-sq-day.event-sq-day-en-3 { background: #f6c27a; color: #3d2a10; }
     #content .event-sq-day.event-sq-day-en-2 { background: #f08c42; color: #2e1606; }
-    #content .event-sq-day.event-sq-day-en-1 { background: #d9452f; color: #fff; }
+    #content .event-sq-day.event-sq-day-en-1 { background: #d2402b; color: #fff; }
     #content .event-sq-day.event-sq-day-en-0 { background: #a3243b; color: #fff; }
     #content .events-past-toggle { border: 0; background: none; padding: 8px 0; color: var(--text-muted); }
 

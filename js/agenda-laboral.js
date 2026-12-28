@@ -89,7 +89,7 @@ function renderAgendaLaboral() {
             </div>
             <div class="lab-interruptor">
                 <span><b>en el calendario principal.</b><small>${a.enPrincipal ? 'Tu horario y tus citas de trabajo salen también en Calendario y en el inicio.' : 'Tu horario y tus citas de trabajo solo se ven aquí.'}</small></span>
-                <button class="finance-pro-switch ${a.enPrincipal ? 'on' : ''}" onclick="alternarLaboralPrincipal()" aria-label="Mostrar en el calendario principal"><span class="finance-pro-switch-knob"></span></button>
+                <button class="finance-pro-switch ${a.enPrincipal ? 'on' : ''}" role="switch" aria-checked="${!!a.enPrincipal}" onclick="alternarLaboralPrincipal()" aria-label="Mostrar en el calendario principal"><span class="finance-pro-switch-knob"></span></button>
             </div>
         </footer>
     </section>`;
