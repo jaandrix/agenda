@@ -134,7 +134,108 @@
             return e.type === 'travel' && !!e.startDate && e.endDate > e.startDate;
         }
 
-        function getRecurringCalendarEntries(dateStr, cobros = entries) {
+        // ============================================================
+        //  EVENTOS QUE SE REPITEN
+        //  Se guarda un solo evento con `repite`: { cada: 'dia' | 'semana' | 'mes' | 'anio', dias: [0-6, domingo es 0],
+        //  hasta, salvo: [fechas quitadas], ancla } y sus días se calculan al pintar. `date` es siempre su primer día.
+        //  Cada día posterior es una copia con el id «<id>@<fecha>» (entradaPorId la rehace). `ancla` guarda el primer
+        //  día original cuando se quita ese: sin ella, una del día 31 que pasa a empezar en febrero se quedaría en el 28.
+        //  La misma cuenta está en supabase/functions/_shared/repeticion.ts (pruebas/eventos-repetidos.mjs las compara).
+        // ============================================================
+        function repiteToca(e, iso) {
+            const r = e?.repite, base = e?.date || '';
+            if (!r || !base || iso < base) return false;
+            if (iso === base) return true;
+            if ((r.hasta && iso > r.hasta) || (r.salvo || []).includes(iso)) return false;
+            if (r.cada === 'dia') return true;
+            const dia = f => new Date(f + 'T12:00:00').getDay();
+            if (r.cada === 'semana') return (r.dias?.length ? r.dias : [dia(base)]).includes(dia(iso));
+            const ancla = r.ancla || base;
+            if (r.cada === 'anio') return cumpleEnAnio(ancla, iso.slice(0, 4)) === iso;
+            if (r.cada !== 'mes') return false;
+            const ultimo = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0).getDate();
+            return Number(iso.slice(8)) === Math.min(Number(ancla.slice(8, 10)), ultimo);
+        }
+        function repiteOcurrencia(e, iso) {
+            return iso === e.date ? e : { ...e, id: `${e.id}@${iso}`, date: iso, _serie: e.id, _primero: e.date };
+        }
+        // Los días de una serie entre dos fechas, incluido el primero. Sin `hasta`, mira dos años (basta para «cada año»).
+        function repiteEntre(e, desde, hasta, max = 400) {
+            const dias = [], d = new Date((desde > e.date ? desde : e.date) + 'T12:00:00');
+            for (let n = 0; n < 800 && dias.length < max; n++, d.setDate(d.getDate() + 1)) {
+                const iso = isoLocal(d);
+                if ((hasta && iso > hasta) || (e.repite.hasta && iso > e.repite.hasta && iso > e.date)) break;
+                if (repiteToca(e, iso)) dias.push(repiteOcurrencia(e, iso));
+            }
+            return dias;
+        }
+        // Lo que se repite en un día; el primer día de cada serie no, que ya sale por su fecha como cualquier evento.
+        function repetidosDelDia(iso, lista = entries) {
+            return lista.filter(e => e.repite && e.type === 'event' && e.date !== iso && repiteToca(e, iso)).map(e => repiteOcurrencia(e, iso));
+        }
+        function entradaPorId(id) {
+            const e = entries.find(x => x.id === id);
+            const m = !e && /^(.+)@(\d{4}-\d{2}-\d{2})$/.exec(String(id));
+            const serie = m && entries.find(x => x.id === m[1]);
+            return e || (serie && repiteToca(serie, m[2]) ? repiteOcurrencia(serie, m[2]) : undefined);
+        }
+        // En una lista por fechas, una serie sale una vez, en su próximo día (o en el primero si ya terminó).
+        const eventoEnLista = e => (e.repite && repiteEntre(e, todayISO(), '', 1)[0]) || e;
+        function repiteTexto(e) {
+            const r = e?.repite;
+            if (!r) return '';
+            const NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+            const ancla = r.ancla || e._primero || e.date;
+            const dias = [...(r.dias?.length ? r.dias : [new Date(ancla + 'T12:00:00').getDay()])].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(d => NOMBRES[d]);
+            const base = r.cada === 'dia' ? 'cada día'
+                : r.cada === 'semana' ? (dias.length === 7 ? 'cada día' : `cada ${dias.length > 1 ? dias.slice(0, -1).join(', ') + ' y ' : ''}${dias[dias.length - 1]}`)
+                : r.cada === 'mes' ? `cada mes, el día ${Number(ancla.slice(8, 10))}` : `cada año, el ${fechaEs(ancla, { day: 'numeric', month: 'long' })}`;
+            return base + (r.hasta ? `, hasta el ${fechaEs(r.hasta, { day: 'numeric', month: 'long', year: 'numeric' })}` : '');
+        }
+
+        // Los minutos en que acaba algo que empieza a `ini`: pasa de 1440 si termina de madrugada (hasta doce horas
+        // después). null si no tiene fin o no cuadra.
+        function calFin(ini, fin) {
+            const a = calMinutos(ini), b = calMinutos(fin);
+            if (a === null || b === null || a === b) return null;
+            return b > a ? b : b + 1440 - a <= 720 ? b + 1440 : null;
+        }
+
+        // Con qué otro evento se pisa uno, mirando sus días de los próximos dos meses. Un evento sin hora de fin cuenta solo
+        // como su hora de inicio. No entran los partidos que añade Bitácora, los viajes ni el trabajo de cada día.
+        function eventoQueSePisa(ev) {
+            const hoy = todayISO(), ini = calMinutos(ev.time);
+            if (!ev.date || ini === null) return null;
+            const tope = new Date(hoy + 'T12:00:00'); tope.setDate(tope.getDate() + 60);
+            const dias = ev.repite ? repiteEntre(ev, hoy, isoLocal(tope), 61).map(x => x.date) : ev.date >= hoy ? [ev.date] : [];
+            const fin = calFin(ev.time, ev.endTime) ?? ini, ix = indiceEntradas();
+            for (const dia of dias) {
+                const otro = getDayAllEntries(dia, ix).find(o => {
+                    if (o.type !== 'event' || o.id === ev.id || o._serie === ev.id || String(o.id).startsWith('srv_')) return false;
+                    const a = calMinutos(o.time), b = calFin(o.time, o.endTime) ?? a;
+                    return a !== null && (a === ini || (a < fin && ini < b));
+                });
+                if (otro) return { otro, dia };
+            }
+            return null;
+        }
+        function avisoSePisa(ev) {
+            const c = eventoQueSePisa(ev);
+            if (!c) return '';
+            const hora = c.otro.endTime ? `de ${c.otro.time} a ${c.otro.endTime}` : `a las ${c.otro.time}`;
+            return `Guardado. Se pisa con «${c.otro.title}», ${hora}${c.dia === ev.date ? '' : `, el ${fechaEs(c.dia, { day: 'numeric', month: 'long' })}`}`;
+        }
+
+        // Los avisos de un evento, en minutos de antelación. Sin `avisos`, el de siempre: una hora antes.
+        const AVISOS_EVENTO = [[0, 'a la hora'], [10, '10 min antes'], [30, '30 min antes'], [60, 'una hora antes'], [120, '2 horas antes'], [1440, 'un día antes'], [2880, '2 días antes'], [10080, 'una semana antes']];
+        function avisosDeEvento(e) {
+            if (e?.sinAviso) return [];
+            const l = [...new Set((Array.isArray(e?.avisos) ? e.avisos : []).filter(n => Number.isFinite(n) && n >= 0 && n <= 10080))];
+            return l.length ? l.sort((a, b) => a - b) : [60];
+        }
+        const avisosTexto = l => l.map(n => (AVISOS_EVENTO.find(a => a[0] === n) || [0, `${n} min antes`])[1]).join(', ');
+
+        function getRecurringCalendarEntries(dateStr, cobros = entries, series = entries) {
             const day = Number(String(dateStr).slice(8, 10));
             if (!day) return [];
             const year = Number(String(dateStr).slice(0, 4));
@@ -145,7 +246,7 @@
                 const renewalDay = Number(e.renewalDay);
                 if (!renewalDay) return false;
                 return Math.min(renewalDay, daysInMonth) === day;
-            }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
+            }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(repetidosDelDia(dateStr, series), citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
         }
 
         // Con dos años (una semana a caballo de Nochevieja), los cumpleaños salen en el suyo.
@@ -795,9 +896,9 @@
                 todas.forEach(e => {
                     const ini = calMinutos(e.time || e.startTime);
                     if (ini === null) { sinHora.push(e); return; }
-                    let fin = calMinutos(e.endTime);
-                    const corta = fin === null || fin <= ini;
-                    if (corta) fin = ini + 40;
+                    let fin = calFin(e.time || e.startTime, e.endTime);
+                    const corta = fin === null;
+                    fin = corta ? ini + 40 : Math.min(fin, 24 * 60);
                     conHora.push({ e, ini, fin, corta });
                     primera = Math.min(primera, Math.floor(ini / 60) * 60);
                     ultima = Math.max(ultima, Math.ceil(fin / 60) * 60);
@@ -976,11 +1077,12 @@
         // Las entradas repartidas por día en una pasada. Quien pinta muchos días seguidos lo hace una vez y se lo pasa a
         // getDayAllEntries. No se guarda entre pintados: `entries` se cambia desde decenas de sitios y se quedaría viejo.
         function indiceEntradas() {
-            const ix = { dia: {}, cumples: [], viajes: [], trabajos: [], cobros: [] };
+            const ix = { dia: {}, cumples: [], viajes: [], trabajos: [], cobros: [], series: [] };
             const poner = (fecha, i) => (ix.dia[fecha] = ix.dia[fecha] || []).push(i);
             entries.forEach((e, i) => {
                 if (e.type === 'work') ix.trabajos.push(e);
                 if (e.type === 'subscription' || e.type === 'fixed_expense') ix.cobros.push(e);
+                if (e.repite) ix.series.push(e);
                 if (NON_CALENDAR_TYPES.includes(e.type) || isCalendarLogEntry(e)) return;
                 if (e.type === 'birthday' && e.birthDate) ix.cumples.push(i);
                 if (viajeConRango(e)) { ix.viajes.push(i); return; }
@@ -1007,7 +1109,7 @@
                 e.startDate && e.startDate <= date &&
                 (!e.endDate || e.endDate >= date)
             ).map(e => horario ? { ...e, startTime: horario.ini, endTime: horario.fin } : e);
-            const recurringEntries = getRecurringCalendarEntries(date, ix.cobros);
+            const recurringEntries = getRecurringCalendarEntries(date, ix.cobros, ix.series);
             return [...dayEntries, ...activeJobs, ...recurringEntries];
         }
 
@@ -1032,7 +1134,7 @@
                     titulo = `cumpleaños de ${escapeHtml(e.title)}${anios === null ? '' : ` (${anios} años)`}`;
                 } else {
                     titulo = escapeHtml(e.title);
-                    meta = [escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
+                    meta = [e.time && e.endTime ? `hasta las ${escapeHtml(e.endTime)}` : '', escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
                 }
                 return `<div class="dia-fila" data-open-entry="${escapeHtml(e.id)}">
                     <i class="dia-punto" style="background:${escapeHtml(calPuntoColor(e, color))}"></i>
@@ -1074,7 +1176,7 @@
                     metaHtml = 'Cumpleaños';
                 } else {
                     titleHtml = escapeHtml(e.title);
-                    metaHtml = `${escapeHtml(catName)}${e.notes ? ', ' + linkifyText(e.notes) : ''}`;
+                    metaHtml = `${e.time ? escapeHtml(e.endTime ? `de ${e.time} a ${e.endTime}` : `a las ${e.time}`) + ', ' : ''}${escapeHtml(catName)}${e.notes ? ', ' + linkifyText(e.notes) : ''}`;
                 }
 
                 return `
@@ -1109,7 +1211,7 @@
             // Los eventos sincronizados desde un examen (linkedKind==='exams')
             // ya aparecen en el grupo "Exámenes" de arriba; se excluyen aquí
             // para no duplicarlos. Los de "Entrega" (trabajos) sí se listan.
-            const events = entries.filter(e => e.type === 'event' && e.date === today && e.linkedKind !== 'exams' && !isCalendarLogEntry(e));
+            const events = [...entries, ...repetidosDelDia(today)].filter(e => e.type === 'event' && e.date === today && e.linkedKind !== 'exams' && !isCalendarLogEntry(e));
             return { birthdays, exams, events };
         }
 

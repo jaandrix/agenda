@@ -10876,3 +10876,8 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 }
 @media (prefers-reduced-motion: reduce) { #login-screen.entra::before, #login-screen.entra .login-tarjeta { animation:none; } }
 #login-screen .login-back-corner { position:absolute; top:24px; left:clamp(18px, 4vw, 48px); margin:0; font-weight:600; }
+/* Eventos que se repiten, con hora de fin y con varios avisos (28-12). */
+.ev-nota { margin:4px 0 10px; font-size:12px; line-height:1.45; color:var(--text-secondary); }
+.ev-dias .profe-chip { flex:1 1 0; min-width:36px; padding-inline:0; text-align:center; }
+.ev-avisos .profe-chip { min-width:0; }
+.ev-repite { width:10px; height:10px; margin-left:6px; flex:none; color:var(--text-secondary); }

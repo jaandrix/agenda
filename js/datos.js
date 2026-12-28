@@ -988,7 +988,7 @@
             const tasksToday = (typeof plannerItemsForOffset === 'function' ? plannerItemsForOffset(0) : [])
                 .slice(0, 7)
                 .map(it => ({ done: !!it.done }));
-            const todaysEvents = (entries || [])
+            const todaysEvents = [...(entries || []), ...repetidosDelDia(today)]
                 .filter(e => e.type === 'event' && e.date === today && !isCalendarLogEntry(e))
                 .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
                 .slice(0, 3)
@@ -1390,7 +1390,7 @@
         // ============================================================
         //  TOAST
         // ============================================================
-        function showToast(msg, isError = false) {
+        function showToast(msg, isError = false, ms = 2500) {
             if (isError) contarFallo(null, '', 'toast');
             const t = document.getElementById('toast');
             t.textContent = msg;
@@ -1399,7 +1399,7 @@
             t.className = isError ? 'error' : '';
             t.classList.add('show');
             clearTimeout(t._timer);
-            t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+            t._timer = setTimeout(() => t.classList.remove('show'), ms);
         }
 
         // Mensaje destacado en el centro de la pantalla, para avisos que
