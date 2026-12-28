@@ -91,6 +91,7 @@
                 sheet.setAttribute('aria-labelledby', titulo.id);
             }
             sheet.querySelectorAll('.modal-close').forEach(b => b.setAttribute('aria-label', 'cerrar'));
+            nombrarCampos(sheet);
         }
 
         // Secciones de los editores (12-12): en el escritorio, un bloque con su etiqueta (css/apartados/modales.css);

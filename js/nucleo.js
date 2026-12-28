@@ -930,6 +930,12 @@
             document.documentElement.classList.toggle('app-mobile', modo !== 'browser');
             return Object.freeze({ modo, plataforma: nativo?.platform || null, versionNativa: nativo?.version || null, puede: c => capacidades.has(c) });
         })();
+        // En el navegador se puede ampliar con los dedos. La app instalada sigue a tamaño fijo, como una app: su letra se
+        // cambia en Ajustes. Se añade a lo que ya haya (viewport-fit).
+        if (appEntorno.modo !== 'browser') {
+            const vp = document.querySelector('meta[name="viewport"]');
+            if (vp) vp.content += ', maximum-scale=1.0, user-scalable=no';
+        }
         // Fase 4 (05-11): un toque suave en la app nativa (puente bitacoraNative, sin compilar aún en Xcode). En la PWA no hay:
         // el iPhone no deja vibrar desde una web, y no se depende de ello.
         function haptico(tipo = 'suave') {
@@ -3487,6 +3493,18 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             openLogoutConfirm();
         });
 
+        // Con el teclado encima de un botón o un enlace, Intro y Espacio son para él y no para los atajos. Tras un clic de
+        // ratón el botón también se queda con el foco, pero ahí el espacio sigue abriendo la barra de apuntar. No vale
+        // :focus-visible: el navegador lo enciende con la propia pulsación.
+        let conRaton = false, enfocadoConRaton = null;
+        document.addEventListener('pointerdown', () => { conRaton = true; }, true);
+        document.addEventListener('keydown', () => { conRaton = false; }, true);
+        document.addEventListener('focusin', e => { enfocadoConRaton = conRaton ? e.target : null; }, true);
+        function focoEnControl() {
+            const el = document.activeElement;
+            return !!el && el !== enfocadoConRaton && el.matches('button, a[href], summary, [role=button], [role=checkbox], [role=switch], [role=tab], [role=option], [role=menuitem], [tabindex]:not([tabindex="-1"])');
+        }
+
         // Condición compartida por los atajos globales: nada de esto debe
         // dispararse si hay un campo con foco, un modal o el buscador ya
         // abiertos, o si todavía estamos en la pantalla de login.
@@ -3507,7 +3525,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // pulsar "Sí" — no debe abrir el buscador de navegación.
         document.addEventListener('keydown', function(e) {
             if (e.key !== 'Enter') return;
-            if (!document.getElementById('logout-confirm-overlay')) return;
+            const aviso = document.getElementById('logout-confirm-overlay');
+            if (!aviso || (aviso.contains(document.activeElement) && focoEnControl())) return;
             e.preventDefault();
             confirmLogout();
         });
@@ -3526,7 +3545,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // ENTER abre "¿dónde quieres ir?"; ESPACIO abre Apuntar (el mismo que el + del móvil y «+ apuntar.»).
         // Antes abría la captura rápida antigua («¿dónde quieres crear la entrada?»).
         document.addEventListener('keydown', function(e) {
-            if (e.defaultPrevented || e.repeat) return;
+            if (e.defaultPrevented || e.repeat || focoEnControl()) return;
             if (e.key === 'Enter') {
                 if (!canUseGlobalShortcut()) return;
                 e.preventDefault();

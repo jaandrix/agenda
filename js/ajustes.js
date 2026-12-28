@@ -146,7 +146,7 @@
                         <div class="etiquetas-titulo">etiquetas.</div>
                         <div class="etiquetas-sub">${tagList.length} ${tagList.length === 1 ? 'etiqueta' : 'etiquetas'} en ${etiquetadas} ${etiquetadas === 1 ? 'entrada' : 'entradas'}. Usa padre/hijo (p. ej. "viaje/japón") para agruparlas.</div>
                     </div>
-                    <input class="modal-input etiquetas-buscar" placeholder="buscar etiqueta..." value="${escapeHtml(window._tagFilter || '')}" oninput="filterTagsView(this.value)">
+                    <input class="modal-input etiquetas-buscar" aria-label="buscar etiqueta" placeholder="buscar etiqueta..." value="${escapeHtml(window._tagFilter || '')}" oninput="filterTagsView(this.value)">
                 </div>
                 <div id="tags-cloud-list">${renderTagsCloudList()}</div>
             </div>`;
@@ -172,7 +172,7 @@
                     <div class="chart-container" style="margin-bottom:16px">
                         <div class="chart-title">¿qué le falta a bitácora?</div>
                         <div style="font-size:12px;color:var(--text-secondary);margin:8px 0 14px">Algo que eches en falta, algo que cambiarías o algo que no funciona. Lo leemos todo, una a una.</div>
-                        <textarea id="suggestion-text" class="modal-input" rows="4" placeholder="Escribe aquí..."></textarea>
+                        <textarea id="suggestion-text" class="modal-input" rows="4" aria-label="tu sugerencia" placeholder="Escribe aquí..."></textarea>
                         <button class="btn-modal-primary" style="width:auto" onclick="submitSuggestion()">enviar.</button>
                     </div>
                     <div class="chart-container" id="my-suggestions-section" style="display:none">
@@ -356,7 +356,7 @@
                         <div class="avisos-tipo-titulo">${a.titulo}</div>
                         <div class="avisos-tipo-desc">${a.texto}</div>
                     </div>
-                    <button class="finance-pro-switch ${on ? 'on' : ''}" onclick="toggleAvisoAutomatico('${a.tipo}')" aria-label="${a.titulo}" title="${on ? 'Desactivar' : 'Activar'}">
+                    <button class="finance-pro-switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" onclick="toggleAvisoAutomatico('${a.tipo}')" aria-label="${a.titulo}" title="${on ? 'Desactivar' : 'Activar'}">
                         <span class="finance-pro-switch-knob"></span>
                     </button>
                 </div>`;
@@ -416,7 +416,7 @@
             if (preferenciasAvisos[tipo] === false) delete preferenciasAvisos[tipo];
             else preferenciasAvisos[tipo] = false;
             const lista = document.getElementById('avisos-automaticos-lista');
-            if (lista) lista.innerHTML = renderAvisosAutomaticosLista();
+            if (lista) repintarConFoco(lista, renderAvisosAutomaticosLista());
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
             loadSettingsPushInfo();
         }
@@ -443,7 +443,7 @@
             return `
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
                     <div style="font-size:12.5px;color:var(--text-secondary)">${enabled ? 'Activadas en este dispositivo.' : 'Recibe avisos de Bitácora en este dispositivo.'}</div>
-                    <button class="finance-pro-switch ${enabled ? 'on' : ''}" onclick="togglePushNotifications()" title="${enabled ? 'Desactivar' : 'Activar'} notificaciones" aria-label="Notificaciones">
+                    <button class="finance-pro-switch ${enabled ? 'on' : ''}" role="switch" aria-checked="${!!enabled}" onclick="togglePushNotifications()" title="${enabled ? 'Desactivar' : 'Activar'} notificaciones" aria-label="Notificaciones">
                         <span class="finance-pro-switch-knob"></span>
                     </button>
                 </div>
@@ -475,7 +475,7 @@
             if (!body) return;
             const status = await pushNotificationsStatus();
             pushEstadoActual = status;
-            body.innerHTML = renderPushSettingsBody(status);
+            repintarConFoco(body, renderPushSettingsBody(status));
         }
 
         // Iconos sólidos de cada bloque de Ajustes (familia TARJETA BITACORA).
@@ -667,7 +667,7 @@
                     </button>
 
                     <div class="ajustes-buscador">
-                        <input id="ajustes-buscar" class="modal-input" type="search" placeholder="busca un ajuste: tema, avisos, exportar..." oninput="filtrarAjustes(this.value)" autocomplete="off">
+                        <input id="ajustes-buscar" class="modal-input" type="search" aria-label="buscar un ajuste" placeholder="busca un ajuste: tema, avisos, exportar..." oninput="filtrarAjustes(this.value)" autocomplete="off">
                         <nav class="ajustes-indice" aria-label="Grupos de ajustes">${AJUSTES_GRUPOS.map(([k, t]) => `<button type="button" onclick="document.getElementById('ajg-${k}')?.scrollIntoView({ behavior: vtReducido() ? 'auto' : 'smooth', block: 'start' })">${t}</button>`).join('')}</nav>
                         <div class="ajustes-sin-resultados" id="ajustes-sin-resultados" hidden></div>
                     </div>
@@ -745,7 +745,7 @@
                             </div>
                             <input type="file" id="archivo-correccion" accept=".json,.bitfix,application/json" style="display:none" onchange="leerCorreccion(event)">`, 'solucionador', 'ajuste-ancho')}
                         ${bloqueAjuste('settings-advanced-section', 'avanzado', 'modo desarrollador.', 'Enseña funciones ocultas.', `
-                            <button class="finance-pro-switch ${devModeActive ? 'on' : ''}" onclick="toggleDeveloperMode()" aria-label="Modo desarrollador"><span class="finance-pro-switch-knob"></span></button>
+                            <button class="finance-pro-switch ${devModeActive ? 'on' : ''}" role="switch" aria-checked="${!!devModeActive}" onclick="toggleDeveloperMode()" aria-label="Modo desarrollador"><span class="finance-pro-switch-knob"></span></button>
                             ${devModeActive ? `<div class="ajuste-botones" style="margin-top:12px"><button class="btn-secondary" style="width:auto" onclick="openAjustesAdmin()">más ajustes.</button><button class="btn-secondary" style="width:auto" onclick="openMedidasModales()">medidas de los modales.</button><button class="btn-secondary" style="width:auto" onclick="alternarFranjaEstable()">${franjaEstable() ? 'quitar la franja estable.' : 'probar la franja estable.'}</button><button class="btn-secondary" style="width:auto" onclick="alternarBordeABorde()">${bordeABordeActivo() ? 'quitar la prueba de pantalla completa.' : 'probar pantalla completa en el iPhone.'}</button></div>` : ''}`)}
                     </div>
                     </div>
@@ -787,7 +787,7 @@
             const { data, error } = await consultaConRed(() => sb.from('correo_semanal').select('activo').maybeSingle());
             if (error) { body.innerHTML = '<div class="ajuste-texto">Ahora mismo no está disponible.</div>'; return; }
             const on = !!data?.activo;
-            body.innerHTML = `<div class="ajuste-fila-switch"><span>${on ? 'encendido.' : 'apagado.'}</span><button class="finance-pro-switch ${on ? 'on' : ''}" onclick="alternarCorreoSemanal(${!on})" aria-label="Correo de los domingos" aria-pressed="${on}"><span class="finance-pro-switch-knob"></span></button></div>`;
+            repintarConFoco(body, `<div class="ajuste-fila-switch"><span>${on ? 'encendido.' : 'apagado.'}</span><button class="finance-pro-switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" onclick="alternarCorreoSemanal(${!on})" aria-label="Correo de los domingos"><span class="finance-pro-switch-knob"></span></button></div>`);
         }
         async function alternarCorreoSemanal(activo) {
             const { error } = await sb.rpc('poner_correo_semanal', { p_activo: activo });

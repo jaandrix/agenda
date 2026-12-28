@@ -1066,9 +1066,9 @@
             const nameLink = `<a href="javascript:void(0)" class="username-link" onclick="editUserName()">${nameDisplay}</a><span class="title-period">.</span>`;
             // Rediseño del 11-12: el escritorio solo nombra el apartado; en la portada saluda el propio calendario.
             document.body.classList.toggle('en-portada', currentView === 'calendar');
-            if (!mobileStandaloneActive && window.matchMedia('(min-width: 769px)').matches) {
+            if (!mobileStandaloneActive) {
                 const nombre = (NAV_VIEW_LABELS[currentView] || VIEW_LABELS[currentView] || '').toLowerCase();
-                const nuevo = currentView === 'calendar' || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
+                const nuevo = (currentView === 'calendar' && window.matchMedia('(min-width: 769px)').matches) || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
                 if (titleEl.innerHTML !== nuevo) {
                     titleEl.innerHTML = nuevo;
                     titleEl.style.animation = 'none';
