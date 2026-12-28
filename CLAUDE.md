@@ -282,6 +282,7 @@ a menor resolución.
   línea, círculo con check y nota, la hora en curso y lo arrastrado en granate; la fila abre la tarea
   (`plannerFilaClic`) y el círculo solo marca. A la derecha, «pendientes sin día.», «recurrentes de hoy.» y
   «siguientes pasos.»; se apila por debajo de 1.050 px. El móvil tiene su propia vista (nucleo.js).
+- **Herramientas del día (28-12, menú «···» del planificador, `plannerMenu`; `js/bajo-demanda/dia.js` y `papel.js`, grupo `dia`):** «lo que cabe.» (`duracion` en minutos), «una cosa.», «cierre tranquilo.», «semana de mínimos.» (`apartada` en tareas, `pausas` en rutinas y recurrentes, `dayPlanner.minimos`; lo que pinte tareas usa `plannerVisibles`, y las rutinas, `enPausa`) y «hoy en papel.» (el CSS de impresión solo existe con la hoja abierta). Informan o hacen lo que se les pide: nada se abre solo. Las rutinas usan `rutinaHoy()` (día hasta las 4:00), nunca `todayISO()`. Notas sueltas (`suelta`, `date: ''`) y carta con llave (`js/bajo-demanda/carta.js`: cerrada, el texto vive en `carta.texto` y `content` va vacío; mirar `cartaCerrada` antes de enseñar o editar una nota). Repartir el temario: `temarioReparto` en estudiar.js.
 - **Finanzas:** dos sistemas conviven — "Finanzas PRO" (cuentas Efectivo/Bancos/Online
   + transacciones + categorías + reglas de importación + registro rápido) y un
   sistema "simple" más antiguo (patrimonio operativo/emergencia/inversión). "Largo
