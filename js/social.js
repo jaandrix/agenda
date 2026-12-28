@@ -254,7 +254,7 @@ function renderAmigosSocial() {
         <div class="ajustes-rejilla">
             ${bloqueSocial('friends-list-section', 'amigos', `mis amigos.${amigos.length ? ` <span class="social-cuenta">${amigos.length}</span>` : ''}`, 'Escribe el código que te ha pasado tu amigo; le llegará una solicitud.', `
                 <div class="friend-add-row">
-                    <input type="text" id="friend-add-input" class="friend-add-input" placeholder="código de amigo." maxlength="8" onkeydown="friendAddInputKeydown(event)">
+                    <input type="text" id="friend-add-input" class="friend-add-input" aria-label="código de amigo" placeholder="código de amigo." maxlength="8" onkeydown="friendAddInputKeydown(event)">
                     <button class="btn-secondary" id="friend-add-btn" style="width:auto" onclick="anadirAmigoPorCodigo()">añadir.</button>
                 </div>
                 <div class="social-lista">

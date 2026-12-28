@@ -7,7 +7,7 @@
     <!-- Si otra web mete esta página en un marco (clickjacking), no se ve: GitHub Pages no deja mandar X-Frame-Options. -->
     <script>if (window.top !== window.self) { try { if (top.location.origin !== location.origin) throw 0; } catch (e) { document.documentElement.style.display = 'none'; try { top.location = location.href; } catch (_) { } } }</script>
     <base href="/">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
@@ -188,6 +188,7 @@
     APP
     ============================================================ -->
     <div id="app" inert aria-hidden="true">
+        <button type="button" class="saltar-contenido" onclick="document.getElementById('content').focus()">saltar al contenido.</button>
         <!-- SIDEBAR -->
         <div id="sidebar" role="navigation" aria-label="Apartados">
             <div class="sidebar-top">
@@ -218,7 +219,7 @@
         <div id="main">
             <div id="main-header" role="banner">
                 <div class="header-left">
-                    <button class="menu-hamburger" onclick="toggleMobileMenu()" id="hamburger-btn">☰</button>
+                    <button class="menu-hamburger" onclick="toggleMobileMenu()" id="hamburger-btn" aria-label="Menú">☰</button>
                     <h1 id="page-title">Calendario</h1>
                 </div>
                 <div class="header-right">
@@ -239,7 +240,7 @@
                     <div id="header-clock" aria-label="Hora actual"></div>
                 </div>
             </div>
-            <div id="content" role="main"></div>
+            <div id="content" role="main" tabindex="-1"></div>
             <div id="barra-apuntar" class="barra-apuntar">
                 <div id="barra-panel" class="barra-panel" hidden></div>
                 <div id="barra-anuncio" class="barra-anuncio" aria-live="polite"></div>

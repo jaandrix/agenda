@@ -173,7 +173,7 @@ function renderCompra() {
         ${pestanas}
         ${d.listas.length > 1 ? `<div class="compra-listas">${d.listas.map(x => `<button class="profe-chip ${x.id === l.id ? 'activa' : ''}" onclick="compraElegirLista('${x.id}')">${escapeHtml(x.nombre.toLowerCase())}. <small>${x.items.filter(i => !i.hecho).length}</small></button>`).join('')}</div>` : ''}
         <div class="compra-anadir">
-            <input id="compra-nuevo" class="modal-input" placeholder="Añadir: 2 leche, pan, tomates 1,20 €..." onkeydown="if(event.key==='Enter'){event.preventDefault();compraAnadir(this.value)}" autocomplete="off">
+            <input id="compra-nuevo" class="modal-input" aria-label="añadir a la lista" placeholder="Añadir: 2 leche, pan, tomates 1,20 €..." onkeydown="if(event.key==='Enter'){event.preventDefault();compraAnadir(this.value)}" autocomplete="off">
             <button class="btn-modal-primary" onclick="compraAnadir(document.getElementById('compra-nuevo').value)">añadir.</button>
         </div>
         ${!l.items.length ? `<div class="compra-vacio"><b>apunta lo que falta.</b>Escríbelo tal como te venga a la cabeza: se ordena por secciones, en el orden en que se recorre el súper. Lo que compras a menudo está arriba, en «lo de siempre». Cuando pases tus tickets, junto a cada cosa verás lo que te costó la última vez.</div>` : ''}

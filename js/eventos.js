@@ -350,7 +350,7 @@ Calendario:
 
             html += renderPartidosEventos() + `
                 <div class="events-toolbar">
-                    <input type="text" id="events-search-input" class="modal-input" style="margin:0;max-width:260px" placeholder="Buscar por título o lugar..." value="${escapeHtml(eventsSearchQuery)}" oninput="setEventsSearchQuery(this.value)">
+                    <input type="text" id="events-search-input" class="modal-input" style="margin:0;max-width:260px" aria-label="buscar eventos" placeholder="Buscar por título o lugar..." value="${escapeHtml(eventsSearchQuery)}" oninput="setEventsSearchQuery(this.value)">
                     ${renderEventsFiltro()}
                     <button class="btn-secondary btn-acento" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                 </div>
