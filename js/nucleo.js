@@ -10,7 +10,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -34,7 +34,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -1273,7 +1273,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // quedan fuera del color: pintarían casi todos los días.
         function mobileOcupacionDia(date, indice) {
             const entradas = getDayAllEntries(date, indice).filter(e => e.type !== 'work' && !e._recurringPayment);
-            return entradas.length + mobileDiaPlanner(date).length;
+            return entradas.length + capasDelDia(date).length + mobileDiaPlanner(date).length;
         }
 
         // Al cambiar de día solo se mueve lo que cambia: el número y el
@@ -1538,7 +1538,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // la fila que se puede marcar.
             const claveFila = (titulo, hora) => `${String(titulo || '').trim().toLowerCase()}|${hora || ''}`;
             const enPlanificador = new Set(tareasDia.map(it => claveFila(it.title, it.time)));
-            getDayAllEntries(sel).forEach(e => {
+            [...getDayAllEntries(sel), ...capasDelDia(sel)].forEach(e => {
                 const hora = e.time || e.startTime || '';
                 if (e.type !== 'birthday' && enPlanificador.has(claveFila(e.title, hora))) return;
                 if (e.type === 'work') {
@@ -1553,7 +1553,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 }
                 const titulo = e.type === 'birthday' ? `cumpleaños de ${escapeHtml(e.title)}` : escapeHtml(e.title || '');
                 const cat = categories.find(c => c.id === e.categoryId);
-                const meta = (esPartidoAuto(e) ? [e._datos?.competicion || EVENT_TYPE_LABELS[e.eventType], e.place] : [e.time && e.endTime ? `hasta las ${e.endTime}` : '', e.place, cat?.name]).filter(Boolean).map(escapeHtml).join(', ');
+                const meta = (esPartidoAuto(e) ? [e._datos?.competicion || EVENT_TYPE_LABELS[e.eventType], e.place] : [e._sus?.nombre, e.time && e.endTime ? `hasta las ${e.endTime}` : '', e.place, cat?.name]).filter(Boolean).map(escapeHtml).join(', ');
                 filas.push({ hora, nombre: e.type === 'birthday' ? `cumpleaños de ${e.title}` : e.title || '', html: `<div class="m-fila" data-open-entry="${e.id}"><span class="m-fila-hora">${escapeHtml(hora) || '—'}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${titulo}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}</div>${(e.entradas || []).length ? `<button class="m-mini m-fila-qr" onclick="event.stopPropagation();abrirEntradas('${e.id}',0)" aria-label="Ver la entrada">${ENTRADA_ICONO}<span>qr.</span></button>` : esPartidoAuto(e) ? ETIQUETA_AUTO : '<span class="m-fila-bola" aria-hidden="true"></span>'}</div>` });
             });
             // Hoy, lo hecho se queda a la vista 30 minutos (por si se marcó sin querer) y luego se va; con

@@ -39,7 +39,7 @@ Calendario:
                     <input id="ics-url" class="modal-input" placeholder="https://... o webcal://..." autocomplete="off" onkeydown="if(event.key==='Enter')importarIcsDesdeUrl()">
                     <button class="btn-modal-primary" onclick="importarIcsDesdeUrl()">traer.</button>
                 </div>
-                <div class="est-ayuda">En Google Calendar: configuración del calendario → «Dirección secreta en formato iCal». También valen los calendarios de un equipo, una liga o la universidad que se puedan añadir a otro calendario.</div>
+                <div class="est-ayuda">En Google Calendar: configuración del calendario → «Dirección secreta en formato iCal». También valen los calendarios de un equipo, una liga o la universidad que se puedan añadir a otro calendario. «Traer» los copia una vez como eventos tuyos; <button type="button" class="ev-enlace" onclick="openCalendariosSuscritos(document.getElementById('ics-url').value.trim())">suscríbete</button> si prefieres que se actualicen solos.</div>
 
                 <div class="events-section-label" style="margin-top:18px">o pega texto.</div>
                 <textarea id="events-text-import" class="modal-input" rows="1" placeholder="Pega aquí líneas EVENTO|fecha|hora|tipo|título|lugar|notas..." style="margin-bottom:8px;resize:vertical;min-height:38px;overflow:hidden" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
@@ -224,18 +224,23 @@ Calendario:
             reader.readAsText(file);
         }
 
+        // { ics } o { error }, tal como lo devuelve la función calendario-ics.
+        async function descargarIcs(url) {
+            const { data: { session } } = await sb.auth.getSession();
+            const res = await fetch(`${SUPABASE_URL}/functions/v1/calendario-ics`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+                body: JSON.stringify({ url }),
+            });
+            return res.json().catch(() => ({}));
+        }
+
         async function importarIcsDesdeUrl() {
             const url = document.getElementById('ics-url')?.value.trim();
             if (!url) { showToast('Pega primero la dirección del calendario', true); return; }
             showToast('Descargando el calendario...');
             try {
-                const { data: { session } } = await sb.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/calendario-ics`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-                    body: JSON.stringify({ url }),
-                });
-                const r = await res.json().catch(() => ({}));
+                const r = await descargarIcs(url);
                 if (!r.ics) { showToast(r.error || 'No se pudo descargar el calendario', true); return; }
                 previsualizarIcs(r.ics);
             } catch (e) { console.error(e); showToast('No se pudo descargar el calendario', true); }

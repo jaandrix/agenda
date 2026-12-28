@@ -706,12 +706,47 @@
         const calPref = () => servicios.calendario || {};
         function calPrefPoner(cambios) {
             servicios.calendario = { ...calPref(), ...cambios };
-            render();
+            repintarTrasModal();
             return servGuardarDatos();
         }
+        // ============================================================
+        //  CALENDARIOS SUSCRITOS
+        //  La dirección de un .ics, su nombre y su color van en servicios.calendario.suscritos (sincronizado); lo
+        //  descargado, en localStorage de cada dispositivo (bitacora-ics-<id>: { url, t, ev }). Es una capa aparte: se ve
+        //  en el calendario y nada más, no pasa por `entries` ni por getDayAllEntries, así que no avisa, no cuenta en
+        //  Panorama ni se pisa con lo tuyo. Suscribirse, cambiarlos y descargarlos: js/bajo-demanda/calendarios.js.
+        // ============================================================
+        const SUSCRITOS_CADA = 6 * 3600e3;
+        const suscritosMemoria = {};
+        let suscritosMirado = 0;
+        const calSuscritos = () => (Array.isArray(calPref().suscritos) ? calPref().suscritos : []).filter(c => c?.id);
+        function suscritoLeer(c) {
+            const m = suscritosMemoria[c.id];
+            if (m && m.url === c.url) return m;
+            const g = servLeer('bitacora-ics-' + c.id), vale = g?.url === c.url && Array.isArray(g.ev);
+            const nuevo = suscritosMemoria[c.id] = { url: c.url, t: vale ? g.t || 0 : 0, ev: vale ? g.ev : [], dias: {} };
+            nuevo.ev.forEach((e, i) => { (nuevo.dias[e.date] = nuevo.dias[e.date] || []).push(i); });
+            return nuevo;
+        }
+        // Lo que se pinta en un día además de lo tuyo.
+        function capasDelDia(iso) {
+            const lista = calSuscritos().filter(c => !c.oculto);
+            if (!lista.length) return [];
+            suscritosAlDia(lista);
+            return lista.flatMap(c => { const m = suscritoLeer(c); return (m.dias[iso] || []).map(i => ({ ...m.ev[i], id: `sus_${c.id}_${i}`, type: 'event', _sus: c })); });
+        }
+        // Al pintar, como mucho cada diez minutos, mira si alguno lleva más de seis horas sin bajarse y lo baja de fondo.
+        function suscritosAlDia(lista) {
+            if (Date.now() - suscritosMirado < 600e3 || navigator.onLine === false) return;
+            suscritosMirado = Date.now();
+            const viejos = lista.filter(c => Date.now() - suscritoLeer(c).t > SUSCRITOS_CADA);
+            if (viejos.length) setTimeout(() => cargarBajoDemanda('calendarios').then(() => suscritosBajar(viejos)).catch(() => {}), 1500);
+        }
+
         function abrirMenuCalendario(boton) {
             abrirMenuAcciones(boton, [
                 ...(calViewMode === 'month' && matchMedia('(min-width: 1100px)').matches ? [[calPref().titulos ? 'ver solo puntos en el mes.' : 'ver títulos en el mes.', () => calPrefPoner({ titulos: !calPref().titulos })]] : []),
+                ['calendarios suscritos.', () => openCalendariosSuscritos()],
                 ['importar calendario.', () => openEventsImportModal()],
             ]);
         }
@@ -760,7 +795,7 @@
 
             for (let d = 1; d <= new Date(calYear, calMonth + 1, 0).getDate(); d++) {
                 const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const recurring = getRecurringCalendarEntries(dateStr);
+                const recurring = [...getRecurringCalendarEntries(dateStr), ...capasDelDia(dateStr)];
                 if (recurring.length) entriesByDate[dateStr] = [...(entriesByDate[dateStr] || []), ...recurring];
             }
 
@@ -893,11 +928,14 @@
             salud: '#F7D7D2', viajes: '#CBEAE8', travel: '#CBEAE8', birthday: '#FAEDB8',
         };
         function calSemanaColor(e) {
+            if (e._sus) return `color-mix(in srgb, ${colorSuscrito(e._sus)} 26%, #fff)`;
             if (e.type === 'event') return CAL_PASTEL[e.eventType] || '#E3E7EE';
             return CAL_PASTEL[e.type] || '#E7E7E7';
         }
         // Los puntos del mes heredan el color de la semana, más hondo para que se vea sobre blanco. En asfalto, su gris.
+        const colorSuscrito = c => /^#[0-9a-f]{6}$/i.test(c?.color || '') ? c.color : '#3f7be0';
         function calPuntoColor(e, color) {
+            if (e._sus) return colorSuscrito(e._sus);
             if (temaEnGrises()) return colorPunto(color, e.eventType || e.type);
             return paletaPapel(calSemanaColor(e).slice(1), .55, .5, .62);
         }
@@ -915,7 +953,7 @@
                 const d = new Date(monday);
                 d.setDate(monday.getDate() + i);
                 const fecha = isoLocal(d);
-                const todas = [...(entriesByDate[fecha] || []), ...getRecurringCalendarEntries(fecha)];
+                const todas = [...(entriesByDate[fecha] || []), ...getRecurringCalendarEntries(fecha), ...capasDelDia(fecha)];
                 const conHora = [], sinHora = [];
                 todas.forEach(e => {
                     const ini = calMinutos(e.time || e.startTime);
@@ -1013,7 +1051,7 @@
                 d.setDate(monday.getDate() + i);
                 const dateStr = isoLocal(d);
                 const isToday = dateStr === today;
-                const recurring = getRecurringCalendarEntries(dateStr);
+                const recurring = [...getRecurringCalendarEntries(dateStr), ...capasDelDia(dateStr)];
                 const dayEntries = [...(entriesByDate[dateStr] || []), ...recurring];
 
                 html += `
@@ -1025,7 +1063,7 @@
                     <div class="cal-week-col-items">
                         ${dayEntries.slice(0, 4).map(e => {
                             const cat = categories.find(c => c.id === e.categoryId);
-                            const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
+                            const color = (e._sus && colorSuscrito(e._sus)) || tintaCategoria(cat?.color) || 'var(--text-secondary)';
                             return `<div class="cal-week-item" style="border-left-color:${colorTema(color)}">${escapeHtml(e.title || '')}</div>`;
                         }).join('') || '<div class="cal-week-empty">—</div>'}
                         ${dayEntries.length > 4 ? `<div class="cal-week-more">+${dayEntries.length - 4} más</div>` : ''}
@@ -1072,7 +1110,7 @@
             window._selectedDate = date;
             calSelectedDate = date;
             const fechaLarga = fechaEs(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
-            const all = getDayAllEntries(date);
+            const all = [...getDayAllEntries(date), ...capasDelDia(date)];
 
             showModalDesde(`.cal-month-cell[data-cal-date="${date}"]`, `
                 <div class="modal-title day-modal-title">
@@ -1158,19 +1196,19 @@
                     titulo = `cumpleaños de ${escapeHtml(e.title)}${anios === null ? '' : ` (${anios} años)`}`;
                 } else {
                     titulo = escapeHtml(e.title);
-                    meta = [e.time && e.endTime ? `hasta las ${escapeHtml(e.endTime)}` : '', escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
+                    meta = [e._sus ? escapeHtml(e._sus.nombre) : '', e.time && e.endTime ? `hasta las ${escapeHtml(e.endTime)}` : '', escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
                 }
                 return `<div class="dia-fila" data-open-entry="${escapeHtml(e.id)}">
                     <i class="dia-punto" style="background:${escapeHtml(calPuntoColor(e, color))}"></i>
                     ${conHoras ? `<span class="dia-hora">${escapeHtml(horaDe(e))}</span>` : ''}
                     <div class="dia-texto"><div class="dia-titulo">${titulo}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>${meta ? `<div class="dia-meta">${meta}</div>` : ''}</div>
-                    <button class="dia-quitar" aria-label="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                    ${e._sus ? '' : `<button class="dia-quitar" aria-label="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>`}
                 </div>`;
             }).join('')}</div>`;
         }
 
         function renderDayEntries(date) {
-            const all = getDayAllEntries(date);
+            const all = [...getDayAllEntries(date), ...capasDelDia(date)];
             if (!all.length) return '';
             return `<div class="day-entry-list">${renderDayEntryCards(all, date)}</div>`;
         }
@@ -1200,17 +1238,17 @@
                     metaHtml = 'Cumpleaños';
                 } else {
                     titleHtml = escapeHtml(e.title);
-                    metaHtml = `${e.time ? escapeHtml(e.endTime ? `de ${e.time} a ${e.endTime}` : `a las ${e.time}`) + ', ' : ''}${escapeHtml(catName)}${e.notes ? ', ' + linkifyText(e.notes) : ''}`;
+                    metaHtml = `${e.time ? escapeHtml(e.endTime ? `de ${e.time} a ${e.endTime}` : `a las ${e.time}`) + ', ' : ''}${escapeHtml(e._sus ? e._sus.nombre : catName)}${e.notes ? ', ' + linkifyText(e._sus ? e.notes.split('\n')[0] : e.notes) : ''}`;
                 }
 
                 return `
                 <div class="day-entry-card" data-open-entry="${escapeHtml(e.id)}">
-                    <div class="day-entry-dot" style="background:${escapeHtml(colorTema(color))}"></div>
+                    <div class="day-entry-dot" style="background:${escapeHtml(e._sus ? colorSuscrito(e._sus) : colorTema(color))}"></div>
                     <div class="day-entry-body">
                         <div class="day-entry-title">${titleHtml}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>
                         <div class="day-entry-meta">${metaHtml}</div>
                     </div>
-                    <button class="day-entry-delete" title="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                    ${e._sus ? '' : `<button class="day-entry-delete" title="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>`}
                 </div>`;
             }).join('');
         }
