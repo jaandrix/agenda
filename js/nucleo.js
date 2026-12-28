@@ -10,7 +10,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -34,7 +34,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openLoQueCabe', 'dia']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -1636,7 +1636,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${todas ? `<button class="m-mini m-pend-anadir" onclick="openAddBacklogTask()">+ añadir.</button>` : ''}
                 <div class="m-lista">${(todas ? lista : lista.slice(0, 1)).map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)">→ hoy</button>`}
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarPendiente('${it.id}', this)" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>
@@ -1852,11 +1852,12 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-acciones m-acciones-tras-lista">
                     <button class="m-boton m-boton-acento" onclick="openAddPlannerItem()">+ tarea.</button>
                     <button class="m-boton" onclick="openManageRecurringTasks()">recurrentes.</button>
+                    <button class="m-boton m-boton-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu"><i class="ico ico-puntos" aria-hidden="true"></i></button>
                 </div>
                 <div class="m-bloque-cab"><div class="m-etiqueta">pendientes sin día.</div><button class="m-mini" onclick="openAddBacklogTask()">+ añadir.</button></div>
                 ${backlog.length ? `<div class="m-lista">${backlog.map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}

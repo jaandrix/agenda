@@ -10876,3 +10876,21 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 }
 @media (prefers-reduced-motion: reduce) { #login-screen.entra::before, #login-screen.entra .login-tarjeta { animation:none; } }
 #login-screen .login-back-corner { position:absolute; top:24px; left:clamp(18px, 4vw, 48px); margin:0; font-weight:600; }
+
+/* ===== Herramientas del día (28-12): js/bajo-demanda/dia.js ===== */
+.pl-btn-menu .ico, .m-boton-menu .ico { width:16px; height:16px; }
+.m-acciones-tras-lista:has(.m-boton-menu) { grid-template-columns:1fr 1fr 56px; }
+.m-boton-menu { padding-left:0; padding-right:0; }
+#cabe-cuerpo .vista-seg { display:flex; margin:14px 0 18px; }
+#cabe-cuerpo .vista-seg button { flex:1; }
+.cabe-cifra { font-size:14px; color:var(--text-secondary); }
+.cabe-cifra b { display:block; font-size:30px; line-height:1.15; letter-spacing:-.03em; color:var(--text-primary); }
+.cabe-linea { margin:8px 0 0; font-size:13.5px; line-height:1.5; color:var(--text-secondary); }
+.cabe-lista { list-style:none; margin:18px 0; padding:0; }
+.cabe-lista li { display:grid; grid-template-columns:118px 1fr; gap:12px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; line-height:1.4; }
+.cabe-lista li > span { font-variant-numeric:tabular-nums; color:var(--text-secondary); }
+.cabe-lista em { font-style:normal; color:var(--text-secondary); }
+.cabe-lista small { font-size:12.5px; }
+.cabe-franja { display:flex; flex-wrap:wrap; gap:10px 14px; font-size:13.5px; color:var(--text-secondary); }
+.cabe-franja label { display:flex; align-items:center; gap:8px; }
+.cabe-franja .modal-input { width:auto; margin:0; }

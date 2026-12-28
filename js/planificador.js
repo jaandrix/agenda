@@ -105,6 +105,16 @@
             openAddPlannerItem(id);
         }
 
+        // Las herramientas del día (js/bajo-demanda/dia.js y papel.js) no tienen botón propio en la pantalla: viven en este menú.
+        function plannerMenu(boton) {
+            abrirMenuAcciones(boton, [
+                ['lo que cabe.', () => openLoQueCabe()],
+            ]);
+        }
+
+        // Lo que se enseña de un día del planificador.
+        function plannerVisibles(offset) { return plannerItemsForOffset(offset); }
+
         function renderPlanner() {
             resetDayPlannerIfNeeded();
             const offset = plannerDayOffset;
@@ -140,6 +150,7 @@
                             <div class="pl-acciones">
                                 <button class="pl-btn pl-btn-primario" onclick="openAddPlannerItem()">+ tarea.</button>
                                 <button class="pl-btn" onclick="openManageRecurringTasks()">recurrentes.</button>
+                                <button class="pl-btn pl-btn-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu" title="más opciones"><i class="ico ico-puntos" aria-hidden="true"></i></button>
                             </div>
                         </div>
                         <div class="planner-timeline pl-linea vt-interior">

@@ -36,3 +36,28 @@ test('la duración es opcional: sin ella no queda clave, y sobrevive a pasar a h
         syncAssignmentPlannerItem(studies.subjects[0], studies.subjects[0].assignments[0]);`);
     assert.equal(run(`findLinkedPlannerItem('w').duracion`), 60);
 });
+
+test('lo que cabe resta eventos, clases y tareas con hora, solo desde ahora, y no inventa lo que no tiene duración', () => {
+    bajoDemanda('dia');
+    reloj('2026-12-28T10:00:00');
+    run(`studies = { subjects: [], schedule: { lun: [{ time: '12:00', endTime: '13:30', subject: 'Historia' }] }, quickNotes: [] };
+        entries = [
+            { id: 'e1', type: 'event', title: 'Dentista', date: '2026-12-28', time: '16:00', endTime: '16:45' },
+            { id: 'e2', type: 'event', title: 'Café', date: '2026-12-28', time: '18:00' },
+            { id: 'e3', type: 'event', title: 'Cumple de Nora', date: '2026-12-28' },
+            { id: 'e4', type: 'event', title: 'Guardia', date: '2026-12-28', time: '22:00', endTime: '02:00' },
+            { id: 'e5', type: 'subscription', title: 'Música', renewalDay: 28, amount: 5 },
+        ];`);
+    planner({ '2026-12-28': [
+        { id: 'a', title: 'Llamar', time: '14:00', duracion: 30, done: false }, { id: 'b', title: 'Ya está', time: '11:00', duracion: 60, done: true },
+        { id: 'c', title: 'Informe', time: '', duracion: 90, done: false }, { id: 'd', title: 'Ordenar', time: '', done: false },
+        { id: 'e', title: 'dentista', time: '16:00', duracion: 200, done: false },
+    ] });
+    const d = deApp(`huecosDelDia('2026-12-28', plannerVisibles(0), [480, 1380], 600)`);
+    assert.deepEqual(d.huecos.map(h => [h.ini, h.fin]), [[600, 720], [810, 840], [870, 960], [1005, 1080], [1140, 1320]]);
+    assert.equal(d.libre, 120 + 30 + 90 + 75 + 180);
+    assert.deepEqual([d.piden, d.conDuracion, d.sinDuracion], [90, 1, 1]);
+    assert.deepEqual(d.sinHora, ['Cumple de Nora']);
+    assert.deepEqual(d.ocupado.filter(o => o.supuesta).map(o => o.titulo), ['Café']);
+    assert.equal(deApp(`huecosDelDia('2026-12-28', [], [480, 1380], 1500)`).libre, 0);
+});
