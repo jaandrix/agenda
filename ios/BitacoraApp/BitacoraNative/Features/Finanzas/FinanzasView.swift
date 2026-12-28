@@ -1205,10 +1205,11 @@ private struct PestanaResumen: View {
     }
 
     private var panelSuscripciones: some View {
-        let mes = m.suscripciones.reduce(0) { $0 + $1.importe }
+        let mes = m.suscripciones.reduce(0) { $0 + ($1.alMes ?? $1.importe) }
+        let media = m.suscripciones.contains { !($0.cuando ?? "").isEmpty } ? " de media" : ""
         return TarjetaSeccion(titulo: "suscripciones y fijos.", accion: ("gestionar.", { hoja = .gestor })) {
             VStack(alignment: .leading, spacing: Medida.s) {
-                Text("\(din(mes)) al mes, \(din(mes * 12)) al año.").font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                Text("\(din(mes)) al mes\(media), \(din(mes * 12)) al año.").font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
                 if m.suscripciones.isEmpty {
                     Text("No tienes suscripciones ni gastos fijos activos.").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
                 } else {
@@ -1219,7 +1220,7 @@ private struct PestanaResumen: View {
                                     LogoSuscripcion(id: x.id, titulo: x.titulo, logos: logos, lado: 28)
                                     Text(x.titulo).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1)
                                     Text(din(x.importe)).font(Letra.numero).foregroundStyle(Lienzo.tinta)
-                                    Text(x.faltan == 0 ? "hoy." : x.faltan == 1 ? "mañana." : "día \(x.dia), en \(x.faltan) días.")
+                                    Text(x.faltan == 0 ? "hoy." : x.faltan == 1 ? "mañana." : (x.cuando ?? "").isEmpty ? "día \(x.dia), en \(x.faltan) días." : (x.cuando ?? "") + ".")
                                         .font(Letra.pie).foregroundStyle(x.faltan <= 3 ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1239,6 +1240,8 @@ private struct PestanaResumen: View {
     private var panelPrevision: some View {
         let p = m.prevision
         var filas: [(String, String)] = [("fijos que quedan.", din(p.fijos))]
+        if let v = p.programados, v != 0 { filas.append(("gastos programados.", din(v))) }
+        if let v = p.planes, v != 0 { filas.append(("planes por pagar.", din(v))) }
         if p.variable != 0 { filas.append(("gasto normal hasta fin de mes.", din(p.variable))) }
         if p.porEntrar != 0 { filas.append(("sueldo por entrar.", din(p.porEntrar))) }
         if let col = p.colchon { filas.append(("colchón.", String(format: "%.1f", col).replacingOccurrences(of: ".", with: ",") + " meses")) }
@@ -1246,7 +1249,7 @@ private struct PestanaResumen: View {
         return TarjetaSeccion(titulo: "fin de mes.", detalle: "previsión.") {
             VStack(alignment: .leading, spacing: Medida.xs) {
                 cifra(din(p.fin), negativa: p.fin < 0)
-                Text("en tus cuentas el día \(p.ultimoDia), contando fijos\(p.variable != 0 ? ", tu gasto normal" : "")\(p.porEntrar != 0 ? " y el sueldo por entrar" : "").")
+                Text("en tus cuentas el día \(p.ultimoDia), contando lo ya comprometido\(p.variable != 0 ? ", tu gasto normal" : "")\(p.porEntrar != 0 ? " y el sueldo por entrar" : "").")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                 VStack(spacing: 0) {
                     ForEach(Array(filas.enumerated()), id: \.offset) { i, f in FilaDato(etiqueta: f.0, valor: f.1, separador: i < filas.count - 1) }

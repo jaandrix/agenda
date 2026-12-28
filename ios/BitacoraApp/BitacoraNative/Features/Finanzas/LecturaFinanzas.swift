@@ -550,14 +550,14 @@ enum LecturaFinanzas {
             let o = e.objeto ?? [:]
             let id = o["id"]?.comoId ?? UUID().uuidString
             let titulo = o["title"]?.texto ?? ""
-            let importe = Dinero.decimal(o["amount"]) ?? 0
-            let renewalDay = max(1, NSDecimalNumber(decimal: Dinero.decimal(o["renewalDay"]) ?? 1).intValue)
+            let cobro = Cobro(o)
+            let importe = importeCobro(o, cobro)
             let activa = suscripcionVigente(o, fecha: hoy.iso) && o["active"]?.booleano != false
-            let proxima = proximaFechaSuscripcion(renewalDay: renewalDay, activa: o["active"]?.booleano != false && suscripcionVigente(o, fecha: hoy.iso), hoy: hoy)
+            let proxima = activa ? cobro.proximo(desde: hoy.iso) { suscripcionVigente(o, fecha: $0) } : nil
             let logo = o["logo"]?.texto.flatMap { $0.hasPrefix("data:image/") ? $0 : nil }
             let cobros = suscripcionBajaAbierta(o) != nil ? cobrosTrasBaja(o, pro: pro).count : 0
-            res.append(SuscripcionVista(id: id, titulo: titulo, importe: redondo(importe), renewalDay: renewalDay, activa: activa,
-                                        frecuencia: "mensual", proximaFecha: proxima, equivalenteMensual: redondo(importe),
+            res.append(SuscripcionVista(id: id, titulo: titulo, importe: redondo(importe), renewalDay: cobro.dia, activa: activa,
+                                        frecuencia: cobro.cada == 1 ? "mensual" : cobro.cadaTexto, proximaFecha: proxima, equivalenteMensual: redondo(importe / Decimal(cobro.cada)),
                                         cobrosTrasBaja: cobros, logoData: logo))
         }
         res.sort { a, b in
@@ -581,23 +581,13 @@ enum LecturaFinanzas {
     static func suscripcionBajaAbierta(_ o: [String: JSONValue]) -> JSONValue? {
         (o["bajas"]?.lista ?? []).first { ($0["hasta"]?.texto ?? "").isEmpty && $0["desde"] != nil }
     }
-    private static func proximaFechaSuscripcion(renewalDay: Int, activa: Bool, hoy: LocalDay) -> String? {
-        guard activa else { return nil }
-        let ym = YearMonth(year: hoy.year, month: hoy.month)!
-        for k in 0..<2 {
-            var y = ym.year, m = ym.month + k
-            while m > 12 { m -= 12; y += 1 }
-            let siguienteY = m == 12 ? y + 1 : y
-            let siguienteM = m == 12 ? 1 : m + 1
-            let diasMes = LocalDay(year: siguienteY, month: siguienteM, day: 1)!.sumando(dias: -1).day
-            if let d = LocalDay(year: y, month: m, day: min(renewalDay, diasMes)), d.iso >= hoy.iso { return d.iso }
-        }
-        return nil
+    static func importeCobro(_ o: [String: JSONValue], _ c: Cobro) -> Decimal {
+        (c.cada == 1 ? Dinero.decimal(o["amount"]) : Dinero.decimal(o["cobro"]?["importe"]).map { abs($0) }) ?? 0
     }
     private static func cobrosTrasBaja(_ o: [String: JSONValue], pro: [String: JSONValue]) -> [String] {
         guard let baja = suscripcionBajaAbierta(o)?.objeto, let desde = baja["desde"]?.texto else { return [] }
         let vistos = Set((o["cobrosVistos"]?.lista ?? []).compactMap { $0.comoId ?? $0.texto })
-        let importe = Dinero.decimal(o["amount"]) ?? 0
+        let importe = importeCobro(o, Cobro(o))
         let margen = max(Decimal(string: "1")!, importe * Decimal(string: "0.15")!)
         return (pro["transactions"]?.lista ?? []).compactMap { t -> String? in
             guard let x = t.objeto, x["type"]?.texto == "expense", let fecha = x["date"]?.texto, fecha >= desde, let id = x["id"]?.comoId, !vistos.contains(id),

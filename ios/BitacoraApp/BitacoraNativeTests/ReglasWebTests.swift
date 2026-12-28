@@ -112,6 +112,46 @@ final class ReglasWebTests: XCTestCase {
         XCTAssertEqual(entradas(aplicar(d, SeriesOp.opGuardar(id: "e1", avisos: [])))[0]["sinAviso"], .bool(true))
     }
 
+    // MARK: cobros que no son mensuales
+
+    func testLosCobrosSalenLosMismosDiasQueEnLaWeb() throws {
+        let c = try casos(), hoy = c["hoy"]!.texto!
+        for x in try XCTUnwrap(c["cobros"]?.lista) {
+            let e = x["e"]!.objeto!, id = e["id"]!.texto!, cobro = Cobro(e)
+            XCTAssertEqual(cobro.cada, RutinasRecurrentesOp.entero(x["cada"]), id)
+            XCTAssertEqual(cobro.dia, RutinasRecurrentesOp.entero(x["dia"]), id)
+            XCTAssertEqual(Dinero.decimal(x["importe"]), LecturaFinanzas.importeCobro(e, cobro), id)
+            XCTAssertEqual(cobro.proximo(desde: hoy) { LecturaFinanzas.suscripcionVigente(e, fecha: $0) }, x["proximo"]?.texto, id)
+            let d = try doc(EscritorJSON.texto(.object(["entries": .array([.object(e)])])))
+            var salen: [String] = []
+            var mes = YearMonth(year: 2026, month: 12)!
+            while mes < YearMonth(year: 2029, month: 6)! {
+                for (dia, l) in LecturaCalendario.mes(d, mes).porDia.sorted(by: { $0.key < $1.key }) {
+                    for p in l where p.tipo == "pago" {
+                        salen.append(dia.iso)
+                        XCTAssertNotEqual(p.meta, Dinero.formato(0), id)
+                    }
+                }
+                mes = mes.month == 12 ? YearMonth(year: mes.year + 1, month: 1)! : YearMonth(year: mes.year, month: mes.month + 1)!
+            }
+            XCTAssertEqual(salen, x["calendario"]!.lista!.compactMap { $0.lista?.first?.texto }, id)
+        }
+    }
+
+    func testLoAnualNoSeCobraCadaMesEnElFinDeMes() throws {
+        // Enero de 2027: un seguro de 120 € que cae en marzo no resta; en marzo, entero; y un plan con precio, lo que falta.
+        let d = try doc(#"{"financePro": {"accounts": {"bancos": {"name": "Banco", "balance0": 1000}}, "transactions": [{"id": "g1", "type": "expense", "amount": 20, "account": "efectivo", "date": "2027-03-02"}], "programados": [{"id": "p", "date": "2027-03-20", "amount": 15}]}, "entries": [{"id": "s", "type": "subscription", "title": "seguro", "amount": 0, "renewalDay": 0, "cobro": {"cada": 12, "importe": 120, "dia": 31, "mes": "2026-03"}}, {"id": "v", "type": "event", "title": "cena", "date": "2027-03-25", "coste": {"previsto": 50, "gastos": ["g1"]}}]}"#)
+        let enero = CalculoFinanzas(d, ahora: madrid("2027-01-10", 12)).comprometido()
+        XCTAssertEqual([enero.cobros, enero.programados, enero.planes], [0, 0, 0])
+        let marzo = CalculoFinanzas(d, ahora: madrid("2027-03-10", 12)).comprometido()
+        XCTAssertEqual([marzo.cobros, marzo.programados, marzo.planes], [120, 15, 30])
+        let s = LecturaFinanzas.leerSuscripciones(entries: entradas(d), pro: [:], hoy: dia("2027-01-10")).first
+        XCTAssertEqual(s?.importe, 120)
+        XCTAssertEqual(s?.equivalenteMensual, 10)
+        XCTAssertEqual(s?.proximaFecha, "2027-03-31")
+        XCTAssertEqual(Cobro(entradas(d)[0].objeto!).cuando("2026-12-28", "2027-03-31"), "cada año, el 31 mar 2027")
+    }
+
     func testCadaAntelacionEsUnAvisoYCabenEnElLimite() throws {
         let d = try doc(#"{"entries": [{"id": "a", "type": "event", "title": "médico", "date": "2027-01-10", "time": "10:00", "place": "centro", "avisos": [0, 60, 1440, 10080]}, {"id": "b", "type": "event", "title": "callado", "date": "2026-12-29", "time": "10:00", "sinAviso": true}]}"#)
         let a = AvisosLocales.deseados(d, ahora: madrid("2026-12-28", 12))

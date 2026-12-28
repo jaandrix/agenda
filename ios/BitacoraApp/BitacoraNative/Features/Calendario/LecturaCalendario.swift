@@ -135,24 +135,15 @@ enum LecturaCalendario {
 
     static let tiposLaborales = ["reunion": "reunión", "turno": "turno", "formacion": "formación", "viaje": "viaje de trabajo", "otro": "trabajo"]
 
-    // suscripcionVigente (js/suscripciones.js).
-    static func vigente(_ o: [String: JSONValue], _ iso: String) -> Bool {
-        if let alta = o["altaDesde"]?.texto, iso < alta { return false }
-        let bajas = o["bajas"]?.lista ?? []
-        if bajas.contains(where: { b in
-            guard let desde = b["desde"]?.texto else { return false }
-            return iso >= desde && (b["hasta"]?.texto.map { iso < $0 } ?? true)
-        }) { return false }
-        if o["active"]?.booleano == false && !bajas.contains(where: { $0["hasta"]?.texto == nil }) { return false }
-        return true
-    }
-
     private static func anadirRecurrentes(_ doc: DocumentoBitacora, _ lista: [JSONValue], _ mes: YearMonth, _ r: inout [LocalDay: [EventoDia]]) {
         let laboral = (try? doc.valor(de: "agendaLaboral")) ?? nil
         let enPrincipal = laboral?["enPrincipal"]?.booleano != false
         let horario = laboral?["horario"]?.objeto?.filter { $0.value.objeto != nil } ?? [:]
         let trabajos = lista.compactMap(\.objeto).filter { $0["type"]?.texto == "work" && $0["startDate"]?.texto != nil }
+        // Uno mensual sin día no tiene cuándo salir; uno de cada varios meses, solo en el suyo.
         let pagos = lista.compactMap(\.objeto).filter { ["subscription", "fixed_expense"].contains($0["type"]?.texto ?? "") }
+            .map { (p: $0, c: Cobro($0)) }
+            .filter { $0.c.toca(mes.iso) && ($0.c.cada > 1 || (Dinero.decimal($0.p["renewalDay"]) ?? 0) != 0) }
         let citas = laboral?["citas"]?.lista?.compactMap(\.objeto) ?? []
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
@@ -184,12 +175,12 @@ enum LecturaCalendario {
                                            meta: [c["lugar"]?.texto ?? "", "trabajo"].filter { !$0.isEmpty }.joined(separator: ", ")))
                 }
             }
-            for p in pagos {
-                guard let dia = Dinero.decimal(p["renewalDay"]).map({ NSDecimalNumber(decimal: $0).intValue }), dia > 0,
-                      min(dia, diasMes) == d.day, vigente(p, iso) else { continue }
+            for (p, cobro) in pagos {
+                guard cobro.fecha(mes.iso) == iso, LecturaFinanzas.suscripcionVigente(p, fecha: iso) else { continue }
+                let importe = LecturaFinanzas.importeCobro(p, cobro)
                 extra.append(EventoDia(id: "pago_" + (p["id"]?.comoId ?? ""), titulo: "pago: \(p["title"]?.texto ?? "")", hora: nil, lugar: "", notas: "",
                                        tipo: "pago", editable: false, sinAviso: true,
-                                       meta: Dinero.decimal(p["amount"]).map(Dinero.formato) ?? "", suave: true))
+                                       meta: importe == 0 ? "" : Dinero.formato(importe), suave: true))
             }
             if !extra.isEmpty { r[d, default: []].append(contentsOf: extra) }
         }

@@ -1,4 +1,4 @@
-// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos. Los casos salen
+// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos, y los cobros. Los casos salen
 // de js/ y ReglasWebTests.swift comprueba que Swift da lo mismo con ios/BitacoraApp/BitacoraNativeTests/CasosReglas.json.
 // Datos inventados.
 //     node --test pruebas/reglas-ios.mjs            comprueba que el archivo está al día
@@ -37,6 +37,22 @@ const SERIES = [
 ];
 const AVISOS = [{}, { sinAviso: true }, { avisos: [] }, { avisos: [1440, 0, 60, 60] }, { avisos: [10080, 10] }, { avisos: [-5, 20000] }, { avisos: ['30'] }, { avisos: [15], sinAviso: true }];
 
+const cobro = (id, c, mas = {}) => ({ id, type: 'subscription', title: id, amount: 0, renewalDay: 0, cobro: c, ...mas });
+const COBROS = [
+    { id: 'mensual', type: 'subscription', title: 'mensual', amount: 9.99, renewalDay: 31 },
+    { id: 'texto', type: 'fixed_expense', title: 'texto', amount: '29.90', renewalDay: '15' },
+    cobro('anual', { cada: 12, importe: 120, dia: 31, mes: '2026-02' }),
+    cobro('trimestre', { cada: 3, importe: 45.6, dia: 30, mes: '2026-11' }, { type: 'fixed_expense' }),
+    cobro('bimestral', { cada: '2', importe: '-10', dia: 0, mes: '2027-01', vigilar: true }),
+    cobro('bienal', { cada: 24, importe: 30, dia: 5, mes: '2027-06' }),
+    cobro('cinco', { cada: 5, importe: 7, dia: 28, mes: '2026-12' }),
+    cobro('deBaja', { cada: 12, importe: 50, dia: 5, mes: '2027-03' }, { active: false, bajas: [{ desde: '2026-12-01' }] }),
+    cobro('deAlta', { cada: 6, importe: 50, dia: 5, mes: '2027-01' }, { altaDesde: '2027-02-01' }),
+    cobro('editadaEnUnaAppAntigua', { cada: 12, importe: 80, dia: 10, mes: '2027-05' }, { amount: 3, renewalDay: 4 }),
+    cobro('mesRoto', { cada: 12, importe: 120, dia: 5, mes: '2027-13' }),
+    cobro('demasiado', { cada: 121, importe: 120, dia: 5, mes: '2027-01' }),
+];
+
 export function casos() {
     const c = { hoy: HOY };
     c.series = SERIES.map(e => ({
@@ -49,6 +65,12 @@ export function casos() {
         })),
     }));
     c.avisos = AVISOS.map(e => ({ e, minutos: deApp('avisosDeEvento(d)', e) }));
+    c.cobros = COBROS.map(e => ({
+        e, ...deApp('(({ cada, importe, dia }) => ({ cada, importe, dia }))(cobroDe(d))', e),
+        proximo: deApp('cobroProximo(d, todayISO())', e),
+        // Los días en que sale en el calendario en dos años y medio.
+        calendario: deApp(`(() => { const r = []; for (let f = '2026-12-01'; f < '2029-06-01'; f = servMasDias(f, 1)) getRecurringCalendarEntries(f, [d], []).filter(x => x._recurringPayment).forEach(x => r.push([f, x.amount])); return r; })()`, e),
+    }));
     return c;
 }
 

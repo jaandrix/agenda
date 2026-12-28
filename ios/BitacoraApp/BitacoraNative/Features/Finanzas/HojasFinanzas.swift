@@ -567,11 +567,12 @@ struct GestorSuscripcionesView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let m {
-                        let total = m.activas.reduce(0) { $0 + $1.importe }
-                        Text(m.activas.isEmpty ? "Ninguna activa." : "\(m.activas.count) \(m.activas.count == 1 ? "activa" : "activas"), \(din(total)) al mes, \(din(total * 12)) al año.")
+                        let total = m.activas.reduce(0) { $0 + $1.alMes }
+                        let media = m.activas.contains { !$0.cuando.isEmpty } ? " de media" : ""
+                        Text(m.activas.isEmpty ? "Ninguna activa." : "\(m.activas.count) \(m.activas.count == 1 ? "activa" : "activas"), \(din(total)) al mes\(media), \(din(total * 12)) al año.")
                             .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).padding(.vertical, Medida.xs)
                         ForEach(m.activas) { s in
-                            fila(id: s.id, titulo: s.titulo, texto: "día \(s.dia), \(s.faltan == 0 ? "hoy" : s.faltan == 1 ? "mañana" : "en \(s.faltan) días")", importe: s.importe, aviso: false) {
+                            fila(id: s.id, titulo: s.titulo, texto: !s.cuando.isEmpty ? "\(s.cuando), \(din(s.alMes)) al mes" : "día \(s.dia), \(s.faltan == 0 ? "hoy" : s.faltan == 1 ? "mañana" : "en \(s.faltan) días")", importe: s.importe, aviso: false) {
                                 boton("dar de baja.") { Task { await accion(s.id, "baja"); await recargar() } }
                             }
                         }
@@ -644,7 +645,7 @@ struct EditorSuscripcionView: View {
     let id: String?
     let guardar: (Data) async -> Bool
 
-    private struct Datos: Codable { var id: String; var tipo: String; var titulo: String; var importe: String; var dia: Int; var activa: Bool; var cuenta: String; var vigilar: Bool; var web: String }
+    private struct Datos: Codable { var id: String; var tipo: String; var titulo: String; var importe: String; var dia: Int; var activa: Bool; var cuenta: String; var vigilar: Bool; var web: String; var periodo: String? = nil }
     @State private var d = Datos(id: "", tipo: "subscription", titulo: "", importe: "", dia: 1, activa: true, cuenta: "bancos", vigilar: false, web: "")
     @State private var cuentas: [(String, String)] = []
     @State private var error: String?
@@ -661,6 +662,7 @@ struct EditorSuscripcionView: View {
                     TextField("importe de cada cobro.", text: $d.importe).keyboardType(.decimalPad)
                     TextField("web, para el logo (opcional).", text: $d.web).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Stepper("día de cargo: \(d.dia).", value: $d.dia, in: 1...31)
+                    if let p = d.periodo, !p.isEmpty { LabeledContent("se cobra.", value: p) }
                     Toggle("activa.", isOn: $d.activa)
                 }
                 Section {
@@ -670,7 +672,8 @@ struct EditorSuscripcionView: View {
                     }
                     Toggle("avisarme si no aparece en el banco.", isOn: $d.vigilar)
                 } footer: {
-                    Text(d.tipo == "subscription"
+                    Text(!(d.periodo ?? "").isEmpty ? "El importe y el día son los de cada cobro. Cada cuánto se cobra se cambia en la web."
+                         : d.tipo == "subscription"
                          ? "Se registra sola como gasto el día de cargo de cada mes. Si luego importas el extracto del banco, el cargo real sustituye a este en vez de duplicarse."
                          : "Si eliges una cuenta, este cargo se registrará solo como movimiento el día indicado de cada mes.")
                 }

@@ -233,9 +233,10 @@ final class CalculoFinanzas {
         }) {
             return true
         }
-        if (e["type"] as? String) == "fixed_expense" && JS.numero(e["amount"]) > 0 {
-            let imp = JS.numero(e["amount"])
-            let dia = Int(JS.numero(e["renewalDay"]))
+        let cobro = Cobro(e)
+        if (e["type"] as? String) == "fixed_expense" && cobro.importe > 0 {
+            let imp = cobro.importe
+            let dia = cobro.dia
             return txs.contains { t in
                 guard (t["type"] as? String) == "expense",
                       JS.slice(JS.tx(t["date"]), 0, 7) == mes,
@@ -243,7 +244,6 @@ final class CalculoFinanzas {
                       !JS.verdad(t["recurringEntryId"]),
                       !(JS.cadena(t["id"] ?? "").hasPrefix("ptx_rec_") && !JS.verdad(t["conciliado"])),
                       abs(JS.numero(t["amount"]) - imp) <= 0.02 else { return false }
-                if dia <= 0 { return true }
                 let diaT = Int(JS.slice(JS.tx(t["date"]), 8, 10) ?? "") ?? 0
                 return abs(diaT - dia) <= 4
             }
@@ -253,12 +253,72 @@ final class CalculoFinanzas {
 
     func activa(_ e: ObjJS) -> Bool { !(JS.esBool(e["active"]) && (e["active"] as? Bool) == false) }
 
-    func suscripcionesPorCobrarMes() -> Double {
-        entries.filter { e in
+    func cobrosActivos() -> [(e: ObjJS, c: Cobro)] {
+        entries.compactMap { e -> (e: ObjJS, c: Cobro)? in
             let tipo = e["type"] as? String
-            return (tipo == "subscription" || tipo == "fixed_expense") && activa(e) && JS.numero(e["amount"]) > 0
-                && (tipo != "subscription" || vigente(e, hoy.iso)) && !cargoDelCiclo(e, hoy.mes)
-        }.reduce(0) { $0 + JS.numero($1["amount"]) }
+            guard tipo == "subscription" || tipo == "fixed_expense", activa(e) else { return nil }
+            let c = Cobro(e)
+            return c.importe > 0 ? (e, c) : nil
+        }
+    }
+
+    /// cobroVale: un gasto fijo mensual cuenta este mes aunque se diera de alta después de su día.
+    private func vale(_ e: ObjJS, _ c: Cobro, _ fecha: String) -> Bool {
+        (e["type"] as? String == "fixed_expense" && c.cada == 1) || vigente(e, fecha)
+    }
+
+    /// cobrosPendientesMes: los de este mes que el banco aún no ha cobrado.
+    func suscripcionesPorCobrarMes() -> Double {
+        cobrosActivos().filter { $0.c.toca(hoy.mes) && vale($0.e, $0.c, $0.c.fecha(hoy.mes)) && !cargoDelCiclo($0.e, hoy.mes) }
+            .reduce(0) { $0 + $1.c.importe }
+    }
+
+    // MARK: - lo que cuesta un plan y lo ya comprometido (asistente.js)
+
+    /// planCoste(e).queda: lo previsto menos lo ya pagado.
+    func planQueda(_ e: ObjJS) -> Double {
+        let coste = e["coste"] as? ObjJS
+        let previsto = max(0, JS.n(coste?["previsto"]))
+        var total = 0.0
+        if e["type"] as? String == "travel" {
+            let ini = JS.tx(e["startDate"]), fin = JS.verdad(e["endDate"]) ? JS.tx(e["endDate"]) : ini, id = JS.clave(e["id"])
+            for t in txs where t["type"] as? String == "expense" && JS.verdad(t["viaje"]) {
+                let f = JS.tx(t["date"])
+                if JS.verdad(t["viajeId"]) ? JS.clave(t["viajeId"]) == id : (!ini.isEmpty && f >= ini && f <= fin) { total += JS.n(t["amount"]) }
+            }
+            for x in e["expenses"] as? [Any] ?? [] { total += JS.n((x as? ObjJS)?["amount"]) }
+        } else {
+            let ids = Set((coste?["gastos"] as? [Any] ?? []).map { JS.cadena($0) })
+            if !ids.isEmpty { for t in txs where t["type"] as? String == "expense" && ids.contains(JS.cadena(t["id"])) { total += JS.n(t["amount"]) } }
+        }
+        return JS.r2(max(0, previsto - JS.r2(total)))
+    }
+
+    /// mesComprometido: los cobros que faltan, los gastos programados y lo que queda por pagar de los planes con precio.
+    func comprometido() -> (cobros: Double, programados: Double, planes: Double) {
+        let fin = FechaJS.iso(hoy.y, hoy.m, FechaJS.diasMes(hoy.y, hoy.m))
+        let programados = (pro["programados"] as? [Any] ?? []).compactMap { v -> (fecha: String, importe: Double)? in
+            guard let p = v as? ObjJS, let f = p["date"] as? String, f > hoy.iso, f <= fin, JS.numero(p["amount"]) > 0 else { return nil }
+            return (f, JS.numero(p["amount"]))
+        }
+        let planes = entries.compactMap { e -> (ini: String, ult: String, importe: Double)? in
+            let viaje = e["type"] as? String == "travel"
+            guard viaje || e["type"] as? String == "event", JS.numero((e["coste"] as? ObjJS)?["previsto"]) > 0 else { return nil }
+            let ini = JS.tx(viaje ? e["startDate"] : e["date"]), otra = JS.tx(e["endDate"])
+            let ult = viaje ? (otra.isEmpty ? ini : otra) : max(ini, otra)
+            guard !ini.isEmpty, ini <= fin, ult >= hoy.iso else { return nil }
+            let queda = planQueda(e)
+            return queda > 0 ? (ini, ult, queda) : nil
+        }
+        // Un plan cuyo pago ya está programado (mismo importe, dentro de sus fechas) se cuenta una sola vez.
+        var usados = Set<Int>()
+        let sueltos = JS.ordenEstable(planes) { JS.localeCmp($0.ini, $1.ini) }.filter { p in
+            guard let i = programados.indices.first(where: { !usados.contains($0) && abs(programados[$0].importe - p.importe) < 0.005
+                && programados[$0].fecha >= p.ini && programados[$0].fecha <= p.ult }) else { return true }
+            usados.insert(i)
+            return false
+        }
+        return (JS.r2(suscripcionesPorCobrarMes()), JS.r2(programados.reduce(0) { $0 + $1.importe }), JS.r2(sueltos.reduce(0) { $0 + $1.importe }))
     }
 
     // MARK: - plan del mes (presupuesto.js, finanzas.js)
@@ -623,16 +683,18 @@ final class CalculoFinanzas {
         if let mh = mesesHasta, mh != 0 { let (y, m) = FechaJS.normalizar(hoy.y, hoy.m + mh); fechaObj = "\(Self.meses[m - 1]) \(y)" }
         // suscripciones y fijos
         let dia = hoy.d
-        let subs = JS.ordenEstable(entries.filter { e in
-            let tipo = e["type"] as? String
-            return (tipo == "subscription" || tipo == "fixed_expense") && activa(e) && JS.numero(e["amount"]) > 0 && (tipo != "subscription" || vigente(e, hoy.iso))
-        }.map { e -> (e: ObjJS, d: Double, faltan: Double) in
-            let d = JS.verdad(JS.numero(e["renewalDay"])) ? JS.numero(e["renewalDay"]) : 1
-            return (e, d, d >= Double(dia) ? d - Double(dia) : d + Double(FechaJS.diasMes(hoy.y, hoy.m)) - Double(dia))
-        }) { JS.signo($0.faltan - $1.faltan) }
+        let subs = JS.ordenEstable(cobrosActivos().filter { $0.e["type"] as? String != "subscription" || vigente($0.e, hoy.iso) }
+            .map { e, c -> (e: ObjJS, c: Cobro, proximo: String?, faltan: Int) in
+                if c.cada > 1 {
+                    let f = c.proximo(desde: hoy.iso) { vigente(e, $0) }
+                    return (e, c, f, f.map { Cobro.dias(hoy.iso, $0) } ?? 9999)
+                }
+                return (e, c, nil, c.dia >= dia ? c.dia - dia : c.dia + FechaJS.diasMes(hoy.y, hoy.m) - dia)
+            }) { JS.signo(Double($0.faltan - $1.faltan)) }
         // fin de mes (finResPanelPrevision)
         let saldoV = saldoLiquido()
-        let fijos = suscripcionesPorCobrarMes()
+        let comp = comprometido()
+        let comprometidoTotal = JS.r2(comp.cobros + comp.programados + comp.planes)
         var variable = 0.0
         if let r = ritmoProyeccion() { variable = max(0, r.proyeccion - r.llevas) }
         let porEntrar = sueldoPorEntrar(actual)
@@ -664,10 +726,11 @@ final class CalculoFinanzas {
             "activos": activos(),
             "suscripciones": subs.map { x -> ObjJS in
                 ["id": JS.cadena(x.e["id"]), "titulo": JS.cadena(JS.o(x.e["title"], "sin nombre")), "tipo": JS.cadena(x.e["type"]),
-                 "importe": JS.numero(x.e["amount"]), "dia": x.d, "faltan": x.faltan]
+                 "importe": x.c.importe, "alMes": x.c.alMes, "dia": x.c.dia, "faltan": x.faltan, "cuando": x.c.cuando(hoy.iso, x.proximo)]
             },
             "prevision": [
-                "fin": saldoV - fijos - variable + porEntrar, "ultimoDia": FechaJS.diasMes(hoy.y, hoy.m), "fijos": fijos, "variable": variable,
+                "fin": saldoV - comprometidoTotal - variable + porEntrar, "ultimoDia": FechaJS.diasMes(hoy.y, hoy.m), "fijos": comp.cobros,
+                "programados": comp.programados, "planes": comp.planes, "variable": variable,
                 "porEntrar": porEntrar, "colchon": JS.nulo(medio != 0 ? (saldoV + fondoEmergenciaTotal()) / medio : nil), "top": topNombre
             ] as ObjJS
         ]
@@ -836,28 +899,21 @@ final class CalculoFinanzas {
     }
 
     func cargos(_ maximo: Int) -> ObjJS {
-        let cal = hoy.cal
-        guard let hoy0 = cal.date(from: DateComponents(year: hoy.y, month: hoy.m, day: hoy.d)) else { return ["total": 0, "lista": [Any]()] }
-        let mes = hoy.mes
-        let l = JS.ordenEstable(entries.filter { e in
-            let tipo = e["type"] as? String
-            return (tipo == "subscription" || tipo == "fixed_expense") && activa(e) && JS.numero(e["amount"]) > 0
-        }.compactMap { e -> (e: ObjJS, fecha: FechaJS, faltan: Int)? in
-            let diaCobro = JS.verdad(JS.numero(e["renewalDay"])) ? JS.numero(e["renewalDay"]) : 1
-            func enMes(_ m: Int) -> Date? {
-                let (y, mm) = FechaJS.normalizar(hoy.y, hoy.m + m)
-                let dd = min(diaCobro, Double(FechaJS.diasMes(y, mm)))
-                guard dd.isFinite else { return nil }
-                return cal.date(from: DateComponents(year: y, month: mm, day: Int(dd.rounded(.towardZero))))
+        let actual = Cobro.indice(hoy.iso)
+        // suscripcionesPrevistas(14): lo que ya tiene su cargo este mes pasa al siguiente que toque.
+        let l = JS.ordenEstable(cobrosActivos().compactMap { e, c -> (e: ObjJS, c: Cobro, fecha: String, faltan: Int)? in
+            for i in actual...(actual + c.cada) {
+                let mes = Cobro.mesDe(i), f = c.fecha(mes)
+                if !c.toca(mes) || !vale(e, c, f) || (i == actual && cargoDelCiclo(e, mes)) { continue }
+                return (e, c, f, Cobro.dias(hoy.iso, f))
             }
-            guard let f = enMes(cargoDelCiclo(e, mes) ? 1 : 0), let faltan = cal.dateComponents([.day], from: hoy0, to: f).day else { return nil }
-            return (e, FechaJS(f), faltan)
-        }.filter { $0.faltan <= 14 && ($0.e["type"] as? String != "subscription" || vigente($0.e, $0.fecha.iso)) }) { JS.signo(Double($0.faltan - $1.faltan)) }
+            return nil
+        }.filter { $0.faltan <= 14 }) { JS.signo(Double($0.faltan - $1.faltan)) }
         return [
-            "total": l.reduce(0) { $0 + JS.numero($1.e["amount"]) },
+            "total": l.reduce(0) { $0 + $1.c.importe },
             "lista": l.prefix(maximo).map { x -> ObjJS in
-                let cuando = x.faltan < 0 ? "por cobrar" : x.faltan == 0 ? "hoy" : x.faltan == 1 ? "mañana" : "\(x.fecha.d) " + String(Self.meses[x.fecha.m - 1].prefix(3))
-                return ["id": JS.cadena(x.e["id"]), "titulo": JS.tx(x.e["title"]), "importe": JS.numero(x.e["amount"]), "cuando": cuando]
+                let cuando = x.faltan < 0 ? "por cobrar" : x.faltan == 0 ? "hoy" : x.faltan == 1 ? "mañana" : "\(Int(x.fecha.suffix(2)) ?? 0) " + String(Self.meses[Cobro.indice(x.fecha) % 12].prefix(3))
+                return ["id": JS.cadena(x.e["id"]), "titulo": JS.tx(x.e["title"]), "importe": x.c.importe, "cuando": cuando]
             }
         ]
     }

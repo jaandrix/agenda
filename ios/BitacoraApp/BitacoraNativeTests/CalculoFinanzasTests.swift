@@ -207,6 +207,7 @@ final class CalculoFinanzasTests: XCTestCase {
             "accounts": ["efectivo": ["name": "Efectivo", "balance0": 40], "bancos": ["name": "Ibercaja", "balance0": 2500.5], "online": ["name": "Revolut", "balance0": 0],
                          "colchon": ["name": "Colchón", "balance0": 1000]],
             "categories": cats, "transactions": txs,
+            "programados": [["id": "pr1", "date": dia(0, 31), "amount": 33.3, "note": "cena"], ["id": "pr2", "date": dia(0, 31), "amount": 9.99], ["id": "pr3", "date": dia(-2, 1), "amount": 70]],
             "incidencias": [["id": "inc1", "note": "raro", "motivoIncidencia": "sin fecha"], ["id": "inc2"]],
             "historico": ["fuentes": ["f1": ["meses": [mes(11): ["n": 40, "c": ["cat_comida": ["3": 4500, "20": 1250]]]]]]]
         ]
@@ -237,7 +238,17 @@ final class CalculoFinanzasTests: XCTestCase {
             ["id": "sub_nueva", "type": "subscription", "title": "Nueva", "amount": 5, "renewalDay": 28, "altaDesde": dia(-1, 1)],
             ["id": "fijo", "type": "fixed_expense", "title": "Alquiler", "amount": 550, "renewalDay": 28],
             ["id": "fijo_texto", "type": "fixed_expense", "title": "Gimnasio", "amount": "29.90", "renewalDay": "15"],
-            ["id": "evento", "type": "event", "title": "Otra cosa"]
+            ["id": "evento", "type": "event", "title": "Otra cosa"],
+            // Cada varios meses (con amount y renewalDay a cero, como los deja la web) y planes con precio.
+            ["id": "anual", "type": "subscription", "title": "Seguro", "amount": 0, "renewalDay": 0, "cobro": ["cada": 12, "importe": 120, "dia": 31, "mes": mes(0)]],
+            ["id": "trimestral", "type": "fixed_expense", "title": "Agua", "amount": 0, "renewalDay": 0, "cobro": ["cada": 3, "importe": 45.6, "dia": 9, "mes": mes(-1)]],
+            ["id": "bienal", "type": "subscription", "title": "Dominio", "amount": 0, "renewalDay": 0, "active": false, "bajas": [["desde": dia(1, 1)]],
+             "cobro": ["cada": 24, "importe": 30, "dia": 5, "mes": mes(0)]],
+            ["id": "pagada", "type": "fixed_expense", "title": "Fondo", "amount": 0, "renewalDay": 0, "cobro": ["cada": 2, "importe": 100, "dia": 3, "mes": mes(0)]],
+            ["id": "plan_1", "type": "event", "title": "Concierto", "date": dia(0, 28), "endDate": dia(0, 31), "coste": ["previsto": 60, "gastos": ["m0_ocio", 42]]],
+            ["id": "plan_2", "type": "event", "title": "Cena", "date": dia(0, 31), "coste": ["previsto": 33.3]],
+            ["id": "plan_3", "type": "event", "title": "Lejos", "date": dia(-3, 5), "coste": ["previsto": 500]],
+            ["id": "viaje_1", "type": "travel", "title": "Costa", "startDate": dia(0, 8), "endDate": dia(-1, 3), "coste": ["previsto": 300], "expenses": [["amount": 15]]]
         ]
         return ["financePro": pro, "financeProfile": perfil, "entries": entries]
     }
