@@ -84,7 +84,8 @@
 
         function updateHeaderClock() {
             const el=document.getElementById('header-clock');
-            if(el) el.textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+            // Solo se ve en ventanas de este ancho; escribirlo oculto gastaba procesador cada segundo.
+            if(el && window.matchMedia('(min-width: 601px) and (max-width: 768px)').matches) el.textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
         }
 
         // Barra casi imperceptible en la sidebar: progreso del día transcurrido (0:00-23:59).

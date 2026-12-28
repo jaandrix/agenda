@@ -120,7 +120,9 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   estilos cada cambio triplicaba el trabajo (unos 600 ms de procesador frente a 200, CPU 2x). Ahora se cambia al momento y solo entra lo
   nuevo, con `opacity` y `transform` por Web Animations (`VT_ENTRADAS`); en meses, semanas y días se mueve solo `.vt-interior` o `.cal-cuerpo`.
   `vtCortar()` lo acaba al abrir una capa. **No poner clases de estado en `body` con reglas que acaben en `> *`**: rehacían los estilos de toda
-  la página en cada cambio (`en-portada`, que ahora va en `#main-header`). Renderizar no anima. Al volver a la app, `alVolverEscalonado`
+  la página en cada cambio (`en-portada`, que ahora va en `#main-header`).
+  Lo mismo con `:has(...) > *`: una regla así rehacía los estilos enteros con cualquier cambio, incluido el reloj de cada segundo (143 ms frente a
+  9,5). El estado va en una clase del contenedor (`.con-grafica`, `.con-metas`); `comprobar.mjs` lo vigila. Renderizar no anima. Al volver a la app, `alVolverEscalonado`
   (inicio.js) reparte la nube, la bandeja y lo demás, y se cancela si se vuelve a ocultar. Finanzas cachea los saldos por pintado
   (`financeSaldosCache`, se vacía en `render()` e `invalidarCachesDerivadas()`).
 - **Avisos dentro de la app (`js/avisos.js`, 28-12):** la campana y «para ti.» del apartado `avisos` pintan `computeNotifItems()` (grupos hoy,
