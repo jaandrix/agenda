@@ -99,6 +99,8 @@ const GUIA = [
             [guiaBoton('ideas para pedirle'), '«Hazme tarjetas de estos apuntes» (con un PDF o una foto), «pasa los ingredientes de esta receta a la compra», «apunta este ticket en Bitácora» (con la foto), «añade estas tareas al proyecto de la web», «¿qué hora es y qué me queda hoy?». Sabe la fecha y la hora de Madrid.'],
             [guiaBoton('pasa por la bandeja ia'), 'Esperan a que los valides en <b>bandeja ia.</b> el dinero (gastos e ingresos que apunta, correcciones y extractos), las inversiones y todo lo que quite algo, también de dentro de un viaje, un proyecto, un objetivo o una lista. Lo demás se aplica solo.'],
             [guiaBoton('revocar'), 'En Ajustes puedes revocar un enlace si lo pierdes o ya no lo usas.'],
+            [guiaBoton('renovar un año'), 'Cada enlace dura un año. En el último mes te avisamos en Panorama y en la bandeja; al renovarlo sigue siendo el mismo y no hay que volver a pegarlo en Claude ni en ChatGPT.'],
+            [guiaBoton('+ enlace de solo lectura'), 'Para que una IA pueda consultar tu Bitácora (también tus finanzas) sin poder apuntar, cambiar ni borrar nada.'],
         ],
         trucos: ['Todo lo que hace Claude queda en el historial de la bandeja ia, con opción de deshacer.', 'Si añadimos funciones nuevas al conector, abre un chat nuevo para que Claude las vea.', 'Para ahorrar uso, desactiva el conector en los chats que no son de Bitácora.'],
     },

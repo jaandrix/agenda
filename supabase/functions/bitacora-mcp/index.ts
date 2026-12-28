@@ -518,7 +518,7 @@ function sinPuntoMedio(v: any): any {
     return v;
 }
 
-async function encolar(userId: string, op: any) {
+async function encolarOp(userId: string, op: any) {
     op = sinPuntoMedio(op);
     const { error } = await sbAdmin.from('conector_bandeja').insert({ user_id: userId, op });
     if (error) { console.error('bitacora-mcp: no se pudo encolar', error); throw new Error('No se pudo guardar en Bitácora ahora mismo. Prueba otra vez en un momento.'); }
@@ -1809,8 +1809,16 @@ function herramientasPermitidas(permisos: string[]) {
         const acciones: unknown[] = h.inputSchema?.properties?.accion?.enum || [];
         const pruebas = [{}, ...acciones.map(accion => ({ accion }))];
         return pruebas.some(a => !faltaPermiso(permisos, h.name, a));
+    }).map((h: any) => {
+        // De las que hacen varias cosas solo se ofrecen las acciones permitidas (con solo lectura: ver, menu).
+        const accion = h.inputSchema?.properties?.accion;
+        const deja = (accion?.enum || []).filter((x: string) => !faltaPermiso(permisos, h.name, { accion: x }));
+        if (!accion?.enum || deja.length === accion.enum.length) return h;
+        const lectura = soloLectura(permisos);
+        return { ...h, ...(lectura ? { annotations: { readOnlyHint: true }, description: `Solo para consultar (este enlace es de solo lectura). ${h.description}` } : {}), inputSchema: { ...h.inputSchema, properties: { ...h.inputSchema.properties, accion: { ...accion, enum: deja } } } };
     });
 }
+const soloLectura = (permisos: string[]) => !permisos.includes('anadir') && !permisos.includes('editar');
 
 // Sin dinero, las lecturas generales no lo enseñan.
 function sinDinero(nombre: string, res: any) {
@@ -1826,7 +1834,9 @@ function categoriaPorNombre(data: any, nombre: string, tipo: string) {
     return cats.find((c: any) => norm(c.name) === n) || cats.find((c: any) => norm(c.name).includes(n) || n.includes(norm(c.name))) || null;
 }
 
-async function llamar(userId: string, nombre: string, a: any) {
+async function llamar(userId: string, nombre: string, a: any, escribe = true) {
+    // Además de los permisos: con un enlace de solo lectura nada llega a la bandeja, se cuele por donde se cuele.
+    const encolar = escribe ? encolarOp : () => { throw new Error('Este enlace de Bitácora es de solo lectura.'); };
     const data = await cargarDatos(userId);
     const hoy = hoyISO();
     switch (nombre) {
@@ -3021,6 +3031,9 @@ const ATAJOS = [
     { name: 'planificar-semana', title: 'Planificar la semana', description: 'Organiza conmigo los próximos 7 días y lo vuelca en el planificador.' },
 ];
 
+// Los tres acaban apuntando algo: sin permiso para añadir no se ofrecen.
+const puedeAtajos = (cx: Conexion) => cx.permisos.includes('leer') && cx.permisos.includes('anadir');
+
 async function textoAtajo(userId: string, nombre: string) {
     const data = await cargarDatos(userId);
     const hoy = hoyISO();
@@ -3068,9 +3081,11 @@ async function sha256(texto: string) {
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-type Conexion = { userId: string; hash: string; nombre: string; permisos: string[]; limiteMinuto: number; limiteAltas: number };
+type Conexion = { userId: string; hash: string; nombre: string; permisos: string[]; limiteMinuto: number; limiteAltas: number; caduca: string | null };
+const CADUCADO = 'caducado';
+const fechaMadrid = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: ZONA, day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 
-async function conexionDelToken(token: string): Promise<Conexion | null> {
+async function conexionDelToken(token: string): Promise<Conexion | typeof CADUCADO | null> {
     if (!/^[a-f0-9]{48,128}$/.test(token)) return null;
     const hash = await sha256(token);
     // select('*') y valores por defecto: si la migración de permisos aún no
@@ -3079,6 +3094,8 @@ async function conexionDelToken(token: string): Promise<Conexion | null> {
     // Los enlaces de Siri y del correo solo sirven para apuntar (función entrada),
     // y el de BiblioTec solo para leer (función biblioteca).
     if (!data || data.nombre === 'siri' || data.nombre === 'correo' || data.nombre === 'bibliotec') return null;
+    // Al año (conector_caducidad.sql). Sin la columna todavía, no caduca.
+    if (data.caduca && new Date(data.caduca).getTime() <= Date.now()) return CADUCADO;
     sbAdmin.from('conector_tokens').update({ ultimo_uso: new Date().toISOString() }).eq('token_hash', hash).then(() => {});
     return {
         userId: data.user_id,
@@ -3087,6 +3104,7 @@ async function conexionDelToken(token: string): Promise<Conexion | null> {
         permisos: Array.isArray(data.permisos) ? data.permisos.filter((p: unknown) => PERMISOS_TODOS.includes(String(p))) : PERMISOS_TODOS,
         limiteMinuto: Number(data.limite_minuto) || 60,
         limiteAltas: Number(data.limite_altas_dia) || 200,
+        caduca: data.caduca || null,
     };
 }
 
@@ -3100,6 +3118,13 @@ async function contarLlamada(cx: Conexion, escribe: boolean): Promise<string | n
     return null;
 }
 
+// Lo propio de esta conexión, detrás de las instrucciones de siempre.
+function avisosConexion(cx: Conexion) {
+    const dias = cx.caduca ? Math.ceil((new Date(cx.caduca).getTime() - Date.now()) / 86400000) : Infinity;
+    return (soloLectura(cx.permisos) ? ' ESTE ENLACE ES DE SOLO LECTURA: puedes consultar, pero no apuntar, cambiar ni borrar nada. Si te lo piden, dilo y no lo intentes.' : '')
+        + (dias <= 30 ? ` Este enlace caduca el ${fechaMadrid(cx.caduca!)}: díselo al usuario una vez. Se renueva en Bitácora, Ajustes, conexiones, con «renovar un año.», sin volver a pegarlo.` : '');
+}
+
 const errorHerramienta = (id: unknown, text: string) => ({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } });
 
 async function responder(cx: Conexion, msg: any) {
@@ -3108,7 +3133,7 @@ async function responder(cx: Conexion, msg: any) {
     if (id === undefined || id === null) return null;
     try {
         if (method === 'initialize') {
-            return { jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || PROTOCOLO, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'bitacora', title: 'Bitácora', version: '2.0.0' }, instructions: `Ahora mismo en Madrid es ${ahoraMadrid()}, ${hoyISO()}. ` + INSTRUCCIONES } };
+            return { jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || PROTOCOLO, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: { name: 'bitacora', title: 'Bitácora', version: '2.0.0' }, instructions: `Ahora mismo en Madrid es ${ahoraMadrid()}, ${hoyISO()}. ` + INSTRUCCIONES + avisosConexion(cx) } };
         }
         if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
         if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: herramientasPermitidas(cx.permisos) } };
@@ -3122,7 +3147,7 @@ async function responder(cx: Conexion, msg: any) {
             const frenada = await contarLlamada(cx, permisosQuePide(nombre, args).some(p => p === 'anadir' || p === 'editar'));
             if (frenada) return errorHerramienta(id, frenada);
             try {
-                let res = await llamar(userId, nombre, args);
+                let res = await llamar(userId, nombre, args, !soloLectura(cx.permisos));
                 if (!cx.permisos.includes('dinero')) res = sinDinero(nombre, res);
                 const text = typeof res === 'string' ? res : JSON.stringify(compactar(res));
                 return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
@@ -3131,10 +3156,10 @@ async function responder(cx: Conexion, msg: any) {
             }
         }
         if (method === 'resources/list') return { jsonrpc: '2.0', id, result: { resources: [] } };
-        if (method === 'prompts/list') return { jsonrpc: '2.0', id, result: { prompts: cx.permisos.includes('leer') ? ATAJOS : [] } };
+        if (method === 'prompts/list') return { jsonrpc: '2.0', id, result: { prompts: puedeAtajos(cx) ? ATAJOS : [] } };
         if (method === 'prompts/get') {
             const atajo = ATAJOS.find(x => x.name === params?.name);
-            if (!atajo || !cx.permisos.includes('leer')) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Atajo desconocido' } };
+            if (!atajo || !puedeAtajos(cx)) return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Atajo desconocido' } };
             // Lee datos como una herramienta: pasa por el mismo acceso y la misma cuota (auditoría del 17-12).
             const { data: acceso } = await sbAdmin.rpc('tiene_acceso', { p_user: userId });
             if (!acceso) return { jsonrpc: '2.0', id, error: { code: -32001, message: 'Esta cuenta de Bitácora no tiene acceso al conector.' } };
@@ -3165,6 +3190,7 @@ Deno.serve(async (req) => {
     const token = new URL(req.url).pathname.split('/').filter(Boolean).pop() || '';
     if (demasiadasMcp(token.slice(0, 16) || 'sin-token', 240)) return json({ jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Demasiadas peticiones. Espera un minuto.' } }, 429);
     const cx = await conexionDelToken(token);
+    if (cx === CADUCADO) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Este enlace de Bitácora ha caducado. Renuévalo en Bitácora, Ajustes, conexiones («renovar un año.»): sigue siendo el mismo, no hay que volver a pegarlo.' } }, 401);
     if (!cx) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Enlace de Bitácora no válido o revocado' } }, 401);
     // Sin flujo de eventos del servidor: todas las respuestas van en el
     // propio POST, como permite el transporte HTTP de MCP.

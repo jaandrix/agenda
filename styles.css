@@ -5886,6 +5886,8 @@ body.acuarela .events-toolbar .btn-secondary[style*="#3b82f6"] { background:var(
 .conector-fila-permisos { display:block; }
 .conector-fila-cab { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .conector-fila-acciones { display:flex; gap:6px; flex-shrink:0; }
+.conector-fila .conector-caduca { color:var(--text-primary); font-weight:600; }
+.bandeja-caduca { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin:0 0 16px; padding:14px 0; border-bottom:1px solid var(--border); font-size:13px; line-height:1.5; color:var(--text-primary); }
 .conector-permisos { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .conector-permiso { padding:5px 10px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font:inherit; font-size:12px; cursor:pointer; }
 .conector-permiso.on { background:var(--text-primary); border-color:var(--text-primary); color:var(--bg-app); }

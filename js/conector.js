@@ -1368,6 +1368,7 @@
                 const { data: leidas, error } = await sb.from('conector_bandeja').select('id, op, creado').order('creado');
                 if (error) return;
                 bandejaUltimaLectura = Date.now();
+                revisarCaducidadConector().catch(() => {});
                 const enServidor = new Set((leidas || []).map(f => f.id));
                 [...bandejaResueltas].forEach(id => { if (!enServidor.has(id)) bandejaResueltas.delete(id); });
                 // Lo que ya está en el historial (aplicado o descartado) y sigue en el servidor es porque falló su borrado: no se
@@ -1713,6 +1714,7 @@
                     </div>
                     <div class="bandeja-contador ${n ? 'activo' : ''}"><b>${n}</b><span>${n === 1 ? 'pendiente.' : 'pendientes.'}</span></div>
                 </header>
+                ${renderCaducidadConector()}
                 ${conectoresActivos === 0 && !n ? renderBandejaComoConectar() : ''}
                 ${n > 1 ? `
                 <div class="bandeja-globales">
@@ -1774,20 +1776,24 @@
         async function cargarConectoresAjustes() {
             const body = cuerpoAjustes('settings-conector-body');
             if (!body) return;
-            let { data, error } = await sb.from('conector_tokens').select('token_hash, nombre, creado, ultimo_uso, permisos').order('creado');
-            if (error) ({ data, error } = await sb.from('conector_tokens').select('token_hash, nombre, creado, ultimo_uso').order('creado'));
+            // Todas las columnas: permisos y caduca pueden no estar todavía si falta algún SQL.
+            const { data, error } = await sb.from('conector_tokens').select('*').order('creado');
             if (error) { body.innerHTML = 'No se ha podido cargar.'; return; }
             conectoresAjustes = (data || []).filter(t => !CONECTOR_ESPECIALES.includes(t.nombre));
+            guardarCaducidadConector(conectoresAjustes);
             const fecha = iso => iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
             body.innerHTML = `
-                <div style="line-height:1.5;margin-bottom:12px">Conecta Bitácora a Claude o a ChatGPT para preguntarle por tu agenda, tus gastos o cualquier apartado, y pedirle que apunte cosas (un evento a partir de una entrada, un gasto a partir de un ticket...). Usa tu propia suscripción de Claude o ChatGPT. Cada conexión tiene sus permisos: lo que no le dejes hacer, ni se le ofrece.</div>
+                <div style="line-height:1.5;margin-bottom:12px">Conecta Bitácora a Claude o a ChatGPT para preguntarle por tu agenda, tus gastos o cualquier apartado, y pedirle que apunte cosas (un evento a partir de una entrada, un gasto a partir de un ticket...). Usa tu propia suscripción de Claude o ChatGPT. Cada conexión tiene sus permisos: lo que no le dejes hacer, ni se le ofrece. Un enlace dura un año; antes de que acabe te avisamos y se renueva con un botón, sin volver a pegarlo.</div>
                 ${conectoresAjustes.map(t => {
                     const permisos = Array.isArray(t.permisos) ? t.permisos : CONECTOR_PERMISOS.map(p => p[0]);
+                    const lectura = !permisos.includes('anadir') && !permisos.includes('editar');
+                    const dias = conectorDias(t.caduca);
                     return `
                     <div class="conector-fila conector-fila-permisos">
                         <div class="conector-fila-cab">
-                            <div><b>${escapeHtml(t.nombre)}.</b><small>creado el ${fecha(t.creado)}${t.ultimo_uso ? `, usado por última vez el ${fecha(t.ultimo_uso)}` : ', sin usar todavía'}</small></div>
+                            <div><b>${escapeHtml(t.nombre)}.</b>${lectura ? '<small>solo lectura: consulta, pero no puede apuntar, cambiar ni borrar nada</small>' : ''}<small>creado el ${fecha(t.creado)}${t.ultimo_uso ? `, usado por última vez el ${fecha(t.ultimo_uso)}` : ', sin usar todavía'}</small>${t.caduca ? `<small class="${dias <= CONECTOR_AVISO_DIAS ? 'conector-caduca' : ''}">${dias <= 0 ? 'caducado: ahora mismo no funciona' : `caduca el ${fecha(t.caduca)}`}</small>` : ''}</div>
                             <div class="conector-fila-acciones">
+                                ${t.caduca && dias <= CONECTOR_AVISO_DIAS ? `<button class="finance-oneoff-btn" onclick="renovarConector('${jsAttr(t.token_hash)}')">renovar un año.</button>` : ''}
                                 ${Array.isArray(t.permisos) ? `<button class="finance-oneoff-btn" onclick="renombrarConector('${jsAttr(t.token_hash)}')">renombrar.</button>` : ''}
                                 <button class="finance-oneoff-btn" onclick="revocarConector('${jsAttr(t.token_hash)}')">revocar.</button>
                             </div>
@@ -1800,8 +1806,42 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
                     <button class="btn-secondary" style="width:auto" onclick="crearConector('claude')">+ enlace para Claude</button>
                     <button class="btn-secondary" style="width:auto" onclick="crearConector('chatgpt')">+ enlace para ChatGPT</button>
+                    <button class="btn-secondary" style="width:auto" onclick="crearConector('solo lectura')">+ enlace de solo lectura</button>
                 </div>`;
         }
+
+        // Los enlaces caducan al año (supabase/sql/conector_caducidad.sql). La fecha se mira como mucho una vez al día y se
+        // guarda en el dispositivo, para avisar en Panorama y en la bandeja sin otra consulta al abrir.
+        const CONECTOR_AVISO_DIAS = 30;
+        const conectorDias = caduca => caduca ? Math.ceil((new Date(caduca) - Date.now()) / 86400000) : Infinity;
+        const claveCaducidadConector = () => 'bitacora-conector-caduca-' + (copiaUid || '');
+        function guardarCaducidadConector(tokens) {
+            const lista = tokens.filter(t => t.caduca).map(t => ({ hash: t.token_hash, nombre: t.nombre, caduca: t.caduca }));
+            try { localStorage.setItem(claveCaducidadConector(), JSON.stringify({ dia: todayISO(), lista })); } catch (_) {}
+        }
+        function conectoresPorCaducar() {
+            try { return (JSON.parse(localStorage.getItem(claveCaducidadConector()) || '{}').lista || []).filter(t => conectorDias(t.caduca) <= CONECTOR_AVISO_DIAS); } catch (_) { return []; }
+        }
+        async function revisarCaducidadConector() {
+            try { if (JSON.parse(localStorage.getItem(claveCaducidadConector()) || '{}').dia === todayISO()) return; } catch (_) {}
+            const { data, error } = await sb.from('conector_tokens').select('*');
+            if (error) return;
+            guardarCaducidadConector((data || []).filter(t => !CONECTOR_ESPECIALES.includes(t.nombre)));
+            if (conectoresPorCaducar().length && (currentView === 'bandeja' || currentView === 'home')) repintarTrasModal();
+        }
+        async function renovarConector(hash) {
+            const { data, error } = await sb.rpc('renovar_conector', { p_hash: hash });
+            if (error || !data) { console.error(error); showToast('No se pudo renovar', true); return; }
+            showToast('Renovado: vale hasta el ' + new Date(data).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }));
+            try { localStorage.removeItem(claveCaducidadConector()); } catch (_) {}
+            await revisarCaducidadConector();
+            cargarConectoresAjustes();
+            refrescarBandeja();
+        }
+        const textoCaducaConector = t => { const d = conectorDias(t.caduca); return `El enlace «${escapeHtml(t.nombre)}» de tu ia ${d <= 0 ? 'ha caducado' : d === 1 ? 'caduca mañana' : `caduca en ${d} días`}`; };
+        const renderCaducidadConector = () => conectoresPorCaducar().map(t => `
+            <div class="bandeja-caduca"><span>${textoCaducaConector(t)}. Al renovarlo sigue siendo el mismo: no hay que volver a pegarlo.</span>
+                <button class="bandeja-btn bandeja-btn-descartar" onclick="renovarConector('${jsAttr(t.hash)}')">renovar un año.</button></div>`).join('');
 
         async function cambiarPermisoConector(hash, permiso) {
             const t = conectoresAjustes.find(x => x.token_hash === hash);
@@ -1831,18 +1871,18 @@
             const token = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
             const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
             const token_hash = [...new Uint8Array(hashBuf)].map(b => b.toString(16).padStart(2, '0')).join('');
-            const { error } = await sb.from('conector_tokens').insert({ token_hash, user_id: user.id, nombre });
+            const lectura = nombre === 'solo lectura';
+            const { error } = await sb.from('conector_tokens').insert({ token_hash, user_id: user.id, nombre, ...(lectura ? { permisos: ['leer', 'dinero'] } : {}) });
             if (error) { console.error(error); showToast('No se pudo crear el enlace', true); return; }
             const url = CONECTOR_URL + token;
-            const pasos = nombre === 'claude'
-                ? `<li>En claude.ai (o la app de escritorio): <b>Ajustes → Conectores → Añadir conector personalizado</b>.</li><li>Ponle de nombre <b>Bitácora</b> y pega el enlace como URL del servidor. Sin OAuth.</li><li>En un chat, activa Bitácora en el menú de herramientas y pregunta: «¿qué tengo esta semana?».</li><li>Una vez añadido en la web, también funciona en la app del móvil.</li>`
-                : `<li>En chatgpt.com: <b>Ajustes → Aplicaciones y conectores → Avanzado</b> y activa el <b>modo desarrollador</b>.</li><li>Vuelve a <b>Aplicaciones y conectores → Crear</b>, ponle de nombre <b>Bitácora</b>, pega el enlace como URL y elige «Sin autenticación».</li><li>En un chat, elige Bitácora en el menú «+» y pregunta: «¿cómo van mis gastos?».</li>`;
+            const pasosClaude = `<li>En claude.ai (o la app de escritorio): <b>Ajustes → Conectores → Añadir conector personalizado</b>.</li><li>Ponle de nombre <b>Bitácora</b> y pega el enlace como URL del servidor. Sin OAuth.</li><li>En un chat, activa Bitácora en el menú de herramientas y pregunta: «¿qué tengo esta semana?».</li><li>Una vez añadido en la web, también funciona en la app del móvil.</li>`;
+            const pasosChatgpt = `<li>En chatgpt.com: <b>Ajustes → Aplicaciones y conectores → Avanzado</b> y activa el <b>modo desarrollador</b>.</li><li>Vuelve a <b>Aplicaciones y conectores → Crear</b>, ponle de nombre <b>Bitácora</b>, pega el enlace como URL y elige «Sin autenticación».</li><li>En un chat, elige Bitácora en el menú «+» y pregunta: «¿cómo van mis gastos?».</li>`;
             showModal(`
-                <div class="modal-title">enlace para ${nombre === 'claude' ? 'Claude' : 'ChatGPT'}.</div>
-                <div class="finance-modal-note" style="margin-bottom:10px">Es tu llave personal: quien lo tenga puede leer y escribir en tu Bitácora. Solo se enseña ahora; si lo pierdes, crea otro y revoca este. En Ajustes, conexiones, puedes quitarle permisos (por ejemplo, el dinero).</div>
+                <div class="modal-title">${lectura ? 'enlace de solo lectura' : `enlace para ${nombre === 'claude' ? 'Claude' : 'ChatGPT'}`}.</div>
+                <div class="finance-modal-note" style="margin-bottom:10px">Es tu llave personal: quien lo tenga puede ${lectura ? 'leer tu Bitácora, también tus finanzas, pero no apuntar, cambiar ni borrar nada' : 'leer y escribir en tu Bitácora'}. Solo se enseña ahora; si lo pierdes, crea otro y revoca este. Dura un año y te avisamos antes. En Ajustes, conexiones, puedes quitarle permisos (por ejemplo, el dinero).</div>
                 <div class="conector-url"><code>${escapeHtml(url)}</code></div>
                 <button class="btn-modal-primary" style="margin:10px 0 16px" onclick="navigator.clipboard.writeText('${url}').then(() => showToast('Enlace copiado'))">copiar enlace.</button>
-                <ol class="conector-pasos">${pasos}</ol>
+                ${lectura ? `<b>en claude.</b><ol class="conector-pasos">${pasosClaude}</ol><b>en chatgpt.</b><ol class="conector-pasos">${pasosChatgpt}</ol>` : `<ol class="conector-pasos">${nombre === 'claude' ? pasosClaude : pasosChatgpt}</ol>`}
             `);
             cargarConectoresAjustes();
         }
