@@ -50,3 +50,12 @@ test('asignatura que existe entra', () => assert.equal(leer('examen de estadíst
 for (const f of ['no tengo que ir al dentista mañana', 'ya no hay cena el viernes']) test(`negación no se guarda: «${f}»`, () => assert.ok(leer(f)[0].error));
 test('«no olvidar comprar pan» entra', () => assert.equal(leer('no olvidar comprar pan')[0].error, undefined));
 test('día dictado: «el día veinte»', () => assert.equal(leer('reunión el día veinte a las diez')[0].fecha, '2026-11-20'));
+
+// Lo que no se puede repetir no se guarda como si se repitiera: ni a diario por defecto ni un gasto cada mes.
+test('una repetición que no existe no acaba siendo diaria', () => {
+    const c = todo('reunión del AMPA el primer lunes de cada mes a las 17')[0];
+    assert.notEqual(c.tipo, 'recurrente');
+    assert.match(c.describir.recurrente.falta, /no se puede repetir/);
+    const error = vm.runInContext(`(() => { const t = 'reunión del AMPA el primer lunes de cada mes a las 17'; return apuntarCrear(t, interpretarApunte(t), 'recurrente').error; })()`, ctx);
+    assert.match(error, /no se puede repetir/);
+});

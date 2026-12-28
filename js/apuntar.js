@@ -407,7 +407,7 @@ function interpretarApunte(texto) {
         r.recurrencia = { frecuencia: 'semanal', dias: [...new Set(lista.filter(x => APUNTAR_DIAS.includes(x)))] };
     } else if ((m = quitar(/\bcada\s+(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte)\s+dias\b/))) r.recurrencia = { frecuencia: 'intervalo', cada: /^\d+$/.test(m[1]) ? Number(m[1]) : APUNTAR_NUMEROS[m[1]] };
     else if ((m = quitar(/\b(?:el\s+)?(?:dia\s+)?(\d{1,2})\s+de\s+cada\s+mes\b/))) r.recurrencia = { frecuencia: 'mensual', diaMes: Number(m[1]) };
-    else if (quitar(/\b(?:cada mes|todos los meses|mensualmente)\b/)) r.recurrencia = { frecuencia: 'mensual', diaMes: new Date().getDate(), ...(r.importe != null ? { dicha: 'cada mes' } : {}) };
+    else if (quitar(/\b(?:cada mes|todos los meses|mensualmente)\b/)) r.recurrencia = { frecuencia: 'mensual', diaMes: new Date().getDate() };
 
     // De qué se trata (se quita del texto lo que solo dice el tipo).
     // Cumpleaños: «cumple de Marta el 15», «Marta cumple el 3», «el 8 cumple mi madre», «Marta cumple 30 años el 15
@@ -418,7 +418,7 @@ function interpretarApunte(texto) {
         || /\b(?:fiesta|celebracion|cena|comida|merienda|regalo|tarta|tarjeta|sorpresa|quedada)\s+(?:(?:de|del|por|para)\s+)?(?:(?:el|su|mi|tu)\s+)?(?:cumple|cumpleanos)\b/.test(nc));
     let edad = 0;
     if (!cumpleOtra) {
-        if ((m = quitar(/\bcumple\s+(?:(\d{1,3})\s+)?anos\b/) || quitar(/\bcumple\s+(\d{1,3})(?=\s+(?:el|hoy|manana|pasado)\b)/))) { r.cumple = true; edad = Number(m[1] || 0); }
+        if ((m = quitar(/\bcumple\s+(?:(\d{1,3})\s+)?anos\b/) || quitar(/\bcumple\s+(3[2-9]|[4-9]\d|1[01]\d)(?=\s+(?:el|hoy|manana|pasado)\b)/))) { r.cumple = true; edad = Number(m[1] || 0); }
         if (quitar(/\b(?:es\s+)?(?:el\s+)?(?:cumple|cumpleanos)\b\s*(?:(?:de|del)\s+)?/)) r.cumple = true;
         else if (quitar(/\b(?:naci[oa]|nacido|nacida|fecha\s+de\s+nacimiento(?:\s+de)?|nacimiento\s+de)\b/)) r.cumple = true;
         if (r.cumple && !edad && (m = quitar(/\b(?:que\s+)?(?:cumple\s+)?(\d{1,3})\s+anos\b/))) edad = Number(m[1]);
@@ -851,15 +851,14 @@ function apuntarRecurrenciaTexto(rc) {
 function apuntarDescribir(r, tipo) {
     const fallo = r.textoDicho != null ? apuntarValidar(r.textoDicho, r) : '';
     const d = apuntarDescribirTipo(r, tipo);
-    const sola = apuntarSinRepeticion(r, tipo);
-    if (sola) d.texto += `, solo una vez: «${escapeHtml(sola)}» no se puede repetir`;
+    d.texto += apuntarSinRepeticion(r, tipo);
     if (fallo) d.falta = fallo;
     return d;
 }
 // Lo dicho de repetirse que no se va a guardar como repetición, para decirlo en la vista previa.
 function apuntarSinRepeticion(r, tipo) {
     if (['nota', 'recurrente', 'clase', 'compra'].includes(tipo) || APUNTAR_OCIO[tipo]) return '';
-    return r.sinRepetir || (r.recurrencia && ['gasto', 'evento', 'tarea'].includes(tipo) ? r.recurrencia.dicha || apuntarRecurrenciaTexto(r.recurrencia) : '');
+    return r.sinRepetir ? `, solo una vez: «${escapeHtml(r.sinRepetir)}» no se puede repetir` : r.recurrencia && ['gasto', 'evento', 'tarea'].includes(tipo) ? ', solo una vez, no se repetirá' : '';
 }
 // «comprar pan» como tarea se llama «Comprar pan» (en la lista de la compra, «Pan»).
 function apuntarTituloDe(r, tipo) {

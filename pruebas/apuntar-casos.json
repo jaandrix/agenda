@@ -1436,15 +1436,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, martes, 10 nov, sin hora, Sacar la basura",
+       "texto": "tarea, martes, 10 nov, sin hora, Sacar la basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, martes, 10 nov, Sacar la basura",
+       "texto": "evento, martes, 10 nov, Sacar la basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Sacar la basura",
+       "texto": "gasto de —, Sacar la basura, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -1539,15 +1539,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Regar las plantas",
+       "texto": "tarea, hoy, sin hora, Regar las plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Regar las plantas",
+       "texto": "evento, hoy, Regar las plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Regar las plantas",
+       "texto": "gasto de —, Regar las plantas, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -1640,15 +1640,15 @@
      "tipo": "clase",
      "describir": {
       "tarea": {
-       "texto": "tarea, lunes, 9 nov a las 18:00, Inglés",
+       "texto": "tarea, lunes, 9 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, lunes, 9 nov a las 18:00, Inglés",
+       "texto": "evento, lunes, 9 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Inglés",
+       "texto": "gasto de —, Inglés, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -3593,22 +3593,22 @@
    "cosas": [
     {
      "texto": "12,50 de cena",
-     "tipo": "tarea",
+     "tipo": "gasto",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, 12,50 de cena",
+       "texto": "tarea, hoy, sin hora, Cena",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, 12,50 de cena",
+       "texto": "evento, hoy, Cena",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, 12,50 de cena",
-       "falta": "falta el importe"
+       "texto": "gasto de 12,50€, Cena, comida",
+       "falta": ""
       },
       "compra": {
-       "texto": "a la compra: 12,50 de cena",
+       "texto": "a la compra: Cena",
        "falta": ""
       },
       "nota": {
@@ -3616,7 +3616,7 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de 12,50 de cena, 5 de noviembre",
+       "texto": "cumpleaños de Cena, 5 de noviembre",
        "falta": "falta el día"
       },
       "examen": {
@@ -3628,35 +3628,35 @@
        "falta": "no encuentro la asignatura"
       },
       "recurrente": {
-       "texto": "12,50 de cena, todos los días",
+       "texto": "Cena, todos los días",
        "falta": ""
       },
       "clase": {
-       "texto": "clase de 12,50 de cena,  a las ?",
+       "texto": "clase de Cena,  a las ?",
        "falta": "faltan los días"
       },
       "viaje": {
-       "texto": "viaje a 12,50 de cena, hoy",
+       "texto": "viaje a Cena, hoy",
        "falta": "falta cuándo"
       },
       "libro": {
-       "texto": "libro para ocio: 12,50 de cena",
+       "texto": "libro para ocio: Cena",
        "falta": ""
       },
       "serie": {
-       "texto": "serie para ocio: 12,50 de cena",
+       "texto": "serie para ocio: Cena",
        "falta": ""
       },
       "peli": {
-       "texto": "película para ocio: 12,50 de cena",
+       "texto": "película para ocio: Cena",
        "falta": ""
       },
       "juego": {
-       "texto": "videojuego para ocio: 12,50 de cena",
+       "texto": "videojuego para ocio: Cena",
        "falta": ""
       }
      },
-     "nada": true,
+     "nada": false,
      "r": {
       "fecha": "2026-11-05",
       "fechaDicha": false,
@@ -3664,11 +3664,11 @@
       "anioDicho": false,
       "hora": "",
       "horaFin": "",
-      "importe": null,
+      "importe": "12.5",
       "ingreso": false,
       "comprar": false,
       "nota": false,
-      "titulo": "12,50 de cena",
+      "titulo": "Cena",
       "recurrencia": null,
       "cumple": false,
       "estudio": null,
@@ -3677,7 +3677,7 @@
       "eventoTipo": "social",
       "lugar": "",
       "cuenta": "",
-      "categoria": "",
+      "categoria": "c_comida",
       "forzado": "",
       "conGente": false,
       "asignaturaId": null,
@@ -4083,22 +4083,22 @@
    "cosas": [
     {
      "texto": "mercado 63,20",
-     "tipo": "tarea",
+     "tipo": "gasto",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Mercado 63,20",
+       "texto": "tarea, hoy, sin hora, Mercado",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Mercado 63,20",
+       "texto": "evento, hoy, Mercado",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Mercado 63,20",
-       "falta": "falta el importe"
+       "texto": "gasto de 63,20€, Mercado",
+       "falta": ""
       },
       "compra": {
-       "texto": "a la compra: Mercado 63,20",
+       "texto": "a la compra: Mercado",
        "falta": ""
       },
       "nota": {
@@ -4106,7 +4106,7 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de Mercado 63,20, 5 de noviembre",
+       "texto": "cumpleaños de Mercado, 5 de noviembre",
        "falta": "falta el día"
       },
       "examen": {
@@ -4118,35 +4118,35 @@
        "falta": "no encuentro la asignatura"
       },
       "recurrente": {
-       "texto": "Mercado 63,20, todos los días",
+       "texto": "Mercado, todos los días",
        "falta": ""
       },
       "clase": {
-       "texto": "clase de Mercado 63,20,  a las ?",
+       "texto": "clase de Mercado,  a las ?",
        "falta": "faltan los días"
       },
       "viaje": {
-       "texto": "viaje a Mercado 63,20, hoy",
+       "texto": "viaje a Mercado, hoy",
        "falta": "falta cuándo"
       },
       "libro": {
-       "texto": "libro para ocio: Mercado 63,20",
+       "texto": "libro para ocio: Mercado",
        "falta": ""
       },
       "serie": {
-       "texto": "serie para ocio: Mercado 63,20",
+       "texto": "serie para ocio: Mercado",
        "falta": ""
       },
       "peli": {
-       "texto": "película para ocio: Mercado 63,20",
+       "texto": "película para ocio: Mercado",
        "falta": ""
       },
       "juego": {
-       "texto": "videojuego para ocio: Mercado 63,20",
+       "texto": "videojuego para ocio: Mercado",
        "falta": ""
       }
      },
-     "nada": true,
+     "nada": false,
      "r": {
       "fecha": "2026-11-05",
       "fechaDicha": false,
@@ -4154,11 +4154,11 @@
       "anioDicho": false,
       "hora": "",
       "horaFin": "",
-      "importe": null,
+      "importe": "63.2",
       "ingreso": false,
       "comprar": false,
       "nota": false,
-      "titulo": "Mercado 63,20",
+      "titulo": "Mercado",
       "recurrencia": null,
       "cumple": false,
       "estudio": null,
@@ -4968,15 +4968,15 @@
      "tipo": "clase",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy a las 18:00, Piano",
+       "texto": "tarea, hoy a las 18:00, Piano, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy a las 18:00, Piano",
+       "texto": "evento, hoy a las 18:00, Piano, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Piano",
+       "texto": "gasto de —, Piano, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -5856,15 +5856,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, martes, 10 nov, sin hora, Sacar la basura",
+       "texto": "tarea, martes, 10 nov, sin hora, Sacar la basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, martes, 10 nov, Sacar la basura",
+       "texto": "evento, martes, 10 nov, Sacar la basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Sacar la basura",
+       "texto": "gasto de —, Sacar la basura, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -5954,15 +5954,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Regar plantas",
+       "texto": "tarea, hoy, sin hora, Regar plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Regar plantas",
+       "texto": "evento, hoy, Regar plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Regar plantas",
+       "texto": "gasto de —, Regar plantas, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -6052,22 +6052,22 @@
    "cosas": [
     {
      "texto": "gimnasio lunes, miércoles y viernes a las 7",
-     "tipo": "evento",
+     "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, lunes, 9 nov a las 19:00, Gimnasio, miércoles y viernes",
+       "texto": "tarea, mañana a las 19:00, Gimnasio, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, lunes, 9 nov a las 19:00, Gimnasio, miércoles y viernes",
+       "texto": "evento, mañana a las 19:00, Gimnasio, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Gimnasio, miércoles y viernes, lunes, 9 nov",
+       "texto": "gasto de —, Gimnasio, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
-       "texto": "a la compra: Gimnasio, miércoles y viernes",
+       "texto": "a la compra: Gimnasio",
        "falta": ""
       },
       "nota": {
@@ -6075,50 +6075,50 @@
        "falta": ""
       },
       "cumple": {
-       "texto": "cumpleaños de Gimnasio, miércoles y viernes, 9 de noviembre",
-       "falta": ""
+       "texto": "cumpleaños de Gimnasio, 6 de noviembre",
+       "falta": "falta el día"
       },
       "examen": {
-       "texto": "examen de ?, lunes, 9 nov a las 19:00",
+       "texto": "examen de ?, mañana a las 19:00",
        "falta": "no encuentro la asignatura"
       },
       "trabajo": {
-       "texto": "entrega de ?, lunes, 9 nov a las 19:00",
+       "texto": "entrega de ?, mañana a las 19:00",
        "falta": "no encuentro la asignatura"
       },
       "recurrente": {
-       "texto": "Gimnasio, miércoles y viernes, todos los días a las 19:00",
+       "texto": "Gimnasio, cada lun, mié, vie a las 19:00",
        "falta": ""
       },
       "clase": {
-       "texto": "clase de Gimnasio, miércoles y viernes,  a las 19:00",
-       "falta": "faltan los días"
-      },
-      "viaje": {
-       "texto": "viaje a Gimnasio, miércoles y viernes, lunes, 9 nov",
+       "texto": "clase de Gimnasio, cada lun, mié, vie a las 19:00",
        "falta": ""
       },
+      "viaje": {
+       "texto": "viaje a Gimnasio, mañana",
+       "falta": "falta cuándo"
+      },
       "libro": {
-       "texto": "libro para ocio: Gimnasio, miércoles y viernes",
+       "texto": "libro para ocio: Gimnasio",
        "falta": ""
       },
       "serie": {
-       "texto": "serie para ocio: Gimnasio, miércoles y viernes",
+       "texto": "serie para ocio: Gimnasio",
        "falta": ""
       },
       "peli": {
-       "texto": "película para ocio: Gimnasio, miércoles y viernes",
+       "texto": "película para ocio: Gimnasio",
        "falta": ""
       },
       "juego": {
-       "texto": "videojuego para ocio: Gimnasio, miércoles y viernes",
+       "texto": "videojuego para ocio: Gimnasio",
        "falta": ""
       }
      },
      "nada": false,
      "r": {
-      "fecha": "2026-11-09",
-      "fechaDicha": true,
+      "fecha": "2026-11-06",
+      "fechaDicha": false,
       "fechaFin": "",
       "anioDicho": false,
       "hora": "19:00",
@@ -6127,8 +6127,15 @@
       "ingreso": false,
       "comprar": false,
       "nota": false,
-      "titulo": "Gimnasio, miércoles y viernes",
-      "recurrencia": null,
+      "titulo": "Gimnasio",
+      "recurrencia": {
+       "frecuencia": "semanal",
+       "dias": [
+        "lunes",
+        "miercoles",
+        "viernes"
+       ]
+      },
       "cumple": false,
       "estudio": null,
       "clase": false,
@@ -6153,15 +6160,15 @@
      "tipo": "clase",
      "describir": {
       "tarea": {
-       "texto": "tarea, martes, 10 nov a las 18:00, Inglés",
+       "texto": "tarea, martes, 10 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, martes, 10 nov a las 18:00, Inglés",
+       "texto": "evento, martes, 10 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Inglés",
+       "texto": "gasto de —, Inglés, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -7518,15 +7525,15 @@
      "tipo": "clase",
      "describir": {
       "tarea": {
-       "texto": "tarea, lunes, 9 nov a las 18:00, Ingles",
+       "texto": "tarea, lunes, 9 nov a las 18:00, Ingles, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, lunes, 9 nov a las 18:00, Ingles",
+       "texto": "evento, lunes, 9 nov a las 18:00, Ingles, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Ingles",
+       "texto": "gasto de —, Ingles, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -7622,15 +7629,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, martes, 10 nov, sin hora, Sacar basura",
+       "texto": "tarea, martes, 10 nov, sin hora, Sacar basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, martes, 10 nov, Sacar basura",
+       "texto": "evento, martes, 10 nov, Sacar basura, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Sacar basura",
+       "texto": "gasto de —, Sacar basura, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -7725,15 +7732,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Regar las plantas",
+       "texto": "tarea, hoy, sin hora, Regar las plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Regar las plantas",
+       "texto": "evento, hoy, Regar las plantas, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Regar las plantas",
+       "texto": "gasto de —, Regar las plantas, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -7916,7 +7923,7 @@
     },
     {
      "texto": "comprar billetes",
-     "tipo": "compra",
+     "tipo": "tarea",
      "describir": {
       "tarea": {
        "texto": "tarea, hoy, sin hora, Comprar billetes",
@@ -7931,7 +7938,7 @@
        "falta": "falta el importe"
       },
       "compra": {
-       "texto": "a la compra: Billetes",
+       "texto": "a la compra: Comprar billetes",
        "falta": ""
       },
       "nota": {
@@ -7979,7 +7986,7 @@
        "falta": ""
       }
      },
-     "nada": false,
+     "nada": true,
      "r": {
       "fecha": "2026-11-05",
       "fechaDicha": false,
@@ -7989,9 +7996,9 @@
       "horaFin": "",
       "importe": null,
       "ingreso": false,
-      "comprar": true,
+      "comprar": false,
       "nota": false,
-      "titulo": "Billetes",
+      "titulo": "Comprar billetes",
       "recurrencia": null,
       "cumple": false,
       "estudio": null,
@@ -8001,7 +8008,7 @@
       "lugar": "",
       "cuenta": "",
       "categoria": "",
-      "forzado": "compra",
+      "forzado": "tarea",
       "conGente": false,
       "asignaturaId": null,
       "asignaturaNombre": null
@@ -11231,15 +11238,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy a las 19:00, Gimnasio",
+       "texto": "tarea, hoy a las 19:00, Gimnasio, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy a las 19:00, Gimnasio",
+       "texto": "evento, hoy a las 19:00, Gimnasio, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Gimnasio",
+       "texto": "gasto de —, Gimnasio, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -11335,15 +11342,15 @@
      "tipo": "clase",
      "describir": {
       "tarea": {
-       "texto": "tarea, martes, 10 nov a las 18:00, Inglés",
+       "texto": "tarea, martes, 10 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, martes, 10 nov a las 18:00, Inglés",
+       "texto": "evento, martes, 10 nov a las 18:00, Inglés, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Inglés",
+       "texto": "gasto de —, Inglés, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -12516,15 +12523,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Regar los cactus",
+       "texto": "tarea, hoy, sin hora, Regar los cactus, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Regar los cactus",
+       "texto": "evento, hoy, Regar los cactus, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Regar los cactus",
+       "texto": "gasto de —, Regar los cactus, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -12617,15 +12624,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Pagar el alquiler",
+       "texto": "tarea, hoy, sin hora, Pagar el alquiler, solo una vez, no se repetirá",
        "falta": ""
       },
       "evento": {
-       "texto": "evento, hoy, Pagar el alquiler",
+       "texto": "evento, hoy, Pagar el alquiler, solo una vez, no se repetirá",
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de —, Pagar el alquiler",
+       "texto": "gasto de —, Pagar el alquiler, solo una vez, no se repetirá",
        "falta": "falta el importe"
       },
       "compra": {
@@ -15116,15 +15123,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Regar",
+       "texto": "tarea, hoy, sin hora, Regar, solo una vez, no se repetirá",
        "falta": "cada cuántos días: tiene que ser 1 o más"
       },
       "evento": {
-       "texto": "evento, hoy, Regar",
+       "texto": "evento, hoy, Regar, solo una vez, no se repetirá",
        "falta": "cada cuántos días: tiene que ser 1 o más"
       },
       "gasto": {
-       "texto": "gasto de —, Regar",
+       "texto": "gasto de —, Regar, solo una vez, no se repetirá",
        "falta": "cada cuántos días: tiene que ser 1 o más"
       },
       "compra": {
@@ -15218,15 +15225,15 @@
      "tipo": "recurrente",
      "describir": {
       "tarea": {
-       "texto": "tarea, hoy, sin hora, Pagar alquiler",
+       "texto": "tarea, hoy, sin hora, Pagar alquiler, solo una vez, no se repetirá",
        "falta": "el día 32 no existe en ningún mes"
       },
       "evento": {
-       "texto": "evento, hoy, Pagar alquiler",
+       "texto": "evento, hoy, Pagar alquiler, solo una vez, no se repetirá",
        "falta": "el día 32 no existe en ningún mes"
       },
       "gasto": {
-       "texto": "gasto de —, Pagar alquiler",
+       "texto": "gasto de —, Pagar alquiler, solo una vez, no se repetirá",
        "falta": "el día 32 no existe en ningún mes"
       },
       "compra": {
@@ -15250,11 +15257,11 @@
        "falta": "el día 32 no existe en ningún mes"
       },
       "recurrente": {
-       "texto": "Pagar alquiler, el día 32 de cada mes",
+       "texto": "Pagar alquiler, el día 32 de cada mes (o el último, si el mes no llega)",
        "falta": "el día 32 no existe en ningún mes"
       },
       "clase": {
-       "texto": "clase de Pagar alquiler, el día 32 de cada mes a las ?",
+       "texto": "clase de Pagar alquiler, el día 32 de cada mes (o el último, si el mes no llega) a las ?",
        "falta": "el día 32 no existe en ningún mes"
       },
       "viaje": {
