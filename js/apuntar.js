@@ -1043,8 +1043,8 @@ function apuntarCrear(texto, r, tipo) {
     const id = p => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const conector = (op, prefijo) => {
         const ref = id(prefijo);
-        const l = aplicarOpConector(op, ref);
-        if (!l) return { error: 'no se pudo apuntar' };
+        const l = aplicarOpSegura(op, ref);
+        if (!l || l.origen === 'fallido') return { error: 'no se pudo apuntar' };
         registrarLineaConector(l, 'apuntar');
         return { aviso: l.resumen.charAt(0).toUpperCase() + l.resumen.slice(1), hecho: { tipo: 'conector', ref } };
     };

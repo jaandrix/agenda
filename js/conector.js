@@ -66,6 +66,7 @@
 
         function insertarConector(coleccion, item, dia, i) {
             let lista;
+            if (item?.id != null && localizarConector(coleccion, item.id)) return;
             if (LISTAS_CONECTOR[coleccion]) lista = LISTAS_CONECTOR[coleccion]();
             else if (dia) lista = dayPlanner.days[dia] = Array.isArray(dayPlanner.days[dia]) ? dayPlanner.days[dia] : [];
             else lista = dayPlanner.backlog;
@@ -248,7 +249,8 @@
             if (op.tipo === 'nota') {
                 const fecha = op.fecha || todayISO();
                 let nota = notes.find(n => n.date === fecha);
-                if (!nota) { nota = { id: 'note_' + Date.now(), date: fecha, content: '', createdAt: new Date().toISOString() }; notes.push(nota); }
+                const nueva = !nota;
+                if (!nota) { nota = { id: 'note_' + ref, date: fecha, content: '', createdAt: new Date().toISOString() }; notes.push(nota); }
                 nota.refsConector = Array.isArray(nota.refsConector) ? nota.refsConector : [];
                 if (nota.refsConector.includes(ref)) return null;
                 const antes = { content: nota.content || '', title: nota.title };
@@ -258,7 +260,7 @@
                 const texto = [usaTitulo ? '' : titulo, op.texto].map(x => String(x || '').trim()).filter(Boolean).join('\n');
                 nota.content = [nota.content, texto].filter(Boolean).join('\n\n');
                 nota.refsConector.push(ref);
-                return linea('nota', `en la nota del ${fecha}: «${corto(titulo || op.texto)}».`, { accion: 'nota', notaId: nota.id, antes, despues: nota.content, titulo: usaTitulo ? titulo : '' });
+                return linea('nota', `en la nota del ${fecha}: «${corto(titulo || op.texto)}».`, { accion: 'nota', notaId: nota.id, antes, despues: nota.content, titulo: usaTitulo ? titulo : '', ...(nueva ? { nueva: true } : {}) });
             }
             if (op.tipo === 'tarjetas') {
                 const e = datosEstudiar();
@@ -875,18 +877,271 @@
             return null;
         }
 
+        // ---- deshacer solo lo que cambió cada operación ----
+        // Lo que se guardaba era la foto entera de lo tocado (la cuenta, el horario, el mes): al deshacer volvía todo como
+        // estaba y se perdía lo que se hubiera cambiado después. Ahora la línea lleva además `parche`, solo con las
+        // diferencias de antes a después, y al deshacer se quita eso; lo que ya no está como lo dejó la operación se respeta.
+        // Los campos de siempre se conservan: los leen la app de iPhone y las líneas guardadas antes.
+        const PARCHE_FUERA = new Set(['registroConector', 'apuntesRecientes', 'analisisIA', 'inbox', 'avisoDiarioVisto', 'servicios']);
+        // Sellos y copias que se calculan de otros datos: ni se comparan ni cuentan como «cambiado después».
+        const PARCHE_CALCULADO = new Set(['actualizado', 'updatedAt', 'invested', 'investedFuera', 'diario', 'history', 'historialPresupuestos', 'refsConector']);
+        // Acciones cuyo deshacer de siempre pisa lo que haya; las demás ya quitan solo lo suyo.
+        const ACCIONES_CON_PARCHE = new Set(['cambiar', 'carrera', 'dia', 'estudio_restaurar', 'fondo', 'habito_activo', 'importar', 'inversion', 'laboral', 'listas', 'posicion', 'presupuesto', 'profe',
+            'proyecto_restaurar', 'proyecto_tarea', 'receta', 'recurrente_activo', 'reemplazar', 'restaurar', 'tarea', 'ticket']);
+        // Se deshacen juntos o no se tocan: la hora de antes con el día nuevo no es ninguna de las dos cosas.
+        const PARCHE_JUNTOS = [['date', 'time', 'endTime', 'fecha', 'hora', 'ini', 'fin', 'startDate', 'endDate', 'dia'], ['type', 'transferTo', 'ahorro']];
+
+        function parcheClaves(lista) {
+            const vistas = new Map();
+            return lista.map(x => {
+                const nombre = esObjetoPlano(x) && [x.text, x.texto, x.nombre, x.name, x.titulo, x.title].find(t => typeof t === 'string' && t);
+                const base = !esObjetoPlano(x) ? 'v' + canonico(x) : x.id != null ? 'i' + x.id : x.month ? 'm' + x.month : x.idPrecio ? 'p' + x.idPrecio : nombre ? 't' + nombre : 'c' + canonico(x);
+                const n = (vistas.get(base) || 0) + 1;
+                vistas.set(base, n);
+                return n > 1 ? base + '#' + n : base;
+            });
+        }
+        const parcheTieneListas = x => esObjetoPlano(x) && Object.values(x).some(v => Array.isArray(v) ? v.length > 0 : esObjetoPlano(v));
+
+        function parcheConector(a, d) {
+            if (mismoValor(a, d)) return null;
+            if ((esObjetoPlano(a) || a == null) && (esObjetoPlano(d) || d == null) && (a || d) && !(a == null && d == null)) {
+                if (d == null) return { a: a ?? null };
+                const o = {};
+                new Set([...Object.keys(a || {}), ...Object.keys(d)]).forEach(k => {
+                    if (PARCHE_CALCULADO.has(k) || (k === 'tasks' && (Array.isArray(d.tareas) || Array.isArray(a?.tareas)))) return;
+                    const p = parcheConector(a?.[k], d[k]);
+                    if (p) o[k] = p;
+                });
+                return Object.keys(o).length || a == null ? { o, ...(a == null ? { nuevo: 1 } : {}) } : null;
+            }
+            if ((Array.isArray(a) || a == null) && Array.isArray(d)) {
+                const A = a || [], ka = parcheClaves(A), kd = parcheClaves(d);
+                const enA = new Map(ka.map((k, i) => [k, i])), enD = new Set(kd);
+                const l = [];
+                ka.forEach((k, i) => { if (!enD.has(k)) l.push({ k, i, a: A[i] }); });
+                kd.forEach((k, j) => {
+                    if (!enA.has(k)) l.push({ k, mas: 1, ...(parcheTieneListas(d[j]) ? { d: d[j] } : {}) });
+                    else { const p = parcheConector(A[enA.get(k)], d[j]); if (p) l.push({ k, p }); }
+                });
+                const comunes = ka.filter(k => enD.has(k)), otros = kd.filter(k => enA.has(k));
+                const orden = comunes.length < 200 && comunes.join('\n') !== otros.join('\n') ? { a: comunes, d: otros } : null;
+                return l.length || orden || a == null ? { l, ...(orden ? { orden } : {}), ...(a == null ? { nuevo: 1 } : {}) } : null;
+            }
+            return { a, d };
+        }
+
+        // Lo que se añadió dentro de algo después de crearlo la operación («una lista nueva» con cosas tuyas): se queda.
+        function parcheSinLoSuyo(x, d) {
+            let mio = false;
+            const copia = { ...x };
+            Object.keys(x).forEach(k => {
+                if (PARCHE_CALCULADO.has(k) || k === 'contributions') return;
+                if (Array.isArray(x[k])) {
+                    const antes = Array.isArray(d?.[k]) ? d[k] : [], suyas = new Map(parcheClaves(antes).map((c, i) => [c, antes[i]])), claves = parcheClaves(x[k]);
+                    copia[k] = x[k].map((y, i) => suyas.has(claves[i]) ? (esObjetoPlano(y) ? parcheSinLoSuyo(y, suyas.get(claves[i])) : null) : claves[i][0] === 'c' && suyas.size ? null : y).filter(y => y !== null);
+                    if (copia[k].length) mio = true;
+                } else if (esObjetoPlano(x[k]) && esObjetoPlano(d?.[k])) {
+                    const r = parcheSinLoSuyo(x[k], d[k]);
+                    if (r) { copia[k] = r; mio = true; }
+                }
+            });
+            return mio ? copia : null;
+        }
+
+        // Devuelve `ahora` sin lo que cambió el parche. ctx.saltado: algo se había cambiado después y se ha respetado.
+        function revertirParche(p, ahora, ctx) {
+            if (p.o) {
+                if (!esObjetoPlano(ahora)) { if (ahora != null || !p.nuevo) ctx.saltado = true; return ahora; }
+                const r = { ...ahora };
+                const fuera = new Set();
+                PARCHE_JUNTOS.forEach(g => {
+                    const hojas = g.filter(k => p.o[k] && 'd' in p.o[k]);
+                    if (hojas.length > 1 && hojas.some(k => !mismoValor(ahora[k], p.o[k].d))) { hojas.forEach(k => fuera.add(k)); ctx.saltado = true; }
+                });
+                Object.keys(p.o).forEach(k => {
+                    if (fuera.has(k)) return;
+                    const v = revertirParche(p.o[k], ahora[k], ctx);
+                    if (v === undefined || (p.o[k].nuevo && v && !Object.keys(v).length)) delete r[k]; else r[k] = v;
+                });
+                return r;
+            }
+            if (p.l) {
+                if (!Array.isArray(ahora)) { if (ahora != null || !p.nuevo) ctx.saltado = true; return ahora; }
+                const pos = new Map(parcheClaves(ahora).map((k, i) => [k, i]));
+                const r = [...ahora], quitar = new Set(), poner = [];
+                p.l.forEach(c => {
+                    const i = pos.get(c.k);
+                    if (c.p) { if (i === undefined) ctx.saltado = true; else r[i] = revertirParche(c.p, ahora[i], ctx); return; }
+                    if (c.mas) {
+                        if (i === undefined) return;
+                        if (ahora[i]?.guardado) { ctx.saltado = true; return; }
+                        const mio = c.d ? parcheSinLoSuyo(ahora[i], c.d) : null;
+                        if (mio) { r[i] = mio; ctx.saltado = true; } else quitar.add(i);
+                    } else if (i === undefined) poner.push(c);
+                });
+                let lista = r.filter((x, i) => !quitar.has(i));
+                if (p.orden && parcheClaves(lista).filter(k => p.orden.d.includes(k)).join('\n') === p.orden.d.filter(k => pos.has(k)).join('\n')) {
+                    const claves = parcheClaves(lista), sitio = new Map(p.orden.a.map((k, i) => [k, i]));
+                    const movibles = lista.map((x, i) => [claves[i], x]).filter(([k]) => sitio.has(k)).sort((x, y) => sitio.get(x[0]) - sitio.get(y[0]));
+                    lista = lista.map((x, i) => sitio.has(claves[i]) ? movibles.shift()[1] : x);
+                }
+                poner.sort((x, y) => x.i - y.i).forEach(c => lista.splice(Math.min(c.i, lista.length), 0, clonarDatos(c.a)));
+                return lista;
+            }
+            if (!('d' in p)) return ahora == null ? clonarDatos(p.a) : (ctx.saltado = true, ahora);
+            if (mismoValor(ahora, p.d)) return p.a === null || p.a === undefined ? undefined : clonarDatos(p.a);
+            if (!mismoValor(ahora, p.a)) ctx.saltado = true;
+            return ahora;
+        }
+
+        // El planificador se compara por tarea, no por día: a las 4:00 lo no hecho cambia solo de día.
+        function plannerEnLista(p) {
+            const r = { ...p, tareas: [] };
+            Object.entries(p?.days || {}).forEach(([dia, l]) => (Array.isArray(l) ? l : []).forEach(t => { if (t?.id != null) { const { arrastrado, fechaPrevista, ...resto } = t; r.tareas.push({ ...resto, dia }); } }));
+            (p?.backlog || []).forEach(t => { if (t?.id != null) r.tareas.push({ ...t, dia: '' }); });
+            delete r.days; delete r.backlog;
+            return r;
+        }
+        function plannerDesdeLista(r) {
+            const nuevas = new Map(r.tareas.map(t => [String(t.id), t]));
+            const { tareas, ...resto } = r;
+            const p = { ...resto, days: {}, backlog: [] };
+            const recorrer = (lista, dia) => (Array.isArray(lista) ? lista : []).filter(t => {
+                if (t?.id == null) return true;
+                const n = nuevas.get(String(t.id));
+                return n && n.dia === dia;
+            }).map(t => {
+                if (t?.id == null) return t;
+                const { dia: d, ...n } = nuevas.get(String(t.id));
+                nuevas.delete(String(t.id));
+                return { ...n, ...(t.arrastrado ? { arrastrado: t.arrastrado } : {}), ...(t.fechaPrevista ? { fechaPrevista: t.fechaPrevista } : {}) };
+            });
+            Object.entries(dayPlanner.days || {}).forEach(([dia, l]) => { p.days[dia] = recorrer(l, dia); });
+            p.backlog = recorrer(dayPlanner.backlog, '');
+            nuevas.forEach(({ dia, ...t }) => { if (dia) (p.days[dia] = p.days[dia] || []).push(t); else p.backlog.unshift(t); });
+            return p;
+        }
+
+        function fotoConector() {
+            resetDayPlannerIfNeeded();
+            return new Map(Object.entries(DATOS_SINCRONIZADOS).map(([k, [leer]]) => [k, JSON.stringify(leer())]));
+        }
+        function restaurarFotoConector(foto) {
+            foto.forEach((j, k) => {
+                const [leer, escribir] = DATOS_SINCRONIZADOS[k];
+                if (JSON.stringify(leer()) !== j) escribir(j === undefined ? undefined : JSON.parse(j));
+            });
+            invalidarCachesDerivadas();
+        }
+        function parcheDeFotos(antes, despues) {
+            const r = {};
+            const leer = j => j === undefined ? undefined : JSON.parse(j);
+            despues.forEach((j, k) => {
+                if (PARCHE_FUERA.has(k) || antes.get(k) === j) return;
+                const forma = k === 'dayPlanner' ? x => plannerEnLista(x || {}) : x => x;
+                const p = parcheConector(forma(leer(antes.get(k))), forma(leer(j)));
+                if (p) r[k] = p;
+            });
+            return r;
+        }
+
+        // Aplica una operación entera o nada: si falla a medias, todo queda como estaba. Devuelve la línea del historial;
+        // si no se pudo aplicar, una sin deshacer que lo dice, y null si ya estaba aplicada.
+        function aplicarOpSegura(op, ref) {
+            const antes = fotoConector();
+            const repetida = () => [...antes.values()].some(j => j && j.includes(ref));
+            let l = null;
+            try {
+                l = aplicarOpConector(op, ref);
+            } catch (e) {
+                console.error('Conector: operación sin aplicar', op?.tipo, e);
+            }
+            if (!l) {
+                restaurarFotoConector(antes);
+                if (repetida()) return null;
+                // Lo dicho a Siri no se pierde: queda como tarea pendiente.
+                if (op?.tipo === 'apuntar' && op.texto) {
+                    const t = aplicarOpConector({ tipo: 'tarea', titulo: String(op.texto) }, ref);
+                    if (t) return { ...t, tipo: 'apuntar', resumen: `desde Siri, «${String(op.texto).slice(0, 70)}» en tareas pendientes.` };
+                }
+                const d = describirOpSegura(op);
+                return { id: ref, cuando: new Date().toISOString(), tipo: op?.tipo, resumen: `no se ha podido aplicar: ${[d.tipo, d.texto].filter(Boolean).join(': ')}.`.replace(/\.\.$/, '.'), deshacer: null, origen: 'fallido' };
+            }
+            if (ACCIONES_CON_PARCHE.has(l.deshacer?.accion)) l.deshacer.parche = parcheDeFotos(antes, fotoConector());
+            return l;
+        }
+
+        // Quita lo que cambió la operación y nada más. Devuelve true si algo se respetó por haberse cambiado después.
+        function deshacerParche(d) {
+            resetDayPlannerIfNeeded();
+            const ctx = { saltado: false };
+            const p = clonarDatos(d.parche);
+            // El fondo de emergencia es una suma: se resta lo que puso esta corrección aunque haya más ahorros después.
+            const emergencia = d.emergencia && p.financeProfile?.o?.emergency;
+            if (emergencia) delete p.financeProfile.o.emergency;
+            Object.entries(p).forEach(([k, parche]) => {
+                if (!DATOS_SINCRONIZADOS[k]) return;
+                const [leer, escribir] = DATOS_SINCRONIZADOS[k];
+                const planner = k === 'dayPlanner';
+                const v = revertirParche(parche, planner ? plannerEnLista(dayPlanner) : leer(), ctx);
+                escribir(planner ? plannerDesdeLista(v) : v === undefined ? null : v);
+            });
+            if (emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
+            if (p.entries) entries.forEach(e => { if (e.type === 'project' && Array.isArray(e.tareas)) e.tasks = e.tareas.map(x => ({ text: x.texto, done: x.estado === 'hecha' })); });
+            if (p.financeProfile || p.financePro) {
+                invSincronizarMovimientos();
+                if ((financeProfile.investmentAccounts || []).some(c => c.posiciones?.length)) invAplicarPrecios();
+                syncInvestedTotal();
+                actualizarHistorialPresupuestos();
+            }
+            return ctx.saltado;
+        }
+
         const GRUPO_DE_OP = { tarjetas: 'repaso', test: 'repaso', profe: 'profe' };
         const GRUPO_DE_DESHACER = { tarjetas: 'repaso', test_quitar: 'repaso', profe: 'profe' };
         async function deshacerConector(id, sinPreguntar) {
             const l = registroConector.find(x => x.id === id);
             if (!l || l.deshecho || !l.deshacer) return;
-            if (!sinPreguntar && !confirm(`¿Deshacer esto?\n\n${l.resumen}`)) return;
             const d = l.deshacer;
+            // Las líneas de antes (y las del iPhone) solo guardan cómo estaba: al deshacerlas vuelve todo a ese momento.
+            const aviso = d.accion === 'quitar' && d.coleccion !== 'tarea' && d.coleccion !== 'movimiento' ? '\n\nSe quita entero, también lo que le hayas añadido después.'
+                : ACCIONES_CON_PARCHE.has(d.accion) && !d.parche ? '\n\nVuelve a como estaba antes de este cambio: lo que hayas tocado ahí después se pierde.' : '';
+            if (!sinPreguntar && !confirm(`¿Deshacer esto?\n\n${l.resumen}${aviso}`)) return;
             if (GRUPO_DE_DESHACER[d.accion]) {
                 try { await cargarBajoDemanda(GRUPO_DE_DESHACER[d.accion]); }
                 catch (_) { showToast('No se pudo deshacer sin conexión. Inténtalo con red.', true); return; }
             }
-            if (d.accion === 'quitar') {
+            const previa = fotoConector();
+            let respetado = false;
+            try {
+                respetado = await deshacerAccionConector(d, id);
+            } catch (e) {
+                console.error('Deshacer', d.accion, e);
+                restaurarFotoConector(previa);
+                showToast('No se ha podido deshacer: todo sigue como estaba.', true);
+                return;
+            }
+            // Si se volvió a la foto o cambió la lista, la línea puede ser otra copia.
+            const hecha = registroConector.find(x => x.id === id) || l;
+            hecha.deshecho = true;
+            hecha.revisado = true;
+            filteredEntries = [...entries];
+            invalidarCachesDerivadas();
+            render();
+            refrescarBandeja();
+            try { await saveData(); showToast(respetado ? 'Deshecho, menos lo que habías cambiado después' : 'Deshecho'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+        }
+
+        async function deshacerAccionConector(d, id) {
+            const interes = d.accion === 'posicion' && (financeProfile.investmentAccounts || []).find(c => c.id === d.cuentaId && (c.intereses || []).some(x => x.id === id));
+            if (interes) {
+                invQuitarInteres(interes, id);
+                if (!d.antes && !(interes.intereses || []).length && !(interes.posiciones || []).length && !(interes.contributions || []).some(c => Number(c.amount) || Number(c.value) || c.guardado)) financeProfile.investmentAccounts = financeProfile.investmentAccounts.filter(c => c !== interes);
+                syncInvestedTotal();
+            } else if (d.parche) {
+                return deshacerParche(d);
+            } else if (d.accion === 'quitar') {
                 const loc = localizarConector(d.coleccion, d.id);
                 if (loc) { const it = loc.lista.splice(loc.i, 1)[0]; if (d.coleccion === 'tarea' && it?.done && loc.dia) marcarTareaConector({ ...it }, true, false); }
                 if (d.emergencia) financeProfile.emergency = Math.max(0, Math.round(((Number(financeProfile.emergency) || 0) - d.emergencia) * 100) / 100);
@@ -912,6 +1167,7 @@
                 const anadido = String(d.despues || '').slice(String(d.antes?.content || '').length);
                 if (n && anadido && String(n.content || '').includes(anadido)) n.content = String(n.content).replace(anadido, '').trim();
                 if (n && d.titulo && n.title === d.titulo) delete n.title;
+                if (n && d.nueva && !String(n.content || '').trim() && !n.title) notes = notes.filter(x => x !== n);
             } else if (d.accion === 'entrada') {
                 const ev = entries.find(e => e.id === d.eventoId);
                 if (ev?.entradas) ev.entradas = ev.entradas.filter(x => x.id !== d.id);
@@ -1067,13 +1323,7 @@
                 (d.modificados || []).forEach(t => { const i = financePro.transactions.findIndex(x => x.id === t.id); if (i >= 0) financePro.transactions[i] = t; });
                 (d.quitados || []).forEach(t => { if (!financePro.transactions.some(x => x.id === t.id)) financePro.transactions.push(t); });
             }
-            l.deshecho = true;
-            l.revisado = true;
-            filteredEntries = [...entries];
-            invalidarCachesDerivadas();
-            render();
-            refrescarBandeja();
-            try { await saveData(); showToast('Deshecho'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            return false;
         }
 
         // Se aplican solos (el usuario no quiere validarlos): crear y editar
@@ -1091,7 +1341,7 @@
         let bandejaUltimaLectura = 0;
 
         function registrarLineaConector(l, origen) {
-            l.origen = origen;
+            l.origen = l.origen || origen;
             registroConector = [l, ...registroConector].slice(0, REGISTRO_CONECTOR_MAX);
         }
 
@@ -1100,12 +1350,12 @@
             aplicandoBandeja = true;
             try {
                 const firmaAntes = bandejaPendiente.map(f => f.id).join();
-                let cambios = 0;
+                let cambios = 0, fallidas = 0;
                 // Antes "anotar" iba al inbox antiguo (solo visible en Centro
                 // resumen); lo que quedó allí pasa a la nota de hoy.
                 const antiguas = inbox.filter(i => String(i.id).startsWith('ia_'));
                 if (antiguas.length) {
-                    antiguas.forEach(i => { const l = aplicarOpConector({ tipo: 'nota', texto: i.text }, i.id); if (l) { registrarLineaConector(l, 'auto'); cambios++; } });
+                    antiguas.forEach(i => { const l = aplicarOpSegura({ tipo: 'nota', texto: i.text }, i.id); if (l) { registrarLineaConector(l, 'auto'); cambios++; } });
                     inbox = inbox.filter(i => !String(i.id).startsWith('ia_'));
                 }
                 const { data: leidas, error } = await sb.from('conector_bandeja').select('id, op, creado').order('creado');
@@ -1124,7 +1374,7 @@
                 for (const g of new Set(filas.map(f => GRUPO_DE_OP[f.op?.tipo]).filter(Boolean))) await cargarBajoDemanda(g).catch(() => sinGrupo.add(g));
                 const automaticas = (filas || []).filter(f => OPS_AUTOMATICAS.includes(f.op?.tipo) && !sinGrupo.has(GRUPO_DE_OP[f.op?.tipo]));
                 bandejaPendiente = (filas || []).filter(f => !OPS_AUTOMATICAS.includes(f.op?.tipo));
-                automaticas.forEach(f => { const l = aplicarOpConector(f.op || {}, 'ia_' + f.id); if (l) { registrarLineaConector(l, 'auto'); cambios++; } });
+                automaticas.forEach(f => { const l = aplicarOpSegura(f.op || {}, 'ia_' + f.id); if (l) { registrarLineaConector(l, 'auto'); if (l.origen === 'fallido') fallidas++; else cambios++; } });
                 // El QR se deja ya dibujado, igual que al subirlo desde el
                 // formulario: en la puerta puede no haber cobertura.
                 for (const f of automaticas.filter(x => x.op?.tipo === 'entrada')) {
@@ -1139,14 +1389,14 @@
                     }
                 }
                 const nuevasPendientes = bandejaPendiente.filter(f => !firmaAntes.split(',').includes(f.id)).length;
-                if (cambios || firmaAntes !== bandejaPendiente.map(f => f.id).join()) {
+                if (cambios || fallidas || firmaAntes !== bandejaPendiente.map(f => f.id).join()) {
                     invalidarCachesDerivadas();
                     renderAllNavs();
                     repintarTrasModal();
                 }
                 const origenes = new Set(automaticas.map(f => f.op?.origen === 'siri' ? 'Siri' : f.op?.origen === 'correo' || f.op?.tipo === 'correo' ? 'tu correo' : 'Claude o ChatGPT'));
-                const avisos = [cambios ? `${cambios} ${cambios === 1 ? 'cambio aplicado' : 'cambios aplicados'} desde ${origenes.size === 1 ? [...origenes][0] : 'fuera de la app'}` : '', nuevasPendientes ? `${nuevasPendientes} ${nuevasPendientes === 1 ? 'espera' : 'esperan'} tu validación en «bandeja ia.»` : ''].filter(Boolean);
-                if (avisos.length && currentView !== 'bandeja') showToast(avisos.join(', '));
+                const avisos = [cambios ? `${cambios} ${cambios === 1 ? 'cambio aplicado' : 'cambios aplicados'} desde ${origenes.size === 1 ? [...origenes][0] : 'fuera de la app'}` : '', nuevasPendientes ? `${nuevasPendientes} ${nuevasPendientes === 1 ? 'espera' : 'esperan'} tu validación en «bandeja ia.»` : '', fallidas ? `${fallidas} sin aplicar, en el historial de «bandeja ia.»` : ''].filter(Boolean);
+                if (avisos.length && currentView !== 'bandeja') showToast(avisos.join(', ').replace(/^./, c => c.toUpperCase()), !!fallidas);
             } catch (e) {
                 console.error('Bandeja del conector:', e);
             } finally {
@@ -1195,6 +1445,10 @@
         // Qué se propone, contado como lo leería el usuario. detalle va en un
         // desplegable (el texto entero de una nota, las primeras filas de un
         // extracto).
+        // Una operación mal formada no deja la bandeja en blanco: se enseña solo su tipo.
+        function describirOpSegura(op) {
+            try { return describirOpConector(op || {}); } catch (_) { return { tipo: op?.tipo || 'cambio', texto: '', meta: '' }; }
+        }
         function describirOpConector(op) {
             const fecha = f => f ? financeDateLabelShort(f) : '';
             const c = op.cambios || {};
@@ -1269,8 +1523,8 @@
             filas.forEach(f => bandejaResueltas.add(f.id));
             let aplicadas = 0;
             filas.forEach(f => {
-                const l = aplicarOpConector(f.op || {}, 'ia_' + f.id);
-                if (l) { registrarLineaConector(l, 'validado'); aplicadas++; }
+                const l = aplicarOpSegura(f.op || {}, 'ia_' + f.id);
+                if (l) { registrarLineaConector(l, 'validado'); if (l.origen !== 'fallido') aplicadas++; }
             });
             bandejaPendiente = bandejaPendiente.filter(f => !ids.includes(f.id));
             invalidarCachesDerivadas();
@@ -1283,7 +1537,7 @@
             // aplicaría dos veces); la próxima lectura ve que está en el historial y lo vuelve a intentar borrar.
             const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
             if (errDel) console.error('Bandeja: no se pudieron borrar las validadas en el servidor', errDel);
-            showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados, el resto ya no tenía a qué aplicarse`);
+            showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados. El resto no se ha podido, está en el historial.`, true);
         }
 
         async function descartarBandeja(ids) {
@@ -1292,7 +1546,7 @@
             if (filas.length > 1 && !confirm(`¿Descartar ${filas.length} cambios? No se aplicará ninguno.`)) return;
             filas.forEach(f => bandejaResueltas.add(f.id));
             filas.forEach(f => {
-                const d = describirOpConector(f.op || {});
+                const d = describirOpSegura(f.op);
                 registrarLineaConector({ id: 'ia_' + f.id, cuando: new Date().toISOString(), tipo: f.op?.tipo, resumen: `${d.tipo}: ${d.texto}`.replace(/: $/, '.'), deshacer: null }, 'descartado');
             });
             bandejaPendiente = bandejaPendiente.filter(f => !ids.includes(f.id));
@@ -1353,7 +1607,7 @@
         }
 
         function renderBandejaItem(f) {
-            const d = describirOpConector(f.op || {});
+            const d = describirOpSegura(f.op);
             return `
                 <article class="bandeja-item">
                     <div class="bandeja-item-cuerpo">
@@ -1374,7 +1628,7 @@
             const lista = bandejaHistorialAbierto
                 ? registroConector.filter(l => !q || stripAccents(`${l.resumen} ${l.tipo} ${l.origen || ''}`.toLowerCase()).includes(q))
                 : registroConector.slice(0, 5);
-            const origen = { auto: 'automático', validado: 'validado', descartado: 'descartado' };
+            const origen = { auto: 'automático', validado: 'validado', descartado: 'descartado', fallido: 'sin aplicar' };
             if (!lista.length) return `<div class="bandeja-vacia-linea">${q ? 'Nada coincide con esa búsqueda.' : 'Todavía no hay historial.'}</div>`;
             return lista.map(l => `
                 <div class="bandeja-hist-fila ${l.deshecho ? 'deshecho' : ''} ${l.origen === 'descartado' ? 'descartado' : ''}">
@@ -1410,7 +1664,7 @@
                     <ol class="bandeja-conectar-pasos">
                         <li>Crea tu enlace personal con uno de los botones de abajo.</li>
                         <li>Pégalo en Claude (Ajustes → Conectores) o en ChatGPT (Aplicaciones y conectores). Te lo explicamos paso a paso al crearlo.</li>
-                        <li>Pide lo que quieras. Los eventos y Ocio se apuntan solos; el resto espera aquí, en la bandeja, a que lo valides.</li>
+                        <li>Pide lo que quieras. Casi todo se apunta solo y se puede deshacer en el historial; registrar o corregir movimientos, el fondo de emergencia, los extractos y los borrados esperan aquí a que los valides.</li>
                     </ol>
                     <div class="bandeja-globales">
                         <button class="bandeja-btn bandeja-btn-validar" onclick="crearConector('claude').then(() => cargarEstadoConector())">+ conectar Claude.</button>
@@ -1430,7 +1684,7 @@
                 <header class="bandeja-cabecera">
                     <div>
                         <div class="bandeja-titulo">bandeja ia.</div>
-                        <div class="bandeja-sub">Lo que Claude o ChatGPT proponen cambiar en tu Bitácora. Hasta que lo validas, no toca nada.</div>
+                        <div class="bandeja-sub">Lo que Claude o ChatGPT han dejado para que lo valides. Lo que espera aquí no toca nada hasta entonces; el resto ya se ha aplicado y está en el historial.</div>
                     </div>
                     <div class="bandeja-contador ${n ? 'activo' : ''}"><b>${n}</b><span>${n === 1 ? 'pendiente.' : 'pendientes.'}</span></div>
                 </header>
@@ -1451,7 +1705,7 @@
                     </section>`).join('') : `
                     <div class="bandeja-vacia">
                         <div class="bandeja-vacia-titulo">nada pendiente.</div>
-                        <div class="bandeja-vacia-sub">Cuando Claude proponga una tarea, un gasto, una nota o un borrado, aparecerá aquí para que lo valides. Los eventos y Ocio se aplican solos y quedan en el historial.</div>
+                        <div class="bandeja-vacia-sub">Cuando la IA apunte o corrija un movimiento, importe un extracto o quiera borrar algo, aparecerá aquí para que lo valides. Lo demás se aplica solo y queda en el historial.</div>
                     </div>`}
                 <section class="bandeja-historial">
                     <div class="bandeja-hist-cab">
@@ -1486,8 +1740,8 @@
         const CONECTOR_PERMISOS = [
             ['leer', 'leer.', 'consultar tu agenda y tus apartados'],
             ['anadir', 'añadir.', 'crear cosas nuevas'],
-            ['editar', 'editar y borrar.', 'cambiar lo que ya existe; los borrados esperan en la bandeja'],
-            ['dinero', 'dinero.', 'ver y apuntar finanzas; los movimientos esperan en la bandeja'],
+            ['editar', 'editar y borrar.', 'cambiar lo que ya existe; lo que se borra entero espera en la bandeja'],
+            ['dinero', 'dinero.', 'ver y apuntar finanzas; los movimientos esperan en la bandeja, presupuestos e inversión se aplican solos'],
         ];
         const CONECTOR_ESPECIALES = ['siri', 'correo', 'bibliotec'];
         let conectoresAjustes = [];
