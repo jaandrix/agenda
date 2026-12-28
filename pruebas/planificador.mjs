@@ -146,3 +146,36 @@ test('semana de mínimos: ponerla en un dispositivo y marcar o añadir tareas en
     assert.deepEqual(r.days['2026-12-28'].map(t => [t.id, !!t.done, !!t.apartada]).sort(), [['a', true, false], ['b', false, true], ['n', false, false]]);
     assert.equal(r.minimos.hasta, '2027-01-03');
 });
+
+test('modo una cosa: primero lo que está en marcha, «luego.» lo deja para después y se marca de verdad', () => {
+    reloj('2026-12-28T10:00:00');
+    run(`habits = []; recurringTasks = [{ id: 'r', texto: 'Regar', activo: true, frecuencia: 'diaria', completadas: {} }]; entries = [{ id: 'e', type: 'event', title: 'Dentista', date: '2026-12-28', time: '10:40', endTime: '11:00' }]; unaSaltadas = [];`);
+    planner({ '2026-12-28': [{ id: 'a', title: 'Informe', time: '09:30', done: false }, { id: 'b', title: 'Alta', time: '', prioridad: 'alta', done: false }, { id: 'c', title: 'Baja', time: '', prioridad: 'baja', done: false }, { id: 'd', title: 'Tarde', time: '18:00', done: false }] });
+    const cola = () => deApp(`(({ actual, siguiente }) => [actual?.title, siguiente?.title])(unaCosaCola())`);
+    assert.deepEqual(cola(), ['Informe', 'Dentista']);
+    run(`unaLuego('a')`);
+    assert.equal(cola()[0], 'Alta');
+    run(`unaHecha('b', false)`);
+    assert.equal(run(`plannerItemsForOffset(0).find(t => t.id === 'b').done`), true);
+    assert.equal(cola()[0], 'Baja');
+    reloj('2026-12-28T10:45:00');
+    assert.equal(cola()[0], 'Dentista');
+    reloj('2026-12-28T11:05:00');
+    run(`unaHecha('c', false)`);
+    assert.deepEqual(cola(), ['Regar', 'Tarde']);
+    run(`unaHecha('r', true); unaHecha('d', false); unaHecha('a', false)`);
+    assert.equal(run('unaCosaCola().actual'), null);
+});
+
+test('cierre tranquilo: mueve solo lo elegido, no toca las entregas y se deshace', () => {
+    reloj('2026-12-28T22:00:00');
+    planner({ '2026-12-28': [{ id: 'a', title: 'A', time: '10:00', arrastrado: true, fechaPrevista: '2026-12-27', done: false }, { id: 'b', title: 'B', time: '11:00', proyectoTareaId: 't', done: false }, { id: 'c', title: 'C', done: false }, { id: 'l', title: 'Entrega', linkedAssignmentId: 'w', done: false }] });
+    const antes = deApp('dayPlanner.days["2026-12-28"]');
+    run(`globalThis.__antes = cierreMover({ a: 'manana', b: 'sindia', c: 'dejar', l: 'manana' })`);
+    assert.deepEqual(deApp(`plannerItemsForOffset(0).map(t => t.id)`), ['c', 'l']);
+    assert.deepEqual(deApp(`plannerItemsForOffset(1)`), [{ id: 'a', title: 'A', time: '10:00', done: false }]);
+    assert.deepEqual(deApp(`dayPlanner.backlog`), [{ id: 'b', title: 'B', proyectoTareaId: 't', done: false }]);
+    run('cierreDeshacer(__antes)');
+    assert.deepEqual(deApp(`plannerItemsForOffset(0)`).sort((x, y) => x.id.localeCompare(y.id)), antes);
+    assert.deepEqual(deApp(`[plannerItemsForOffset(1).length, dayPlanner.backlog.length]`), [0, 0]);
+});

@@ -116,6 +116,8 @@
         function plannerMenu(boton) {
             abrirMenuAcciones(boton, [
                 ['lo que cabe.', () => openLoQueCabe()],
+                ['modo una cosa.', () => openUnaCosa()],
+                ['cierre tranquilo.', () => openCierreTranquilo()],
                 ['semana de mínimos.', () => openMinimos()],
             ]);
         }
@@ -347,6 +349,9 @@
             if (!item) return;
             item.done = !item.done;
             if (item.done) item.hechaEn = Date.now(); else delete item.hechaEn;
+            // Una tarea de un proyecto o de una lista puede acabar aquí (cierre tranquilo): se marca también en su sitio.
+            if (item.proyectoTareaId && typeof proyectoTareaDesdePlanner === 'function') proyectoTareaDesdePlanner(item.proyectoId, item.proyectoTareaId, item.done);
+            if (item.listaTareaId && typeof listaTareaDesdePlanner === 'function') listaTareaDesdePlanner(item.listaId, item.listaTareaId, item.done);
             if (currentView === 'planner') renderConFoco();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
@@ -365,7 +370,8 @@
             const item = dayPlanner.backlog.find(it => it.id === id);
             if (!item) return;
             const time = plannerHoraRedonda();
-            plannerItemsForOffset(0).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, title: item.title, notes: item.notes || '', done: false, ...(duracionDe(item) ? { duracion: duracionDe(item) } : {}) }, item.fechaLimite, item.horaLimite));
+            const { apartada, ...resto } = item;
+            plannerItemsForOffset(0).push({ ...resto, id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, notes: item.notes || '', done: false });
             dayPlanner.backlog = dayPlanner.backlog.filter(it => it.id !== id);
             if (currentView === 'planner') render();
             try { await saveData(); showToast('Añadida a la timeline de hoy'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

@@ -171,7 +171,7 @@ function minimosTerminar() {
     delete dayPlanner.minimos;
 }
 
-async function minimosGuardar(mensaje, deshacer) {
+async function diaGuardar(mensaje, deshacer) {
     closeModal();
     render();
     if (deshacer) showToastConDeshacer(mensaje, deshacer); else showToast(mensaje);
@@ -228,7 +228,7 @@ function minimosEmpezar() {
     const { desde, hasta, tareas, recurrentes, rutinas, sinDia } = minimosForm;
     if (hasta < desde || desde < currentPlannerDayKey()) { showToast('Revisa las fechas: el final va después del principio.', true); return; }
     minimosAplicar(desde, hasta, { tareas, recurrentes, rutinas, sinDia: sinDia.has('todos') });
-    minimosGuardar('Mínimos puestos.', () => { minimosTerminar(); minimosGuardar('Todo vuelve a su sitio.'); });
+    diaGuardar('Mínimos puestos.', () => { minimosTerminar(); diaGuardar('Todo vuelve a su sitio.'); });
 }
 
 function openMinimosEnCurso() {
@@ -248,7 +248,7 @@ function openMinimosEnCurso() {
     enfocarSiTeclado(() => document.querySelector('#modal-container .btn-modal-primary'));
 }
 
-function minimosAcabarYa() { minimosTerminar(); minimosGuardar('Todo vuelve a su sitio.'); }
+function minimosAcabarYa() { minimosTerminar(); diaGuardar('Todo vuelve a su sitio.'); }
 
 async function minimosTraer(tipo, id) {
     if (tipo === 'tareas') minimosTodasLasTareas().filter(t => t.id === id).forEach(t => { delete t.apartada; });
@@ -256,4 +256,144 @@ async function minimosTraer(tipo, id) {
     openMinimosEnCurso();
     repintarTrasModal();
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+}
+
+// ------------------------------------------------------------
+//  MODO UNA COSA. Lo de ahora y lo siguiente, a pantalla completa. Se sale con «salir.», Escape o atrás.
+// ------------------------------------------------------------
+let unaSaltadas = [];
+let unaReloj = null;
+
+function unaCosaCola(ahora = new Date()) {
+    const min = ahora.getHours() * 60 + ahora.getMinutes(), tareas = plannerVisibles(0), hoy = currentPlannerDayKey(ahora);
+    const vivas = tareas.filter(t => !t.done), m = t => horarioMin(t.time);
+    const eventos = plannerEventosDia(0, tareas).filter(e => e.time).map(e => ({ ...e, fin: horarioMin(entries.find(x => x.id === e.id)?.endTime) }));
+    const enCurso = eventos.filter(e => m(e) <= min && e.fin > min);
+    const conHora = vivas.filter(t => t.time).sort((a, b) => m(b) - m(a));
+    const sinHora = vivas.filter(t => !t.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3));
+    const recurrentes = recurringTasksDueToday().filter(t => !t.completadas?.[hoy]).map(t => ({ id: t.id, title: t.texto, recurrente: true }));
+    const futuras = conHora.filter(t => m(t) > min).reverse();
+    const cola = [...enCurso, ...conHora.filter(t => m(t) <= min), ...sinHora, ...recurrentes, ...futuras];
+    const orden = t => unaSaltadas.indexOf(t.id);
+    cola.sort((a, b) => orden(a) - orden(b));
+    const actual = cola[0] || null;
+    // Lo que tiene hora en menos de una hora va antes que la siguiente de la cola.
+    const pronto = [...eventos, ...futuras].filter(t => t.id !== actual?.id && m(t) > min && m(t) - min <= 60).sort((a, b) => m(a) - m(b))[0];
+    return { actual, siguiente: pronto || cola[1] || null, quedan: cola.length };
+}
+
+const unaFutura = t => { const d = new Date(); return !!t.time && horarioMin(t.time) > d.getHours() * 60 + d.getMinutes(); };
+
+function renderUnaCosa() {
+    const { actual: a, siguiente: s, quedan } = unaCosaCola();
+    if (!a) return `<div class="una-centro"><h2 class="una-titulo" tabindex="-1">no queda nada para hoy.</h2><p class="una-nota">puedes cerrar esto.</p></div>${s ? renderUnaSiguiente(s) : ''}`;
+    const subs = a.subtasks || [];
+    return `
+        <div class="una-centro">
+            <p class="una-nota">${unaFutura(a) ? 'lo próximo.' : 'ahora.'}${a.esEvento ? ` hasta las ${cabeHora(a.fin)}.` : a.time ? ` ${escapeHtml(a.time)}.` : ''}${duracionDe(a) ? ` ${duracionTexto(duracionDe(a))}.` : ''}</p>
+            <h2 class="una-titulo" tabindex="-1">${escapeHtml(a.title)}</h2>
+            ${a.notes ? `<p class="una-nota una-notas">${escapeHtml(a.notes)}</p>` : ''}
+            ${subs.length ? `<div class="una-subs">${subs.map(x => `<label class="minimos-fila"><input type="checkbox" class="planner-item-check" ${x.done ? 'checked' : ''} onchange="unaSub('${jsAttr(a.id)}','${jsAttr(x.id)}')"><span>${escapeHtml(x.text)}</span></label>`).join('')}</div>` : ''}
+            <div class="una-botones">
+                ${a.esEvento ? '' : `<button class="btn-modal-primary" onclick="unaHecha('${jsAttr(a.id)}',${!!a.recurrente})">hecha.</button>`}
+                ${quedan > 1 ? `<button class="btn-secondary" onclick="unaLuego('${jsAttr(a.id)}')">luego.</button>` : ''}
+            </div>
+        </div>
+        ${s ? renderUnaSiguiente(s) : ''}`;
+}
+const renderUnaSiguiente = s => `<p class="una-siguiente">lo siguiente: <b>${s.time ? `${escapeHtml(s.time)} ` : ''}${escapeHtml(s.title)}</b></p>`;
+
+let unaPintado = '';
+function pintarUnaCosa(foco) {
+    const c = document.getElementById('una-cuerpo');
+    if (!c) { clearInterval(unaReloj); return; }
+    const html = renderUnaCosa();
+    if (html !== unaPintado) { c.innerHTML = unaPintado = html; if (foco) c.querySelector('.una-titulo')?.focus({ preventScroll: true }); }
+}
+
+function openUnaCosa() {
+    unaSaltadas = [];
+    unaPintado = renderUnaCosa();
+    openSheet({ clase: 'hoja-una-cosa', dismissible: false, onClosed: () => clearInterval(unaReloj), content: `
+        <button class="una-salir" onclick="closeModal()">salir.</button>
+        <div id="una-cuerpo" aria-live="polite">${unaPintado}</div>` });
+    clearInterval(unaReloj);
+    unaReloj = setInterval(() => { if (!document.hidden) pintarUnaCosa(); }, 30000);
+    enfocarSiTeclado(() => document.querySelector('#una-cuerpo .btn-modal-primary'));
+}
+
+function unaHecha(id, recurrente) {
+    haptico('exito');
+    unaAlternar(id, recurrente);
+    showToastConDeshacer('Hecha.', () => unaAlternar(id, recurrente));
+}
+function unaAlternar(id, recurrente) {
+    // Así lo de debajo se repinta al cerrar, no detrás de la hoja.
+    mobileMarcarRapido = true;
+    if (recurrente) toggleRecurringTaskDoneToday(id); else togglePlannerItemDone(id, 0);
+    mobileMarcarRapido = false;
+    pintarUnaCosa(true);
+}
+function unaLuego(id) {
+    unaSaltadas = [...unaSaltadas.filter(x => x !== id), id];
+    pintarUnaCosa(true);
+}
+async function unaSub(itemId, subId) {
+    const sub = plannerItemsForOffset(0).find(t => t.id === itemId)?.subtasks?.find(x => x.id === subId);
+    if (!sub) return;
+    sub.done = !sub.done;
+    unaPintado = renderUnaCosa();
+    repintarTrasModal();
+    try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+}
+
+// ------------------------------------------------------------
+//  CIERRE TRANQUILO. Solo si lo abres: lo que quedó de hoy, y dónde lo quieres. Nada se mueve hasta «aplicar.».
+// ------------------------------------------------------------
+function cierrePendientes() {
+    return plannerVisibles(0).filter(t => !t.done).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+}
+
+function openCierreTranquilo() {
+    const lista = cierrePendientes();
+    const opcion = (id, valor, texto) => `<label><input type="radio" name="cierre-${escapeHtml(id)}" value="${valor}" ${valor === 'dejar' ? 'checked' : ''}><span>${texto}</span></label>`;
+    openSheet({ mode: 'detalle', content: `
+        <div class="modal-title">cierre tranquilo.</div>
+        <p class="cabe-linea">${lista.length ? 'Lo que quedó de hoy. No pasa nada por dejarlo: mañana seguirá aquí.' : 'hoy no queda nada pendiente. puedes cerrar el día.'}</p>
+        ${lista.map(t => `<fieldset class="cierre-fila" data-id="${escapeHtml(t.id)}"><legend>${t.time ? `<small>${escapeHtml(t.time)}</small> ` : ''}${escapeHtml(t.title)}</legend>${t.linkedAssignmentId
+            ? '<small>es una entrega de estudios: su fecha se cambia allí.</small>'
+            : `<div class="cierre-ops">${opcion(t.id, 'dejar', 'dejar.')}${opcion(t.id, 'manana', 'a mañana.')}${opcion(t.id, 'sindia', 'sin día.')}</div>`}</fieldset>`).join('')}
+        <button class="btn-modal-primary" onclick="${lista.length ? 'cierreAplicar()' : 'closeModal()'}">${lista.length ? 'aplicar.' : 'cerrar.'}</button>` });
+    enfocarSiTeclado(() => document.querySelector('#modal-container .cierre-ops input:checked, #modal-container .btn-modal-primary'));
+}
+
+// Devuelve lo que hace falta para deshacerlo: cada tarea como estaba.
+function cierreMover(destinos) {
+    const hoy = plannerItemsForOffset(0), antes = [];
+    Object.entries(destinos).forEach(([id, destino]) => {
+        const i = hoy.findIndex(t => t.id === id);
+        if (i < 0 || hoy[i].linkedAssignmentId || !['manana', 'sindia'].includes(destino)) return;
+        const [t] = hoy.splice(i, 1);
+        antes.push(JSON.parse(JSON.stringify(t)));
+        // Moverla a propósito no es arrastrarla: vuelve sin la marca de atrasada.
+        delete t.arrastrado;
+        delete t.fechaPrevista;
+        if (destino === 'sindia') { delete t.time; dayPlanner.backlog.unshift(t); } else plannerItemsForOffset(1).push(t);
+    });
+    return antes;
+}
+function cierreDeshacer(antes) {
+    const ids = new Set(antes.map(t => t.id)), fuera = l => l.filter(t => !ids.has(t.id));
+    resetDayPlannerIfNeeded();
+    Object.keys(dayPlanner.days).forEach(k => { dayPlanner.days[k] = fuera(dayPlanner.days[k]); });
+    dayPlanner.backlog = fuera(dayPlanner.backlog);
+    plannerItemsForOffset(0).push(...antes);
+}
+
+function cierreAplicar() {
+    const destinos = {};
+    document.querySelectorAll('#modal-container .cierre-fila').forEach(f => { destinos[f.dataset.id] = f.querySelector('input:checked')?.value; });
+    const antes = cierreMover(destinos);
+    if (!antes.length) { closeModal(); return; }
+    diaGuardar(antes.length === 1 ? 'Una tarea movida.' : `${antes.length} tareas movidas.`, () => { cierreDeshacer(antes); diaGuardar('Todo como estaba.'); });
 }
