@@ -111,7 +111,7 @@
                     bytes = new Uint8Array(bytes);
                 }
                 const copia = new Uint8Array(bytes);
-                const pdfDoc = await pdfjsLib.getDocument({ data: copia }).promise;
+                const pdfDoc = await pdfjsLib.getDocument({ data: copia, isEvalSupported: false }).promise;
                 pdfEstudio = {
                     name,
                     nombreVisible,
@@ -347,7 +347,7 @@
             pdfEstudio.modificado = true;
             pdfEstudio.textos = {};
             const copia = new Uint8Array(pdfEstudio.bytes);
-            pdfEstudio.pdfDoc = await pdfjsLib.getDocument({ data: copia }).promise;
+            pdfEstudio.pdfDoc = await pdfjsLib.getDocument({ data: copia, isEvalSupported: false }).promise;
             pdfEstudio.total = pdfEstudio.pdfDoc.numPages;
             const destino = Math.max(1, Math.min(pdfEstudio.total, irAPagina || pdfEstudio.pagina));
             if (anterior) { try { anterior.destroy(); } catch (_) {} }

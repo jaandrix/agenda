@@ -325,8 +325,8 @@ function renderGastosGrupo(g) {
         ${porFecha[f].map(x => {
             const parte = (x.reparto || []).find(r => r.miembro === yo);
             const sub = x.tipo === 'transferencia'
-                ? `${nombreMiembro(g, x.pagado_por)} → ${nombreMiembro(g, x.reparto?.[0]?.miembro)}`
-                : `${x.tipo === 'ingreso' ? 'recibido por' : 'pagado por'} ${nombreMiembro(g, x.pagado_por).replace(/^tú$/, 'ti')}${x.categoria ? `, ${escapeHtml(x.categoria)}` : ''}`;
+                ? `${escapeHtml(nombreMiembro(g, x.pagado_por))} → ${escapeHtml(nombreMiembro(g, x.reparto?.[0]?.miembro))}`
+                : `${x.tipo === 'ingreso' ? 'recibido por' : 'pagado por'} ${escapeHtml(nombreMiembro(g, x.pagado_por).replace(/^tú$/, 'ti'))}${x.categoria ? `, ${escapeHtml(x.categoria)}` : ''}`;
             return `
             <button class="social-gasto ${x.tipo}" onclick="openGastoCompartido('${g.id}', '${x.id}')">
                 <span class="social-gasto-cuerpo"><b>${escapeHtml(x.titulo)}</b><small>${sub}</small></span>

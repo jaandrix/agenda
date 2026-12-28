@@ -125,8 +125,15 @@ function compartirListaCompra(listaId) {
 }
 
 function viajeDatos(t) {
-    const sin = x => { const { reserva, asiento, ...resto } = x || {}; return resto; };
-    return { titulo: t.title || 'Viaje', destino: t.destination || '', inicio: t.startDate || '', fin: t.endDate || '', transportes: (t.transportes || []).map(x => { const y = sin(x); y.tipo = (TRANSPORTE_TIPOS[y.tipo] || y.tipo || '').replace(/^\w/, c => c.toUpperCase()); return y; }), alojamientos: (t.alojamientos || []).map(sin), itinerario: (t.itinerario || []).map(({ id, dia, hora, titulo, lugar, notas }) => ({ id, dia, hora, titulo, lugar, notas })) };
+    // Solo lo que enseña la página pública (c/index.html): quien tiene el enlace puede leer todo lo que se manda, y en las
+    // notas es fácil tener un localizador o el código de una puerta.
+    const solo = (x, campos) => Object.fromEntries(campos.filter(k => x?.[k] != null && x[k] !== '').map(k => [k, x[k]]));
+    return {
+        titulo: t.title || 'Viaje', destino: t.destination || '', inicio: t.startDate || '', fin: t.endDate || '',
+        transportes: (t.transportes || []).map(x => ({ ...solo(x, ['id', 'origen', 'destino', 'salida', 'llegada', 'compania', 'numero']), tipo: (TRANSPORTE_TIPOS[x.tipo] || x.tipo || '').replace(/^\w/, c => c.toUpperCase()) })),
+        alojamientos: (t.alojamientos || []).map(x => solo(x, ['id', 'nombre', 'direccion', 'entrada', 'salida'])),
+        itinerario: (t.itinerario || []).map(x => solo(x, ['id', 'dia', 'hora', 'titulo', 'lugar', 'notas'])),
+    };
 }
 
 function compartirViaje(tripId) {

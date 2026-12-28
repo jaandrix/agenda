@@ -645,15 +645,6 @@
         window.addEventListener('resize', updateFade);
         updateFade();
     }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initSidebarScrollFade);
-    } else {
-        initSidebarScrollFade();
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    document.addEventListener('DOMContentLoaded', initSidebarScrollFade);
+    document.addEventListener('DOMContentLoaded', init);
 })();

@@ -88,10 +88,11 @@ async function actualizarPagina(response) {
     const cambia = vNueva && vNueva !== vVieja;
     if (cambia) {
         const propios = [...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map(m => m[1]).filter(u => !/^https?:/.test(u));
-        await Promise.all(propios.map(u => {
-            const dir = new URL(u, self.registration.scope);
-            return fetch(dir.href, { cache: 'no-store' }).then(r => r.ok ? guardarCopia(new Request(dir.href), r, dir, true) : null).catch(() => {});
-        }));
+        // Con los que se cargan al abrirlos: sin ellos, tras cada versión esos apartados no abrían sin conexión. De seis en
+        // seis, para no quitarle la red a la app abierta.
+        const cola = [...propios, ...BAJO_DEMANDA.map(a => `js/bajo-demanda/${a}.js?v=${vNueva}`)].map(u => new URL(u, self.registration.scope));
+        const bajar = async () => { for (let dir; (dir = cola.shift());) await fetch(dir.href, { cache: 'no-store' }).then(r => r.ok ? guardarCopia(new Request(dir.href), r, dir, true) : null).catch(() => {}); };
+        await Promise.all(Array.from({ length: 6 }, bajar));
     }
     await cache.put(PAGINA_APP, response);
     if (cambia && vVieja) (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ tipo: 'version-nueva', version: vNueva }));

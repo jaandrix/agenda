@@ -112,7 +112,7 @@ function opsDeReserva(x: any): any[] {
     }
     if (tipo === 'ParcelDelivery') {
         const pedido = x.partOfOrder || {};
-        return [{ tipo: 'pedido', titulo: limpio(x.itemShipped?.name || pedido.description || 'Pedido'), tienda: limpio(pedido.merchant?.name || x.provider?.name || ''), seguimiento: limpio(x.trackingNumber || ''), transportista: limpio(x.carrier?.name || x.provider?.name || ''), url: limpio(x.trackingUrl || ''), fechaEstimada: fechaHora(x.expectedArrivalUntil || x.expectedArrivalFrom)?.fecha || '', fechaPedido: fechaHora(pedido.orderDate)?.fecha || '' }];
+        return [{ tipo: 'pedido', titulo: limpio(x.itemShipped?.name || pedido.description || 'Pedido'), tienda: limpio(pedido.merchant?.name || x.provider?.name || ''), seguimiento: limpio(x.trackingNumber || ''), transportista: limpio(x.carrier?.name || x.provider?.name || ''), url: /^https?:\/\//i.test(String(x.trackingUrl || '').trim()) ? limpio(x.trackingUrl) : '', fechaEstimada: fechaHora(x.expectedArrivalUntil || x.expectedArrivalFrom)?.fecha || '', fechaPedido: fechaHora(pedido.orderDate)?.fecha || '' }];
     }
     return [];
 }

@@ -258,7 +258,7 @@ function barraVigilarBorrador() {
         if (barraEntrada()?.value) document.getElementById('barra-apuntar')?.classList.add('escribiendo');
     }, 500);
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', barraVigilarBorrador); else barraVigilarBorrador();
+document.addEventListener('DOMContentLoaded', barraVigilarBorrador);
 
 function barraBorrarBorrador() {
     clearTimeout(barraBorradorTemp);
@@ -464,7 +464,7 @@ function barraSegunVista() {
         barraSegunVista();
         new MutationObserver(barraSegunVista).observe(contenido, { childList: true });
     };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', empezar); else empezar();
+    document.addEventListener('DOMContentLoaded', empezar);
 })();
 
 // Qué abrir con «ver.» después de apuntar: la cosa creada, o su apartado si se creó por el conector.

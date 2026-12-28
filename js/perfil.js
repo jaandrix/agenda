@@ -24,6 +24,8 @@ async function cargarMiPerfil() {
 
 function avatarHtml(foto, nombre, clase = '') {
     const inicial = String(nombre || '?').trim().charAt(0).toUpperCase() || '?';
+    // La foto de un amigo llega de la nube: solo se pinta si es de verdad una imagen JPEG en texto.
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto || '')) foto = null;
     return `<span class="avatar ${clase}">${foto ? `<img src="${foto}" alt="">` : `<span>${escapeHtml(inicial)}</span>`}</span>`;
 }
 

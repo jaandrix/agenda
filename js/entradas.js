@@ -266,7 +266,7 @@
                 <div class="modal-label">Enlazado desde</div>
                 <div class="backlinks-list">
                     ${backlinks.map(b => `
-                        <div class="backlink-item" onclick="openEntryFromLink('${b.id}')">
+                        <div class="backlink-item" onclick="openEntryFromLink('${jsAttr(b.id)}')">
                             <span>${escapeHtml(b.title)}</span>
                         </div>
                     `).join('')}
@@ -286,12 +286,12 @@
             if (type === 'book') {
                 extraFields = `
                     <div class="modal-label">Autor</div>
-                    <input id="modal-author" class="modal-input" value="${isEdit ? entry.author || '' : ''}" placeholder="Ej: Gabriel García Márquez">
+                    <input id="modal-author" class="modal-input" value="${isEdit ? escapeHtml(entry.author || '') : ''}" placeholder="Ej: Gabriel García Márquez">
                     <div class="modal-label">Fecha de inicio</div>
-                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : ''}">
+                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : ''}">
                     ${isEdit ? `
                         <div class="modal-label">Fecha de finalización</div>
-                        <input type="date" id="modal-end" class="modal-input" value="${entry.endDate || ''}">
+                        <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
                         <div class="modal-label">Valoración (1-5)</div>
                         <select id="modal-rating" class="modal-input">
                             ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
@@ -304,14 +304,14 @@
             else if (type === 'movie') {
                 extraFields = `
                     <div class="modal-label">Fecha</div>
-                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}">
+                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
                     ${isEdit ? `
                         <div class="modal-label">Valoración (1-5)</div>
                         <select id="modal-rating" class="modal-input">
                             ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
                         </select>
                         <div class="modal-label">Notas</div>
-                        <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                        <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                     ` : ''}
                 `;
             }
@@ -320,17 +320,17 @@
             else if (type === 'series') {
                 const statuses = ['Viendo', 'Por ver', 'Completada', 'Abandonada'];
                 // 3.4: «tiene 3 temporadas pero solo vi 2» (vacío = sin indicar).
-                const temporadas = `<div style="display:flex;gap:10px"><div style="flex:1"><div class="modal-label">temporadas vistas</div><input type="number" min="0" max="99" id="modal-seasons-seen" class="modal-input" value="${isEdit && entry.seasonsSeen ? entry.seasonsSeen : ''}"></div><div style="flex:1"><div class="modal-label">temporadas en total</div><input type="number" min="0" max="99" id="modal-seasons-total" class="modal-input" value="${isEdit && entry.seasonsTotal ? entry.seasonsTotal : ''}"></div></div>`;
+                const temporadas = `<div style="display:flex;gap:10px"><div style="flex:1"><div class="modal-label">temporadas vistas</div><input type="number" min="0" max="99" id="modal-seasons-seen" class="modal-input" value="${isEdit && entry.seasonsSeen ? escapeHtml(entry.seasonsSeen) : ''}"></div><div style="flex:1"><div class="modal-label">temporadas en total</div><input type="number" min="0" max="99" id="modal-seasons-total" class="modal-input" value="${isEdit && entry.seasonsTotal ? entry.seasonsTotal : ''}"></div></div>`;
                 extraFields = `${temporadas}
                     <div class="modal-label">Fecha de inicio</div>
-                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : today}">
+                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : today}">
                     ${isEdit ? `
                         <div class="modal-label">Estado</div>
                         <select id="modal-status" class="modal-input">
                             ${statuses.map(s => `<option value="${s}" ${isEdit && entry.status === s ? 'selected' : ''}>${s}</option>`).join('')}
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
-                        <input type="date" id="modal-end" class="modal-input" value="${entry.endDate || ''}">
+                        <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
                         <div class="modal-label">Valoración (1-5)</div>
                         <select id="modal-rating" class="modal-input">
                             ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
@@ -344,14 +344,14 @@
                 const statuses = ['Jugando', 'Por jugar', 'Completado', 'Abandonado'];
                 extraFields = `
                     <div class="modal-label">Fecha de inicio</div>
-                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : today}">
+                    <input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : today}">
                     ${isEdit ? `
                         <div class="modal-label">Estado</div>
                         <select id="modal-status" class="modal-input">
                             ${statuses.map(s => `<option value="${s}" ${isEdit && entry.status === s ? 'selected' : ''}>${s}</option>`).join('')}
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
-                        <input type="date" id="modal-end" class="modal-input" value="${entry.endDate || ''}">
+                        <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
                         <div class="modal-label">Valoración (1-5)</div>
                         <select id="modal-rating" class="modal-input">
                             ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
@@ -365,13 +365,13 @@
                 const expenses = isEdit ? (entry.expenses || []) : [];
                 extraFields = `
                     <div class="modal-label">Destino</div>
-                    <input id="modal-destination" class="modal-input" value="${isEdit ? entry.destination || '' : ''}" placeholder="Ej: Roma, Italia">
+                    <input id="modal-destination" class="modal-input" value="${isEdit ? escapeHtml(entry.destination || '') : ''}" placeholder="Ej: Roma, Italia">
                     <div class="modal-row">
-                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : ''}"></div>
-                        <div><div class="modal-label">Fecha fin</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? entry.endDate || '' : ''}"></div>
+                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : ''}"></div>
+                        <div><div class="modal-label">Fecha fin</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? escapeHtml(entry.endDate || '') : ''}"></div>
                     </div>
                     <div class="modal-label">Personas</div>
-                    <input id="modal-companions" class="modal-input" value="${isEdit ? entry.companions || '' : ''}" placeholder="Ana, Carlos, ...">
+                    <input id="modal-companions" class="modal-input" value="${isEdit ? escapeHtml(entry.companions || '') : ''}" placeholder="Ana, Carlos, ...">
                     <div class="modal-label">Gastos del viaje</div>
                     <div id="expenses-list">
                         ${expenses.map((exp, i) => renderExpenseRow(exp, i)).join('')}
@@ -379,7 +379,7 @@
                     <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ Añadir gasto</button>
                     <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}€</div>
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -387,9 +387,9 @@
             else if (type === 'work') {
                 extraFields = `
                     <div class="modal-label">Empresa</div>
-                    <input id="modal-company" class="modal-input" value="${isEdit ? entry.company || '' : ''}" placeholder="Ej: Empresa X">
+                    <input id="modal-company" class="modal-input" value="${isEdit ? escapeHtml(entry.company || '') : ''}" placeholder="Ej: Empresa X">
                     <div class="modal-label">Cargo</div>
-                    <input id="modal-position" class="modal-input" value="${isEdit ? entry.position || '' : ''}" placeholder="Ej: Operario logístico">
+                    <input id="modal-position" class="modal-input" value="${isEdit ? escapeHtml(entry.position || '') : ''}" placeholder="Ej: Operario logístico">
                     <div class="modal-label">Modalidad</div>
                     <select id="modal-modalidad" class="modal-input">
                         <option value="" ${isEdit && entry.modalidad ? '' : 'selected'}>Sin especificar</option>
@@ -398,13 +398,13 @@
                         <option value="remoto" ${isEdit && entry.modalidad === 'remoto' ? 'selected' : ''}>Remoto</option>
                     </select>
                     <div class="modal-row">
-                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : ''}"></div>
-                        <div><div class="modal-label">Fecha fin</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? entry.endDate || '' : ''}"></div>
+                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : ''}"></div>
+                        <div><div class="modal-label">Fecha fin</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? escapeHtml(entry.endDate || '') : ''}"></div>
                     </div>
                     <div class="modal-label">Horario</div>
                     <div class="modal-row">
-                        <div><div class="modal-label" style="margin-top:4px">Entrada</div><input type="time" id="modal-start-time" class="modal-input" value="${isEdit ? entry.startTime || '' : ''}"></div>
-                        <div><div class="modal-label" style="margin-top:4px">Salida</div><input type="time" id="modal-end-time" class="modal-input" value="${isEdit ? entry.endTime || '' : ''}"></div>
+                        <div><div class="modal-label" style="margin-top:4px">Entrada</div><input type="time" id="modal-start-time" class="modal-input" value="${isEdit ? escapeHtml(entry.startTime || '') : ''}"></div>
+                        <div><div class="modal-label" style="margin-top:4px">Salida</div><input type="time" id="modal-end-time" class="modal-input" value="${isEdit ? escapeHtml(entry.endTime || '') : ''}"></div>
                     </div>
                     <div class="modal-label">Tipo de cotización</div>
                     <select id="modal-cotization-type" class="modal-input">
@@ -417,13 +417,13 @@
                         Opcional. Si introduces aquí la cifra real de tu informe de Vida Laboral, Bitácora la utilizará en lugar de su estimación. Si lo dejas vacío, calculará los días automáticamente, incluyendo fines de semana.
                     </div>
                     <div class="modal-label">Salario (€/mes, opcional)</div>
-                    <input type="number" id="modal-salary" class="modal-input" value="${isEdit ? entry.salary || '' : ''}" step="0.01" placeholder="0.00">
+                    <input type="number" id="modal-salary" class="modal-input" value="${isEdit ? escapeHtml(entry.salary || '') : ''}" step="0.01" placeholder="0.00">
                     <div class="modal-label">Logros / lo que aprendiste (opcional)</div>
-                    <textarea id="modal-logros" class="modal-input" rows="2" placeholder="Ej: Lideré la migración del almacén al nuevo sistema...">${isEdit ? entry.logros || '' : ''}</textarea>
+                    <textarea id="modal-logros" class="modal-input" rows="2" placeholder="Ej: Lideré la migración del almacén al nuevo sistema...">${isEdit ? escapeHtml(entry.logros || '') : ''}</textarea>
                     <div class="modal-label">Motivo de salida (opcional)</div>
-                    <input id="modal-motivo-salida" class="modal-input" value="${isEdit ? entry.motivoSalida || '' : ''}" placeholder="Ej: Fin de contrato, cambio voluntario...">
+                    <input id="modal-motivo-salida" class="modal-input" value="${isEdit ? escapeHtml(entry.motivoSalida || '') : ''}" placeholder="Ej: Fin de contrato, cambio voluntario...">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -433,7 +433,7 @@
                 const pPriority = isEdit ? (entry.priority || 'media') : 'media';
                 extraFields = `
                     <div class="modal-label">Descripción</div>
-                    <textarea id="modal-desc" class="modal-input" rows="2">${isEdit ? entry.description || '' : ''}</textarea>
+                    <textarea id="modal-desc" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.description || '') : ''}</textarea>
                     <div class="modal-row">
                         <div><div class="modal-label">Categoría</div>
                             <select id="modal-category" class="modal-input">
@@ -458,15 +458,15 @@
                         <option value="Completado" ${pStatus === 'Completado' ? 'selected' : ''}>Completado</option>
                     </select>
                     <div class="modal-row">
-                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? entry.startDate || '' : ''}"></div>
-                        <div><div class="modal-label">Fecha límite</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? entry.endDate || '' : ''}"></div>
+                        <div><div class="modal-label">Fecha inicio</div><input type="date" id="modal-start" class="modal-input" value="${isEdit ? escapeHtml(entry.startDate || '') : ''}"></div>
+                        <div><div class="modal-label">Fecha límite</div><input type="date" id="modal-end" class="modal-input" value="${isEdit ? escapeHtml(entry.endDate || '') : ''}"></div>
                     </div>
                     ${isEdit && Array.isArray(entry.tareas) ? '' : `<div class="modal-label">Tareas (una por línea; luego se gestionan dentro del proyecto)</div>
-                    <textarea id="modal-tasks" class="modal-input" rows="3">${isEdit ? (entry.tasks || []).map(t => t.text + (t.done ? ' ✓' : '')).join('\n') : ''}</textarea>`}
+                    <textarea id="modal-tasks" class="modal-input" rows="3">${isEdit ? escapeHtml((entry.tasks || []).map(t => t.text + (t.done ? ' ✓' : '')).join('\n')) : ''}</textarea>`}
                     <div class="modal-label">Características (una por línea, formato Etiqueta: Valor)</div>
-                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500€&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? (entry.features || []).map(f => f.label + ': ' + f.value).join('\n') : ''}</textarea>
+                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500€&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? escapeHtml((entry.features || []).map(f => f.label + ': ' + f.value).join('\n')) : ''}</textarea>
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -487,8 +487,8 @@
                     </div>`;
                 extraFields = edSec('cuándo.', `
                     <div class="ed-fila">
-                        <div><div class="modal-label">Fecha</div><input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}"></div>
-                        <div><div class="modal-label">Hora</div><input type="time" id="modal-time" class="modal-input" value="${isEdit ? entry.time || '' : ''}"></div>
+                        <div><div class="modal-label">Fecha</div><input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}"></div>
+                        <div><div class="modal-label">Hora</div><input type="time" id="modal-time" class="modal-input" value="${isEdit ? escapeHtml(entry.time || '') : ''}"></div>
                     </div>
                     <div class="modal-label">Aviso</div>
                     <select id="modal-event-aviso" class="modal-input">
@@ -496,9 +496,9 @@
                         <option value="no" ${isEdit && entry.sinAviso ? 'selected' : ''}>Sin aviso</option>
                     </select>`) + edSec('dónde.', `
                     <div class="modal-label">Lugar</div>
-                    <input id="modal-place" class="modal-input" value="${isEdit ? entry.place || '' : ''}" placeholder="Ej: Wembley Stadium">
+                    <input id="modal-place" class="modal-input" value="${isEdit ? escapeHtml(entry.place || '') : ''}" placeholder="Ej: Wembley Stadium">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>`) + edSec('gente y entradas.', `
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>`) + edSec('gente y entradas.', `
                     <div class="modal-label">¿Cuántas personas vais?</div>
                     <select id="modal-event-personas" class="modal-input" onchange="window._personasEvento = Number(this.value); document.getElementById('entradas-editor').innerHTML = renderEntradasEditor()">
                         ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${(isEdit ? (entry.personas || 1) : 1) === n ? 'selected' : ''}>${n === 1 ? 'Solo yo' : n + ' personas'}</option>`).join('')}
@@ -513,9 +513,9 @@
             else if (type === 'place') {
                 extraFields = `
                     <div class="modal-label">Fecha</div>
-                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}">
+                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -523,9 +523,9 @@
             else if (type === 'document') {
                 extraFields = `
                     <div class="modal-label">Fecha</div>
-                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? entry.date || '' : today}">
+                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -551,22 +551,22 @@
                     </div>
                     <div id="goal-numeric-fields" style="display:${goalType === 'numeric' ? 'block' : 'none'}">
                         <div class="modal-row">
-                            <div><div class="modal-label">Valor actual</div><input type="number" step="any" id="modal-goal-current" class="modal-input" value="${isEdit ? entry.currentValue ?? '' : ''}" placeholder="0"></div>
-                            <div><div class="modal-label">Objetivo</div><input type="number" step="any" id="modal-goal-target" class="modal-input" value="${isEdit ? entry.targetValue ?? '' : ''}" placeholder="100"></div>
+                            <div><div class="modal-label">Valor actual</div><input type="number" step="any" id="modal-goal-current" class="modal-input" value="${isEdit ? escapeHtml(entry.currentValue ?? '') : ''}" placeholder="0"></div>
+                            <div><div class="modal-label">Objetivo</div><input type="number" step="any" id="modal-goal-target" class="modal-input" value="${isEdit ? escapeHtml(entry.targetValue ?? '') : ''}" placeholder="100"></div>
                         </div>
                         <div class="modal-label">Unidad</div>
-                        <input id="modal-goal-unit" class="modal-input" value="${isEdit ? entry.unit || '' : ''}" placeholder="Ej: libros, €, km">
+                        <input id="modal-goal-unit" class="modal-input" value="${isEdit ? escapeHtml(entry.unit || '') : ''}" placeholder="Ej: libros, €, km">
                     </div>
                     <div class="modal-label">Estado</div>
                     <select id="modal-goal-status" class="modal-input">
                         ${statuses.map(s => `<option value="${s}" ${isEdit && entry.status === s ? 'selected' : ''}>${s}</option>`).join('')}
                     </select>
                     <div class="modal-label">Hitos (uno por línea; añade ✓ al final para marcarlo hecho)</div>
-                    <textarea id="modal-goal-milestones" class="modal-input" rows="3">${isEdit ? (entry.milestones || []).map(m => m.text + (m.done ? ' ✓' : '')).join('\n') : ''}</textarea>
+                    <textarea id="modal-goal-milestones" class="modal-input" rows="3">${isEdit ? escapeHtml((entry.milestones || []).map(m => m.text + (m.done ? ' ✓' : '')).join('\n')) : ''}</textarea>
                     <div class="modal-label">Etiquetas (separadas por comas)</div>
-                    <input id="modal-tags" class="modal-input" value="${isEdit ? (entry.tags || []).join(', ') : ''}" placeholder="p.ej. personal, trabajo, 2026">
+                    <input id="modal-tags" class="modal-input" value="${isEdit ? escapeHtml((entry.tags || []).join(', ')) : ''}" placeholder="p.ej. personal, trabajo, 2026">
                     <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="3">${isEdit ? entry.notes || '' : ''}</textarea>
+                    <textarea id="modal-notes" class="modal-input" rows="3">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
             }
 
@@ -574,11 +574,11 @@
             else if (type === 'subscription' || type === 'fixed_expense') {
                 extraFields = `
                     <div class="modal-label">Importe mensual (€)</div>
-                    <input type="number" id="modal-recurring-amount" class="modal-input" step="0.01" value="${isEdit ? entry.amount || '' : ''}" placeholder="0.00">
+                    <input type="number" id="modal-recurring-amount" class="modal-input" step="0.01" value="${isEdit ? escapeHtml(entry.amount || '') : ''}" placeholder="0.00">
                     <div class="modal-label">Web, para el logo (opcional)</div>
                     <div class="sub-logo-campo">${isEdit ? logoSuscripcionHtml(entry, 'subs-logo') : ''}<input type="text" id="modal-recurring-web" class="modal-input" value="${isEdit ? escapeHtml(entry.logoDominio || '') : ''}" placeholder="netflix.com" autocomplete="off" inputmode="url"></div>
                     <div class="modal-label">Día de cargo (1-31)</div>
-                    <input type="number" id="modal-recurring-day" class="modal-input" min="1" max="31" value="${isEdit ? entry.renewalDay || '' : ''}" placeholder="1">
+                    <input type="number" id="modal-recurring-day" class="modal-input" min="1" max="31" value="${isEdit ? escapeHtml(entry.renewalDay || '') : ''}" placeholder="1">
                     <div class="modal-label">Estado</div>
                     <select id="modal-recurring-active" class="modal-input">
                         <option value="true" ${!isEdit || entry.active !== false ? 'selected' : ''}>Activo</option>
@@ -604,11 +604,11 @@
             else if (type === 'birthday') {
                 extraFields = `
                     <div class="modal-label">Nombre</div>
-                    <input id="modal-bday-name" class="modal-input" value="${isEdit ? entry.firstName || '' : ''}" placeholder="Ej: Juan">
+                    <input id="modal-bday-name" class="modal-input" value="${isEdit ? escapeHtml(entry.firstName || '') : ''}" placeholder="Ej: Juan">
                     <div class="modal-label">Apellido</div>
-                    <input id="modal-bday-lastname" class="modal-input" value="${isEdit ? entry.lastName || '' : ''}" placeholder="Ej: Pérez">
+                    <input id="modal-bday-lastname" class="modal-input" value="${isEdit ? escapeHtml(entry.lastName || '') : ''}" placeholder="Ej: Pérez">
                     <div class="modal-label">Fecha de nacimiento</div>
-                    <input type="date" id="modal-bday-date" class="modal-input" value="${isEdit ? entry.birthDate || '' : ''}">
+                    <input type="date" id="modal-bday-date" class="modal-input" value="${isEdit ? escapeHtml(entry.birthDate || '') : ''}">
                     <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--text-secondary);cursor:pointer"><input type="checkbox" id="modal-bday-sinanio" ${isEdit && entry.sinAnio ? 'checked' : ''}> no sé el año.</label>
                     <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">El cumpleaños aparecerá todos los años en el calendario. Sin año, elige el día y el mes con cualquier año.</div>
                 `;
@@ -624,20 +624,20 @@
 
                     ${edSec('lo principal.', `
                     <div class="modal-label">Título</div>
-                    <input id="modal-title" class="modal-input" value="${isEdit ? entry.title : ''}" placeholder="Escribe un título...">
+                    <input id="modal-title" class="modal-input" value="${isEdit ? escapeHtml(entry.title) : ''}" placeholder="Escribe un título...">
                     ${extraPrincipal}`)}
 
                     ${extraSecciones ? extraFields : edSec('detalles.', extraFields)}
 
                     ${edSec('más.', `
                     <div class="modal-label">Etiquetas (separadas por comas)</div>
-                    <input id="modal-tags" class="modal-input" value="${isEdit ? (entry.tags || []).join(', ') : ''}" placeholder="p.ej. urgente, 2026, personal">
+                    <input id="modal-tags" class="modal-input" value="${isEdit ? escapeHtml((entry.tags || []).join(', ')) : ''}" placeholder="p.ej. urgente, 2026, personal">
 
                     <div class="wikilink-hint">Consejo: escribe [[ en las notas y elige de la lista para enlazar otra entrada.</div>
                     ${isEdit ? renderBacklinksBlock(entry.id) : ''}`)}
 
                     <button class="btn-modal-primary" onclick="saveEntry()">guardar.</button>
-                    ${isEdit ? `<button class="btn-modal-danger" onclick="deleteEntry('${entry.id}')">eliminar.</button>` : ''}
+                    ${isEdit ? `<button class="btn-modal-danger" onclick="deleteEntry('${jsAttr(entry.id)}')">eliminar.</button>` : ''}
                 </div>
             </div>`;
         }
@@ -914,8 +914,8 @@
         function renderExpenseRow(exp, index) {
             return `
                 <div style="display:flex;gap:8px;margin-bottom:6px;align-items:center">
-                    <input class="modal-input" style="flex:2" value="${exp.description || ''}" placeholder="Concepto" onchange="updateExpense(${index}, 'description', this.value)">
-                    <input class="modal-input" style="flex:1" type="number" value="${exp.amount || ''}" placeholder="€" onchange="updateExpense(${index}, 'amount', this.value)">
+                    <input class="modal-input" style="flex:2" value="${escapeHtml(exp.description || '')}" placeholder="Concepto" onchange="updateExpense(${index}, 'description', this.value)">
+                    <input class="modal-input" style="flex:1" type="number" value="${escapeHtml(exp.amount || '')}" placeholder="€" onchange="updateExpense(${index}, 'amount', this.value)">
                     <button onclick="removeExpense(${index})" style="background:none;border:none;color:var(--c-dc2626);cursor:pointer;font-size:18px"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>`;
         }

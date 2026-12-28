@@ -124,7 +124,8 @@ Deno.serve(async (req) => {
     if (opciones.user_id) q = q.eq('user_id', opciones.user_id);
     const { data: filas } = await q;
     const resumen: any[] = [];
-    for (const { user_id } of filas || []) {
+    const fallos: string[] = [];
+    for (const { user_id } of filas || []) try {
         const clave = `correo:${hoy}`;
         const { data: ya } = await sb.from('avisos_enviados').select('clave').eq('user_id', user_id).eq('clave', clave).maybeSingle();
         if (ya && !opciones.forzar) continue;
@@ -144,6 +145,9 @@ Deno.serve(async (req) => {
         });
         if (r.ok) await sb.from('avisos_enviados').upsert({ user_id, clave });
         resumen.push({ usuario: user_id.slice(0, 8), enviado: r.ok, estado: r.status });
+    } catch (e) {
+        console.error(`correo-semanal: falló ${user_id.slice(0, 8)}`, e);
+        fallos.push(user_id.slice(0, 8));
     }
-    return json({ hoy, resumen });
+    return json({ hoy, resumen, ...(fallos.length ? { fallos } : {}) });
 });

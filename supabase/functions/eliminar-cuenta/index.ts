@@ -28,6 +28,10 @@ const dep: Dependencias = {
     otroMiembro: async (grupoId, uid) => await sb.from('grupos_gastos_miembros').select('user_id').eq('grupo_id', grupoId).not('user_id', 'is', null).neq('user_id', uid).limit(1).maybeSingle(),
     pasarGrupo: async (grupoId, nuevo) => await sb.from('grupos_gastos').update({ creador_id: nuevo }).eq('id', grupoId),
     borrarGrupo: async grupoId => await sb.from('grupos_gastos').delete().eq('id', grupoId),
+    conjuntasCreadas: async uid => await sb.from('cuentas_conjuntas').select('id').eq('creador_id', uid),
+    otroMiembroConjunta: async (cuentaId, uid) => await sb.from('cuentas_conjuntas_miembros').select('user_id').eq('cuenta_id', cuentaId).not('user_id', 'is', null).neq('user_id', uid).limit(1).maybeSingle(),
+    pasarConjunta: async (cuentaId, nuevo) => await sb.from('cuentas_conjuntas').update({ creador_id: nuevo }).eq('id', cuentaId),
+    borrarConjunta: async cuentaId => await sb.from('cuentas_conjuntas').delete().eq('id', cuentaId),
     borrarFilas: async (tabla, columna, uid) => await sb.from(tabla).delete().eq(columna, uid),
     borrarUsuario: async uid => await sb.auth.admin.deleteUser(uid),
 };

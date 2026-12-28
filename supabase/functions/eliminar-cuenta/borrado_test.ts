@@ -29,6 +29,10 @@ function mundo(opciones: { falla?: string; nDocs?: number } = {}) {
         otroMiembro: async g => ({ data: g === 'g1' ? { user_id: 'amigo' } : null }),
         pasarGrupo: async (g, n) => { hecho.push(`pasar ${g} ${n}`); return {}; },
         borrarGrupo: async g => { hecho.push(`borrar grupo ${g}`); return {}; },
+        conjuntasCreadas: async () => f('conjuntas') || { data: [{ id: 'c1' }, { id: 'c2' }] },
+        otroMiembroConjunta: async c => ({ data: c === 'c1' ? { user_id: 'pareja' } : null }),
+        pasarConjunta: async (c, n) => { hecho.push(`pasar cuenta ${c} ${n}`); return {}; },
+        borrarConjunta: async c => { hecho.push(`borrar cuenta ${c}`); return {}; },
         borrarFilas: async (tabla, columna) => {
             if (opciones.falla === 'tabla:' + tabla) return { error: { code: '57014', message: 'timeout' } };
             if (tabla === 'beta_testers') return { error: { code: '42P01', message: 'relation "beta_testers" does not exist' } };
@@ -50,11 +54,13 @@ Deno.test('todo bien: Auth lo último y no queda nada', async () => {
     assert(archivos.compartidos.has(`${AJENO}/meta.json`), 'no borra lo compartido por otra persona');
     assert(hecho.includes('pasar g1 amigo'));
     assert(hecho.includes('borrar grupo g2'));
+    assert(hecho.includes('pasar cuenta c1 pareja'), 'la cuenta conjunta pasa a la otra persona');
+    assert(hecho.includes('borrar cuenta c2'));
     for (const t of ['bitacora', 'bitacora_secrets', 'amistades', 'perfiles_fotos', 'conector_tokens', 'conector_bandeja', 'actividad', 'correo_semanal', 'push_subscriptions']) assert(hecho.some(h => h.startsWith(`tabla ${t}.`)), t);
     assertEquals(hecho.filter(h => h.startsWith('tabla ')).at(-1), 'tabla bitacora.user_id');
 });
 
-for (const paso of ['listar:documents', 'quitar:documents', 'leerDatos', 'quitar:compartidos', 'grupos', 'tabla:bitacora', 'tabla:amistades', 'auth']) {
+for (const paso of ['listar:documents', 'quitar:documents', 'leerDatos', 'quitar:compartidos', 'grupos', 'conjuntas', 'tabla:bitacora', 'tabla:amistades', 'auth']) {
     Deno.test(`un fallo en ${paso} no borra Auth`, async () => {
         const { dep, hecho } = mundo({ falla: paso });
         const r = await eliminarCuenta(UID, dep);

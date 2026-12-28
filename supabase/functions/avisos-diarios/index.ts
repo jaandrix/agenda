@@ -264,7 +264,8 @@ Deno.serve(async (req) => {
     const usuarios = [...new Set((subs || []).map((s: any) => s.user_id))].filter(u => !opciones.user_id || u === opciones.user_id);
     const resumen: any[] = [];
 
-    for (const userId of usuarios) {
+    const fallos: string[] = [];
+    for (const userId of usuarios) try {
         // Sin acceso (prueba terminada, suscripción cancelada...) no hay avisos.
         const { data: acceso } = await sb.rpc('tiene_acceso', { p_user: userId });
         if (!acceso) continue;
@@ -312,6 +313,10 @@ Deno.serve(async (req) => {
             }
         }
         resumen.push({ usuario: userId.slice(0, 8), eventos: eventos.length, semana: semanal.length, diarios: diarios.length, ya_enviados: ya.size, [opciones.simular ? 'se_enviarian' : 'enviados']: hechos });
+    } catch (e) {
+        // Un dato raro en una cuenta no puede dejar sin avisos a las siguientes.
+        console.error(`avisos-diarios: falló ${userId.slice(0, 8)}`, e);
+        fallos.push(userId.slice(0, 8));
     }
-    return json({ hoy, resumen });
+    return json({ hoy, resumen, ...(fallos.length ? { fallos } : {}) });
 });

@@ -18,6 +18,10 @@ export type Dependencias = {
     otroMiembro: (grupoId: string, uid: string) => Promise<Resultado>;
     pasarGrupo: (grupoId: string, nuevo: string) => Promise<Resultado>;
     borrarGrupo: (grupoId: string) => Promise<Resultado>;
+    conjuntasCreadas: (uid: string) => Promise<Resultado>;
+    otroMiembroConjunta: (cuentaId: string, uid: string) => Promise<Resultado>;
+    pasarConjunta: (cuentaId: string, nuevo: string) => Promise<Resultado>;
+    borrarConjunta: (cuentaId: string) => Promise<Resultado>;
     borrarFilas: (tabla: string, columna: string, uid: string) => Promise<Resultado>;
     borrarUsuario: (uid: string) => Promise<Resultado>;
 };
@@ -30,7 +34,7 @@ export type Salida = { ok: true } | { ok: false; paso: string; status: number; e
 // bitacora_secrets no lo tienen. bitacora va la última: guarda la lista de
 // enlaces compartidos, que hace falta si hay que repetir el borrado.
 // suscripciones (filas antiguas) se va con la cascada al borrar Auth.
-// grupos_gastos_miembros y gastos_compartidos se quedan (user_id pasa a null
+// grupos_gastos_miembros, gastos_compartidos y los movimientos de las cuentas conjuntas se quedan (user_id pasa a null
 // solo): son las cuentas comunes de sus amigos.
 export const TABLAS: [string, string][] = [
     ['amistades', 'user_id'], ['amistades', 'friend_id'],
@@ -103,6 +107,12 @@ export async function eliminarCuenta(uid: string, dep: Dependencias): Promise<Sa
             comprobar('grupos', otro?.user_id ? await dep.pasarGrupo(g.id, otro.user_id) : await dep.borrarGrupo(g.id));
         }
 
+        // Lo mismo con las cuentas conjuntas: su creador las borraría en cascada, con los movimientos de la otra persona.
+        for (const c of comprobar('cuentas conjuntas', await dep.conjuntasCreadas(uid)) || []) {
+            const otro = comprobar('cuentas conjuntas', await dep.otroMiembroConjunta(c.id, uid));
+            comprobar('cuentas conjuntas', otro?.user_id ? await dep.pasarConjunta(c.id, otro.user_id) : await dep.borrarConjunta(c.id));
+        }
+
         // 4. Tablas.
         for (const [tabla, columna] of TABLAS) {
             const r = await dep.borrarFilas(tabla, columna, uid);
@@ -119,6 +129,6 @@ export async function eliminarCuenta(uid: string, dep: Dependencias): Promise<Sa
     } catch (e) {
         const paso = e instanceof FalloPaso ? e.paso : 'desconocido';
         console.error(`eliminar-cuenta: falló en ${paso}`, e instanceof FalloPaso ? e.detalle : e);
-        return { ok: false, paso, status: 500, error: 'No se ha podido terminar de borrar la cuenta. Sigue existiendo (si tenías suscripción, ya está cancelada): vuelve a intentarlo; si sigue fallando, escríbenos y lo hacemos a mano.' };
+        return { ok: false, paso, status: 500, error: 'No se ha podido terminar de borrar la cuenta. Sigue existiendo: vuelve a intentarlo; si sigue fallando, escríbenos y lo hacemos a mano.' };
     }
 }
