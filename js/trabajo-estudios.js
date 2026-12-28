@@ -9,7 +9,8 @@
             const start = new Date(startDate + 'T12:00:00');
             const end = new Date(endDate + 'T12:00:00');
             if (end < start) return 0;
-            return Math.floor((end - start) / 86400000) + 1;
+            // Redondeado: con el cambio de hora de primavera por medio, la diferencia se queda en 23 horas y faltaba un día.
+            return Math.round((end - start) / 86400000) + 1;
         }
 
         function getCotizationDays(entry, todayStr) {
@@ -607,55 +608,10 @@
             return Number.isFinite(c) && c > 0 ? c : null;
         }
 
-        function studiesExpediente() {
-            const subjects = studies.subjects || [];
-            let aprobadas = 0, suspensas = 0, pendientes = 0;
-            let sumGradeWeighted = 0, sumWeight = 0;
-            let creditosSuperados = 0, creditosTotales = 0, hasCreditos = false;
-            subjects.forEach(s => {
-                const grade = subjectFinalGrade(s);
-                const credits = subjectCreditsWeight(s);
-                if (credits !== null) {
-                    hasCreditos = true;
-                    creditosTotales += credits;
-                    if (grade !== null && grade >= 5) creditosSuperados += credits;
-                }
-                if (grade === null) { pendientes++; return; }
-                if (grade >= 5) aprobadas++; else suspensas++;
-                const w = credits !== null ? credits : 1;
-                sumGradeWeighted += grade * w;
-                sumWeight += w;
-            });
-            const media = sumWeight > 0 ? sumGradeWeighted / sumWeight : null;
-            return { total: subjects.length, aprobadas, suspensas, pendientes, media, hasCreditos, creditosSuperados, creditosTotales };
-        }
-
         function gradeTierClass(grade) {
             if (grade >= 9) return 'nota-matricula';
             if (grade >= 5) return 'nota-aprobado';
             return 'nota-suspenso';
-        }
-
-        function renderStudiesExpediente() {
-            const ex = studiesExpediente();
-            if (!ex.total) return '';
-            return `
-                <section class="studies-section" id="studies-expediente-section">
-                    <h3>Expediente</h3>
-                    <div class="studies-expediente-grid">
-                        <div class="card bone-surface" style="margin:0">
-                            <div class="label" style="font-size:12px;color:var(--bone-muted);font-weight:600">nota media${ex.hasCreditos ? ' (ponderada por créditos)' : ''}.</div>
-                            <div class="value" style="font-size:28px;font-weight:700;color:var(--bone-text);margin-top:4px">${ex.media !== null ? `<span class="nota-final ${gradeTierClass(ex.media)}" style="font-size:28px;padding:0">${ex.media.toFixed(2)}</span>` : '—'}</div>
-                        </div>
-                        <div class="card bone-surface" style="margin:0">
-                            <div class="label" style="font-size:12px;color:var(--bone-muted);font-weight:600">asignaturas.</div>
-                            <div style="font-size:13px;color:var(--bone-text);margin-top:6px">
-                                <strong style="color:var(--c-16a34a)">${ex.aprobadas}</strong> aprobadas, <strong style="color:var(--c-dc2626)">${ex.suspensas}</strong> suspensas, <strong>${ex.pendientes}</strong> pendientes
-                            </div>
-                            ${ex.hasCreditos ? `<div style="font-size:11px;color:var(--bone-muted);margin-top:6px">${ex.creditosSuperados} / ${ex.creditosTotales} créditos superados</div>` : ''}
-                        </div>
-                    </div>
-                </section>`;
         }
 
         // Todas las entregas y exámenes de las asignaturas en curso, por fecha y hora de entrega. Lo que no tiene
@@ -697,7 +653,7 @@
                         const est = estadoItemAsignatura(k, x);
                         return `<button class="asig-prox entregas-fila" onclick="openSubjectDetail('${jsAttr(s.id)}')">
                             <span class="asig-prox-cuando ${cd && cd.due ? 'pronto' : ''}">${cd ? escapeHtml(cd.text) + '.' : 'sin fecha.'}</span>
-                            <span class="asig-prox-txt"><b>${escapeHtml(x.title || (tipo === 'examen' ? 'examen sin título' : 'trabajo sin título'))}</b><small>${escapeHtml(s.name)}, ${tipo}${x.date ? ', ' + new Date(x.date + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''}${x.time ? ', ' + escapeHtml(x.time) : ''}</small></span>
+                            <span class="asig-prox-txt"><b>${escapeHtml(x.title || (tipo === 'examen' ? 'examen sin título' : 'trabajo sin título'))}</b><small>${escapeHtml(s.name)}, ${tipo}${x.date ? ', ' + fechaEs(x.date, { weekday: 'short', day: 'numeric', month: 'short' }) : ''}${x.time ? ', ' + escapeHtml(x.time) : ''}</small></span>
                             <span class="asig-estado ${est.clave}"><i aria-hidden="true"></i>${est.texto}</span>
                         </button>`;
                     }).join('')}</div>
@@ -716,7 +672,7 @@
                     <div class="event-hero-body">
                         <div class="event-hero-kicker" style="color:${colorTema(nextExam.subjectColor || '#3b82f6')}">Próximo examen, ${eventCountdownLabel(nextExam.date)}</div>
                         <div class="event-hero-title">${escapeHtml(nextExam.title || 'Examen')} – ${escapeHtml(nextExam.subjectName)}</div>
-                        <div class="event-hero-meta">${escapeHtml(nextExam.date)}</div>
+                        <div class="event-hero-meta">${escapeHtml(fechaEs(nextExam.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''))}</div>
                     </div>
                 </div>` : ''}
 
@@ -775,7 +731,7 @@
                     <div class="studies-quicknote-row">
                         <div class="studies-quicknote-text">${linkifyText(n.text)}</div>
                         <div class="studies-quicknote-meta">
-                            <span>${new Date(n.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                            <span>${fechaEs(new Date(n.createdAt), { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                             <button title="Eliminar" onclick="deleteQuickNote('${n.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                         </div>
                     </div>`).join('') : '<div class="finance-empty-line">Aún no hay notas rápidas.</div>'}
@@ -826,7 +782,7 @@ function openCalendarioEntregas(paso) {
     const nombreMes = primero.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
     const lista = delMes.length ? delMes.map(e => {
         const f = new Date(e.x.date + 'T12:00:00');
-        return `<button class="ent-fila ${estado(e)}" onclick="closeModal();openSubjectDetail('${jsAttr(e.s.id)}')"><span class="ent-fila-dia"><b>${f.getDate()}</b>${f.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')}</span><i style="background:${colorTema(color(e.s))}" aria-hidden="true"></i><span class="ent-fila-txt"><b>${escapeHtml(e.x.title || e.tipo)}</b><small>${e.tipo}, ${escapeHtml(e.s.name)}${e.x.time ? `, ${escapeHtml(e.x.time)}` : ''}, ${estadoItemAsignatura(e.clave, e.x).texto}</small></span></button>`;
+        return `<button class="ent-fila ${estado(e)}" onclick="closeModal();openSubjectDetail('${jsAttr(e.s.id)}')"><span class="ent-fila-dia"><b>${f.getDate()}</b>${fechaEs(f, { weekday: 'short' }).replace('.', '')}</span><i style="background:${colorTema(color(e.s))}" aria-hidden="true"></i><span class="ent-fila-txt"><b>${escapeHtml(e.x.title || e.tipo)}</b><small>${e.tipo}, ${escapeHtml(e.s.name)}${e.x.time ? `, ${escapeHtml(e.x.time)}` : ''}, ${estadoItemAsignatura(e.clave, e.x).texto}</small></span></button>`;
     }).join('') : '<p class="finance-modal-note">Nada este mes.</p>';
     showModal(`<div class="modal-title">calendario de entregas.<button class="modal-close" aria-label="cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
         <div class="ent-cab"><button class="vista-icono-btn" onclick="openCalendarioEntregas(-1)" aria-label="mes anterior"><i class='ico ico-izq' aria-hidden=true></i></button><b>${nombreMes}.</b><button class="vista-icono-btn" onclick="openCalendarioEntregas(1)" aria-label="mes siguiente"><i class='ico ico-der' aria-hidden=true></i></button></div>
