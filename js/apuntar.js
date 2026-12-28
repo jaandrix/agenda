@@ -920,17 +920,18 @@ function pintarVistaApunteYa() {
     }).join('')}`;
 }
 
+// Va plegada y debajo del campo: abierta encima, en el móvil dejaba el campo fuera de la vista.
 // La primera vez, cómo escribir para que acierte el tipo. Se guarda en el dispositivo que ya se vio (al cerrarla o al
 // apuntar algo); «cómo escribir.» la vuelve a enseñar.
 const APUNTAR_AYUDA_CLAVE = 'bitacora-apuntar-ayuda-vista';
-const APUNTAR_AYUDA = `<div class="apuntar-ayuda" role="note">
-    <b>cómo escribir para que acierte.</b>
+const APUNTAR_AYUDA = `<details class="apuntar-ayuda">
+    <summary>cómo escribir para que acierte.</summary>
     <p>Si empiezas por el tipo, no hay duda: «tarea llamar al banco», «evento cena el viernes», «gasto 12 café», «cumple Marta 15 de mayo», «examen de física el 20», «viaje Lisboa del 3 al 7», «serie The Office».</p>
     <p>La fecha y la hora, donde quieras: «mañana a las 5», «el viernes», «15/05», «de 18 a 20».</p>
     <p>Varias cosas a la vez: sepáralas con un punto, un punto y coma o en otra línea. «tareas: a, b, c» las hace todas tareas.</p>
     <p>Si se equivoca, cambia el tipo en su desplegable: con lo corto, se acordará la próxima vez.</p>
     <button class="m-enlace" onclick="apuntarCerrarAyuda()">entendido.</button>
-</div>`;
+</details>`;
 function apuntarAyudaYaVista() { try { return localStorage.getItem(APUNTAR_AYUDA_CLAVE) === '1'; } catch (_) { return true; } }
 function apuntarCerrarAyuda() {
     try { localStorage.setItem(APUNTAR_AYUDA_CLAVE, '1'); } catch (_) { /* sin almacenamiento */ }
@@ -938,7 +939,9 @@ function apuntarCerrarAyuda() {
     enfocarSiTeclado(() => document.getElementById('apuntar-texto'));
 }
 function apuntarVerAyuda() {
-    if (!document.querySelector('.apuntar-ayuda')) document.getElementById('apuntar-texto')?.insertAdjacentHTML('beforebegin', APUNTAR_AYUDA);
+    if (!document.querySelector('.apuntar-ayuda')) document.getElementById('apuntar-texto')?.insertAdjacentHTML('afterend', APUNTAR_AYUDA);
+    const ayuda = document.querySelector('.apuntar-ayuda');
+    if (ayuda) { ayuda.open = true; ayuda.scrollIntoView({ block: 'nearest' }); }
 }
 
 const APUNTAR_PISTA = '<span class="apuntar-pista">Escribe como hablas: «cena con Marta el viernes a las 9», «serie Los hombres de Paco», «gasté 12 en gasolina».</span>';
@@ -1006,8 +1009,8 @@ function apuntarHtml(fecha, borrador) {
     ];
     return `
         <div class="modal-title">apuntar${fecha && fecha !== todayISO() ? ` para ${apuntarFechaTexto(fecha)}` : ''}.<button class="modal-close" onclick="closeModal()" aria-label="Cerrar"><i class='ico ico-x' aria-hidden=true></i></button></div>
-        ${apuntarAyudaYaVista() ? '' : APUNTAR_AYUDA}
         <textarea id="apuntar-texto" class="modal-input apuntar-texto" rows="2" placeholder="dentista mañana a las 5 y comprar pan..." oninput="apuntarElegidos={};pintarVistaApunte();apuntarGuardarBorrador(this.value)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();guardarApunte()}">${escapeHtml(borrador)}</textarea>
+        ${apuntarAyudaYaVista() ? '' : APUNTAR_AYUDA}
         ${borrador ? '<div class="apuntar-borrador">Lo que dejaste a medias. <button class="m-enlace" onclick="apuntarDescartarBorrador()">descartar.</button></div>' : ''}
         <div id="apuntar-vista" class="apuntar-vista">${borrador ? '' : APUNTAR_PISTA}</div>
         <button class="btn-modal-primary" onclick="guardarApunte()">apuntar.</button>
