@@ -401,7 +401,7 @@
         // ------------------------------------------------------------
         function tuDiaDatos(fecha) {
             const todas = getDayAllEntries(fecha);
-            const eventos = todas.filter(e => !isCalendarLogEntry(e) && e.type !== 'work' && e.type !== 'birthday');
+            const eventos = todas.filter(e => !isCalendarLogEntry(e) && !['work', 'birthday', 'travel'].includes(e.type));
             const cumples = todas.filter(e => e.type === 'birthday');
             const hechas = entries.filter(e => isCalendarLogEntry(e) && e.date === fecha).map(e => String(e.title || '').replace(/^completado:\s*/i, ''));
             if (fecha === todayISO()) plannerItemsForOffset(0).filter(i => i.done).forEach(i => { if (!hechas.includes(i.title)) hechas.push(i.title); });

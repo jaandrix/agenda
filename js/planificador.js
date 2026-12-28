@@ -20,6 +20,12 @@
             return isoLocal(d);
         }
 
+        // La hora de ahora hacia arriba, de cinco en cinco. Pasa de hora (10:57 son las 11:00) y no salta de día.
+        function plannerHoraRedonda(now = new Date()) {
+            const m = Math.min(Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5, 23 * 60 + 55);
+            return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        }
+
         // Adapta datos guardados con el formato antiguo (un único { dayKey, items })
         // al nuevo formato multi-día { days: { AAAA-MM-DD: items[] } }.
         function migratePlannerData(saved) {
@@ -108,10 +114,10 @@
             const sinHora = [...eventosDia.filter(e => !e.time), ...todos.filter(i => !i.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3))];
             const now = new Date();
             const nowMinutes = now.getHours() * 60 + now.getMinutes();
-            const today = todayISO();
+            const today = currentPlannerDayKey(now);
             const dueToday = recurringTasksDueToday();
             const prog = plannerProgreso(todos, offset === 0 ? dueToday : [], today);
-            const fecha = new Date(currentPlannerDayKey(now, offset) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+            const fecha = fechaEs(currentPlannerDayKey(now, offset), { weekday: 'long', day: 'numeric', month: 'long' });
             const minutos = it => { const [h, m] = String(it.time || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
             // Lo que está en curso (la última cosa con hora que ya empezó y sigue sin hacer) lleva la hora en granate.
             const enCurso = offset === 0 ? [...items].reverse().find(it => !it.done && minutos(it) <= nowMinutes) : null;
@@ -177,7 +183,7 @@
                             ${dueToday.length ? dueToday.map(t => `
                                 <div class="planner-backlog-row ${t.completadas?.[today] ? 'done' : ''}">
                                     <input type="checkbox" class="planner-item-check" ${t.completadas?.[today] ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${t.id}')" aria-label="${escapeHtml(t.texto)}: hecha">
-                                    <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div>${!t.completadas?.[today] && recurrenteAtrasadaDesde(t, today) ? `<div class="planner-item-notes">pendiente desde el ${new Date(recurrenteAtrasadaDesde(t, today) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}.</div>` : ''}</div>
+                                    <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div>${!t.completadas?.[today] && recurrenteAtrasadaDesde(t, today) ? `<div class="planner-item-notes">pendiente desde el ${fechaEs(recurrenteAtrasadaDesde(t, today), { weekday: 'short', day: 'numeric' })}.</div>` : ''}</div>
                                     <button type="button" class="pl-enlace" style="font-size:11px;flex-shrink:0" onclick="pasarRecurrenteARutina('${t.id}')" title="Convertir en rutina">pasar a rutina.</button>
                                 </div>`).join('') : `<div class="pl-vacio-linea">nada que se repita hoy.</div>`}
                         </div>
@@ -297,7 +303,7 @@
             if (!item) return;
             item.done = !item.done;
             if (item.done) item.hechaEn = Date.now(); else delete item.hechaEn;
-            if (currentView === 'planner') render();
+            if (currentView === 'planner') renderConFoco();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
@@ -314,8 +320,7 @@
             resetDayPlannerIfNeeded();
             const item = dayPlanner.backlog.find(it => it.id === id);
             if (!item) return;
-            const now = new Date();
-            const time = `${String(now.getHours()).padStart(2, '0')}:${String(Math.ceil(now.getMinutes() / 5) * 5 % 60).padStart(2, '0')}`;
+            const time = plannerHoraRedonda();
             plannerItemsForOffset(0).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, title: item.title, notes: item.notes || '', done: false }, item.fechaLimite, item.horaLimite));
             dayPlanner.backlog = dayPlanner.backlog.filter(it => it.id !== id);
             if (currentView === 'planner') render();
@@ -392,13 +397,12 @@
             const sub = item?.subtasks?.find(s => s.id === subtaskId);
             if (!sub) return;
             sub.done = !sub.done;
-            if (currentView === 'planner') render();
+            if (currentView === 'planner') renderConFoco();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // Prioridad de cada tarea: color en el borde y en el círculo, y orden
         // dentro de "sin hora.". Sin elegir, la tarea no lleva color.
-        const PLANNER_PRIORIDADES = { alta: 'alta.', media: 'media.', baja: 'baja.' };
         const PLANNER_PRIORIDAD_ORDEN = { alta: 0, media: 1, baja: 2 };
 
         // Crear y editar comparten modal. La hora es opcional: sin hora, la
@@ -427,7 +431,7 @@
             if (n === 0) return 'vence hoy' + hora;
             if (n === 1) return 'vence mañana' + hora;
             const d = new Date(it.fechaLimite + 'T12:00:00');
-            return `entrega ${d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')} ${d.getDate()}${hora}`;
+            return `entrega ${fechaEs(d, { weekday: 'short' }).replace('.', '')} ${d.getDate()}${hora}`;
         }
         function plazoChip(it) {
             const n = plazoDias(it);
@@ -476,10 +480,7 @@
         function openAddPlannerItem(id, off = plannerDayOffset) {
             const offset = off;
             const it = id ? plannerItemsForOffset(offset).find(x => x.id === id) : null;
-            const now = new Date();
-            const defaultTime = offset === 0
-                ? `${String(now.getHours()).padStart(2, '0')}:${String(Math.ceil(now.getMinutes() / 5) * 5 % 60).padStart(2, '0')}`
-                : '09:00';
+            const defaultTime = offset === 0 ? plannerHoraRedonda() : '09:00';
             const titleSuffix = offset === 0 ? 'de hoy' : (offset === 1 ? 'de mañana' : 'de pasado mañana');
             window._plannerBorrador = { sinHora: it ? !it.time : false, prioridad: it?.prioridad || '' };
             const b = window._plannerBorrador;
@@ -557,9 +558,23 @@
         let mobileMarcarRapido = false;
         function repintarMarcar() {
             if (!['planner', 'calendar', 'home'].includes(currentView)) return;
-            if (!mobileMarcarRapido) { render(); return; }
+            if (!mobileMarcarRapido) { renderConFoco(); return; }
             mobileMarcarRapido = false;
             repintarTrasPintar();
+        }
+
+        // Marcar con el teclado repintaba la vista y el foco se iba al principio de la página: vuelve a la misma casilla
+        // o, si ya no se enseña, a la que ocupa su sitio. Con el ratón no hace falta (:focus-visible).
+        const PLANNER_CASILLAS = '#content input[type="checkbox"], #content [role="checkbox"]';
+        function renderConFoco() {
+            const accion = el => el.getAttribute('onchange') || el.getAttribute('onclick');
+            const el = document.activeElement;
+            const indice = el?.matches?.(':focus-visible') ? [...document.querySelectorAll(PLANNER_CASILLAS)].indexOf(el) : -1;
+            const clave = indice >= 0 ? accion(el) : '';
+            render();
+            if (indice < 0 || el.isConnected) return;
+            const casillas = [...document.querySelectorAll(PLANNER_CASILLAS)];
+            (casillas.find(x => accion(x) === clave) || casillas[Math.min(indice, casillas.length - 1)])?.focus({ preventScroll: true });
         }
 
         // Contrato compartido con la app de iPhone (Completado en Operaciones.swift, completionSchema 1). Sin fecha prevista
@@ -622,7 +637,8 @@
         // última vez que se marcó, no desde una fecha fija, y hasta hacerla sigue pendiente; «sinAmontonar» deja
         // pendiente el último día que tocaba y no se hizo (uno solo, aunque pasen más) hasta marcarla. Sin ellas, lo
         // no hecho desaparece al día siguiente, como siempre. `creada` evita que una nueva traiga uno de antes.
-        function isRecurringTaskDueToday(task, dateStr = todayISO()) {
+        // «Hoy» es el día del planificador (de 4:00 a 4:00): a la 1:10 aún se ve ayer, y lo que se marca es de ayer.
+        function isRecurringTaskDueToday(task, dateStr = currentPlannerDayKey()) {
             if (!task.activo) return false;
             const desdeHecha = task.desdeCompletada && task.frecuencia === 'intervalo' && task.intervaloDias > 0;
             if (task.completadas?.[dateStr] && (desdeHecha || task.sinAmontonar)) return true;
@@ -668,7 +684,8 @@
                 const dias = Array.isArray(task.diasSemana) && task.diasSemana.length ? task.diasSemana : [task.diaSemana];
                 return dias.includes(d.getDay());
             }
-            if (task.frecuencia === 'mensual') return d.getDate() === task.diaMes;
+            // Un mes sin ese día (29, 30 o 31) la pone en el último, como los cargos: antes se la saltaba.
+            if (task.frecuencia === 'mensual') return d.getDate() === Math.min(task.diaMes, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate());
             if (task.frecuencia === 'intervalo') {
                 if (!task.intervaloInicio || !(task.intervaloDias > 0)) return false;
                 const start = new Date(task.intervaloInicio + 'T12:00:00');
@@ -679,14 +696,14 @@
         }
 
         function recurringTasksDueToday() {
-            const today = todayISO();
+            const today = currentPlannerDayKey();
             return recurringTasks.filter(t => isRecurringTaskDueToday(t, today));
         }
 
         async function toggleRecurringTaskDoneToday(id) {
             const task = recurringTasks.find(t => t.id === id);
             if (!task) return;
-            const today = todayISO();
+            const today = currentPlannerDayKey();
             task.completadas = task.completadas || {};
             task.completadas[today] = !task.completadas[today];
             task.hechaEn = task.completadas[today] ? { dia: today, cuando: Date.now() } : undefined;
@@ -764,7 +781,7 @@
                     <div class="modal-label">Cada cuántos días</div>
                     <input id="recurring-intervalo-dias" type="number" min="2" max="365" class="modal-input" value="2">
                     <div class="modal-label">A partir de</div>
-                    <input id="recurring-intervalo-inicio" type="date" class="modal-input" value="${todayISO()}">`;
+                    <input id="recurring-intervalo-inicio" type="date" class="modal-input" value="${currentPlannerDayKey()}">`;
             } else {
                 extra.innerHTML = '';
             }
@@ -779,7 +796,7 @@
                     detalle = dias.map(d => RECURRING_WEEKDAY_LABELS[d]).join(', ');
                 }
                 if (t.frecuencia === 'mensual') detalle = `Día ${t.diaMes} de cada mes`;
-                if (t.frecuencia === 'intervalo') detalle = t.desdeCompletada ? `Cada ${t.intervaloDias} días desde que la completas` : `Cada ${t.intervaloDias} días desde ${t.intervaloInicio}`;
+                if (t.frecuencia === 'intervalo') detalle = t.desdeCompletada ? `Cada ${t.intervaloDias} días desde que la completas` : `Cada ${t.intervaloDias} días${t.intervaloInicio ? ` desde el ${fechaEs(t.intervaloInicio, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}`;
                 if (t.sinAmontonar && !(t.desdeCompletada && t.frecuencia === 'intervalo')) detalle += ', sin amontonar';
                 return `
                     <div class="friend-list-item">
@@ -801,7 +818,7 @@
             const editando = recurrenteEditando && recurringTasks.find(t => t.id === recurrenteEditando);
             const task = editando || {
                 id: 'rt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                activo: true, completadas: {}, creada: todayISO()
+                activo: true, completadas: {}, creada: currentPlannerDayKey()
             };
             Object.assign(task, { texto, frecuencia });
             const desdeHecha = frecuencia === 'intervalo' && !!document.getElementById('recurring-desde-hecha')?.checked;
@@ -815,7 +832,7 @@
             if (frecuencia === 'mensual') task.diaMes = parseInt(document.getElementById('recurring-dia-mes')?.value) || 1;
             if (frecuencia === 'intervalo') {
                 task.intervaloDias = parseInt(document.getElementById('recurring-intervalo-dias')?.value) || 2;
-                task.intervaloInicio = document.getElementById('recurring-intervalo-inicio')?.value || todayISO();
+                task.intervaloInicio = document.getElementById('recurring-intervalo-inicio')?.value || currentPlannerDayKey();
             }
             if (!editando) recurringTasks.push(task);
             recurrenteEditando = null;

@@ -125,6 +125,7 @@ function barraCandidatos(rango) {
         dias.forEach(iso => {
             getDayAllEntries(iso).forEach(e => {
                 if (e.type === 'work') return;
+                if (e.type === 'travel' && iso !== e.startDate && iso !== dias[0]) return;
                 anadir({ tipo: tipoEntrada(e), fecha: iso, hora: e.time || e.startTime || '', titulo: e.type === 'birthday' ? `cumpleaños de ${e.title}` : e.title || '', texto: norm([e.title, e.place, e.notes, e.eventType, e.type === 'birthday' ? 'cumpleanos' : '', e._datos?.equipo?.nombre, e._datos?.competicion].join(' ')), abrir: () => barraAbrirEntrada(e.id, iso) });
             });
             mobileDiaPlanner(iso).forEach(t => anadir({ tipo: 'tarea', fecha: iso, hora: t.time || '', titulo: t.title || t.text || '', texto: norm([t.title, t.text, t.notes].join(' ')), hecha: !!t.done, abrir: () => barraAbrirTarea(t.id, iso) }));

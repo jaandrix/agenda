@@ -2,26 +2,23 @@
         //  RENDER: HOME
         // ============================================================
         function getBirthdaysInRange(filter) {
-            const birthdays = entries.filter(e => e.type === 'birthday' && e.birthDate);
-            const today = new Date();
-            const range = filter === 'week' ? 7 : filter === 'month' ? 31 : filter === 'year' ? 365 : 372;
-            const todayMD = today.getMonth() * 31 + today.getDate();
-            return birthdays.filter(b => {
-                const [, m, d] = b.birthDate.split('-').map(Number);
-                const bMD = (m - 1) * 31 + d;
-                let diff = bMD - todayMD;
-                if (diff < 0) diff += 372;
-                return diff <= range;
-            }).sort((a, b) => {
-                const [, ma, da] = a.birthDate.split('-').map(Number);
-                const [, mb, db] = b.birthDate.split('-').map(Number);
-                return (ma * 31 + da) - (mb * 31 + db);
-            });
+            const range = filter === 'week' ? 7 : filter === 'month' ? 31 : 366;
+            const hoy = todayISO(), anio = Number(hoy.slice(0, 4));
+            const hasta = new Date(hoy + 'T12:00:00');
+            hasta.setDate(hasta.getDate() + range);
+            const tope = isoLocal(hasta);
+            // Por la próxima fecha en que cumple: en diciembre, los de enero van detrás.
+            const proximo = b => { const este = cumpleEnAnio(b.birthDate, anio); return este >= hoy ? este : cumpleEnAnio(b.birthDate, anio + 1); };
+            return entries.filter(e => e.type === 'birthday' && e.birthDate)
+                .map(b => ({ b, fecha: proximo(b) }))
+                .filter(x => x.fecha <= tope)
+                .sort((x, y) => x.fecha.localeCompare(y.fecha))
+                .map(x => x.b);
         }
 
         function renderTodayWidget() {
             resetDayPlannerIfNeeded();
-            const today = todayISO();
+            const today = currentPlannerDayKey();
             const plannerToday = [...plannerItemsForOffset(0)].sort((a, b) => String(a.time).localeCompare(String(b.time)));
             const dueToday = recurringTasksDueToday();
             const weekly = getCurrentWeeklyTasks();
@@ -88,55 +85,17 @@
             return actividadPorDiaCache.mapa.get(dateISO) || 0;
         }
 
-        // Gráfica radial circular — un radio por día de los últimos `days`,
-        // más largo cuanta más actividad hubo ese día. Cada radio lleva
-        // además una guía fina hasta el borde con un punto en la punta
-        // (referencia de la escala completa), visible incluso en los días
-        // sin nada registrado. Círculo (no óvalo) para encajar en la
-        // tarjeta cuadrada del lateral.
-        function renderBitacoraActivityRadial(days) {
-            days = days || 90;
-            const today = new Date();
-            const counts = [];
-            for (let i = days - 1; i >= 0; i--) {
-                const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                counts.push(bitacoraActivityCount(iso));
-            }
-            const maxCount = Math.max(1, ...counts);
-            const cx = 100, cy = 100;
-            const rInner = 30, rOuter = 92;
-            const dotR = 1.4;
-            const n = counts.length;
-            const bars = counts.map((c, i) => {
-                const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
-                const cos = Math.cos(angle), sin = Math.sin(angle);
-                const x1 = cx + rInner * cos, y1 = cy + rInner * sin;
-                const xGuide = cx + rOuter * cos, yGuide = cy + rOuter * sin;
-                const t = Math.max(0.1, c / maxCount);
-                const r = rInner + (rOuter - rInner) * t;
-                const xBar = cx + r * cos, yBar = cy + r * sin;
-                return `<line class="radial-guia" style="--i:${i}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${xGuide.toFixed(1)}" y2="${yGuide.toFixed(1)}" stroke="var(--text-primary)" opacity="0.14" stroke-width="1"/>
-                    <circle class="radial-guia" style="--i:${i}" cx="${xGuide.toFixed(1)}" cy="${yGuide.toFixed(1)}" r="${dotR}" fill="var(--text-primary)" opacity="0.28"/>
-                    <line class="radial-barra" style="--i:${i}" pathLength="1" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${xBar.toFixed(1)}" y2="${yBar.toFixed(1)}" stroke="var(--text-primary)" stroke-width="2" stroke-linecap="round"/>`;
-            }).join('');
-            return `<svg viewBox="0 0 200 200" width="100%" height="100%" style="display:block">${bars}</svg>`;
-        }
-
         // Iconos lineales (trazo fino, sin relleno) para las categorías de
         // Panorama (antes Centro resumen) — familia deliberadamente distinta de los iconos
         // sólidos TARJETA BITACORA del resto de la app, inspirada en un
         // lenguaje más geométrico y abstracto.
-        const HOME_ICON_TODAY = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3v6M12 15v6M3 12h6M15 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>';
         const HOME_ICON_TASKS = '<svg viewBox="0 0 24 24" fill="none"><path d="M8 6h13M8 12h13M8 18h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4" cy="6" r="1.6" fill="currentColor"/><circle cx="4" cy="12" r="1.6" fill="currentColor"/><circle cx="4" cy="18" r="1.6" fill="currentColor"/></svg>';
         const HOME_ICON_WEEK = '<svg viewBox="0 0 24 24" fill="none"><path d="M7 17L17 7M9 7h8v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         const HOME_ICON_UPCOMING = '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>';
         const HOME_ICON_REVIEW = '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>';
-        const HOME_ICON_ACTIVITY = '<svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2-6 4 12 2-6h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         const HOME_ICON_STATS = '<svg viewBox="0 0 24 24" fill="none"><path d="M5 18V13M11 18V8M17 18V11M21 18V5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
         const HOME_ICON_PATTERNS = '<svg viewBox="0 0 24 24" fill="none"><path d="M6.6 15.6l4.1-6.2M13.4 9.4l3.4 4.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="5.5" cy="17.5" r="2.2" fill="currentColor"/><circle cx="12" cy="7.5" r="2.2" fill="currentColor"/><circle cx="18.5" cy="15.5" r="2.2" fill="currentColor"/></svg>';
         const HOME_ICON_INBOX = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 8V5h4M20 8V5h-4M4 16v3h4M20 16v3h-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-        const HOME_ICON_BACKUP = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11M8 11l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
         function renderHomeLauncherRow(icon, label, onClick, badge) {
             return `
@@ -230,13 +189,13 @@
             const partes = [];
             if (d.siguiente) partes.push(`${escapeHtml(d.siguiente.hora)} ${escapeHtml(d.siguiente.titulo)}`);
             if (d.pendientes.length) partes.push(`${d.pendientes.length} tarea${d.pendientes.length === 1 ? '' : 's'} pendiente${d.pendientes.length === 1 ? '' : 's'}`);
-            if (d.entrega) partes.push(`${escapeHtml(d.entrega.titulo)}, ${new Date(d.entrega.fecha + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short' }).replace('.', '')}`);
+            if (d.entrega) partes.push(`${escapeHtml(d.entrega.titulo)}, ${fechaEs(d.entrega.fecha, { day:'numeric', month:'short' }).replace('.', '')}`);
             const texto = partes.length ? partes.join(', ') + '.' : 'hoy está despejado.';
             return `<section class="cal-hoy"><b>hoy.</b><span>${texto}</span></section>`;
         }
 
         function renderPanoramaTarjetas() {
-            const hoy = todayISO();
+            const hoy = todayISO(), indice = indiceEntradas();
             const ahora = new Date(), horaAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
             const esEvento = e => e.type === 'event' || e.type === 'birthday' || e.type === 'travel';
             const hora = e => e.time || e.startTime || '';
@@ -270,9 +229,10 @@
 
             // esta semana.
             const lunes = new Date(hoy + 'T12:00:00'); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7));
-            const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(lunes); d.setDate(d.getDate() + i); const iso = isoLocal(d); return { iso, ev: getDayAllEntries(iso).filter(esEvento).length, ta: mobileDiaPlanner(iso).length }; });
+            const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(lunes); d.setDate(d.getDate() + i); const iso = isoLocal(d); const ids = getDayAllEntries(iso, indice).filter(esEvento).map(e => e.id); return { iso, ids, ev: ids.length, ta: mobileDiaPlanner(iso).length }; });
             const maxDia = Math.max(1, ...dias.map(d => d.ev + d.ta));
-            const totEv = dias.reduce((n, d) => n + d.ev, 0), totTa = dias.reduce((n, d) => n + d.ta, 0);
+            // Un viaje de cinco días sube la barra de los cinco, pero es una sola cosa.
+            const totEv = new Set(dias.flatMap(d => d.ids)).size, totTa = dias.reduce((n, d) => n + d.ta, 0);
             const cSemana = `<span class="pano-semana" role="img" aria-label="${dias.map((d, i) => `${['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][i]} ${d.ev + d.ta}`).join(', ')}">${dias.map((d, i) => `<span class="pano-sem-dia ${d.iso === hoy ? 'hoy' : ''}"><span class="pano-sem-barra"><i class="ta" style="height:${d.ta / maxDia * 100}%"></i><i class="ev" style="height:${d.ev / maxDia * 100}%"></i></span><small>${'LMXJVSD'[i]}</small><em>${d.ev + d.ta || ''}</em></span>`).join('')}</span>
                 <span class="pano-cifras">${cifra(totEv, totEv === 1 ? 'evento' : 'eventos')}${cifra(totTa, totTa === 1 ? 'tarea' : 'tareas')}</span>`;
 
@@ -282,7 +242,7 @@
             let conCosas = 0;
             const puntos = [...Array(huecos).fill('<i class="fuera"></i>'), ...Array.from({ length: nDias }, (_, k) => {
                 const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(k + 1).padStart(2, '0')}`;
-                const n = mobileOcupacionDia(iso);
+                const n = mobileOcupacionDia(iso, indice);
                 if (n) conCosas++;
                 return `<i class="${n >= 3 ? 'mucho' : n ? 'algo' : ''} ${iso === hoy ? 'hoy' : ''}" title="${k + 1}: ${n}"></i>`;
             })].join('');
@@ -294,12 +254,12 @@
             for (let k = 1; k <= 30 && prox.length < 3; k++) {
                 const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + k);
                 const iso = isoLocal(d);
-                getDayAllEntries(iso).filter(esEvento).filter(e => !e.linkedKind && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => x.e.id === e.id)) prox.push({ iso, e }); });
+                getDayAllEntries(iso, indice).filter(esEvento).filter(e => !e.linkedKind && !(viajeConRango(e) && e.startDate <= hoy) && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => x.e.id === e.id)) prox.push({ iso, e }); });
             }
             const cProx = prox.length ? prox.map(({ iso, e }) => {
                 const d = new Date(iso + 'T12:00:00');
                 const tipo = e.type === 'travel' ? 'viaje.' : e.type === 'birthday' ? 'cumple.' : '';
-                return `<span class="pano-prox"><span class="pano-fecha"><small>${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()]}</small><b>${d.getDate()} ${d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}</b></span><span class="pano-linea-txt">${escapeHtml(e.type === 'birthday' ? e.title : e.title)}</span>${tipo ? `<span class="pano-tipo">${tipo}</span>` : ''}</span>`;
+                return `<span class="pano-prox"><span class="pano-fecha"><small>${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()]}</small><b>${d.getDate()} ${fechaEs(d, { month: 'short' }).replace('.', '')}</b></span><span class="pano-linea-txt">${escapeHtml(e.type === 'birthday' ? e.title : e.title)}</span>${tipo ? `<span class="pano-tipo">${tipo}</span>` : ''}</span>`;
             }).join('') : vacio('Nada en los próximos 30 días.');
 
             // entregas.
@@ -330,7 +290,7 @@
             const cDinero = () => {
                 if (!(financePro.transactions || []).length) return vacio('Aún no hay movimientos.');
                 const mes = financeProMonthTotals(hoy.slice(0, 7));
-                const dinero = n => `${Math.round(n).toLocaleString('es-ES')} €`;
+                const dinero = n => `${Math.round(n).toLocaleString('es-ES')}€`;
                 return `<span class="pano-cifras">${cifra(dinero(mes.expense), 'gastado este mes')}${cifra(dinero(mes.income), 'ingresado')}${cifra(dinero(saldoLiquido()), 'en tus cuentas')}</span>`;
             };
             const cRutinas = () => {
@@ -343,7 +303,7 @@
                 const v = entries.filter(e => e.type === 'travel' && e.startDate && (e.endDate || e.startDate) >= hoy).sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
                 if (!v) return vacio('Ningún viaje a la vista.');
                 const faltan = Math.round((new Date(v.startDate + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 864e5);
-                const f = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}`; };
+                const f = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${fechaEs(d, { month: 'short' }).replace('.', '')}`; };
                 return `<span class="pano-linea"><span class="pano-hora">${f(v.startDate)}${v.endDate && v.endDate !== v.startDate ? ' a ' + f(v.endDate) : ''}</span><span class="pano-linea-txt">${escapeHtml(v.title || v.destination || 'viaje')}</span></span>
                     <span class="pano-cifras">${faltan > 0 ? cifra(faltan, faltan === 1 ? 'día para irte' : 'días para irte') : cifra('ya', 'estás de viaje')}</span>`;
             };
@@ -513,7 +473,7 @@
                                 <div class="entry-color-dot" style="background:${colorTema(color)}"></div>
                                 <div class="entry-info">
                                     <div class="entry-title">${escapeHtml(e.title)}</div>
-                                    <div class="entry-meta">${dateInfo}</div>
+                                    <div class="entry-meta">${dateInfo ? fechaEs(dateInfo, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '') : ''}</div>
                                 </div>
                             </div>`;
                     }).join('')}
@@ -670,7 +630,7 @@
             return { con: ma, sin: mb, n: a.length + b.length, t };
         }
 
-        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + ' €'; }
+        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + '€'; }
         function patronesPct(x) { return Math.round(x * 100) + ' %'; }
         function patronesNum(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: 1 }); }
         function patronesVeces(con, sin) {
@@ -1047,77 +1007,4 @@
                         <button class="btn-secondary" style="width:auto;padding:2px 10px;font-size:11px" onclick="deleteInboxItem('${i.id}');closeModal();openHomeInboxModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                     </div>`).join('')}
             `);
-        }
-
-        function openHomeBackupModal() {
-            showModal(`
-                <div class="modal-title">copia de seguridad.</div>
-                <div class="finance-modal-note" style="margin-bottom:14px">Descarga una copia completa de los datos que Bitácora tiene actualmente cargados.</div>
-                <button class="btn-modal-primary" onclick="v23ExportBackup()">↧ Descargar copia de seguridad</button>
-            `);
-        }
-
-        // ============================================================
-        //  RENDER: STATS
-        // ============================================================
-        function renderStats() {
-            const totalEntries = entries.length;
-            const byType = {};
-            Object.keys(ENTRY_TYPES).forEach(key => {
-                const type = ENTRY_TYPES[key];
-                byType[type] = entries.filter(e => e.type === type).length;
-            });
-
-            const monthCount = {};
-            entries.forEach(e => {
-                const date = e.date || e.startDate || '';
-                if (!date) return;
-                const m = date.slice(0, 7);
-                if (!monthCount[m]) monthCount[m] = 0;
-                monthCount[m]++;
-            });
-            const sortedMonths = Object.keys(monthCount).sort().slice(-6);
-            const maxMonth = Math.max(...Object.values(monthCount), 1);
-
-            let html = `
-            <div style="max-width:700px">
-                <div style="font-size:20px;font-weight:700;margin-bottom:4px;color:var(--text-primary)">Estadísticas</div>
-                <div style="color:var(--text-secondary);margin-bottom:20px">Resumen de tu actividad</div>
-
-                <div class="card-grid">
-                    <div class="card"><div class="card-title">Total entradas</div><div class="card-value">${totalEntries}</div></div>
-                    <div class="card"><div class="card-title">Libros</div><div class="card-value">${byType.book || 0}</div></div>
-                    <div class="card"><div class="card-title">Películas</div><div class="card-value">${byType.movie || 0}</div></div>
-                    <div class="card"><div class="card-title">Series</div><div class="card-value">${byType.series || 0}</div></div>
-                    <div class="card"><div class="card-title">Videojuegos</div><div class="card-value">${byType.game || 0}</div></div>
-                    <div class="card"><div class="card-title">Viajes</div><div class="card-value">${byType.travel || 0}</div></div>
-                    <div class="card"><div class="card-title">Empleo</div><div class="card-value">${byType.work || 0}</div></div>
-                    <div class="card"><div class="card-title">Proyectos</div><div class="card-value">${byType.project || 0}</div></div>
-                    <div class="card"><div class="card-title">Eventos</div><div class="card-value">${byType.event || 0}</div></div>
-                    <div class="card"><div class="card-title">Lugares</div><div class="card-value">${byType.place || 0}</div></div>
-                    <div class="card"><div class="card-title">Objetivos</div><div class="card-value">${byType.goal || 0}</div></div>
-                    <div class="card"><div class="card-title">Cumpleaños</div><div class="card-value">${byType.birthday || 0}</div></div>
-                    <div class="card"><div class="card-title">Notas</div><div class="card-value">${notes.length}</div></div>
-                </div>`;
-
-            if (sortedMonths.length) {
-                html += `
-                <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin:20px 0 12px 0">entradas por mes.</div>
-                <div style="display:flex;gap:8px;align-items:flex-end;height:100px;padding-top:8px">`;
-                sortedMonths.forEach(m => {
-                    const count = monthCount[m] || 0;
-                    const pct = (count / maxMonth) * 100;
-                    const label = m.slice(5);
-                    html += `
-                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
-                        <div style="font-weight:500;font-size:12px;color:var(--text-primary)">${count}</div>
-                        <div style="width:100%;height:${Math.max(4, pct)}px;background:var(--border-strong);border-radius:4px 4px 0 0;min-height:4px"></div>
-                        <div style="font-size:10px;color:var(--text-secondary)">${label}</div>
-                    </div>`;
-                });
-                html += `</div>`;
-            }
-
-            html += `</div>`;
-            return html;
         }
