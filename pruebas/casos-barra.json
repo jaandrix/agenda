@@ -454,10 +454,10 @@
     {
       "frase": "gimnasio lunes, miércoles y viernes a las 7",
       "cosas": [
-        {"tipo": "evento", "titulo": "Gimnasio", "fecha": "2026-11-06", "hora": "19:00", "hora_fin": null, "importe": null, "ingreso": false, "lugar": null}
+        {"tipo": "recurrente", "titulo": "Gimnasio", "fecha": "2026-11-06", "hora": "19:00", "hora_fin": null, "importe": null, "ingreso": false, "lugar": null}
       ],
       "dificultad": "dificil",
-      "por_que": "Varios días en una frase: se toma el primero que ocurre (viernes 06)."
+      "por_que": "Varios días sin «el»: se repite cada semana; el primero que toca es el viernes 06."
     },
     {
       "frase": "clase de inglés martes a las 18 y examen de inglés el 20",
@@ -579,10 +579,10 @@
       "frase": "viaje a Lisboa del 3 al 7 de diciembre y comprar billetes",
       "cosas": [
         {"tipo": "viaje", "titulo": "Viaje a Lisboa", "fecha": "2026-12-03", "hora": null, "hora_fin": null, "importe": null, "ingreso": false, "lugar": "Lisboa"},
-        {"tipo": "compra", "titulo": "Billetes", "fecha": "2026-11-05", "hora": null, "hora_fin": null, "importe": null, "ingreso": false, "lugar": null}
+        {"tipo": "tarea", "titulo": "Comprar billetes", "fecha": "2026-11-05", "hora": null, "hora_fin": null, "importe": null, "ingreso": false, "lugar": null}
       ],
       "dificultad": "dificil",
-      "por_que": "Viaje + compra; la compra no hereda la fecha del viaje."
+      "por_que": "Viaje + tarea: los billetes no van en la lista del súper; no hereda la fecha del viaje."
     },
     {
       "frase": "examen de estadistica el 20 y entrega de historia el viernes",

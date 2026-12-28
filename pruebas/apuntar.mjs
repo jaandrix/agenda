@@ -19,7 +19,7 @@ vm.runInContext(`__fijarAhora(${datos.ahora.join(', ')}); __contexto(${JSON.stri
 const leer = frase => JSON.parse(vm.runInContext(`JSON.stringify(apuntarTrocear(${JSON.stringify(frase)}).map(t => {
     const r = interpretarApunte(t);
     const tipo = apuntarTipo(r);
-    return { texto: t, tipo, titulo: apuntarTituloDe(r, tipo), fecha: r.fecha, hora: r.hora || null, importe: r.importe, ingreso: !!r.ingreso,
+    return { texto: t, tipo, titulo: apuntarTituloDe(r, tipo), fecha: r.fecha, hora: r.hora || null, horaFin: r.horaFin || null, recurrencia: r.recurrencia, describe: apuntarDescribir(r, tipo).texto, importe: r.importe, ingreso: !!r.ingreso,
         nacimiento: apuntarNacimiento(r) || null, error: apuntarValidar(t, r) || '', falta: apuntarDescribir(r, tipo).falta || '' };
 }))`, ctx));
 
@@ -34,7 +34,9 @@ for (const caso of datos.frases) {
         assert.equal(salida.length, caso.cosas.length, `trozos: ${ver}`);
         caso.cosas.forEach((e, i) => {
             const s = salida[i];
-            for (const k of ['tipo', 'titulo', 'fecha', 'hora', 'importe', 'ingreso', 'nacimiento']) if (k in e) assert.equal(s[k] ?? null, e[k] ?? null, `${k} de la cosa ${i + 1}: ${ver}`);
+            for (const k of ['tipo', 'titulo', 'fecha', 'hora', 'horaFin', 'importe', 'ingreso', 'nacimiento']) if (k in e) assert.equal(s[k] ?? null, e[k] ?? null, `${k} de la cosa ${i + 1}: ${ver}`);
+            if ('recurrencia' in e) assert.deepEqual(s.recurrencia, e.recurrencia, `recurrencia: ${ver}`);
+            if (e.describe) assert.ok(s.describe.includes(e.describe), `vista previa sin «${e.describe}»: ${s.describe}`);
             if (typeof e.error === 'string') assert.ok(s.error.includes(e.error), `aviso «${e.error}»: ${ver}`);
             else assert.equal(s.error, '', `no debería avisar: ${ver}`);
         });

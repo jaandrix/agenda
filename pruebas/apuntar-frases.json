@@ -43,7 +43,10 @@
   "importe": "número, o null.",
   "ingreso": "true si el dinero entra.",
   "nacimiento": "en cumpleaños, fecha de nacimiento si se sabe el año (dicho o por la edad).",
-  "error": "true: la frase no se debe apuntar y avisa (o le falta algo). Un texto: avisa y el aviso contiene ese texto."
+  "error": "true: la frase no se debe apuntar y avisa (o le falta algo). Un texto: avisa y el aviso contiene ese texto.",
+  "horaFin": "HH:MM en que acaba, o null.",
+  "recurrencia": "cómo se repite: frecuencia y, según cuál, dias, cada (días) o diaMes. null si no se repite.",
+  "describe": "texto que tiene que salir en la vista previa."
  },
  "reglas": [
   "1. Trocear. La frase se parte en cosas por saltos de línea, «;» y puntos seguidos de espacio (no tras «Dr.», «Sra.», «Avda.» ni una inicial como «J.»). Dentro de cada pieza, una coma, «y», «luego», «después» o «también» solo parten si lo que sigue empieza otra cosa (un día como «mañana» o «el viernes», o un verbo de arranque como comprar, llamar, examen, cena, gasté...) o si los dos lados tienen su propia fecha o repetición (con coma basta también hora o importe), y nunca cuando sigue una lista («los lunes y jueves», «el 3 y 5»). «comprar pan, leche y huevos» o «cena con Marta y Pablo el viernes» son una sola cosa.",
@@ -52,10 +55,10 @@
   "4. Arreglar la frase antes de leerla: «mañ», «mñn» → mañana; «x la tarde» → por la tarde; «q» → que; «tb» → también; «17hs» → 17h; «12e» → 12 €; «el vie», «el sáb», «el jue» → el viernes, sábado, jueves; «3 dic», «15 may» → 3 de diciembre, 15 de mayo; «15 mayo» → 15 de mayo. Faltas de una letra (o dos en palabras de 9 o más letras, con la misma primera letra) en: cumpleaños, examen, reunión, recuperación, miércoles, septiembre (también «setiembre»), octubre, noviembre, diciembre, febrero, dentista, película, vacaciones, entrevista, concierto. Nunca se corrigen palabras de menos de 5 letras ni palabras que existen y se parecen (entrena, entrega, cumplo, trabaja...): «tarta» sigue siendo tarta y «manzanas» manzanas.",
   "5. La primera palabra manda. Si la frase empieza (tras «nuevo/nueva», «apunta», «añade», «crea», «pon», o «un/una/el/la») por una palabra de tipo, ese es el tipo, sin duda: tarea, evento, cita (evento), gasto, ingreso (gasto que entra), compra, cumple o cumpleaños, examen, parcial o recuperación (examen), trabajo, entrega o entregar (trabajo), clase, viaje, recurrente, libro, serie, peli o película, juego o videojuego. Vale con dos puntos o coma detrás («tarea: …», «Cumple, Marta, …»), en plural («tareas», «gastos») y con faltas («taera», «evnto», «gsto», «viage», «pelicual»). También puede ir segunda tras un día: «mañana tarea llamar a Ana», «el lunes evento …». Las palabras tarea, evento, gasto, ingreso, compra, viaje, recurrente y las de Ocio se quitan del título; las demás las recoge su propia regla («cumple de», «examen de», «clase de»).",
   "6. Excepciones de la primera palabra: un examen o un trabajo solo lo son si se encuentra la asignatura entre las del contexto (si no, sigue las reglas normales: «trabajo de 9 a 14 el lunes» es un evento); una clase solo si dice los días de la semana (si no, «clase de yoga mañana a las 7» es un evento). «juego», «peli», «serie», «libro» no son Ocio si les sigue «con», «en», «al», «a», «hoy», «mañana», «el viernes»...: «juego al pádel el sábado» y «peli con Marta el viernes» son eventos. Para Ocio el título es todo lo demás, tal cual (en «serie El día de mañana» no hay fecha).",
-  "7. Sin palabra de tipo delante, el tipo sale por este orden: nota (empieza por «nota»/«idea»/«apunte»), viaje con fechas, cumpleaños con fecha, clase con días y hora, lo que se repite («todos los lunes», «cada 15 días», «el día 1 de cada mes») sin importe, examen o entrega con asignatura y fecha, gasto si hay importe, compra («comprar …», «falta …», «se ha acabado …», «… a la compra»), tarea con fecha límite («antes del viernes»), evento si es una cita (médico, dentista, cine, reunión, cena, partido, vuelo...) o un plan con alguien («con Marta») con fecha u hora, evento si hay hora y el título no empieza por un verbo, y si no, tarea si es para hoy, mañana o pasado mañana y evento si es más adelante.",
-  "8. Importe: «12 €», «12,50€», «€12», «12 euros», «25 pavos», «veinticinco euros», «1.500,50 €», «12e»; sin símbolo, si lo dice la palabra de delante (gasté, he pagado, me han pagado, cobré, gasto, ingreso, pagar, nómina). Es ingreso si empieza por «+» o habla de cobrar, ingreso, nómina, me han pagado, me han devuelto. Del título se quitan «gasté», «gasto», «ingreso» y las preposiciones que quedan delante («de», «en»).",
-  "9. Fecha: hoy, mañana, pasado mañana, ayer, anteayer, «en 3 días», «dentro de 2 semanas», «la semana que viene» (el lunes siguiente), «el finde» (sábado), el día de la semana (el próximo, nunca hoy), «el viernes 13», «el 20» (este mes, o el siguiente si ya pasó), «15/10», «15/10/2026», «15 de octubre» (este año, o el siguiente si ya pasó), «del 3 al 7 de noviembre» (fecha y fecha de fin), «antes del viernes» (fecha límite).",
-  "10. Hora: «a las 19», «19:30», «19.30», «19h», «7 pm», «a la una y media», «8 menos cuarto», «de 18 a 20» (hora y hora de fin), «por la mañana» (09:00), «a mediodía» (14:00), «por la tarde» (17:00), «por la noche» (21:00). Una hora de 1 a 7 sin más es de tarde (5 → 17:00). De 8 a 11 es de noche si el plan lo es (cena, copas, fiesta, concierto, teatro, cine): «cena a las 9» → 21:00.",
+  "7. Sin palabra de tipo delante, el tipo sale por este orden: nota (empieza por «nota»/«idea»/«apunte»), viaje con fechas, cumpleaños con fecha, clase con días y hora, lo que se repite («todos los lunes», «cada 15 días», «el día 1 de cada mes») sin importe, examen o entrega con asignatura y fecha, gasto si hay importe, compra («comprar …», «falta …», «se ha acabado …», «… a la compra»), tarea con fecha límite («antes del viernes»), evento si es una cita (médico, dentista, cine, reunión, cena, partido, vuelo...) o un plan con alguien («con Marta») con fecha u hora, evento si hay hora y el título no empieza por un verbo, y si no, tarea si es para hoy, mañana o pasado mañana y evento si es más adelante. «en febrero» y «el mes que viene», sin día, son una tarea del día 1. «comprar billetes/entradas/abono» es una tarea, no la compra; dos o más productos del súper sueltos («leche, huevos y pan») sí son la compra. Se repite a diario, por días de la semana, cada tantos días (o semanas) o un día del mes; lo demás («el primer lunes de cada mes», «cada año») y los gastos que se repiten se apuntan una sola vez y la vista previa lo dice.",
+  "8. Importe: «12 €», «12,50€», «€12», «12 euros», «25 pavos», «veinticinco euros», «1.500,50 €», «12e»; sin símbolo, si lo dice la palabra de delante (gasté, he pagado, me han pagado, cobré, gasto, ingreso, pagar, nómina). Es ingreso si empieza por «+» o habla de cobrar, ingreso, nómina, me han pagado, me han devuelto. Del título se quitan «gasté», «gasto», «ingreso» y las preposiciones que quedan delante («de», «en»). También con coma y dos decimales sin símbolo («café 1,80»), salvo medidas («1,50 kg»), notas y horas. «me ha hecho un bizum» es un ingreso.",
+  "9. Fecha: hoy, mañana, pasado mañana, ayer, anteayer, «en 3 días», «dentro de 2 semanas», «la semana que viene» (el lunes siguiente), «el finde» (sábado), el día de la semana (el próximo, nunca hoy), «el viernes 13», «el 20» (este mes, o el siguiente si ya pasó), «15/10», «15/10/2026», «15 de octubre» (este año, o el siguiente si ya pasó), «del 3 al 7 de noviembre» (fecha y fecha de fin), «antes del viernes» (fecha límite). «el viernes pasado» y «hace tres días» ya fueron; «el día de reyes», «nochevieja», «nochebuena», «navidad», «año nuevo» y «san valentín», su fecha.",
+  "10. Hora: «a las 19», «19:30», «19.30», «19h», «7 pm», «a la una y media», «8 menos cuarto», «de 18 a 20» (hora y hora de fin), «por la mañana» (09:00), «a mediodía» (14:00), «por la tarde» (17:00), «por la noche» (21:00). Una hora de 1 a 7 sin más es de tarde (5 → 17:00). De 8 a 11 es de noche si el plan lo es (cena, copas, fiesta, concierto, teatro, cine): «cena a las 9» → 21:00. Lo que acaba antes de empezar acaba al día siguiente («de 22:00 a 6:00»). «a las 7 salgo a correr» es por la mañana.",
   "11. Cumpleaños: «cumple de Marta el 15», «cumpleaños de Marta …», «Marta cumple el 3», «el 8 cumple mi madre», «el cumple de mi madre es el 8», «Marta cumple años el 15», «mañana es el cumple de Pablo», «Lucía nació el 14 de marzo de 1995». El título es la persona, sin «de», «es», «años» sueltos. Con el año («de 1995») o la edad («Marta cumple 30 años el 15 de mayo» → nació en 1997) se guarda la fecha de nacimiento. No es cumpleaños si empieza por un verbo (felicitar, comprar, llamar, preparar...: tarea o compra) ni si es la fiesta, cena, comida, regalo o tarta del cumple (evento), salvo que la frase empiece por «cumple».",
   "12. Título: lo que queda tras quitar lo reconocido, sin espacios dobles, sin comas o puntos sueltos en los bordes (dos comas seguidas se quedan en una) y con la primera letra en mayúscula. En exámenes y entregas el título es la asignatura. El lugar de un evento («en La Pepita», con mayúscula) sale del título.",
   "13. Avisa y no se apunta: solo una fecha, una hora o un importe sin nada más; fechas que no existen («31 de febrero»); repeticiones imposibles («cada 0 días»); órdenes de cambiar o borrar («cancela …», «mueve …»); preguntas; lo que dice lo que no hay que hacer («no tengo que …»); un examen de una asignatura que no existe (si hay asignaturas).",
@@ -5364,6 +5367,508 @@
    "cosas": [
     {
      "error": true
+    }
+   ]
+  },
+  {
+   "frase": "cita con el banco el 5 de enero de 10:00 a 10:30",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cita con el banco",
+     "fecha": "2027-01-05",
+     "hora": "10:00",
+     "horaFin": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "reunión el 3 de mayo de 2027 a las 10",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión",
+     "fecha": "2027-05-03",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "dentista el 15-12-26 a las 10",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-12-15",
+     "hora": "10:00"
+    }
+   ]
+  },
+  {
+   "frase": "el viernes pasado pagué 80 € en el dentista",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Dentista",
+     "fecha": "2026-10-30",
+     "importe": 80,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "el pasado martes pagué 20 en el fisio",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Fisio",
+     "fecha": "2026-11-03",
+     "importe": 20
+    }
+   ]
+  },
+  {
+   "frase": "hace tres días gasté 20 en el bar",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Bar",
+     "fecha": "2026-11-02",
+     "importe": 20
+    }
+   ]
+  },
+  {
+   "frase": "mañana a las 7 salgo a correr",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Salgo a correr",
+     "fecha": "2026-11-06",
+     "hora": "07:00"
+    }
+   ]
+  },
+  {
+   "frase": "turno de noche el lunes de 22:00 a 6:00",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Turno de noche",
+     "fecha": "2026-11-09",
+     "hora": "22:00",
+     "horaFin": "06:00"
+    }
+   ]
+  },
+  {
+   "frase": "partido de 6 a 8 el sábado",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Partido",
+     "fecha": "2026-11-07",
+     "hora": "18:00",
+     "horaFin": "20:00"
+    }
+   ]
+  },
+  {
+   "frase": "reunión mañana de 10 a 10:30",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión",
+     "fecha": "2026-11-06",
+     "hora": "10:00",
+     "horaFin": "10:30"
+    }
+   ]
+  },
+  {
+   "frase": "gimnasio lunes, miércoles y viernes a las 7",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Gimnasio",
+     "hora": "19:00",
+     "recurrencia": {
+      "frecuencia": "semanal",
+      "dias": [
+       "lunes",
+       "miercoles",
+       "viernes"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "frase": "trabajo de lunes a viernes a las 9",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Trabajo",
+     "hora": "09:00",
+     "recurrencia": {
+      "frecuencia": "semanal",
+      "dias": [
+       "lunes",
+       "martes",
+       "miercoles",
+       "jueves",
+       "viernes"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "frase": "Laura me ha hecho un bizum de 15",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Bizum de Laura",
+     "importe": 15,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "me han hecho un bizum de 15 € por la cena",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Bizum por la cena",
+     "importe": 15,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "bizum de 15 a Laura por la cena",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "importe": 15,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "Netflix 13,99 cada mes",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Netflix",
+     "importe": 13.99,
+     "describe": "solo una vez, no se repetirá"
+    }
+   ]
+  },
+  {
+   "frase": "café 1,80",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Café",
+     "importe": 1.8,
+     "ingreso": false
+    }
+   ]
+  },
+  {
+   "frase": "mercado 63,20 y taxi 12,50",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Mercado",
+     "importe": 63.2
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Taxi",
+     "importe": 12.5
+    }
+   ]
+  },
+  {
+   "frase": "devolución de zara 35,95",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "gasto",
+     "titulo": "Devolución de zara",
+     "importe": 35.95,
+     "ingreso": true
+    }
+   ]
+  },
+  {
+   "frase": "correr 10,50 km mañana",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Correr 10,50 km",
+     "fecha": "2026-11-06",
+     "importe": null
+    }
+   ]
+  },
+  {
+   "frase": "comprar 1,50 kg de tomates",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "1,50 kg de tomates",
+     "importe": null
+    }
+   ]
+  },
+  {
+   "frase": "comprar pan y 12 euros de gasolina",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Pan"
+    },
+    {
+     "tipo": "gasto",
+     "titulo": "Gasolina",
+     "importe": 12
+    }
+   ]
+  },
+  {
+   "frase": "leche, huevos, pan de molde y yogures",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "compra",
+     "titulo": "Leche, huevos, pan de molde y yogures"
+    }
+   ]
+  },
+  {
+   "frase": "café con Marta y pan",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Café con Marta y pan"
+    }
+   ]
+  },
+  {
+   "frase": "comprar billetes de tren",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Comprar billetes de tren"
+    }
+   ]
+  },
+  {
+   "frase": "comprar entradas del cine para el sábado",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Comprar entradas del cine",
+     "fecha": "2026-11-07"
+    }
+   ]
+  },
+  {
+   "frase": "reunión del AMPA el primer lunes de cada mes a las 17",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Reunión del AMPA",
+     "fecha": "2026-12-07",
+     "hora": "17:00",
+     "recurrencia": null,
+     "describe": "solo una vez: «el primer lunes de cada mes» no se puede repetir"
+    }
+   ]
+  },
+  {
+   "frase": "cena con amigos el último viernes del mes",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena con amigos",
+     "fecha": "2026-11-27",
+     "recurrencia": null
+    }
+   ]
+  },
+  {
+   "frase": "regar los días 1 y 15 de cada mes",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Regar",
+     "fecha": "2026-11-15",
+     "recurrencia": null,
+     "describe": "solo una vez: «los días 1 y 15 de cada mes» no se puede repetir"
+    }
+   ]
+  },
+  {
+   "frase": "revisar la caldera cada año",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Revisar la caldera",
+     "recurrencia": null,
+     "describe": "solo una vez: «cada año» no se puede repetir"
+    }
+   ]
+  },
+  {
+   "frase": "pagar la comunidad el último día de cada mes",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Pagar la comunidad",
+     "recurrencia": {
+      "frecuencia": "mensual",
+      "diaMes": 31
+     }
+    }
+   ]
+  },
+  {
+   "frase": "cambiar las sábanas cada dos semanas",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Cambiar las sábanas",
+     "recurrencia": {
+      "frecuencia": "intervalo",
+      "cada": 14
+     }
+    }
+   ]
+  },
+  {
+   "frase": "los martes cada dos semanas sacar el vidrio",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Sacar el vidrio",
+     "fecha": "2026-11-10",
+     "recurrencia": {
+      "frecuencia": "intervalo",
+      "cada": 14
+     }
+    }
+   ]
+  },
+  {
+   "frase": "sacar la basura todas las noches",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "recurrente",
+     "titulo": "Sacar la basura",
+     "hora": "21:00",
+     "recurrencia": {
+      "frecuencia": "diaria"
+     }
+    }
+   ]
+  },
+  {
+   "frase": "renovar el pasaporte en febrero",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Renovar el pasaporte",
+     "fecha": "2027-02-01"
+    }
+   ]
+  },
+  {
+   "frase": "vacunar al perro el mes que viene",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "tarea",
+     "titulo": "Vacunar al perro",
+     "fecha": "2026-12-01"
+    }
+   ]
+  },
+  {
+   "frase": "mi abuela cumple 85 el día de reyes",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "cumple",
+     "titulo": "Mi abuela",
+     "fecha": "2027-01-06",
+     "nacimiento": "1942-01-06"
+    }
+   ]
+  },
+  {
+   "frase": "cena de nochevieja en casa de mis padres",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Cena de nochevieja en casa de mis padres",
+     "fecha": "2026-12-31"
+    }
+   ]
+  },
+  {
+   "frase": "mañana dentista a las 10 y por la tarde recoger el traje",
+   "grupo": "auditoría",
+   "cosas": [
+    {
+     "tipo": "evento",
+     "titulo": "Dentista",
+     "fecha": "2026-11-06",
+     "hora": "10:00"
+    },
+    {
+     "tipo": "tarea",
+     "titulo": "Recoger el traje",
+     "fecha": "2026-11-06",
+     "hora": "17:00"
     }
    ]
   }
