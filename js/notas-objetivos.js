@@ -9,7 +9,7 @@
         function notaVacia(n) { return !String(n.content || '').trim() && !n.title && !n.carta; }
         function notaNombre(n) {
             if (!n.suelta) return formatNoteTitle(n.date);
-            return n.title || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || (n.carta ? 'carta con llave' : 'nota suelta');
+            return n.title || (cartaCerrada(n) ? 'carta con llave' : '') || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || (n.carta ? 'carta con llave' : 'nota suelta');
         }
         function notasSueltas() {
             const cuando = n => n.updatedAt || n.createdAt || '';

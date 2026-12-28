@@ -1251,6 +1251,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     <button class="m-menu-x" onclick="toggleMenuMovil()" aria-label="Cerrar el menú"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M22 12l28 28 28-28 10 10-28 28 28 28-10 10-28-28-28 28-10-10 28-28-28-28z"/></svg></button>
                 </div>
                 <div class="m-menu-cuerpo">
+                    <button class="m-menu-buscar" onclick="toggleMenuMovil();openBuscar()"><i class="ico ico-buscar" aria-hidden="true"></i>buscar en todo.</button>
                     ${configApartados().menuCorto ? renderMobileMenuCorto(fila) : navSeccionesVisibles().map(sec => `
                         <div class="m-menu-grupo">${escapeHtml(sec.label.toLowerCase())}.</div>
                         <section class="m-mtarjeta">${sec.items.map(it => fila(it.view)).join('')}</section>`).join('')}
@@ -3118,28 +3119,31 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // en modo navegación), se buscan entradas y notas por título,
         // contenido o etiquetas — igual que hacía el buscador antiguo — para
         // poder saltar directamente a una entrada concreta.
-        function searchEntriesForPalette(q) {
+        function searchEntriesForPalette(consulta) {
             const results = [];
+            // Sin tildes ni mayúsculas: en el móvil casi nadie escribe «película» con tilde al buscar.
+            const plano = s => stripAccents(String(s || '').toLowerCase()), q = plano(consulta);
             entries.forEach(e => {
                 if (!e.title) return;
-                const haystack = [e.title, e.notes, e.description, ...(e.tags || [])].filter(Boolean).join(' ').toLowerCase();
-                if (haystack.includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
+                const haystack = [e.title, e.notes, e.description, ...(e.tags || [])].filter(Boolean).join(' ');
+                if (plano(haystack).includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
             });
             notes.forEach(n => {
                 const label = notaNombre(n);
-                if (`${n.title || ''} ${n.content || ''}`.toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
+                // De una carta con llave no se busca (ni se enseña) lo de dentro.
+                if (plano(`${n.title || ''} ${cartaCerrada(n) ? '' : n.content || ''}`).includes(q) || plano(label).includes(q)) {
                     results.push({ kind: 'note', id: n.id, text: label });
                 }
             });
             (studies.subjects || []).forEach(s => {
-                if (s.name && s.name.toLowerCase().includes(q)) results.push({ kind: 'subject', id: s.id, text: s.name });
+                if (s.name && plano(s.name).includes(q)) results.push({ kind: 'subject', id: s.id, text: s.name });
             });
             // Solo busca entre los documentos ya cargados (la lista se trae
             // de Supabase Storage al entrar en Documentos, no al arrancar
             // la app) — si aún no has abierto ese apartado esta sesión, no
             // habrá nada que buscar todavía.
             (documents || []).forEach(d => {
-                if (d.name && d.name.toLowerCase().includes(q)) results.push({ kind: 'document', id: d.name, text: d.name });
+                if (d.name && plano(d.name).includes(q)) results.push({ kind: 'document', id: d.name, text: d.name });
             });
             // Lugares/itinerario/listas viven anidados dentro de cada viaje
             // (entries de tipo 'travel'), sin título propio a ese nivel —
@@ -3147,44 +3151,44 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // bucle de entries de arriba.
             entries.filter(e => e.type === 'travel').forEach(trip => {
                 (trip.places || []).forEach(p => {
-                    if (p.nombre && p.nombre.toLowerCase().includes(q)) {
+                    if (p.nombre && plano(p.nombre).includes(q)) {
                         results.push({ kind: 'trip-place', tripId: trip.id, text: `${p.nombre} - ${trip.title || 'Viaje'}` });
                     }
                 });
                 (trip.itinerario || []).forEach(it => {
-                    if (it.titulo && it.titulo.toLowerCase().includes(q)) {
+                    if (it.titulo && plano(it.titulo).includes(q)) {
                         results.push({ kind: 'trip-itinerary', tripId: trip.id, text: `${it.titulo} - ${trip.title || 'Viaje'}` });
                     }
                 });
                 (trip.listas || []).forEach(lista => {
                     (lista.items || []).forEach(item => {
-                        if (item.texto && item.texto.toLowerCase().includes(q)) {
+                        if (item.texto && plano(item.texto).includes(q)) {
                             results.push({ kind: 'trip-list', tripId: trip.id, text: `${item.texto} - ${trip.title || 'Viaje'}` });
                         }
                     });
                 });
             });
             (links || []).forEach(l => {
-                if ((l.title || '').toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q)) {
+                if (plano(l.title).includes(q) || plano(l.url).includes(q)) {
                     results.push({ kind: 'link', id: l.id, text: l.title || l.url });
                 }
             });
             (collectibles || []).forEach(c => {
-                if (c.name && c.name.toLowerCase().includes(q)) results.push({ kind: 'collectible', id: c.id, text: c.name });
+                if (c.name && plano(c.name).includes(q)) results.push({ kind: 'collectible', id: c.id, text: c.name });
             });
             (typeof amigos !== 'undefined' ? amigos : []).forEach(a => {
                 const nombre = a.nombre_visible || a.friend_nombre;
-                if (nombre && nombre.toLowerCase().includes(q)) results.push({ kind: 'friend', text: `${nombre} - Amigo` });
+                if (nombre && plano(nombre).includes(q)) results.push({ kind: 'friend', text: `${nombre} - Amigo` });
             });
             (typeof recomendaciones !== 'undefined' ? recomendaciones : []).forEach(r => {
                 const titulo = (r.entrada && r.entrada.title) || '';
-                if (titulo && titulo.toLowerCase().includes(q)) {
+                if (titulo && plano(titulo).includes(q)) {
                     results.push({ kind: 'recommendation', tipo: r.tipo, text: `${titulo} - Recomendado` });
                 }
             });
             (typeof viajesCompartidos !== 'undefined' ? viajesCompartidos : []).forEach(v => {
                 const titulo = (v.viaje && v.viaje.title) || '';
-                if (titulo && titulo.toLowerCase().includes(q)) {
+                if (titulo && plano(titulo).includes(q)) {
                     results.push({ kind: 'shared-trip', text: `${titulo} - Viaje compartido` });
                 }
             });
@@ -3327,7 +3331,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const item = list?._filtered?.[index];
             const prefillDate = window._dayPrefillDate;
             closeCommandPalette(true);
-            if (!item) return;
+            if (item) abrirDePaleta(item, prefillDate);
+        }
+
+        function abrirDePaleta(item, prefillDate) {
             if (item.kind === 'create') {
                 openNewEntry(item.type);
                 if (prefillDate) {
@@ -3339,7 +3346,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     document.querySelectorAll('#modal-container input[type="date"]').forEach(inp => { inp.value = prefillDate; });
                 }
                 focusFirstModalField();
-            } else if (item.kind === 'entry' || item.kind === 'note' || item.kind === 'subject' || item.kind === 'document' || item.kind === 'link' || item.kind === 'friend') {
+            } else if (item.kind === 'link') {
+                switchView('links');
+                openEditLink(item.id);
+            } else if (['entry', 'note', 'subject', 'document', 'collectible', 'friend'].includes(item.kind)) {
                 followMention(item.kind, item.id);
             } else if (item.kind === 'trip-place' || item.kind === 'trip-itinerary' || item.kind === 'trip-list') {
                 switchView('travels');

@@ -899,6 +899,7 @@ function pintarVistaApunte() {
 function pintarVistaApunteYa() {
     const caja = document.getElementById('apuntar-vista');
     if (!caja) return;
+    if (/^\s*busca(?:r|me)?\s*:/i.test(document.getElementById('apuntar-texto')?.value || '')) { apuntarItems = []; caja.innerHTML = '<span class="apuntar-pista">Al pulsar «apuntar.» se busca en todo lo tuyo. No se crea nada.</span>'; return; }
     apuntarAnalizar();
     if (!apuntarItems.length) {
         caja.innerHTML = APUNTAR_PISTA;
@@ -1150,6 +1151,8 @@ async function guardarApunte() {
     if (apuntarGuardando) return;
     const textoEl = document.getElementById('apuntar-texto');
     if (!textoEl?.value.trim()) { showToast('Escribe qué quieres apuntar', true); return; }
+    // «busca: cena» también vale aquí, como en la barra del ordenador.
+    if (/^\s*busca(?:r|me)?\s*:/i.test(textoEl.value)) { const q = textoEl.value.replace(/^[^:]*:\s*/, ''); apuntarDescartarBorrador(); openBuscar(q); return; }
     apuntarGuardando = true;
     try { await guardarApunteYa(textoEl); } finally { apuntarGuardando = false; }
 }

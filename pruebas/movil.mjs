@@ -115,3 +115,36 @@ test('«cuéntame tu semana.» enseña cada cosa, deja cambiarla y la crea solo 
     assert.equal(e.paso, 'contigo'); assert.equal(e.hechas.length, 4, e.hechas.join(' | ')); assert.equal(e.otra, '');
     assert.deepEqual(e.dentista, ['Dentista']); assert.equal(e.nota, true); assert.equal(e.gasto, 12);
 });
+
+test('buscar en el móvil: mismo motor que el ordenador y cada resultado abre lo suyo', async () => {
+    const r = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms)), salida = {};
+        entries.push({ id: 'b_libro', type: 'book', title: 'Película de papel', status: 'Leyendo', tags: [] });
+        entries.push({ id: 'b_med', type: 'event', eventType: 'salud', title: 'Dentista del centro', date: todayISO(), time: '10:00' });
+        links.push({ id: 'b_link', title: 'Recetas de otoño', url: 'https://ejemplo.es' });
+        notes.push({ id: 'b_carta', suelta: true, content: 'secreto-carta para dentro de un año', carta: { hasta: '2030-01-01' } });
+        toggleMenuMovil(); await t(400);
+        document.querySelector('.m-menu-buscar').click(); await t(500);
+        const buscar = q => { document.getElementById('buscar-texto').value = q; pintarBuscar(); return [...document.querySelectorAll('.buscar-tit')].map(x => x.textContent); };
+        salida.medico = buscar('medico'); salida.sinTilde = buscar('pelicula de'); salida.carta = buscar('secreto-carta'); salida.apartado = buscar('finanzas');
+        const abrir = async (q, titulo) => { if (!document.getElementById('buscar-texto')) { openBuscar(); await t(300); } buscar(q); buscarAbrir(buscarLista.findIndex(c => c.titulo === titulo)); await t(500); const x = document.querySelector('#modal-container .modal-sheet')?.innerText || ''; const d = [currentView, x, document.querySelector('#modal-container input')?.value || '']; return d; };
+        salida.evento = await abrir('medico', 'Dentista del centro');
+        history.back(); await t(500); salida.trasAtras = [modalEnPantalla(), mobileMenuAbierto];
+        salida.enlace = await abrir('otoño', 'Recetas de otoño');
+        closeModal(); await t(300);
+        salida.pendiente = await abrir('cita en el taller', 'Pedir cita en el taller');
+        salida.senalada = document.querySelector('.recien-buscada')?.textContent || '';
+        openBuscar(); await t(400); buscar('mercadona');
+        return salida;
+    });
+    await pausa(200);
+    await captura(tel, 'buscar');
+    assert.ok(r.medico.includes('Dentista del centro'), r.medico.join());
+    assert.ok(r.sinTilde.includes('Película de papel'), r.sinTilde.join());
+    assert.deepEqual(r.carta, []);
+    assert.equal(r.apartado[0], 'finanzas');
+    assert.match(r.evento[1], /Dentista del centro/);
+    assert.deepEqual(r.trasAtras, [false, false]);
+    assert.equal(r.enlace[0], 'links'); assert.match(r.enlace[1] + r.enlace[2], /Recetas de otoño|ejemplo/);
+    assert.equal(r.pendiente[0], 'planner'); assert.match(r.senalada, /taller/);
+});
