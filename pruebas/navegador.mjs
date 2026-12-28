@@ -26,7 +26,7 @@ const FINGIDA = `(function () {
             refreshSession: async () => ({ data: { session: sesion }, error: null }), signOut: async () => ({ error: null }), updateUser: async () => ({ data: { user: usuario }, error: null }),
         },
         from: t => cadena(() => t === 'bitacora' ? { data: { data: JSON.parse(JSON.stringify(nube)) }, error: null } : { data: [], error: null }),
-        rpc: (n, a) => cadena(() => { if (/bitacora/.test(n)) { Object.assign(nube, JSON.parse(JSON.stringify(a.p_patch))); return { data: true, error: null }; } return { data: null, error: null }; }),
+        rpc: (n, a) => cadena(() => { if (/^leer_/.test(n)) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }; if (/bitacora/.test(n)) { Object.assign(nube, JSON.parse(JSON.stringify(a.p_patch))); return { data: true, error: null }; } return { data: null, error: null }; }),
         functions: { invoke: async () => ({ data: null, error: { message: 'demo' } }) },
         storage: { from: () => cadena(() => ({ data: null, error: null })) },
         channel: () => cadena(() => ({})), removeChannel() { }, removeAllChannels() { },
@@ -71,7 +71,7 @@ export function servir() {
         const ruta = decodeURIComponent(new URL(q.url, 'http://x').pathname);
         if (ruta === '/app/') {
             const html = readFileSync(join(RAIZ, 'app/index.html'), 'utf8').replace(/^\uFEFF/, '').replace(/<script data-goatcounter[\s\S]*?<\/script>/, '')
-                .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^>]*><\/script>/, () => `<script>${FINGIDA}</script>`);
+                .replace(/<script\b[^>]*@supabase[^>]*><\/script>/, '').replace(/<head[^>]*>/, m => `${m}<script>${FINGIDA}</script>`);
             s.writeHead(200, { 'content-type': TIPOS['.html'] });
             return s.end(html);
         }
@@ -123,6 +123,8 @@ export async function abrirChrome() {
             };
             // Lista cuando la app ha terminado de arrancar y ya tiene los datos inventados.
             for (let i = 0; i < 100 && !await ev(() => (typeof appInitialized !== 'undefined' && appInitialized === true)).catch(() => false); i++) await pausa(150);
+            // Sin sesión no hay app que probar, y las comprobaciones darían por bueno lo que no se ha pintado.
+            if (!await ev(() => appInitialized === true && document.body.classList.contains('mobile-standalone') === /movil/.test(location.search) && !document.querySelector('#content .empty-title'))) throw new Error('la app no arranca con la sesión de mentira');
             await pausa(600);
             await ev(preparar);
             return ev;
