@@ -97,7 +97,7 @@ const GUIA = [
         botones: [
             [guiaBoton('se aplica solo'), 'Casi todo: eventos, tareas, exámenes y trabajos, el horario, notas, rutinas y el registro del día, tareas recurrentes, viajes, suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, tarjetas y tests, la compra, proyectos, agenda laboral y profesorado. Todo se puede deshacer desde la bandeja.'],
             [guiaBoton('ideas para pedirle'), '«Hazme tarjetas de estos apuntes» (con un PDF o una foto), «pasa los ingredientes de esta receta a la compra», «apunta este ticket en Bitácora» (con la foto), «añade estas tareas al proyecto de la web», «¿qué hora es y qué me queda hoy?». Sabe la fecha y la hora de Madrid.'],
-            [guiaBoton('pasa por la bandeja ia'), 'Solo el dinero (gastos e ingresos que apunta, correcciones y extractos) y los borrados esperan a que los valides en <b>bandeja ia.</b> Lo demás (tareas, exámenes y trabajos, viajes, suscripciones, notas...) se aplica solo.'],
+            [guiaBoton('pasa por la bandeja ia'), 'Esperan a que los valides en <b>bandeja ia.</b> el dinero (gastos e ingresos que apunta, correcciones y extractos), las inversiones y todo lo que quite algo, también de dentro de un viaje, un proyecto, un objetivo o una lista. Lo demás se aplica solo.'],
             [guiaBoton('revocar'), 'En Ajustes puedes revocar un enlace si lo pierdes o ya no lo usas.'],
         ],
         trucos: ['Todo lo que hace Claude queda en el historial de la bandeja ia, con opción de deshacer.', 'Si añadimos funciones nuevas al conector, abre un chat nuevo para que Claude las vea.', 'Para ahorrar uso, desactiva el conector en los chats que no son de Bitácora.'],
@@ -565,7 +565,7 @@ const GUIA = [
     {
         id: 'bandeja', grupo: 'sistema', titulo: 'bandeja ia.',
         lema: 'Lo que Claude propone, esperando tu visto bueno.',
-        intro: 'Los cambios que piden Claude o ChatGPT (salvo eventos, entradas con QR, Ocio, tarjetas de estudio, tests, compra, proyectos, hitos y progreso de objetivos, agenda laboral y profesorado, que se aplican solos y se pueden deshacer aquí) no se aplican hasta que los validas. El número en granate del menú es lo que tienes pendiente.',
+        intro: 'Los cambios que piden Claude o ChatGPT que tocan tu dinero o tus inversiones, o que quitan algo, no se aplican hasta que los validas. El resto (crear, editar, mover o completar) se aplica solo y se puede deshacer aquí. El número en granate del menú es lo que tienes pendiente.',
         botones: [
             [guiaBoton('validar cambio. descartar.'), 'Aplica o rechaza un cambio.'],
             [guiaBoton('validar los N. validar todo.'), 'Por grupo o todos de golpe.'],

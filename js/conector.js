@@ -1332,9 +1332,14 @@
         // eventos, las entradas con QR de un evento y Ocio. El resto espera
         // en la bandeja sin tocar sus datos hasta que pulse "validar".
         // Desde el 23-10 casi todo se aplica solo (con deshacer en el historial). En la bandeja quedan el dinero
-        // (movimientos, correcciones, extractos) y los borrados, donde un error de la IA cuesta más.
-        const OPS_AUTOMATICAS = ['evento', 'inversion', 'posicion', 'presupuesto', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
+        // (movimientos, correcciones, extractos, inversiones) y los borrados, donde un error de la IA cuesta más.
+        const OPS_AUTOMATICAS = ['evento', 'presupuesto', 'editar_evento', 'entrada', 'ocio', 'tarjetas', 'compra', 'ticket', 'receta', 'proyecto', 'apuntar', 'correo', 'pedido', 'objetivo', 'laboral', 'carrera', 'profe', 'test', 'listas',
             'tarea', 'editar_tarea', 'tarea_recurrente', 'estudio_crear', 'estudio_editar', 'clase', 'nota', 'habito', 'dia', 'enlace', 'deseo', 'entrada_crear', 'entrada_editar', 'cambiar', 'coleccionable', 'plato'];
+        // Quitar algo de dentro también espera, aunque su tipo se aplique solo. `espera` lo pone el servidor en lo que solo
+        // se sabe mirando los datos (una lista que vuelve más corta). La app de iPhone lleva la misma tabla (BandejaView.swift).
+        const OPS_QUITAR = { plato: ['quitar'], deseo: ['quitar'], clase: ['quitar'], objetivo: ['quitar', 'hito_quitar'], proyecto: ['quitar'], laboral: ['cita_quitar'], carrera: ['quitar_perfil', 'quitar_oferta'], profe: ['sesion_quitar'], listas: ['borrar_lista', 'borrar', 'quitar_hechas'], presupuesto: ['quitar'] };
+        const opQuitaAlgo = op => !!OPS_QUITAR[op?.tipo]?.includes(op.accion) || (op?.tipo === 'laboral' && !!op.quitar?.length);
+        const opEspera = op => !OPS_AUTOMATICAS.includes(op?.tipo) || !!op.espera || opQuitaAlgo(op);
         // Filas ya validadas o descartadas aquí que el servidor quizá aún no
         // ha borrado (se borran después de guardar): sin esto, una lectura
         // de la bandeja en ese intervalo las devolvía como pendientes y
@@ -1374,8 +1379,8 @@
                 // Lo que necesita un archivo bajo demanda se aplica con él cargado; si no llega, se queda en el servidor para la próxima.
                 const sinGrupo = new Set();
                 for (const g of new Set(filas.map(f => GRUPO_DE_OP[f.op?.tipo]).filter(Boolean))) await cargarBajoDemanda(g).catch(() => sinGrupo.add(g));
-                const automaticas = (filas || []).filter(f => OPS_AUTOMATICAS.includes(f.op?.tipo) && !sinGrupo.has(GRUPO_DE_OP[f.op?.tipo]));
-                bandejaPendiente = (filas || []).filter(f => !OPS_AUTOMATICAS.includes(f.op?.tipo));
+                const automaticas = (filas || []).filter(f => !opEspera(f.op) && !sinGrupo.has(GRUPO_DE_OP[f.op?.tipo]));
+                bandejaPendiente = (filas || []).filter(f => opEspera(f.op));
                 automaticas.forEach(f => { const l = aplicarOpSegura(f.op || {}, 'ia_' + f.id); if (l) { registrarLineaConector(l, 'auto'); if (l.origen === 'fallido') fallidas++; else cambios++; } });
                 // El QR se deja ya dibujado, igual que al subirlo desde el
                 // formulario: en la puerta puede no haber cobertura.
@@ -1451,9 +1456,24 @@
         function describirOpSegura(op) {
             try { return describirOpConector(op || {}); } catch (_) { return { tipo: op?.tipo || 'cambio', texto: '', meta: '' }; }
         }
+        // El nombre se busca en sus datos: lo que llegó de una versión anterior del conector solo trae el id.
+        function describirLoQuitado(op) {
+            const deId = (lista, k = 'titulo') => (lista || []).find(x => x?.id === op.id)?.[k];
+            const cc = typeof centroCarrera === 'undefined' ? {} : centroCarrera || {};
+            const [tipo, nombre] = {
+                plato: () => ['quitar plato', deId(listaCompra?.plan?.[op.fecha], 'nombre')], deseo: () => ['quitar deseo', op.titulo], clase: () => ['quitar clase', op.texto],
+                objetivo: () => op.accion === 'quitar' ? ['quitar objetivo', deId(entries, 'title')] : ['quitar hito', op.hito],
+                proyecto: () => ['quitar tarea del proyecto', op.tarea], laboral: () => op.accion === 'horario' ? ['quitar horario laboral', (op.quitar || []).map(d => LAB_DIAS[d]).join(', ')] : ['quitar cita del trabajo', deId(agendaLaboral?.citas)],
+                carrera: () => op.accion === 'quitar_perfil' ? ['quitar perfil', deId(cc.perfiles, 'nombre')] : ['quitar oferta', deId(cc.ofertas)],
+                profe: () => ['quitar sesión', deId(profesorado?.sesiones)], listas: () => ['quitar de una lista', op.resumen], presupuesto: () => ['quitar presupuesto', (financeProfile.budgetPlans?.[op.mes]?.allocations || []).find(x => x.id === op.casillaId)?.label],
+            }[op.tipo]();
+            const texto = String(op.resumen || nombre || '').replace(/\.$/, '');
+            return { tipo, texto: texto && op.tipo !== 'listas' ? `«${texto}»` : texto, meta: 'se puede deshacer después' };
+        }
         function describirOpConector(op) {
             const fecha = f => f ? financeDateLabelShort(f) : '';
             const c = op.cambios || {};
+            if (opQuitaAlgo(op)) return describirLoQuitado(op);
             switch (op.tipo) {
                 case 'tarea': return { tipo: 'nueva tarea', texto: `«${op.titulo}»`, meta: op.fecha && op.hora ? `${fecha(op.fecha)}, ${op.hora}` : 'a tareas pendientes', detalle: op.notas };
                 case 'editar_tarea': return { tipo: 'cambio de tarea', texto: `«${op.resumen}»`, meta: [c.hecha === true ? 'marcar hecha' : c.hecha === false ? 'volver a pendiente' : '', c.sinFecha ? 'pasar a tareas pendientes' : (c.fecha || c.hora) ? `mover a ${fecha(c.fecha) || 'su día'}${c.hora ? ', ' + c.hora : ''}` : '', c.titulo ? `título: «${c.titulo}»` : '', c.notas !== undefined ? 'cambiar notas' : ''].filter(Boolean).join(', ') };
@@ -1522,6 +1542,9 @@
         async function validarBandeja(ids) {
             const filas = bandejaPendiente.filter(f => ids.includes(f.id));
             if (!filas.length) return;
+            try { for (const g of new Set(filas.map(f => GRUPO_DE_OP[f.op?.tipo]).filter(Boolean))) await cargarBajoDemanda(g); }
+            catch (_) { showToast('Sin conexión no se puede validar esto todavía', true); return; }
+            if (!filas.every(f => bandejaPendiente.includes(f))) return;
             filas.forEach(f => bandejaResueltas.add(f.id));
             let aplicadas = 0;
             filas.forEach(f => {
@@ -1666,7 +1689,7 @@
                     <ol class="bandeja-conectar-pasos">
                         <li>Crea tu enlace personal con uno de los botones de abajo.</li>
                         <li>Pégalo en Claude (Ajustes → Conectores) o en ChatGPT (Aplicaciones y conectores). Te lo explicamos paso a paso al crearlo.</li>
-                        <li>Pide lo que quieras. Casi todo se apunta solo y se puede deshacer en el historial; registrar o corregir movimientos, el fondo de emergencia, los extractos y los borrados esperan aquí a que los valides.</li>
+                        <li>Pide lo que quieras. Casi todo se apunta solo y se puede deshacer en el historial; el dinero, las inversiones y todo lo que quite algo esperan aquí a que lo valides.</li>
                     </ol>
                     <div class="bandeja-globales">
                         <button class="bandeja-btn bandeja-btn-validar" onclick="crearConector('claude').then(() => cargarEstadoConector())">+ conectar Claude.</button>
@@ -1707,7 +1730,7 @@
                     </section>`).join('') : `
                     <div class="bandeja-vacia">
                         <div class="bandeja-vacia-titulo">nada pendiente.</div>
-                        <div class="bandeja-vacia-sub">Cuando la IA apunte o corrija un movimiento, importe un extracto o quiera borrar algo, aparecerá aquí para que lo valides. Lo demás se aplica solo y queda en el historial.</div>
+                        <div class="bandeja-vacia-sub">Cuando la IA apunte o corrija dinero, toque tus inversiones o quiera quitar algo, aparecerá aquí para que lo valides. Lo demás se aplica solo y queda en el historial.</div>
                     </div>`}
                 <section class="bandeja-historial">
                     <div class="bandeja-hist-cab">
@@ -1742,8 +1765,8 @@
         const CONECTOR_PERMISOS = [
             ['leer', 'leer.', 'consultar tu agenda y tus apartados'],
             ['anadir', 'añadir.', 'crear cosas nuevas'],
-            ['editar', 'editar y borrar.', 'cambiar lo que ya existe; lo que se borra entero espera en la bandeja'],
-            ['dinero', 'dinero.', 'ver y apuntar finanzas; los movimientos esperan en la bandeja, presupuestos e inversión se aplican solos'],
+            ['editar', 'editar y borrar.', 'cambiar lo que ya existe; lo que se quita espera en la bandeja'],
+            ['dinero', 'dinero.', 'ver y apuntar finanzas; los movimientos y las inversiones esperan en la bandeja, los presupuestos se aplican solos'],
         ];
         const CONECTOR_ESPECIALES = ['siri', 'correo', 'bibliotec'];
         let conectoresAjustes = [];

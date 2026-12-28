@@ -144,7 +144,7 @@ const GUIA_IA_RECETAS = [
         'Ajustes → «claude y chatgpt.» → crea el enlace para Claude o para ChatGPT y cópialo. Solo se enseña una vez y es tu llave: no lo compartas.',
         'En Claude: Ajustes → Conectores → Añadir conector personalizado → nómbralo «Bitácora» y pega el enlace. En ChatGPT, añádelo como conector en la configuración de conectores o aplicaciones.',
         'En un chat, activa Bitácora en las herramientas y pide, por ejemplo: «¿qué tengo esta semana?» o «apunta este ticket» (con la foto).',
-        'El dinero y los borrados esperan tu visto bueno en «bandeja ia.»; lo demás se aplica solo y se puede deshacer desde ahí.',
+        'El dinero, las inversiones y todo lo que quite algo esperan tu visto bueno en «bandeja ia.»; lo demás se aplica solo y se puede deshacer desde ahí.',
     ]],
     ['Activar las notificaciones', [
         'En el iPhone, primero instala la app (Safari → Compartir → «Añadir a pantalla de inicio») y ábrela desde su icono.',
@@ -271,7 +271,7 @@ const GUIA_IA_PROBLEMAS = [
     ['Claude o ChatGPT no hacen lo que pido', [
         'Comprueba que Bitácora está activada en las herramientas de ese chat.',
         'Si hay funciones nuevas, abre un chat nuevo para que las vea.',
-        'Los gastos, ingresos, extractos y borrados no se aplican hasta que los valides en «bandeja ia.».',
+        'Los gastos, ingresos, extractos, inversiones y todo lo que quite algo no se aplican hasta que los valides en «bandeja ia.».',
         'Si perdiste el enlace o crees que alguien lo tiene, revócalo en Ajustes y crea otro.',
     ]],
     ['En el iPhone, al tocar un campo no sale el teclado', [
@@ -296,7 +296,7 @@ const GUIA_IA_ATAJOS = `## Atajos de teclado (ordenador)
 const GUIA_IA_GLOSARIO = [
     ['entrada', 'Cualquier cosa guardada con su tipo: evento, viaje, libro, objetivo, cumpleaños, documento…'],
     ['apuntar', 'La captura rápida que entiende frases normales y decide qué crear.'],
-    ['bandeja', 'Donde esperan tu visto bueno los cambios de dinero y los borrados que pide una IA, con el historial de todo lo que han hecho (y su deshacer).'],
+    ['bandeja', 'Donde esperan tu visto bueno los cambios de dinero, de inversiones y los borrados que pide una IA, con el historial de todo lo que han hecho (y su deshacer).'],
     ['conector', 'El enlace que deja a Claude o ChatGPT leer tu Bitácora y apuntar cosas en ella.'],
     ['planificador', 'Tu día hora a hora; cada día empieza a las 4:00.'],
     ['tareas pendientes', 'Tareas sin día ni hora, para pasarlas a hoy cuando toque.'],
