@@ -27,7 +27,7 @@ test('no se publica nada interno', () => {
     assert.deepEqual(internos, []);
     // Lo nuevo en la raíz hay que decidirlo: aquí si es de la web, en _config.yml si no.
     const web = ['404.html', 'app', 'apple-touch-icon.png', 'apuntes', 'apuntes-window.js', 'borrar-cuenta.html', 'c', 'clase', 'css', 'editorial', 'ejemplos', 'estudiantes', 'estudios-apuntes.html',
-        'favicon-32.png', 'favicon.ico', 'finanzas', 'icon-192.png', 'icon-512-maskable.png', 'icon-512.png', 'img', 'index.html', 'js', 'legal.html', 'manifest.json', 'og-image.png', 'p', 'profes',
+        'favicon-32.png', 'favicon.ico', 'finanzas', 'fuentes', 'herramientas', 'icon-192.png', 'icon-512-maskable.png', 'icon-512.png', 'img', 'index.html', 'js', 'legal.html', 'manifest.json', 'og-image.png', 'p', 'profes',
         'promo.mp4', 'pwa-install.js', 'robots.txt', 'service-worker.js', 'sitemap.xml', 'soporte.html', 'styles.css', 'trabajo', 'v23.js'];
     assert.deepEqual([...new Set([...publicados].map(f => f.split('/')[0]))].filter(x => !web.includes(x)), [], 'sin decidir si se publica');
     assert.deepEqual(web.filter(x => ![...publicados].some(f => f === x || f.startsWith(x + '/'))), [], 'de la web y no se publica');
@@ -39,7 +39,7 @@ test('todo archivo del repo que nombra la web se publica', () => {
     for (const f of publicados) {
         if (!/\.(html|js|css|json)$/.test(f)) continue;
         const carpeta = f.includes('/') ? f.replace(/[^/]+$/, '') : '';
-        for (const [ruta] of leer(f).slice(0, 2e6).matchAll(/[\w./-]+\.(?:html|js|css|json|png|jpe?g|webp|svg|ico|mp4|pdf|txt)\b/g)) {
+        for (const [ruta] of leer(f).slice(0, 2e6).matchAll(/[\w./-]+\.(?:html|js|css|json|png|jpe?g|webp|svg|ico|mp4|pdf|txt|woff2|ics)\b/g)) {
             for (const base of ['', carpeta]) {
                 const destino = new URL(ruta, 'https://x/' + base).pathname.slice(1);
                 if (!todos.has(destino)) continue;
@@ -57,8 +57,9 @@ test('lo que no debe salir en Google lleva noindex y robots.txt deja leerlo', ()
     for (const f of ['app/index.html', '404.html', 'c/index.html', 'editorial/index.html', ...[...publicados].filter(x => /^(clase|p)\/.*\.html$/.test(x))]) assert.ok(noindex(f), f);
     assert.ok(!/^Disallow:\s*\S/m.test(leer('robots.txt')), 'un Disallow impide leer el noindex y los 404');
     for (const [, u] of leer('sitemap.xml').matchAll(/<loc>https:\/\/appbitacora\.es\/([^<]*)<\/loc>/g)) {
-        const f = u || 'index.html';
+        const f = u.replace(/^$|\/$/, '$&index.html');
         assert.ok(publicados.has(f) && !noindex(f), `sitemap: ${f}`);
+        assert.ok(leer(f).includes(`<link rel="canonical" href="https://appbitacora.es/${u}">`) || /^(soporte|legal)\.html$/.test(f), `sin canonical: ${f}`);
     }
 });
 
@@ -74,6 +75,9 @@ test('datos estructurados y la imagen de compartir', () => {
     const de = t => grafo.find(x => x['@type'] === t);
     assert.equal(de('WebSite').name, 'Bitácora');
     assert.ok(de('WebSite').alternateName.length);
+    // Las preguntas marcadas son las que se ven, con su misma respuesta y en su orden.
+    const vistas = [...html.matchAll(/l3-pregunta-q">([^<]+)<[\s\S]*?<p>([^<]+)<\/p><\/details>/g)].map(m => [m[1], m[2]]);
+    assert.deepEqual(de('FAQPage').mainEntity.map(q => [q.name, q.acceptedAnswer.text]), vistas);
     // Las categorías que admite Google: https://developers.google.com/search/docs/appearance/structured-data/software-app
     assert.ok(['UtilitiesApplication', 'LifestyleApplication'].includes(de('SoftwareApplication').applicationCategory));
     assert.ok(!/aggregateRating|"review"/.test(html), 'nada de valoraciones que no existen');

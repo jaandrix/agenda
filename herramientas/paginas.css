@@ -1,0 +1,61 @@
+/* Páginas públicas de /herramientas/, la guía y las que salen de la portada: el papel, la tinta y las letras de la portada. */
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(/fuentes/instrument-serif-cursiva.woff2?v=1) format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fuentes/poppins-400.woff2?v=1) format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fuentes/poppins-500.woff2?v=1) format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fuentes/poppins-600.woff2?v=1) format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url(/fuentes/poppins-700.woff2?v=1) format('woff2'); }
+@font-face { font-family: 'Poppins reserva'; font-weight: 400 500; src: local('Arial'), local('Roboto'); size-adjust: 112%; ascent-override: 94%; descent-override: 31%; line-gap-override: 9%; }
+@font-face { font-family: 'Poppins reserva'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'); size-adjust: 106%; ascent-override: 99%; descent-override: 33%; line-gap-override: 9%; }
+@font-face { font-family: 'Serif reserva'; font-style: italic; src: local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'); size-adjust: 88%; ascent-override: 113%; descent-override: 35%; line-gap-override: 0%; }
+:root { --noche: #0A111C; --claro: #EDF1F6; --suave: #A3B1C4; --papel: #F2F1EC; --papel-2: #E6E5DF; --blanco: #FFF; --ink: #12233A; --muted: #4F5D70; --accent: #8A2233; --paper-ink: #F4F5F2; --linea: rgba(18, 35, 58, .12); --m: clamp(20px, 4vw, 48px); --sombra: 0 22px 44px -24px rgba(18, 35, 58, .38), 0 1px 3px rgba(18, 35, 58, .08); }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; background: var(--papel); color: var(--ink); font: 400 16px/1.6 'Poppins', 'Poppins reserva', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overflow-wrap: break-word; }
+h1, h2, h3, p, figure { margin: 0; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.06; letter-spacing: -.045em; font-weight: 700; text-wrap: balance; }
+h2 { font-size: clamp(22px, 2.4vw, 30px); line-height: 1.15; letter-spacing: -.035em; font-weight: 700; }
+h3 { font-size: 17px; line-height: 1.35; letter-spacing: -.02em; font-weight: 600; }
+h1 em, h2 em { font: italic 400 1.14em/.9 'Instrument Serif', 'Serif reserva', Georgia, serif; letter-spacing: -.005em; color: var(--accent); }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: rgba(18, 35, 58, .35); }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid #2E5CAE; outline-offset: 3px; }
+::selection { background: var(--accent); color: var(--paper-ink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.cab { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 0 var(--m); }
+.cab-marca { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 22px; letter-spacing: -.04em; text-decoration: none; }
+.cab-marca i { width: .26em; height: .26em; margin: .34em 0 0 .05em; border-radius: 50%; background: var(--accent); }
+.cab nav { display: flex; gap: 4px 20px; }
+.cab nav a { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; text-decoration: none; }
+.cab nav a:hover { text-decoration: underline; }
+main { max-width: 1136px; margin: 0 auto; padding: clamp(24px, 5vh, 56px) var(--m) 72px; }
+.entrada { margin-top: 18px; max-width: 60ch; color: var(--muted); }
+.texto { max-width: 68ch; margin-top: 72px; display: grid; gap: 14px; }
+.texto h2 { margin-top: 28px; }
+.texto h2:first-child { margin-top: 0; }
+.texto h3 { margin-top: 10px; }
+.texto p, .texto li { color: var(--muted); }
+.texto b { color: var(--ink); font-weight: 600; }
+.texto ul, .texto ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.tarjeta { background: var(--blanco); border-radius: 16px; padding: clamp(18px, 2.4vw, 28px); box-shadow: var(--sombra); }
+.oscura { background: var(--ink); color: var(--claro); border-radius: 16px; padding: clamp(20px, 2.6vw, 32px); }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: var(--paper-ink); font: 600 15px/1.2 'Poppins', 'Poppins reserva', sans-serif; text-decoration: none; cursor: pointer; }
+.boton:hover { background: #771C2B; }
+.boton.claro { background: var(--papel-2); color: var(--ink); }
+.boton.claro:hover { background: #DAD9D2; }
+label, .etiqueta { font-size: 13px; font-weight: 500; color: var(--muted); }
+input, select { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #8A95A5; border-radius: 10px; background: var(--blanco); color: var(--ink); font: 500 16px/1.2 'Poppins', 'Poppins reserva', sans-serif; }
+input:focus, select:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+input[aria-invalid="true"] { border-color: #A3324A; background: #FBEFF1; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linea); }
+th { font-size: 13px; font-weight: 500; color: var(--muted); }
+.nota-pie { font-size: 14px; color: var(--muted); }
+.vuelta { max-width: none; margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--linea); color: var(--muted); }
+.vuelta a { color: var(--ink); font-weight: 600; }
+footer { padding: 0 var(--m) 40px; }
+footer nav { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 0 24px; }
+footer a { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 560px) { .cab nav a:nth-child(n+2) { display: none; } }

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F2F1EC">
+<title>¿Qué nota necesito para aprobar? Calculadora con pesos y mínimos</title>
+<meta name="description" content="Calcula qué nota te hace falta en el examen final o en lo que queda para aprobar, con el peso de cada parte, notas mínimas y varios parciales. Gratis y sin cuenta.">
+<link rel="canonical" href="https://appbitacora.es/herramientas/nota-necesaria/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://appbitacora.es/herramientas/nota-necesaria/">
+<meta property="og:site_name" content="Bitácora">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="¿Qué nota necesito para aprobar?">
+<meta property="og:description" content="Pones lo que llevas y cuánto pesa cada parte, y sale lo que te falta.">
+<meta property="og:image" content="https://appbitacora.es/og-image.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="stylesheet" href="/herramientas/paginas.css?v=1">
+<style>
+.dos { display: grid; gap: 20px; margin-top: 32px; }
+#partes { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+#partes li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 46px; gap: 8px 10px; align-items: end; }
+#partes li > div:first-child { grid-column: 1 / -1; }
+#partes label { display: block; margin-bottom: 4px; }
+.quitar { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.quitar:hover { background: var(--papel-2); color: var(--ink); }
+#partes li + li { padding-top: 18px; border-top: 1px solid var(--linea); }
+.meta { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--linea); }
+.meta label { font-size: 16px; color: var(--ink); }
+.meta input { width: 76px; text-align: center; }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+#ejemplo { margin-bottom: 16px; }
+#cifra { font-size: clamp(46px, 7vw, 76px); line-height: 1; letter-spacing: -.05em; font-weight: 700; font-variant-numeric: tabular-nums; }
+#frase { margin-top: 12px; }
+#cifra[hidden] + #frase { margin-top: 0; }
+#por-partes { list-style: none; margin: 14px 0 0; padding: 0; }
+#por-partes li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; font-size: 15px; }
+#por-partes span { min-width: 0; color: var(--suave); }
+#por-partes b { font-weight: 600; text-align: right; }
+#avisos p { margin-top: 14px; font-size: 14px; color: #F1C98B; }
+#tabla { margin-top: 24px; }
+#tabla caption { text-align: left; font-size: 14px; color: var(--suave); padding-bottom: 6px; }
+#tabla td { padding: 6px 0; border-color: rgba(237, 241, 246, .14); font-size: 15px; }
+#tabla td:last-child { text-align: right; font-weight: 600; }
+.formula { padding: 14px 18px; border-radius: 12px; background: var(--papel-2); color: var(--ink) !important; font-weight: 500; }
+@media (min-width: 900px) {
+    .dos { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 28px; }
+    .oscura { position: sticky; top: 24px; }
+    #partes li { grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) 46px; }
+    #partes li > div:first-child { grid-column: auto; }
+    #partes li + li { padding-top: 0; border-top: 0; }
+}
+</style>
+<script src="/herramientas/nota-necesaria/nota.js?v=1" defer></script>
+<script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<header class="cab">
+    <a class="cab-marca" href="/" aria-label="bitácora, ir a la portada">bitácora<i></i></a>
+    <nav aria-label="otras herramientas"><a href="/herramientas/calendario-escolar/">calendario escolar.</a></nav>
+</header>
+<main>
+    <h1>¿qué nota necesitas <em>para aprobar?</em></h1>
+    <p class="entrada">Pon cuánto pesa cada parte de la asignatura y las notas que ya tienes. Deja en blanco lo que falta y sale lo que necesitas sacar.</p>
+    <div class="dos">
+        <form class="tarjeta" id="calculadora" autocomplete="off">
+            <p class="nota-pie" id="ejemplo">Es un ejemplo: cambia los números por los tuyos.</p>
+            <div class="meta"><label for="objetivo">quiero acabar con un</label><input id="objetivo" inputmode="decimal" value="5"></div>
+            <ul id="partes"></ul>
+            <div class="acciones">
+                <button type="button" class="boton claro" id="anadir">añadir otra parte.</button>
+                <button type="button" class="boton claro" id="vaciar">empezar de cero.</button>
+            </div>
+        </form>
+        <section class="oscura" aria-labelledby="necesitas">
+            <h2 class="sr" id="necesitas">lo que necesitas</h2>
+            <div role="status">
+                <p id="cifra" hidden></p>
+                <p id="frase">Pon cuánto pesa cada parte y sale aquí.</p>
+                <ul id="por-partes"></ul>
+                <div id="avisos"></div>
+            </div>
+            <table id="tabla" hidden><caption>y para acabar con otra nota:</caption><tbody id="metas"></tbody></table>
+            <noscript><p>La calculadora necesita JavaScript. Más abajo está la cuenta para hacerla a mano.</p></noscript>
+        </section>
+    </div>
+    <template id="molde"><li>
+        <div><label>parte</label><input name="nombre" maxlength="60" placeholder="examen final"></div>
+        <div><label>peso, %</label><input name="peso" inputmode="decimal"></div>
+        <div><label>nota</label><input name="nota" inputmode="decimal" placeholder="falta"></div>
+        <div><label>mínimo</label><input name="minimo" inputmode="decimal" placeholder="no"></div>
+        <button type="button" class="quitar"><svg viewBox="0 0 100 100" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M16 4l34 34L84 4l12 12-34 34 34 34-12 12-34-34-34 34L4 84l34-34L4 16z"/></svg></button>
+    </li></template>
+
+    <div class="texto">
+        <h2>cómo se calcula.</h2>
+        <p>Cada nota aporta a la final según su peso. Se suma lo que ya tienes, se resta de la nota que quieres y lo que queda se divide entre el peso de lo que falta:</p>
+        <p class="formula">(nota que quieres × 100 − suma de cada nota × su peso) ÷ peso de lo que falta</p>
+        <p>Con un 4,5 en un parcial del 25 % y un 7 en un trabajo del 15 %, para acabar con un 5 en un final del 60 %: (500 − 112,5 − 105) ÷ 60 = <b>4,71</b>. El resultado se redondea hacia arriba, porque con un 4,70 te quedarías a las puertas.</p>
+        <h2>lo que suele dar problemas.</h2>
+        <h3>me falta más de una parte.</h3>
+        <p>Déjalas todas en blanco. Sale la misma nota para todas; si en una sacas más, ponla cuando la tengas y verás cuánto baja lo demás.</p>
+        <h3>piden un mínimo en el final.</h3>
+        <p>Ponlo en «mínimo». Si la cuenta da un 3 pero se pide un 4, necesitas el 4. Y si ya no llegaste al mínimo en algo, te lo avisa aunque la media dé.</p>
+        <h3>los pesos no suman 100.</h3>
+        <p>Si faltan, lo que no has puesto cuenta como algo pendiente. Si se pasan, se reparten en proporción. En los dos casos te lo dice: míralo en la guía docente.</p>
+        <h3>¿se guarda algo?</h3>
+        <p>Solo en tu navegador, para que lo encuentres al volver. Las notas no se envían a ningún sitio.</p>
+    </div>
+    <p class="vuelta">¿Llevas varias asignaturas? <a href="/?ref=nota-necesaria">Bitácora</a> guarda tus exámenes, sus pesos y tu horario, y hace esta cuenta en cada una. En el navegador es gratis.</p>
+</main>
+<footer><nav aria-label="pie"><a href="/">portada.</a><a href="/herramientas/calendario-escolar/">calendario escolar.</a><a href="/legal.html#privacidad">privacidad.</a><a href="/soporte.html">soporte.</a></nav></footer>
+</body>
+</html>
