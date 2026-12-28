@@ -115,12 +115,19 @@ const GUIA_IA_RECETAS = [
     ]],
     ['Dar de alta una suscripción o un gasto fijo', [
         'Finanzas → «planificación.» → «recurrentes.», o Finanzas → «resumen.» → «gestionar suscripciones.» → «+ añadir.».',
-        'Añádela con su importe, su día de cobro y la cuenta en la que se cobra.',
+        'Añádela con su importe y la cuenta en la que se cobra. En «se cobra» elige cada cuánto (cada mes, cada trimestre, cada año, cada varios meses): si es cada mes, pon su día; si no, la fecha del próximo cobro.',
+        'Si quieres un recordatorio, elige los días en «avisarme antes del cobro».',
         'No se apunta sola como gasto el día de cobro: cuenta cuando llega su cargo del banco (pendiente o cobrado) o cuando la apuntas a mano. Hasta entonces es un cargo previsto: sale en «próximos cargos.» y en la previsión de fin de mes, pero no suma como gasto.',
         'Activa «avisarme si no aparece en el banco» si quieres que te avise cuando un cargo no llegue.',
         'Si Bitácora detecta un cargo que se repite y no lo tienes dado de alta, te lo propone con «añadir.».',
         'El logo se busca solo. Si no aparece o es otro, edítala y escribe su web en «Web, para el logo».',
         'Para darla de baja sin perder los meses pagados: «gestionar suscripciones.» → «dar de baja.».',
+    ]],
+    ['Saber cuánto cuesta un evento o un viaje', [
+        'Abre el evento y, en «lo que cuesta», pulsa «apuntar.» (o «ver.»). En un viaje, pestaña de gastos → «lo que cuesta.».',
+        'Escribe lo que calculas que costará y pulsa «guardar.». Hasta que lo pagues, cuenta como comprometido en el mes del plan.',
+        'En «¿son de este plan?» salen los gastos que coinciden en fecha, concepto, lugar o importe. Marca los que sean y pulsa «unir.»: no se une ninguno sin que lo marques.',
+        'Para quitar uno, pulsa su aspa: el gasto sigue en Finanzas.',
     ]],
     ['Llevar una cuenta de inversión mes a mes (un fondo indexado, por ejemplo)', [
         'En Finanzas → «planificación.» → «largo plazo.», crea la cuenta de inversión si no la tienes.',

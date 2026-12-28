@@ -116,6 +116,7 @@
                 if(entry.time)fields+=detailField('Hora',escapeHtml(entry.time));
                 if(entry.time)fields+=detailField('Aviso',`<span class="evento-aviso-fila">${entry.sinAviso?'sin aviso.':(preferenciasAvisos.eventos===false?'apagado en ajustes.':'una hora antes.')}<button class="evento-aviso-btn" onclick="toggleAvisoEvento('${entry.id}')">${entry.sinAviso?'avisarme.':'silenciar.'}</button></span>`);
                 if(entry.place)fields+=detailField('Lugar',escapeHtml(entry.place));
+                if(entry.coste||financePro.transactions?.length)fields+=planCampoFicha(entry);
                 if(entry.entradas?.length)fields+=`<button class="entrada-abrir-btn" onclick="abrirEntradas('${entry.id}')">${ENTRADA_ICONO}<span>${entry.entradas.length > 1 ? `ver entradas. (${entry.entradas.length})` : 'ver entrada.'}</span></button>`;
                 const evTypeLabel=EVENT_TYPE_LABELS[entry.eventType]||'';
                 if(evTypeLabel)fields+=detailField('Tipo',evTypeLabel);

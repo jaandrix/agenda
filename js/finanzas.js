@@ -925,8 +925,11 @@
                 <input class="modal-input wishlist-price" type="number" min="0" step="0.01" value="${item.price || ''}" placeholder="0.00" oninput="updateWishlistItem('${item.id}','price',this.value,false)" onchange="updateWishlistItem('${item.id}','price',this.value,true)">
                 <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" title="${affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento'}">${affordable ? '✓' : '✕'}</span>
                 <button class="doc-action-delete-btn" title="Eliminar" onclick="removeWishlistItem('${item.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                <small id="wishlist-horas-${item.id}" class="wishlist-horas">${wishlistHoras(price)}</small>
             </div>`;
         }
+
+        const wishlistHoras = precio => { const h = horasTrabajo(precio); return h && `${h} de tu trabajo.`; };
 
         function refreshWishlistBadge(id) {
             const badge = document.getElementById('wishlist-badge-' + id);
@@ -938,6 +941,8 @@
             badge.className = 'wishlist-badge ' + (affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no');
             badge.title = affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento';
             badge.textContent = affordable ? '✓' : '✕';
+            const horas = document.getElementById('wishlist-horas-' + id);
+            if (horas) horas.textContent = wishlistHoras(price);
         }
 
         function renderWishlistList() {

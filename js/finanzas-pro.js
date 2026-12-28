@@ -325,6 +325,7 @@
                 Object.assign(mejor, { date: b.date, account: cuenta, bankNote: b.bankNote ?? b.note, conciliado: true, pendiente: b.pendiente || undefined, hora: b.hora ?? mejor.hora, orden: b.orden ?? mejor.orden });
                 if (!mejor.category && b.category && !mejor.ahorro) mejor.category = b.category;
                 if (mejor.category || mejor.ahorro) mejor.needsReview = false;
+                if (typeof planCambiarGasto === 'function') planCambiarGasto(b.id, mejor.id);
                 financePro.transactions = financePro.transactions.filter(t => t !== b);
                 fusionados++;
             });
@@ -5165,7 +5166,7 @@ async function rehacerCuenta() {
     const p = financeRehacerPlan(imp);
     await financeImportGuardarAntes(`rehacer ${financeProCuentaNombre(p.cuenta)} con su extracto`);
     const fuera = new Set(p.quitar);
-    const recuerdos = p.quitar.filter(t => t.type !== 'transfer' && ((t.category && !t.categoriaAuto) || t.viaje || (t.note && t.bankNote && t.note !== t.bankNote)));
+    const recuerdos = p.quitar.filter(t => t.type !== 'transfer' && ((t.category && !t.categoriaAuto) || t.viaje || entries.some(e => planIds(e).includes(String(t.id))) || (t.note && t.bankNote && t.note !== t.bankNote)));
     financePro.transactions = financePro.transactions.filter(t => !fuera.has(t));
     imp.excluidas = new Set([...p.filasConTraspaso, ...financeProFilasDelExtracto(imp).filter(f => f.fuera).map(f => f.fila)]);
     const antes = new Set(financePro.transactions);
@@ -5179,7 +5180,8 @@ async function rehacerCuenta() {
         if (!x) return;
         usados.add(x);
         if (v.category && !v.categoriaAuto) { x.category = v.category; x.needsReview = false; delete x.categoriaAuto; }
-        if (v.viaje) x.viaje = v.viaje;
+        if (v.viaje) { x.viaje = v.viaje; if (v.viajeId) x.viajeId = v.viajeId; }
+        planCambiarGasto(v.id, x.id);
         if (v.note && v.bankNote && v.note !== v.bankNote) { x.bankNote = x.note; x.note = v.note; }
         pasadas++;
     });

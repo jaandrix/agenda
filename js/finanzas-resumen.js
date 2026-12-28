@@ -384,16 +384,20 @@
         }
 
         // Fin de mes: saldo de hoy, menos los fijos que quedan, menos el gasto normal que falta (ritmo), más el sueldo por entrar
-        function finResPanelPrevision() {
-            const hoy = new Date(), dia = hoy.getDate(), mes = financeMonthKey();
+        function finResFinDeMes() {
             const saldo = saldoLiquido();
-            const diasMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
             // 3.2: los fijos que el banco aún no ha cobrado este mes (hasta que llega el cargo no están en el saldo).
-            const fijos = suscripcionesPorCobrarMes();
+            // 28-12: con los gastos programados y lo que falta por pagar de los planes con precio (mesComprometido).
+            const comp = mesComprometido();
             let variable = 0;
             try { const r = financeRitmoDatos(); if (r.suficiente) variable = Math.max(0, r.proyeccion - r.llevas); } catch (e) { /* sin ritmo: solo los fijos */ }
-            const porEntrar = finResSueldoPorEntrar(mes);
-            const fin = saldo - fijos - variable + porEntrar;
+            const porEntrar = finResSueldoPorEntrar(financeMonthKey());
+            return { saldo, comp, variable, porEntrar, fin: saldo - comp.total - variable + porEntrar };
+        }
+
+        function finResPanelPrevision() {
+            const hoy = new Date(), mes = financeMonthKey();
+            const { saldo, comp, variable, porEntrar, fin } = finResFinDeMes();
             const gastos = [1, 2, 3].map(i => financeProMonthTotals(finResMes(-i).clave).expense).filter(v => v > 0);
             const medio = gastos.length ? gastos.reduce((s, v) => s + v, 0) / gastos.length : 0;
             const colchon = medio ? (saldo + fondoEmergenciaTotal()) / medio : null;
@@ -403,14 +407,15 @@
             return `<section class="finance-panel fin-res-panel">
                 <div class="fin-res-cab"><h3>fin de mes.</h3><span class="fin-res-sub">previsión.</span></div>
                 <div class="fin-res-cifra ${fin < 0 ? 'finance-negative' : ''}">${financeMoney(fin)}</div>
-                <div class="fin-res-nota">en tus cuentas el día ${new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate()}, contando fijos${variable ? ', tu gasto normal' : ''}${porEntrar ? ' y el sueldo por entrar' : ''}.</div>
+                <div class="fin-res-nota">en tus cuentas el día ${new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate()}, contando lo ya comprometido${variable ? ', tu gasto normal' : ''}${porEntrar ? ' y el sueldo por entrar' : ''}.</div>
                 <div class="fin-res-lineas">
-                    <div><span>fijos que quedan.</span><b>${financeMoney(fijos)}</b></div>
+                    ${renderMesComprometido(comp)}
                     ${variable ? `<div><span>gasto normal hasta fin de mes.</span><b>${financeMoney(variable)}</b></div>` : ''}
                     ${porEntrar ? `<div><span>sueldo por entrar.</span><b>${financeMoney(porEntrar)}</b></div>` : ''}
                     ${colchon !== null ? `<div><span>colchón.</span><b>${colchon.toFixed(1).replace('.', ',')} meses</b></div>` : ''}
                     ${top ? `<div><span>donde más gastas.</span><b>${escapeHtml((financeProCategoryById(top[0])?.name || 'sin categoría').toLowerCase())}</b></div>` : ''}
                 </div>
+                <div class="fin-res-pie"><button class="subs-btn" onclick="openEnsayoMes()">ensayar el mes.</button></div>
             </section>`;
         }
 
