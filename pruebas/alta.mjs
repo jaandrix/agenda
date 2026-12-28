@@ -26,7 +26,7 @@ test('nada que no sea un origen corto llega a la dirección', () => {
 
 function bienvenidaCon(search, guardado = {}, apartadosConfig = null) {
     const ctx = {
-        location: { search }, URLSearchParams, Object, apartadosConfig, nombrePublico: '', userName: '', showModal() {},
+        location: { search }, URLSearchParams, Object, apartadosConfig, bienvenida: null, entries: [], notes: [], financePro: null, nombrePublico: '', userName: '', showModal() {},
         localStorage: { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; }, removeItem: k => { delete guardado[k]; } },
         document: { querySelector: () => null }, configApartados: () => ({ perfil: ctx.apartadosConfig?.perfil || 'ambos', opcionales: {} }),
     };

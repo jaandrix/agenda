@@ -83,3 +83,35 @@ test('menú corto: solo en cuentas que empiezan de cero, y se amplía desde el p
     assert.ok(e < 12);
     assert.ok(await tel(async () => { await ponerMenuCorto(false); const n = document.querySelectorAll('#m-menu .m-mfila').length; toggleMenuMovil(); return n; }) > 20);
 });
+
+test('«cuéntame tu semana.» enseña cada cosa, deja cambiarla y la crea solo al confirmar', async () => {
+    const r = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms)), antes = entries.length;
+        bienvenida = null; openBienvenida(); await t(300);
+        bienvenidaPaso = BIENVENIDA_PASOS.indexOf('semana'); bienvenidaRepintar();
+        const vacio = document.getElementById('bv-seguir').textContent;
+        const campo = document.querySelector('#bienvenida textarea');
+        campo.value = 'el martes dentista a las 5, comprar pan y leche, cena con marta el viernes a las 9 y 12 euros de gasolina';
+        bienvenidaEscribir();
+        const vista = [...document.querySelectorAll('#bienvenida .apuntar-resumen')].map(x => x.textContent);
+        return { vacio, vista, seguir: document.getElementById('bv-seguir').textContent, sinCrear: entries.length === antes, antes };
+    });
+    await pausa(200);
+    await captura(tel, 'bienvenida-semana');
+    assert.equal(r.vacio, 'ahora no →');
+    assert.equal(r.seguir, 'apuntar y seguir →');
+    assert.equal(r.vista.length, 4, r.vista.join(' | '));
+    assert.equal(r.sinCrear, true);
+    const e = await tel(async antes => {
+        // La cena, como tarea en vez de evento.
+        apuntarElegidos[2] = 'nota'; pintarVistaApunteYa();
+        await bienvenidaApuntar();
+        const paso = BIENVENIDA_PASOS[bienvenidaPaso], hechas = [...bienvenidaBorrador.apuntado];
+        bienvenidaIr(-1);
+        const otra = document.querySelector('#bienvenida textarea').value;
+        bienvenidaPaso = 4; await terminarBienvenida();
+        return { paso, hechas, otra, dentista: entries.slice(antes).map(x => x.title), nota: notes.some(n => /marta/i.test(n.content)), gasto: financePro.transactions.at(-1).amount };
+    }, r.antes);
+    assert.equal(e.paso, 'contigo'); assert.equal(e.hechas.length, 4, e.hechas.join(' | ')); assert.equal(e.otra, '');
+    assert.deepEqual(e.dentista, ['Dentista']); assert.equal(e.nota, true); assert.equal(e.gasto, 12);
+});
