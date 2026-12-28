@@ -689,7 +689,7 @@
                     <div class="ajustes-rejilla">
                         ${bloqueAjuste('settings-subscription-section', 'suscripcion', 'tu cuenta.', 'Gratis en la web, con todas las funciones.', `<div id="settings-subscription-body" class="ajuste-cargando">Cargando...</div>`)}
                         ${bloqueAjuste('settings-invitar-section', 'amigos', 'invita a un amigo.', 'Pásale tu enlace a quien quieras que pruebe la beta. Cuando entre, los dos desbloqueáis el tema «oliva.».', `<div id="settings-invitar-body" class="ajuste-cargando">Cargando...</div>`)}
-                        ${bloqueAjuste('settings-account-section', 'datos', 'tus datos.', 'Todo lo que hay en Bitácora (entradas, notas, finanzas...) en un archivo JSON, y copias semanales para restaurar.', `
+                        ${bloqueAjuste('settings-account-section', 'datos', 'tus datos.', 'Tus entradas, notas, finanzas y el resto de apartados en un archivo JSON, y copias semanales para restaurar. Los documentos subidos y los gastos en grupo no van en el archivo.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="exportData()">exportar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="document.getElementById('import-input').click()">importar.</button>
