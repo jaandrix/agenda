@@ -231,6 +231,7 @@ aplicarPortadaPerfil();
 //  grande, se apunta aquí arriba del todo.
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-28', rama: 'school', nombre: 'qué nota necesito y calendario escolar', para: 'quien estudia, da clase o tiene hijos en el cole.', texto: 'Dos páginas abiertas, sin cuenta: una calcula la nota que te hace falta en lo que queda, con pesos y mínimos; la otra te da el calendario escolar de Zaragoza para el móvil. Están al pie de la portada.' },
     { fecha: '2026-12-16', rama: 'work', nombre: 'tablero de tareas en proyectos', para: 'quien lleva proyectos por pasos o fases.', texto: 'En la pestaña de tareas de un proyecto ya puedes alternar entre lista y tablero de columnas (pendiente, en curso y hecho, o agrupado por fase). Arrastra tarjetas entre columnas en ordenador y móvil; al completarlas se sincronizan también con el planificador.' },
     { fecha: '2026-12-16', rama: 'todos', nombre: 'tarea recurrente a rutina con un toque', para: 'quien usa el planificador y rutinas.', texto: 'Cualquier tarea recurrente tiene ahora «pasar a rutina.»: abre el editor ya relleno con su frecuencia y momento del día, quita la recurrente si quieres y te deja deshacerlo. Además, cada rutina muestra su mejor racha y el porcentaje cumplido este mes.' },
     { fecha: '2026-12-16', rama: 'work', nombre: 'agente de carrera más claro y cv en una página', para: 'quien busca empleo con Bitácora y Claude.', texto: 'Las ofertas muestran arriba un resumen por estado, filtros rápidos, el encaje en la fila y cambio de estado sin abrir la ficha. Al marcar una oferta como enviada puedes añadir un recordatorio al planificador en 7 días, y el CV enfocado para cada oferta se ajusta automáticamente a una sola página.' },
@@ -264,7 +265,7 @@ const NOVEDADES = [
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una guía para tu ia', para: 'quien quiere sacarle todo el partido.', texto: 'En Ajustes y en la guía: descarga un archivo con todo Bitácora y pásaselo a ChatGPT, Claude o Gemini. Te enseña a hacer cualquier cosa paso a paso y te ayuda si algo no te funciona.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una gráfica de dinero nueva', para: 'quien lleva sus finanzas.', texto: 'Tu patrimonio día a día, con cuánto ha cambiado en el periodo y dónde empezaste. Pasa el dedo para ver cualquier día. Y el historial de tus presupuestos, mes a mes.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'enlaces, viajes, panorama y asignaturas, renovados', para: 'todos.', texto: 'Enlaces con buscador y favoritos; Viajes con tu próximo viaje arriba y pestañas; Panorama con tarjetas que enseñan lo que hay dentro; y la ficha de cada asignatura con próximas entregas y tu progreso.' },
-    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: tu amigo tiene 30 días de prueba en vez de 14 y, cuando entra, los dos desbloqueáis el tema «oliva.».' },
+    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: cuando entra, los dos desbloqueáis el tema «oliva.».' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'todas tus tareas en el inicio del móvil', para: 'quien se organiza desde el móvil.', texto: 'El inicio enseña también las tareas sin día, con su «→ hoy». Lo que marcas como hecho se queda a la vista media hora, por si fue sin querer, y luego se va; «ver las hechas.» lo trae de vuelta.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'tu mes, en una tarjeta', para: 'quien quiere enseñar su mes.', texto: 'En Panorama → «tu mes.», una imagen vertical con tus planes, viajes, lecturas, tareas y rutinas del mes, lista para stories. Quitas lo que no quieras enseñar antes de guardarla.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'ajustes, con buscador', para: 'todos.', texto: 'Ajustes tiene un buscador y un índice arriba, y los grupos están más ordenados. Desde Ayuda puedes poner (o quitar) la semana de ejemplo.' },
@@ -866,4 +867,36 @@ function novedadesMas(btn) {
             }
         });
     }, { passive: true });
+})();
+
+// Al acercarse a crear la cuenta o a entrar (ratón, foco o dedo; también al ir a escribir el correo del cierre) se
+// adelanta la descarga de los archivos de la app, que es casi todo lo que se espera después de pulsar. La lista sale del
+// propio /app/, así no hay que mantenerla. No se hace con el ahorro de datos puesto, con una red muy lenta ni si el
+// service worker ya los tiene guardados.
+(function () {
+    const red = navigator.connection;
+    let hecho = false;
+    async function adelantarApp() {
+        if (hecho || red?.saveData || /2g/.test(red?.effectiveType || '') || navigator.serviceWorker?.controller) return;
+        hecho = true;
+        try {
+            const html = await (await fetch('/app/')).text();
+            const enlaza = document.createElement('link').relList?.supports?.('prefetch');
+            new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[src][defer], link[rel="stylesheet"][href], link[rel="preload"][href]').forEach(el => {
+                // Contra la raíz: /app/ lleva <base href="/">.
+                const url = new URL(el.getAttribute('src') || el.getAttribute('href'), location.origin + '/').href;
+                const cors = el.hasAttribute('crossorigin');
+                // Safari no conoce prefetch: ahí se piden sin más y quedan en su caché.
+                if (!enlaza) { fetch(url, cors ? { credentials: 'same-origin' } : { mode: 'no-cors' }).catch(() => { }); return; }
+                const l = document.createElement('link');
+                l.rel = 'prefetch';
+                l.as = el.localName === 'script' ? 'script' : el.getAttribute('as') || 'style';
+                if (cors) l.crossOrigin = 'anonymous';
+                l.href = url;
+                document.head.append(l);
+            });
+        } catch (e) { hecho = false; }
+    }
+    document.querySelectorAll('.l3-cta, .l3-top-entrar, .l3-hueco').forEach(el => ['pointerenter', 'focusin', 'touchstart'].forEach(t =>
+        el.addEventListener(t, adelantarApp, { passive: true })));
 })();
