@@ -158,6 +158,7 @@ const GUIA = [
         intro: 'La primera pantalla: una franja breve con lo siguiente de hoy y, debajo, el calendario de siempre con todo lo que tiene fecha en Bitácora: eventos, viajes, cumpleaños, exámenes y pagos de suscripciones.',
         botones: [
             [guiaBoton('Día, Semana, Mes'), 'Cambia la vista. En el mes, cada punto bajo un día es una cosa ese día.'],
+            [guiaBoton('ver tareas.'), 'En el «···» junto a día, semana y mes. Enseña las tareas del planificador que ya tienen día, con un círculo para marcarlas; púlsalas para abrirlas. Apagado de serie. En la app del móvil ya salen siempre en el inicio.'],
             [guiaBoton('hoy.'), 'Lo siguiente con hora, las tareas que quedan y un acceso directo al día de hoy o a apuntar algo.'],
             [guiaBoton('‹ ›'), 'Mes, semana o día anterior y siguiente.'],
             [guiaBoton('●'), 'El círculo abre tu <b>esfuerzo.</b>: el año en bolitas, más intensas cuanto más te esforzaste, con la media de cada mes. Debajo, «¿cómo fue hoy?» para puntuarlo del 1 (flojo) al 5 (a tope); toca cualquier día pasado para puntuar ese.'],

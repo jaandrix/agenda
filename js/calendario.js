@@ -730,10 +730,43 @@
         }
         // Lo que se pinta en un día además de lo tuyo.
         function capasDelDia(iso) {
-            const lista = calSuscritos().filter(c => !c.oculto);
-            if (!lista.length) return [];
+            const tareas = tareasDelDia(iso), lista = calSuscritos().filter(c => !c.oculto);
+            if (!lista.length) return tareas;
             suscritosAlDia(lista);
-            return lista.flatMap(c => { const m = suscritoLeer(c); return (m.dias[iso] || []).map(i => ({ ...m.ev[i], id: `sus_${c.id}_${i}`, type: 'event', _sus: c })); });
+            return tareas.concat(lista.flatMap(c => { const m = suscritoLeer(c); return (m.dias[iso] || []).map(i => ({ ...m.ev[i], id: `sus_${c.id}_${i}`, type: 'event', _sus: c })); }));
+        }
+
+        // Las tareas del planificador que ya tienen día, si se eligen en el «···». El planificador solo guarda de hoy en
+        // adelante (lo pasado se archiva o se arrastra), así que en días pasados no hay. En la app del móvil no hace falta:
+        // su inicio ya las enseña y se marcan allí.
+        const CAL_TAREAS_POR_DEFECTO = false;
+        const calVerTareas = () => calPref().tareas ?? CAL_TAREAS_POR_DEFECTO;
+        function tareasDelDia(iso) {
+            const lista = !mobileStandaloneActive && calVerTareas() && dayPlanner.days?.[iso];
+            if (!Array.isArray(lista)) return [];
+            const offset = Math.round((new Date(iso + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 864e5);
+            if (offset < 0) return [];
+            // La entrega de un trabajo ya sale como evento ese día, y lo apuntado dos veces, una.
+            const clave = x => `${String(x.title || '').trim().toLowerCase()}|${x.time || ''}`;
+            const deEseDia = entries.filter(e => e.type === 'event' && e.date === iso && !isCalendarLogEntry(e));
+            const yaEsta = new Set(deEseDia.map(clave)), trabajos = new Set(deEseDia.map(e => e.linkedItemId).filter(Boolean));
+            return lista.filter(it => it && !yaEsta.has(clave(it)) && !trabajos.has(it.linkedAssignmentId))
+                .map(it => ({ id: 'tar_' + it.id, type: 'tarea', title: it.title || '', time: it.time || '', notes: it.notes || '', _tarea: { id: it.id, offset, hecha: !!it.done } }));
+        }
+        const tareaCasilla = e => `<button type="button" class="cal-tarea-check ${e._tarea.hecha ? 'on' : ''}" role="checkbox" aria-checked="${e._tarea.hecha}" aria-label="Hecha: ${escapeHtml(e.title)}" onclick="event.stopPropagation();marcarTareaCal(this,'${jsAttr(e._tarea.id)}',${e._tarea.offset})"></button>`;
+        const tareaAbrir = e => `event.stopPropagation();abrirTareaCal('${jsAttr(e._tarea.id)}',${e._tarea.offset})`;
+        function marcarTareaCal(b, id, offset) {
+            const on = b.classList.toggle('on');
+            b.setAttribute('aria-checked', String(on));
+            b.closest('.es-tarea')?.classList.toggle('hecha', on);
+            // Con la página del día abierta, el calendario de debajo se repinta al cerrarla.
+            mobileMarcarRapido = modalEnPantalla();
+            togglePlannerItemDone(id, offset);
+            mobileMarcarRapido = false;
+        }
+        function abrirTareaCal(id, offset) {
+            openAddPlannerItem(id, offset);
+            repintarAlCerrar = true;
         }
         // Al pintar, como mucho cada diez minutos, mira si alguno lleva más de seis horas sin bajarse y lo baja de fondo.
         function suscritosAlDia(lista) {
@@ -745,6 +778,7 @@
 
         function abrirMenuCalendario(boton) {
             abrirMenuAcciones(boton, [
+                [calVerTareas() ? 'ocultar tareas.' : 'ver tareas.', () => calPrefPoner({ tareas: !calVerTareas() })],
                 ...(calViewMode === 'month' && matchMedia('(min-width: 1100px)').matches ? [[calPref().titulos ? 'ver solo puntos en el mes.' : 'ver títulos en el mes.', () => calPrefPoner({ titulos: !calPref().titulos })]] : []),
                 ['calendarios suscritos.', () => openCalendariosSuscritos()],
                 ['importar calendario.', () => openEventsImportModal()],
@@ -842,6 +876,7 @@
                 // el número de puntos refleje cuántos eventos hay ese día,
                 // de un vistazo, sin tener que abrirlo.
                 const barsHtml = dayEntries.slice(0, 4).map(e => {
+                    if (e._tarea) return `<span class="cal-punto-tarea ${e._tarea.hecha ? 'hecha' : ''}"></span>`;
                     const cat = categories.find(c => c.id === e.categoryId);
                     const color = cat ? tintaCategoria(cat.color) : 'var(--text-muted)';
                     return `<span style="width:5px;height:5px;border-radius:50%;display:block;background:${calPuntoColor(e, color)};flex-shrink:0"></span>`;
@@ -877,9 +912,10 @@
         // Los títulos del mes van siempre junto a los puntos: en ancho se ven unos y en estrecho otros (styles.css).
         function renderCalTitulos(lista) {
             const hora = e => e.time || e.startTime || '';
-            const orden = [...lista].sort((a, b) => hora(a).localeCompare(hora(b)));
+            const hecha = e => (e._tarea?.hecha ? 1 : 0);
+            const orden = [...lista].sort((a, b) => hecha(a) - hecha(b) || hora(a).localeCompare(hora(b)));
             const caben = orden.length > 3 ? 2 : 3;
-            return `<div class="cal-titulos" aria-hidden="true">${orden.slice(0, caben).map(e => `<span style="--c:${escapeHtml(calPuntoColor(e, 'var(--text-muted)'))}"><i></i><b>${escapeHtml(e.type === 'work' ? e.company || 'trabajo' : e.title || '')}</b></span>`).join('')}${orden.length > caben ? `<small>${orden.length - caben} más</small>` : ''}</div>`;
+            return `<div class="cal-titulos" aria-hidden="true">${orden.slice(0, caben).map(e => `<span class="${e._tarea ? `es-tarea ${e._tarea.hecha ? 'hecha' : ''}` : ''}" style="--c:${escapeHtml(calPuntoColor(e, 'var(--text-muted)'))}"><i></i><b>${escapeHtml(e.type === 'work' ? e.company || 'trabajo' : e.title || '')}</b></span>`).join('')}${orden.length > caben ? `<small>${orden.length - caben} más</small>` : ''}</div>`;
         }
 
         function calEtiquetaDia(fecha, cuantas) {
@@ -1001,13 +1037,13 @@
                 </div>
                 ${haySinHora ? `<div class="cal-sem-todo">
                     <span class="cal-sem-etq">todo el día</span>
-                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => `<button class="cal-sem-chip" style="--c:${calSemanaColor(e)}" onclick="${abrir(e)}">${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
+                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => e._tarea ? `<div class="cal-sem-chip es-tarea ${e._tarea.hecha ? 'hecha' : ''}">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button></div>` : `<button class="cal-sem-chip" style="--c:${calSemanaColor(e)}" onclick="${abrir(e)}">${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
                 </div>` : ''}
                 <div class="cal-sem-cuerpo">
                     <div class="cal-sem-rejilla" style="height:${alto(ultima)}px">
                         <div class="cal-sem-horas">${horas.map(m => `<span style="top:${alto(m)}px">${String(m / 60).padStart(2, '0')}:00</span>`).join('')}</div>
                         ${dias.map(x => `<div class="cal-sem-col ${x.hoy ? 'hoy' : ''}" onclick="selectCalDate('${x.fecha}');setCalView('day')">
-                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${calSemanaColor(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
+                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => e._tarea ? `<div class="cal-sem-ev corta es-tarea ${e._tarea.hecha ? 'hecha' : ''}" style="top:${alto(ini)}px;height:${alto(fin) - alto(ini) - 2}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px)">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}<span>${escapeHtml(e.time)}</span></button></div>` : `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${calSemanaColor(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
                             ${x.hoy && minAhora >= primera && minAhora <= ultima ? `<div class="cal-sem-ahora" style="top:${alto(minAhora)}px"></div>` : ''}
                         </div>`).join('')}
                     </div>
@@ -1062,6 +1098,7 @@
                     </div>
                     <div class="cal-week-col-items">
                         ${dayEntries.slice(0, 4).map(e => {
+                            if (e._tarea) return `<div class="cal-week-item es-tarea ${e._tarea.hecha ? 'hecha' : ''}">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button></div>`;
                             const cat = categories.find(c => c.id === e.categoryId);
                             const color = (e._sus && colorSuscrito(e._sus)) || tintaCategoria(cat?.color) || 'var(--text-secondary)';
                             return `<div class="cal-week-item" style="border-left-color:${colorTema(color)}">${escapeHtml(e.title || '')}</div>`;
@@ -1182,6 +1219,11 @@
             const orden = [...all].sort((a, b) => horaDe(a).localeCompare(horaDe(b)));
             const conHoras = orden.some(horaDe);
             return `<div class="dia-filas ${conHoras ? 'con-horas' : ''}">${orden.map(e => {
+                if (e._tarea) return `<div class="dia-fila es-tarea ${e._tarea.hecha ? 'hecha' : ''}" onclick="${tareaAbrir(e)}">
+                    ${tareaCasilla(e)}
+                    ${conHoras ? `<span class="dia-hora">${escapeHtml(e.time)}</span>` : ''}
+                    <div class="dia-texto"><button type="button" class="dia-titulo cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button><div class="dia-meta">tarea${e.notes ? ', ' + linkifyText(e.notes.split('\n')[0]) : ''}</div></div>
+                </div>`;
                 const cat = categories.find(c => c.id === e.categoryId);
                 const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
                 let titulo, meta = '';
@@ -1210,7 +1252,8 @@
         function renderDayEntries(date) {
             const all = [...getDayAllEntries(date), ...capasDelDia(date)];
             if (!all.length) return '';
-            return `<div class="day-entry-list">${renderDayEntryCards(all, date)}</div>`;
+            const hora = e => e.time || e.startTime || '';
+            return `<div class="day-entry-list">${renderDayEntryCards(all.sort((a, b) => hora(a).localeCompare(hora(b))), date)}</div>`;
         }
 
         // Tarjetas de la vista Día de Home. Distintas de renderDayEntryRows
@@ -1218,6 +1261,14 @@
         // poder darles un aspecto propio sin tocar el popup.
         function renderDayEntryCards(all, date) {
             return all.map(e => {
+                if (e._tarea) return `
+                <div class="day-entry-card es-tarea ${e._tarea.hecha ? 'hecha' : ''}" onclick="${tareaAbrir(e)}">
+                    ${tareaCasilla(e)}
+                    <div class="day-entry-body">
+                        <button type="button" class="day-entry-title cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button>
+                        <div class="day-entry-meta">${e.time ? `a las ${escapeHtml(e.time)}, ` : ''}tarea${e.notes ? ', ' + linkifyText(e.notes) : ''}</div>
+                    </div>
+                </div>`;
                 const cat = categories.find(c => c.id === e.categoryId);
                 const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
                 const catName = cat?.name || 'Sin categoría';
