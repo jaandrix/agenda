@@ -394,7 +394,8 @@
             const campo = document.getElementById('codigo-2fa');
             campo.value = '';
             document.getElementById('codigo-error').textContent = '';
-            enfocarSiTeclado(() => campo);
+            // Al recuperar la contraseña se llega aquí antes de que carguen los demás archivos.
+            if (typeof enfocarSiTeclado === 'function') enfocarSiTeclado(() => campo);
         }
 
         // Lo que se escribe o se pega: solo cifras, sin los espacios con que lo enseñan algunas apps.
