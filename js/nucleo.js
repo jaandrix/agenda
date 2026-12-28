@@ -34,7 +34,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openLoQueCabe', 'dia']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -1199,11 +1199,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (view === 'bandeja') return bandejaPendiente.length;
             if (view === 'actualizaciones') return pedidos.filter(p => p.estado !== 'entregado').length;
             if (view === 'planner') {
-                return plannerItemsForOffset(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
+                return plannerVisibles(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
             }
             if (view === 'habits') {
                 const hoy = todayISO();
-                return habits.filter(h => h.activo !== false && !h.completadas?.[hoy]).length;
+                return habits.filter(h => h.activo !== false && !enPausa(h, hoy) && !h.completadas?.[hoy]).length;
             }
             return 0;
         }
@@ -1265,7 +1265,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // ---- Inicio: el mes en bolitas ----
         function mobileDiaPlanner(date) {
             resetDayPlannerIfNeeded();
-            return Array.isArray(dayPlanner.days[date]) ? dayPlanner.days[date] : [];
+            return Array.isArray(dayPlanner.days[date]) ? dayPlanner.days[date].filter(it => !tareaApartada(it, date)) : [];
         }
 
         // Lo que "ocupa" un día: eventos, cumpleaños, viajes, exámenes y
@@ -1627,7 +1627,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // Las sin día hechas se enseñan solo el día (del planificador, de 4:00 a 4:00) en que se marcaron:
             // si no, «ver las hechas.» arrastraba para siempre todo lo que se había hecho alguna vez.
             const hechaHoy = it => typeof it.hechaEn === 'number' && isoLocal(new Date(it.hechaEn - 4 * 3600e3)) === currentPlannerDayKey();
-            const lista = (dayPlanner.backlog || []).filter(it => (!it.done || hechaHoy(it)) && sigue(it.done, it.hechaEn));
+            const lista = (dayPlanner.backlog || []).filter(it => !tareaApartada(it) && (!it.done || hechaHoy(it)) && sigue(it.done, it.hechaEn));
             if (!lista.length) return '';
             // Reducido (06-11): el contador, «ver todas» y solo la primera; abierto, todas con «→ hoy» y «+ añadir.».
             const todas = mobilePendientesTodas, sinHacer = lista.filter(it => !it.done).length;
@@ -1740,10 +1740,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
 
         function renderMobileTeselas() {
             const hoy = todayISO();
-            const tareas = plannerItemsForOffset(0), rec = recurringTasksDueToday();
+            const tareas = plannerVisibles(0), rec = recurringTasksDueToday();
             const total = tareas.length + rec.length;
             const hechas = tareas.filter(i => i.done).length + rec.filter(t => t.completadas?.[currentPlannerDayKey()]).length;
-            const activos = habits.filter(h => h.activo !== false);
+            const activos = habits.filter(h => h.activo !== false && !enPausa(h, hoy));
             const habHechos = activos.filter(h => h.completadas?.[hoy]).length;
             const { expense } = financeProMonthTotals(financeMonthKey());
             const examen = nextUpcomingExam();
@@ -1829,7 +1829,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function renderMobilePlanner() {
             resetDayPlannerIfNeeded();
             const off = plannerDayOffset;
-            const tareasDia = plannerItemsForOffset(off);
+            const tareasDia = plannerVisibles(off);
             const items = [...tareasDia, ...plannerEventosDia(off, tareasDia)].sort((a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')) || (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3));
             const hoy = currentPlannerDayKey();
             const rec = off === 0 ? recurringTasksDueToday() : [];
@@ -1838,6 +1838,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const backlog = backlogVisibles();
             return `${renderMobileCabecera('planificador', total ? `${hechas} de ${total} hechas.` : 'nada planeado.')}
                 <div class="m-pestanas">${['hoy', 'mañana', 'pasado'].map((l, i) => `<button class="${off === i ? 'activa' : ''}" onclick="setPlannerDayOffset(${i})">${l}.</button>`).join('')}</div>
+                ${renderMinimosAviso()}
                 <div class="m-lista">
                     ${rec.map(t => {
                         const hecha = !!t.completadas?.[hoy];
@@ -1860,7 +1861,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                         <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
-                    </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
+                    </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
                 ${backlogBotonHechas('m-mini m-backlog-hechas')}
                 ${typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : ''}
                 ${off <= 1 && typeof renderLuzBoton === 'function' ? renderLuzBoton(servMasDias(currentPlannerDayKey(), off)) : ''}`;

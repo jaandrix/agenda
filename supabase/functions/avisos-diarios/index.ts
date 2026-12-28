@@ -137,7 +137,8 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
 
 function avisoResumenDia(data: any, hoy: string): Aviso {
     const eventos = (data.entries || []).filter((e: any) => e?.type === 'event' && e.date === hoy && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
-    const tareas = (data.dayPlanner?.days?.[hoy] || []).filter((t: any) => t && !t.done);
+    // Lo apartado en una semana de mínimos no cuenta: esos días la app tampoco lo enseña.
+    const tareas = (data.dayPlanner?.days?.[hoy] || []).filter((t: any) => t && !t.done && !(t.apartada && hoy >= t.apartada.desde && hoy <= t.apartada.hasta));
     const conHora = [...eventos.map((e: any) => ({ h: e.time, t: e.title })), ...tareas.map((t: any) => ({ h: t.time, t: t.title }))]
         .filter(x => /^\d{1,2}:\d{2}$/.test(x.h || '')).sort((a, b) => a.h.padStart(5, '0').localeCompare(b.h.padStart(5, '0')));
     const partes = [eventos.length && `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'}`, tareas.length && `${tareas.length} ${tareas.length === 1 ? 'tarea' : 'tareas'}`].filter(Boolean);

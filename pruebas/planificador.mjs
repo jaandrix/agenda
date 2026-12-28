@@ -88,3 +88,61 @@ test('notas sueltas: se editan cualquier día, conviven con la diaria, salen en 
     await run('__deshacer()');
     assert.equal(run(`notes.find(n => n.suelta).title`), 'Mesa del salón');
 });
+
+test('semana de mínimos: aparta y para sin mover nada, no rompe rachas y todo vuelve solo al acabar', () => {
+    reloj('2026-12-28T10:00:00');
+    const dias = Object.fromEntries(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'].map(d => [d, true]));
+    planner({ '2026-12-28': [{ id: 'a', title: 'Entregar', done: false, fechaLimite: '2026-12-30' }, { id: 'b', title: 'Limpiar', done: false }], '2026-12-29': [{ id: 'c', title: 'Recados', time: '10:00', done: false }] },
+        [{ id: 'x', title: 'Algún día', done: false }]);
+    ctx.__h = JSON.stringify([{ id: 'h1', texto: 'Correr', activo: true, completadas: dias }, { id: 'h2', texto: 'Leer', activo: true, completadas: dias },
+        { id: 'h3', texto: 'Nadar', activo: true, frecuencia: { tipo: 'semana', veces: 2 }, completadas: { '2026-12-15': true, '2026-12-17': true, '2026-12-22': true, '2026-12-24': true } }]);
+    run(`habits = JSON.parse(__h); recurringTasks = [{ id: 'r', texto: 'Regar', activo: true, frecuencia: 'diaria', completadas: {} }];`);
+    assert.deepEqual(deApp(`minimosPropuestos('2026-12-31').tareas`), ['a']);
+    run(`minimosAplicar('2026-12-28', '2026-12-31', { tareas: ['a'], recurrentes: [], rutinas: ['h2'], sinDia: false })`);
+    assert.deepEqual(deApp(`[plannerVisibles(0).map(t => t.id), plannerVisibles(1).map(t => t.id), backlogVisibles().length, recurringTasksDueToday().length, plannerItemsForOffset(0).length]`), [['a'], [], 0, 0, 2]);
+    assert.deepEqual(deApp(`migratePlannerData(JSON.parse(JSON.stringify(dayPlanner))).minimos.hasta`), '2026-12-31');
+    assert.match(run('renderPlanner()'), /mínimos hasta el/);
+    // Se cierra la app a medias y no se vuelve a abrir hasta después del final.
+    reloj('2027-01-02T10:00:00');
+    const hoy = deApp(`plannerVisibles(0).map(t => [t.id, !!t.arrastrado, 'apartada' in t])`);
+    assert.deepEqual(hoy.sort(), [['a', true, false], ['b', false, false], ['c', false, false]]);
+    assert.equal(run('backlogVisibles().length'), 1);
+    assert.equal(run('minimosPeriodo()'), null);
+    run(`habits[0].completadas['2027-01-01'] = true`);
+    assert.equal(run('habitStreak(habits[0])'), 6);
+    assert.equal(run('habitStreak(habits[1])'), 0);
+    assert.equal(run('habitStreak(habits[2])'), 2);
+    run(`habits[2].completadas['2027-01-05'] = habits[2].completadas['2027-01-06'] = true`);
+    assert.equal(run(`habitStreak(habits[2], '2027-01-07')`), 3);
+    assert.equal(run(`habitMejorRacha(habits[2], '2027-01-07')`), 3);
+});
+
+test('semana de mínimos: terminar antes lo devuelve todo ya y conserva los días ya parados', () => {
+    reloj('2026-12-28T10:00:00');
+    planner({ '2026-12-28': [{ id: 'b', title: 'Limpiar', done: false }] });
+    run(`habits = [{ id: 'h1', texto: 'Correr', activo: true, completadas: { '2026-12-27': true } }]; recurringTasks = []; minimosAplicar('2026-12-28', '2027-01-03', {})`);
+    // Al llegar otra versión sin \`minimos\`, el aviso sigue saliendo de las marcas.
+    assert.equal(run(`(() => { const m = dayPlanner.minimos; delete dayPlanner.minimos; const p = minimosPeriodo().hasta; dayPlanner.minimos = m; return p; })()`), '2027-01-03');
+    reloj('2026-12-30T10:00:00');
+    assert.equal(run('plannerVisibles(0).length'), 0);
+    run('minimosTerminar()');
+    assert.deepEqual(deApp(`plannerVisibles(0).map(t => [t.id, !!t.arrastrado])`), [['b', false]]);
+    assert.deepEqual(deApp(`habits[0].pausas.map(p => [p.desde, p.hasta])`), [['2026-12-28', '2026-12-29']]);
+    run(`habits[0].completadas['2026-12-30'] = true`);
+    assert.equal(run('habitStreak(habits[0])'), 2);
+    assert.equal(run('minimosPeriodo()'), null);
+});
+
+test('semana de mínimos: ponerla en un dispositivo y marcar o añadir tareas en otro no pierde nada', () => {
+    reloj('2026-12-28T10:00:00');
+    const base = { days: { '2026-12-28': [{ id: 'a', title: 'A', done: false }, { id: 'b', title: 'B', done: false }] }, backlog: [] };
+    planner(base.days);
+    run(`minimosAplicar('2026-12-28', '2027-01-03', { tareas: ['a'] })`);
+    const local = deApp('dayPlanner'), nube = structuredClone(base);
+    nube.days['2026-12-28'][0].done = true;
+    nube.days['2026-12-28'].push({ id: 'n', title: 'Nueva', done: false });
+    ctx.__f = JSON.stringify([base, local, nube]);
+    const r = deApp(`fusionarTresBandas(...JSON.parse(__f).map(v => PREPARAR_FUSION.dayPlanner(v)))`);
+    assert.deepEqual(r.days['2026-12-28'].map(t => [t.id, !!t.done, !!t.apartada]).sort(), [['a', true, false], ['b', false, true], ['n', false, false]]);
+    assert.equal(r.minimos.hasta, '2027-01-03');
+});

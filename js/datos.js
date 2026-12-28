@@ -985,7 +985,7 @@
 
         function bitacoraSnapshotPayload() {
             const today = todayISO();
-            const tasksToday = (typeof plannerItemsForOffset === 'function' ? plannerItemsForOffset(0) : [])
+            const tasksToday = (typeof plannerVisibles === 'function' ? plannerVisibles(0) : [])
                 .slice(0, 7)
                 .map(it => ({ done: !!it.done }));
             const todaysEvents = (entries || [])

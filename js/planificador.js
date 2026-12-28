@@ -29,17 +29,19 @@
         // Adapta datos guardados con el formato antiguo (un único { dayKey, items })
         // al nuevo formato multi-día { days: { AAAA-MM-DD: items[] } }.
         function migratePlannerData(saved) {
+            // `minimos` (la semana de mínimos en curso) tiene que sobrevivir a leer los datos.
+            const extra = saved && typeof saved === 'object' && saved.minimos ? { minimos: saved.minimos } : {};
             const backlog = (saved && typeof saved === 'object' && Array.isArray(saved.backlog)) ? saved.backlog : [];
             if (saved && typeof saved === 'object' && saved.days && typeof saved.days === 'object') {
                 const days = {};
                 Object.keys(saved.days).forEach(k => { days[k] = Array.isArray(saved.days[k]) ? saved.days[k] : []; });
-                return { days, backlog };
+                return { days, backlog, ...extra };
             }
             if (saved && typeof saved === 'object' && Array.isArray(saved.items) && saved.items.length) {
                 const key = saved.dayKey || currentPlannerDayKey();
                 return { days: { [key]: saved.items }, backlog };
             }
-            return { days: {}, backlog };
+            return { days: {}, backlog, ...extra };
         }
 
         function resetDayPlannerIfNeeded() {
@@ -57,18 +59,23 @@
             if (!Array.isArray(p.backlog)) p.backlog = [];
             const todayKey = currentPlannerDayKey();
             if (!Array.isArray(p.days[todayKey])) p.days[todayKey] = [];
+            const caducar = it => { if (it.apartada && it.apartada.hasta < todayKey) delete it.apartada; };
             Object.keys(p.days).forEach(k => {
                 if (k >= todayKey) return;
                 (p.days[k] || []).forEach(it => {
                     if (!it.done) {
                         // Para la puntualidad de Panorama: el día previsto sobrevive al arrastre (no a moverla a mano).
-                        if (!it.arrastrado && !it.fechaPrevista) it.fechaPrevista = k;
-                        it.arrastrado = true;
+                        // Lo que estaba apartado esos días (semana de mínimos) vuelve sin la marca de atrasado.
+                        const enMinimos = it.apartada && k >= it.apartada.desde && k <= it.apartada.hasta;
+                        if (!enMinimos && !it.arrastrado && !it.fechaPrevista) it.fechaPrevista = k;
+                        if (!enMinimos) it.arrastrado = true;
                         p.days[todayKey].push(it);
                     }
                 });
                 delete p.days[k];
             });
+            Object.values(p.days).forEach(l => (l || []).forEach(caducar));
+            p.backlog.forEach(caducar);
             return p;
         }
 
@@ -109,16 +116,40 @@
         function plannerMenu(boton) {
             abrirMenuAcciones(boton, [
                 ['lo que cabe.', () => openLoQueCabe()],
+                ['semana de mínimos.', () => openMinimos()],
             ]);
         }
 
-        // Lo que se enseña de un día del planificador.
-        function plannerVisibles(offset) { return plannerItemsForOffset(offset); }
+        // Semana de mínimos (28-12, se pone en js/bajo-demanda/dia.js). Cada tarea apartada lleva `apartada: {desde, hasta}`
+        // y cada rutina o recurrente parada, `pausas: [{id, desde, hasta}]`: caducan solas por la fecha, así que nada se
+        // pierde si la app no se abre o si `dayPlanner.minimos` (solo el aviso) no llega a otro dispositivo.
+        function tareaApartada(it, dia = currentPlannerDayKey()) {
+            return !!it.apartada && !it.done && dia >= it.apartada.desde && dia <= it.apartada.hasta;
+        }
+        function enPausa(x, iso) { return (x.pausas || []).some(p => iso >= p.desde && iso <= p.hasta); }
+        function minimosPeriodo() {
+            const hoy = currentPlannerDayKey();
+            if (dayPlanner.minimos?.hasta >= hoy) return dayPlanner.minimos;
+            const marcas = [...Object.values(dayPlanner.days || {}).flat(), ...(dayPlanner.backlog || [])].map(t => !t.done && t.apartada)
+                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy);
+            return marcas.sort((a, b) => b.hasta.localeCompare(a.hasta))[0] || null;
+        }
+        function renderMinimosAviso() {
+            const p = minimosPeriodo(), hoy = currentPlannerDayKey();
+            if (!p || p.desde > hoy) return '';
+            return `<div class="minimos-aviso"><span>mínimos hasta el ${escapeHtml(fechaEs(p.hasta, { weekday: 'long', day: 'numeric' }))}. el resto está apartado y vuelve solo.</span> <button class="pl-enlace" onclick="openMinimos()">ver.</button></div>`;
+        }
+
+        // Lo que se enseña de un día del planificador: sin lo apartado.
+        function plannerVisibles(offset) {
+            const dia = currentPlannerDayKey(new Date(), offset);
+            return plannerItemsForOffset(offset).filter(it => !tareaApartada(it, dia));
+        }
 
         function renderPlanner() {
             resetDayPlannerIfNeeded();
             const offset = plannerDayOffset;
-            const todos = plannerItemsForOffset(offset);
+            const todos = plannerVisibles(offset);
             const eventosDia = plannerEventosDia(offset, todos);
             const items = [...todos.filter(i => i.time), ...eventosDia.filter(e => e.time)].sort((a, b) => String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')));
             const sinHora = [...eventosDia.filter(e => !e.time), ...todos.filter(i => !i.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3))];
@@ -141,6 +172,7 @@
                         ${prog.total ? `<span>${prog.hechas} de ${prog.total} hechas.</span>` : ''}
                     </div>
                 </header>
+                ${renderMinimosAviso()}
                 <div class="pl-cuerpo">
                     <section class="pl-agenda">
                         <div class="pl-control">
@@ -223,7 +255,7 @@
             return !!it.done && typeof it.hechaEn === 'number' && isoLocal(new Date(it.hechaEn - 4 * 3600e3)) === currentPlannerDayKey();
         }
         function backlogVisibles() {
-            return dayPlanner.backlog.filter(it => !it.done || (backlogVerHechas && backlogHechaHoy(it)));
+            return dayPlanner.backlog.filter(it => !tareaApartada(it) && (!it.done || (backlogVerHechas && backlogHechaHoy(it))));
         }
 
         function backlogBotonHechas(clase) {
@@ -248,7 +280,7 @@
                     <div class="planner-backlog-title">pendientes sin día.</div>
                     <button class="planner-backlog-add" onclick="openAddBacklogTask()">+ añadir.</button>
                 </div>
-                ${items.length ? items.map(it => renderBacklogRow(it)).join('') : `<div class="pl-vacio-linea">${quedan ? 'todo hecho por aquí.' : 'apunta aquí lo que quieras hacer sin ponerle día todavía.'}</div>`}
+                ${items.length ? items.map(it => renderBacklogRow(it)).join('') : `<div class="pl-vacio-linea">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : quedan ? 'todo hecho por aquí.' : 'apunta aquí lo que quieras hacer sin ponerle día todavía.'}</div>`}
                 ${backlogBotonHechas('planner-backlog-hechas')}
             </div>`;
         }
@@ -678,6 +710,7 @@
         // «Hoy» es el día del planificador (de 4:00 a 4:00): a la 1:10 aún se ve ayer, y lo que se marca es de ayer.
         function isRecurringTaskDueToday(task, dateStr = currentPlannerDayKey()) {
             if (!task.activo) return false;
+            if (enPausa(task, dateStr)) return !!task.completadas?.[dateStr];
             const desdeHecha = task.desdeCompletada && task.frecuencia === 'intervalo' && task.intervaloDias > 0;
             if (task.completadas?.[dateStr] && (desdeHecha || task.sinAmontonar)) return true;
             if (desdeHecha) return dateStr >= recurrenteSiguiente(task, dateStr);
@@ -978,6 +1011,7 @@
         function rutinaFrecuencia(h) { return h.frecuencia && h.frecuencia.tipo ? h.frecuencia : { tipo: 'diaria' }; }
 
         function rutinaToca(h, iso) {
+            if (enPausa(h, iso)) return false;
             const f = rutinaFrecuencia(h);
             if (f.tipo !== 'dias' || !(f.dias || []).length) return true;
             return f.dias.includes(new Date(iso + 'T12:00:00').getDay());
@@ -996,6 +1030,12 @@
             return n;
         }
 
+        // Una semana con días en pausa que no llega ni suma ni rompe.
+        function rutinaSemanaEnPausa(h, lunes) {
+            for (let i = 0; i < 7; i++) if (enPausa(h, servMasDias(lunes, i))) return true;
+            return false;
+        }
+
         // Los días que no tocan no rompen la racha; en las de "x veces por
         // semana" la racha se cuenta en semanas cumplidas.
         function habitStreak(habit, dateStr = todayISO()) {
@@ -1006,7 +1046,7 @@
                 const d = new Date(rutinaLunes(dateStr) + 'T12:00:00');
                 if (rutinaHechasSemana(habit, dateStr) < veces) d.setDate(d.getDate() - 7);
                 for (let i = 0; i < 300; i++) {
-                    if (rutinaHechasSemana(habit, isoLocal(d)) >= veces) { semanas++; d.setDate(d.getDate() - 7); } else break;
+                    if (rutinaHechasSemana(habit, isoLocal(d)) >= veces) { semanas++; d.setDate(d.getDate() - 7); } else if (rutinaSemanaEnPausa(habit, isoLocal(d))) d.setDate(d.getDate() - 7); else break;
                 }
                 return semanas;
             }
@@ -1038,7 +1078,8 @@
                 for (const l of lunes) {
                     if (prev) {
                         const diff = Math.round((new Date(l + 'T12:00:00') - new Date(prev + 'T12:00:00')) / 86400000);
-                        cur = diff === 7 ? cur + 1 : 1;
+                        const entre = Array.from({ length: Math.min(60, diff / 7 - 1) }, (_, i) => servMasDias(prev, 7 * (i + 1)));
+                        cur = entre.every(s => rutinaSemanaEnPausa(habit, s)) ? cur + 1 : 1;
                     } else cur = 1;
                     if (cur > mejor) mejor = cur;
                     prev = l;
@@ -1078,7 +1119,9 @@
             }
             if (f.tipo === 'semana') {
                 const veces = Number(f.veces) || 1;
-                const esperado = Math.max(1, Math.round((dia / 7) * veces));
+                const pausados = Array.from({ length: dia }, (_, i) => `${dateStr.slice(0, 8)}${String(i + 1).padStart(2, '0')}`).filter(iso => enPausa(habit, iso)).length;
+                if (pausados === dia && !hechas) return null;
+                const esperado = Math.max(1, Math.round(((dia - pausados) / 7) * veces));
                 return Math.min(100, Math.round((hechas / esperado) * 100));
             }
             if (!tocan) return null;
@@ -1140,14 +1183,17 @@
             const hoy = todayISO();
             const activas = habits.filter(h => h.activo !== false);
             const deHoy = activas.filter(h => rutinaToca(h, hoy));
-            const otras = activas.filter(h => !rutinaToca(h, hoy));
+            const enMinimos = activas.filter(h => enPausa(h, hoy));
+            const otras = activas.filter(h => !rutinaToca(h, hoy) && !enPausa(h, hoy));
             const pausadas = habits.filter(h => h.activo === false);
             const ideas = RUTINAS_IDEAS.filter(i => !habits.some(h => h.texto.toLowerCase() === i.texto.toLowerCase()));
             const grupos = RUTINA_MOMENTOS.map(([k, t]) => [t, deHoy.filter(h => (h.momento || '') === k)]).filter(([, l]) => l.length);
             return `
+                ${renderMinimosAviso()}
                 ${!activas.length ? `<div class="rutinas-vacio"><b>empieza por una.</b>Una rutina pequeña que hagas casi sin pensar vale más que diez que te agobien. Elige una idea o escribe la tuya; cuando la tengas, añade otra.</div>` : ''}
                 ${grupos.map(([t, l]) => `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">${t}</div>${l.map(h => renderRutina(h, movil)).join('')}</div>`).join('')}
                 ${otras.length ? `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">hoy no toca.</div>${otras.map(h => renderRutina(h, movil)).join('')}</div>` : ''}
+                ${enMinimos.length ? `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">paradas estos días.</div>${enMinimos.map(h => renderRutina(h, movil)).join('')}</div>` : ''}
                 ${activas.length < 4 && ideas.length ? `<div class="rutinas-ideas"><div class="rutinas-grupo-titulo">ideas para empezar.</div><div class="rutinas-ideas-lista">${ideas.map((i, n) => `<button class="rutinas-idea" onclick="rutinaDesdeIdea(${RUTINAS_IDEAS.indexOf(i)})">+ ${escapeHtml(i.texto.toLowerCase())}.${i.pasos ? `<small>${i.pasos.length} pasos</small>` : ''}</button>`).join('')}</div></div>` : ''}
                 ${pausadas.length ? `<details class="rutinas-pausa"><summary>en pausa. ${pausadas.length}</summary>${pausadas.map(h => `<button class="rutinas-pausada" onclick="openHabitMenu('${h.id}')">${escapeHtml(h.texto)}</button>`).join('')}</details>` : ''}`;
         }

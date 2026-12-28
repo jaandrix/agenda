@@ -10895,3 +10895,12 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 .cabe-franja label { display:flex; align-items:center; gap:8px; }
 .cabe-franja .modal-input { width:auto; margin:0; }
 .nota-eliminar { margin-top:14px; padding:10px 0; font-size:13px; }
+.minimos-aviso { margin:0 0 16px; font-size:13.5px; line-height:1.5; color:var(--text-secondary); }
+.minimos-aviso .pl-enlace { padding:4px 6px; }
+.minimos-fechas { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:10px; margin:14px 0 4px; }
+.minimos-fechas .modal-input { width:100%; min-width:0; box-sizing:border-box; }
+.minimos-grupo { margin:16px 0 2px; font-size:13px; font-weight:700; color:var(--text-secondary); }
+.minimos-fila { display:flex; align-items:center; gap:12px; min-height:44px; border-bottom:1px solid var(--border); font-size:14.5px; line-height:1.35; cursor:pointer; }
+div.minimos-fila { justify-content:space-between; cursor:default; }
+.minimos-fila small { color:var(--text-secondary); font-size:12.5px; }
+.minimos-fila .planner-item-check { flex:none; }

@@ -121,3 +121,139 @@ function openLoQueCabe() {
         <div id="cabe-cuerpo">${renderCabe()}</div>` });
     enfocarSiTeclado(() => document.querySelector('#cabe-cuerpo [aria-selected="true"]'));
 }
+
+// ------------------------------------------------------------
+//  SEMANA DE MÍNIMOS. Tú eliges los días y lo imprescindible; el resto se aparta con una marca en cada cosa
+//  (tareaApartada y enPausa, en planificador.js), así que nada cambia de sitio ni se puede perder.
+// ------------------------------------------------------------
+let minimosForm = null;
+
+function minimosTareasEntre(hasta) {
+    resetDayPlannerIfNeeded();
+    return Object.keys(dayPlanner.days).filter(k => k <= hasta).sort().flatMap(k => dayPlanner.days[k].filter(t => !t.done).map(t => ({ t, k })));
+}
+const minimosRutinas = () => habits.filter(h => h.activo !== false);
+const minimosRecurrentes = () => recurringTasks.filter(t => t.activo);
+
+// Marcado de entrada: lo que vence esos días, las entregas de Estudios y lo que solo toca una vez al mes.
+function minimosPropuestos(hasta) {
+    return {
+        tareas: minimosTareasEntre(hasta).filter(({ t }) => t.linkedAssignmentId || (t.fechaLimite && t.fechaLimite <= hasta)).map(({ t }) => t.id),
+        recurrentes: minimosRecurrentes().filter(t => t.frecuencia === 'mensual').map(t => t.id),
+    };
+}
+
+// `dejar` es lo imprescindible: { tareas, recurrentes, rutinas (ids), sinDia (true los deja a la vista) }.
+function minimosAplicar(desde, hasta, dejar) {
+    minimosTerminar();
+    const id = 'min_' + Date.now(), quedan = l => new Set(l || []);
+    const tareas = quedan(dejar.tareas), recurrentes = quedan(dejar.recurrentes), rutinas = quedan(dejar.rutinas);
+    minimosTareasEntre(hasta).forEach(({ t }) => { if (!tareas.has(t.id)) t.apartada = { desde, hasta }; });
+    if (!dejar.sinDia) dayPlanner.backlog.forEach(t => { if (!t.done) t.apartada = { desde, hasta }; });
+    const pausar = x => { x.pausas = [...(x.pausas || []), { id, desde, hasta }]; };
+    minimosRecurrentes().filter(t => !recurrentes.has(t.id)).forEach(pausar);
+    minimosRutinas().filter(h => !rutinas.has(h.id)).forEach(pausar);
+    dayPlanner.minimos = { id, desde, hasta };
+}
+
+// Las pausas ya pasadas se quedan: son las que dicen que esos días no rompen la racha.
+function minimosQuitarPausa(x, hoy = currentPlannerDayKey()) {
+    if (!x.pausas) return;
+    const ayer = servMasDias(hoy, -1);
+    x.pausas = x.pausas.map(p => p.hasta < hoy ? p : { ...p, hasta: ayer }).filter(p => p.desde <= p.hasta);
+    if (!x.pausas.length) delete x.pausas;
+}
+function minimosTodasLasTareas() { return [...Object.values(dayPlanner.days).flat(), ...dayPlanner.backlog]; }
+function minimosTerminar() {
+    resetDayPlannerIfNeeded();
+    minimosTodasLasTareas().forEach(t => { delete t.apartada; });
+    [...recurringTasks, ...habits].forEach(x => minimosQuitarPausa(x));
+    delete dayPlanner.minimos;
+}
+
+async function minimosGuardar(mensaje, deshacer) {
+    closeModal();
+    render();
+    if (deshacer) showToastConDeshacer(mensaje, deshacer); else showToast(mensaje);
+    try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+}
+
+function minimosFila(tipo, id, titulo, sub, marcada) {
+    return `<label class="minimos-fila"><input type="checkbox" class="planner-item-check" data-tipo="${tipo}" data-id="${escapeHtml(id)}" ${marcada ? 'checked' : ''}><span>${escapeHtml(titulo)}${sub ? ` <small>${escapeHtml(sub)}</small>` : ''}</span></label>`;
+}
+
+function renderMinimosLista() {
+    const f = minimosForm, on = (tipo, id) => f[tipo].has(id);
+    const grupo = (titulo, filas) => filas.length ? `<div class="minimos-grupo">${titulo}</div>${filas.join('')}` : '';
+    const nSin = dayPlanner.backlog.filter(t => !t.done).length;
+    const html = grupo('tareas.', minimosTareasEntre(f.hasta).map(({ t, k }) => minimosFila('tareas', t.id, t.title, `${fechaEs(k, { weekday: 'short', day: 'numeric' })}${t.fechaLimite ? `, límite el ${fechaEs(t.fechaLimite, { day: 'numeric', month: 'short' })}` : ''}`, on('tareas', t.id))))
+        + grupo('recurrentes.', minimosRecurrentes().map(t => minimosFila('recurrentes', t.id, t.texto, '', on('recurrentes', t.id))))
+        + grupo('rutinas.', minimosRutinas().map(h => minimosFila('rutinas', h.id, h.texto, '', on('rutinas', h.id))))
+        + (nSin ? grupo('pendientes sin día.', [minimosFila('sinDia', 'todos', 'dejarlos a la vista', String(nSin), on('sinDia', 'todos'))]) : '');
+    return html || '<p class="cabe-linea">no hay nada que apartar esos días.</p>';
+}
+
+function minimosLeer() {
+    document.querySelectorAll('#minimos-lista input[data-tipo]').forEach(i => minimosForm[i.dataset.tipo][i.checked ? 'add' : 'delete'](i.dataset.id));
+}
+function minimosFechas() {
+    minimosLeer();
+    const desde = document.getElementById('minimos-desde').value, hasta = document.getElementById('minimos-hasta').value;
+    if (!desde || !hasta) return;
+    const antes = minimosForm.hasta;
+    Object.assign(minimosForm, { desde, hasta });
+    if (hasta > antes) minimosPropuestos(hasta).tareas.forEach(id => minimosForm.tareas.add(id));
+    document.getElementById('minimos-lista').innerHTML = renderMinimosLista();
+}
+
+function openMinimos() {
+    if (minimosPeriodo()) { openMinimosEnCurso(); return; }
+    const hoy = currentPlannerDayKey(), hasta = servMasDias(hoy, 6), p = minimosPropuestos(hasta);
+    minimosForm = { desde: hoy, hasta, tareas: new Set(p.tareas), recurrentes: new Set(p.recurrentes), rutinas: new Set(), sinDia: new Set() };
+    openSheet({ mode: 'editor', content: `
+        <div class="modal-title">semana de mínimos.</div>
+        <p class="cabe-linea">Para unos días en los que solo puedes con lo justo. Marca lo imprescindible: el resto se aparta, las rutinas se paran sin romper la racha y, al acabar, todo vuelve solo.</p>
+        <div class="minimos-fechas">
+            <div><label class="modal-label" for="minimos-desde">Desde</label><input type="date" id="minimos-desde" class="modal-input" value="${hoy}" min="${hoy}" onchange="minimosFechas()"></div>
+            <div><label class="modal-label" for="minimos-hasta">Hasta</label><input type="date" id="minimos-hasta" class="modal-input" value="${hasta}" min="${hoy}" onchange="minimosFechas()"></div>
+        </div>
+        <div class="modal-label">Lo imprescindible</div>
+        <div id="minimos-lista">${renderMinimosLista()}</div>
+        <p class="cabe-linea">Tus eventos, clases y citas no se tocan. Lo que apuntes durante esos días se ve como siempre.</p>
+        <button class="btn-modal-primary" onclick="minimosEmpezar()">empezar.</button>` });
+}
+
+function minimosEmpezar() {
+    minimosFechas();
+    const { desde, hasta, tareas, recurrentes, rutinas, sinDia } = minimosForm;
+    if (hasta < desde || desde < currentPlannerDayKey()) { showToast('Revisa las fechas: el final va después del principio.', true); return; }
+    minimosAplicar(desde, hasta, { tareas, recurrentes, rutinas, sinDia: sinDia.has('todos') });
+    minimosGuardar('Mínimos puestos.', () => { minimosTerminar(); minimosGuardar('Todo vuelve a su sitio.'); });
+}
+
+function openMinimosEnCurso() {
+    const p = minimosPeriodo(), hoy = currentPlannerDayKey();
+    if (!p) { closeModal(); return; }
+    const viva = x => (x.pausas || []).some(q => q.hasta >= hoy);
+    const fila = (tipo, id, titulo) => `<div class="minimos-fila"><span>${escapeHtml(titulo)}</span><button class="pl-enlace" onclick="minimosTraer('${tipo}','${jsAttr(id)}')" aria-label="traer ${escapeHtml(titulo)}">traer.</button></div>`;
+    const grupo = (titulo, filas) => filas.length ? `<div class="minimos-grupo">${titulo}</div>${filas.join('')}` : '';
+    const dia = iso => fechaEs(iso, { weekday: 'long', day: 'numeric', month: 'long' });
+    openSheet({ mode: 'detalle', content: `
+        <div class="modal-title">semana de mínimos.</div>
+        <p class="cabe-linea">${p.desde > hoy ? `Empieza el ${dia(p.desde)} y acaba` : 'Acaba'} el ${dia(p.hasta)}. Al día siguiente vuelve todo solo, aunque no abras Bitácora.</p>
+        ${grupo('tareas apartadas.', minimosTodasLasTareas().filter(t => t.apartada && !t.done).map(t => fila('tareas', t.id, t.title)))}
+        ${grupo('recurrentes en pausa.', recurringTasks.filter(viva).map(t => fila('recurrentes', t.id, t.texto)))}
+        ${grupo('rutinas en pausa.', habits.filter(viva).map(h => fila('rutinas', h.id, h.texto)))}
+        <button class="btn-modal-primary" onclick="minimosAcabarYa()">terminar ya.</button>` });
+    enfocarSiTeclado(() => document.querySelector('#modal-container .btn-modal-primary'));
+}
+
+function minimosAcabarYa() { minimosTerminar(); minimosGuardar('Todo vuelve a su sitio.'); }
+
+async function minimosTraer(tipo, id) {
+    if (tipo === 'tareas') minimosTodasLasTareas().filter(t => t.id === id).forEach(t => { delete t.apartada; });
+    else (tipo === 'rutinas' ? habits : recurringTasks).filter(x => x.id === id).forEach(x => minimosQuitarPausa(x));
+    openMinimosEnCurso();
+    repintarTrasModal();
+    try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+}
