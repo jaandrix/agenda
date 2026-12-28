@@ -11,7 +11,7 @@ Cada diseño lleva su propio QR con `?utm_source=cartel-<diseño>`: en GoatCount
 | `catorce` | «Tu vida no cabe en 14 apps. Cabe en una.» con 14 círculos tachados y uno naranja | A3, A4, A5 | claro |
 | `universidad` | «¿Cuánto necesitas sacar en el final?» con el cuatrimestre real de la app | A3, A4, A5 | oscuro |
 | `amigos` | «¿Quién debe a quién del viaje?» con los saldos reales de la app | A3, A4, A5 | oscuro |
-| `tiras` | Cartel con 8 tiras para arrancar (appbitacora.es · 14 días gratis) | A4 | claro |
+| `tiras` | Cartel con 8 tiras para arrancar (appbitacora.es, gratis en la web) | A4 | claro |
 | `tarjeta` | Tarjeta de 85 × 55 mm con QR, para dejar en mesas o repartir | 85 × 55 mm | oscuro |
 | `posit` | Pósit de 76 × 76 mm (papel adhesivo amarillo) con la lista | 76 × 76 mm | amarillo |
 

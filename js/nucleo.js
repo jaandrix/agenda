@@ -368,9 +368,7 @@
             btn.disabled = true;
             btn.textContent = 'creando...';
             const amigo = (document.getElementById('signup-amigo')?.value || '').trim().toUpperCase();
-            const beta = (document.getElementById('signup-beta')?.value || '').trim().toUpperCase();
-            const meta = { ...(amigo ? { codigo_amigo: amigo } : {}), ...(beta ? { codigo_beta: beta } : {}) };
-            const { data, error } = await sb.auth.signUp({ email, password, options: Object.keys(meta).length ? { data: meta } : undefined });
+            const { data, error } = await sb.auth.signUp({ email, password, options: amigo ? { data: { codigo_amigo: amigo } } : undefined });
             btn.disabled = false;
             btn.textContent = 'crear cuenta.';
 

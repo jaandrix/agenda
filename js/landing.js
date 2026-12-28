@@ -700,7 +700,8 @@ function novedadesMas(btn) {
         });
     }
     addEventListener('resize', () => { clearTimeout(medirPend); medirPend = setTimeout(medirMonton, 150); });
-    if (document.fonts?.ready) document.fonts.ready.then(() => { medirMonton(); medirBoton(); });
+    // Las letras pueden llegar después de medir (no bloquean el primer pintado): solo entonces se vuelve a medir.
+    document.fonts?.addEventListener?.('loadingdone', () => { medirMonton(); medirBoton(); iaMedir(); });
     medirMonton();
     // Lo que se anima dentro de una carpeta (las barras) empieza cuando la carpeta asoma.
     if ('IntersectionObserver' in window && !reducido) {

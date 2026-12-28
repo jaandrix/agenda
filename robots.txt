@@ -1,10 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /app/
-Disallow: /*.md$
-Disallow: /pruebas/
-Disallow: /trabajo-api/
-Disallow: /supabase/
-Disallow: /ios/
 
 Sitemap: https://appbitacora.es/sitemap.xml

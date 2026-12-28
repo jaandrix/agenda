@@ -53,7 +53,7 @@ def main():
         comun = [CHROME, '--headless=new', f'--user-data-dir={perfil}', '--disable-gpu', '--hide-scrollbars', '--virtual-time-budget=8000']
         subprocess.run(comun + ['--no-pdf-header-footer', f'--print-to-pdf={os.path.join(AQUI, "pdf", m + ".pdf")}', url], capture_output=True, timeout=90)
         png = os.path.join(AQUI, 'png', m + '.png')
-        subprocess.run(comun + ['--force-device-scale-factor=2', '--window-size=794,1123', f'--screenshot={png}', url], capture_output=True, timeout=90)
+        subprocess.run(comun + ['--force-device-scale-factor=1', '--window-size=794,1123', f'--screenshot={png}', url], capture_output=True, timeout=90)
         # La comprobación se hace a 5x: a 2x cada módulo del QR mide menos de
         # 3 píxeles, mucho menos de lo que ve una cámara sobre el papel.
         prueba = os.path.join(tempfile.gettempdir(), f'bitacora-qr-{m}.png')
