@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const raiz = new URL('..', import.meta.url).pathname.replace(/^\/(?:([A-Za-z]:))/, '$1');
 const carpetaJs = join(raiz, 'js');
@@ -123,15 +123,22 @@ for (const archivo of archivosJs.filter(a => a.startsWith('bajo-demanda/'))) {
 }
 for (const archivo of archivosJs) if (!archivo.startsWith('bajo-demanda/') && !conjuntoEnlazados.has(`js/${archivo}`.toLowerCase())) fallos.push(`js/${archivo} no está enlazado en index.html`);
 
-const pruebasDinero = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'finanzas.mjs')], { encoding: 'utf8' });
-if (pruebasDinero.status !== 0) fallos.push(`las pruebas de Finanzas no pasan (node --test pruebas/finanzas.mjs):\n${(pruebasDinero.stdout || pruebasDinero.stderr).trim().slice(-1500)}`);
-// Finanzas del iPhone usa este mismo código (MotorFinanzas): si un cambio aquí rompe la app nativa, se ve antes de subir.
-const pruebasDineroIos = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'finanzas-ios.mjs')], { encoding: 'utf8' });
-if (pruebasDineroIos.status !== 0) fallos.push(`las pruebas de Finanzas del iPhone no pasan (node --test pruebas/finanzas-ios.mjs):\n${(pruebasDineroIos.stdout || pruebasDineroIos.stderr).trim().slice(-1500)}`);
-const pruebasApuntar = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'apuntar.mjs'), join(raiz, 'pruebas', 'apuntar-p0.mjs')], { encoding: 'utf8' });
-if (pruebasApuntar.status !== 0) fallos.push(`las pruebas de apuntar no pasan (node --test pruebas/apuntar.mjs pruebas/apuntar-p0.mjs):\n${(pruebasApuntar.stdout || pruebasApuntar.stderr).trim().slice(-1500)}`);
-const pruebasNube = spawnSync(process.execPath, ['--test', join(raiz, 'pruebas', 'sincronizar.mjs')], { encoding: 'utf8' });
-if (pruebasNube.status !== 0) fallos.push(`las pruebas de sincronizar no pasan (node --test pruebas/sincronizar.mjs):\n${(pruebasNube.stdout || pruebasNube.stderr).trim().slice(-1500)}`);
+// Las tandas, a la vez: una detrás de otra tardaban el doble. Finanzas del iPhone usa este mismo código (MotorFinanzas):
+// si un cambio aquí rompe la app nativa, se ve antes de subir.
+const TANDAS = [['Finanzas', ['finanzas.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
+    ['sincronizar', ['sincronizar.mjs', 'concurrencia-ios.mjs']], ['calendario', ['calendario.mjs']]];
+await Promise.all(TANDAS.map(([nombre, archivos]) => new Promise(ok => {
+    let salida = '';
+    const p = spawn(process.execPath, ['--test', ...archivos.map(a => join(raiz, 'pruebas', a))]);
+    p.stdout.on('data', d => { salida += d; });
+    p.stderr.on('data', d => { salida += d; });
+    p.on('close', codigo => { if (codigo !== 0) fallos.push(`las pruebas de ${nombre} no pasan (node --test ${archivos.map(a => 'pruebas/' + a).join(' ')}):\n${salida.trim().slice(-1500)}`); ok(); });
+})));
+
+// Con la política de seguridad en una etiqueta meta, Chrome no se adelanta a pedir los scripts: sin defer bajan de uno en uno.
+for (const m of html.matchAll(/<script\b[^>]*\bsrc=[^>]*>/g)) if (!/\b(defer|async)\b/.test(m[0])) fallos.push(`script sin defer en app/index.html: ${m[0].slice(0, 90)}`);
+// Un PDF de otra persona no puede ejecutar código (CVE-2024-4367).
+for (const archivo of archivosJs) for (const m of readFileSync(join(carpetaJs, archivo), 'utf8').matchAll(/getDocument\([^)]*\)/g)) if (!m[0].includes('isEvalSupported: false')) fallos.push(`js/${archivo}: getDocument sin isEvalSupported: false`);
 
 // La guía (js/bajo-demanda/guia.js) y las novedades (NOVEDADES en landing.js) se actualizan a mano y se quedaban atrás.
 // No es un fallo (un arreglo pequeño no cambia la guía), solo un aviso con la sección que quizá toque revisar.

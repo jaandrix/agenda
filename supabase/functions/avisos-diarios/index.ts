@@ -51,6 +51,8 @@ function minutosHasta(fecha: string, hora: string) {
     return Math.round((Date.UTC(y, mo - 1, d, h, m) - ahora) / 60000);
 }
 const ANTELACION = 60;
+// Los del 29 de febrero, el 28 los años que no lo tienen (como en la app).
+const mdCumple = (birthDate: unknown, dia: string) => { const md = String(birthDate).slice(5, 10), y = Number(dia.slice(0, 4)); return md === '02-29' && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? '02-28' : md; };
 function sumarDias(iso: string, n: number) {
     const d = new Date(iso + 'T12:00:00Z');
     d.setUTCDate(d.getUTCDate() + n);
@@ -114,9 +116,8 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
     });
 
     entries.filter((e: any) => e.type === 'birthday' && e.birthDate).forEach((e: any) => {
-        const md = String(e.birthDate).slice(5);
-        if (md === hoy.slice(5)) avisos.push({ clave: `cumple:${e.id}:${hoy}`, tipo: 'cumpleanos', prioridad: 3, titulo: 'cumpleaños.', texto: `Hoy es el cumpleaños de ${e.title}.` });
-        if (md === manana.slice(5)) avisos.push({ clave: `cumple-manana:${e.id}:${manana}`, tipo: 'cumpleanos', prioridad: 5, titulo: 'cumpleaños.', texto: `Mañana es el cumpleaños de ${e.title}.` });
+        if (mdCumple(e.birthDate, hoy) === hoy.slice(5)) avisos.push({ clave: `cumple:${e.id}:${hoy}`, tipo: 'cumpleanos', prioridad: 3, titulo: 'cumpleaños.', texto: `Hoy es el cumpleaños de ${e.title}.` });
+        if (mdCumple(e.birthDate, manana) === manana.slice(5)) avisos.push({ clave: `cumple-manana:${e.id}:${manana}`, tipo: 'cumpleanos', prioridad: 5, titulo: 'cumpleaños.', texto: `Mañana es el cumpleaños de ${e.title}.` });
     });
 
     // El ritmo lo calcula la app y lo deja en analisisIA: solo se usa si es
@@ -174,7 +175,7 @@ function avisoSemana(data: any, hoy: string): Aviso | null {
     });
     const cumples: string[] = [];
     entries.filter((e: any) => e.type === 'birthday' && e.birthDate).forEach((e: any) => {
-        for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === String(e.birthDate).slice(5)) cumples.push(`cumple de ${e.title} el ${diaSemana(f)}`); }
+        for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === mdCumple(e.birthDate, f)) cumples.push(`cumple de ${e.title} el ${diaSemana(f)}`); }
     });
     let cargos = 0, totalCargos = 0;
     entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0).forEach((e: any) => {
@@ -235,7 +236,7 @@ async function avisoVolver(userId: string, data: any, hoy: string): Promise<Avis
     let texto = '';
     if (deManana.length) texto = `Mañana tienes «${minus(deManana[0].title)}»${deManana.length > 1 ? ` y ${deManana.length - 1} ${deManana.length === 2 ? 'cosa' : 'cosas'} más` : ''}. Échale un ojo a tu día.`;
     else {
-        const cumple = (data.entries || []).filter((e: any) => propio(e) && e.type === 'birthday' && e.birthDate).map((e: any) => ({ e, d: [0, 1, 2, 3, 4, 5, 6, 7].find(k => sumarDias(hoy, k).slice(5) === String(e.birthDate).slice(5)) })).find((x: any) => x.d !== undefined);
+        const cumple = (data.entries || []).filter((e: any) => propio(e) && e.type === 'birthday' && e.birthDate).map((e: any) => ({ e, d: [0, 1, 2, 3, 4, 5, 6, 7].find(k => { const f = sumarDias(hoy, k); return f.slice(5) === mdCumple(e.birthDate, f); }) })).find((x: any) => x.d !== undefined);
         if (cumple) texto = cumple.d === 0 ? `Hoy es el cumpleaños de ${cumple.e.title}.` : `El cumpleaños de ${cumple.e.title} es en ${cumple.d} ${cumple.d === 1 ? 'día' : 'días'}. ¿Le apuntas el regalo?`;
     }
     if (!texto) texto = 'Vuelve a Bitácora: apunta lo que tengas esta semana y deja la cabeza libre.';

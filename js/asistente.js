@@ -331,9 +331,8 @@
                 if (!palabras.length) return null;
                 const cumple = palabras.includes('cumple') && entries.filter(e => e.type === 'birthday' && e.birthDate && asistCoincide(asistNorm(e.title), palabras.filter(w => w !== 'cumple')))[0];
                 if (cumple) {
-                    const md = cumple.birthDate.slice(5);
-                    let f = `${hoy.slice(0, 4)}-${md}`;
-                    if (f < hoy) f = `${Number(hoy.slice(0, 4)) + 1}-${md}`;
+                    let f = cumpleEnAnio(cumple.birthDate, hoy.slice(0, 4));
+                    if (f < hoy) f = cumpleEnAnio(cumple.birthDate, Number(hoy.slice(0, 4)) + 1);
                     const d = asistDias(hoy, f);
                     return { texto: `El cumpleaños de ${cumple.title} es el ${asistFecha(f, true)} (${d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`}).`, fecha: f };
                 }
@@ -358,9 +357,8 @@
             const hoy = todayISO();
             let nuevas = 0;
             entries.filter(e => e.type === 'birthday' && e.birthDate).forEach(e => {
-                const md = String(e.birthDate).slice(5);
-                let f = `${hoy.slice(0, 4)}-${md}`;
-                if (f < hoy) f = `${Number(hoy.slice(0, 4)) + 1}-${md}`;
+                let f = cumpleEnAnio(e.birthDate, hoy.slice(0, 4));
+                if (f < hoy) f = cumpleEnAnio(e.birthDate, Number(hoy.slice(0, 4)) + 1);
                 const d = asistDias(hoy, f);
                 if (d < 1 || d > 7 || e.regaloAviso === f.slice(0, 4)) return;
                 e.regaloAviso = f.slice(0, 4);

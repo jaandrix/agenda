@@ -25,6 +25,8 @@ const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&a
 const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const horaMadrid = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(new Date()));
+// Los del 29 de febrero, el 28 los años que no lo tienen (como en la app).
+const mdCumple = (birthDate: unknown, dia: string) => { const md = String(birthDate).slice(5, 10), y = Number(dia.slice(0, 4)); return md === '02-29' && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? '02-28' : md; };
 const sumarDias = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const diaSemana = (iso: string) => DIAS[new Date(iso + 'T12:00:00Z').getUTCDay()];
@@ -61,7 +63,7 @@ function contenido(data: any, hoy: string) {
     });
     const cumples: string[] = [];
     entries.filter((e: any) => e.type === 'birthday' && e.birthDate).forEach((e: any) => {
-        for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === String(e.birthDate).slice(5)) cumples.push(`${e.title}, el ${diaSemana(f)}`); }
+        for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === mdCumple(e.birthDate, f)) cumples.push(`${e.title}, el ${diaSemana(f)}`); }
     });
     const hechas = entries.filter((e: any) => /^(planner_done_|recurring_done_)/.test(e.id || '') && e.date >= antes && e.date <= hoy).length;
     const diasRutina = new Set<string>();

@@ -139,7 +139,7 @@ function barraCandidatos(rango) {
                 if (!/^\d{2}-\d{2}$/.test(md)) return;
                 const desde = rango ? rango.desde : hoy, hasta = rango ? rango.hasta : `${Number(hoy.slice(0, 4)) + 1}-${hoy.slice(5)}`;
                 for (let y = Number(desde.slice(0, 4)); y <= Number(hasta.slice(0, 4)); y++) {
-                    const iso = `${y}-${md}`;
+                    const iso = cumpleEnAnio(e.birthDate || e.date, y);
                     if (iso < desde || iso > hasta) continue;
                     anadir({ tipo: 'cumple', fecha: iso, hora: '', titulo: `cumpleaños de ${e.title}`, texto: norm(`${e.title} cumpleanos`), abrir: () => barraAbrirEntrada(e.id, iso) });
                     if (!rango) break;
