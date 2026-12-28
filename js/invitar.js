@@ -21,8 +21,13 @@ function codigoAmigoGuardado() {
     if (c) { try { localStorage.setItem('bitacora-amigo', c.trim().toUpperCase()); } catch (e) { /* sin almacenamiento */ } }
     const codigo = c || codigoAmigoGuardado();
     if (!codigo) return;
-    const nota = document.querySelector('#landing-screen .lp-hero-nota');
-    if (nota) nota.textContent = 'Te invita un amigo: al entrar, los dos tenéis el tema «oliva.».';
+    // La línea de debajo del botón de alta en la portada; en la app no existe.
+    const nota = document.querySelector('#landing-screen .l3-seguro');
+    if (nota) {
+        const aviso = document.createElement('b');
+        aviso.textContent = 'Te invita un amigo: al crear tu cuenta, los dos tenéis el tema «oliva.». ';
+        nota.prepend(aviso);
+    }
     const campo = document.getElementById('signup-amigo');
     if (campo && !campo.value) campo.value = codigo.toUpperCase();
 })();

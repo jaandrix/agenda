@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<!-- Lo primero: el extracto no puede salir de aquí. Sin connect-src, sin formularios y sin imágenes ni scripts de fuera;
+     por eso esta página no lleva tampoco el contador de visitas. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F2F1EC">
+<title>¿En qué se te va el dinero? Analiza el extracto de tu banco</title>
+<meta name="description" content="Abre el extracto de tu banco (CSV o Excel) y mira en qué gastas: por categoría, por comercio y por mes. Todo ocurre en tu navegador: el archivo no se envía ni se guarda.">
+<link rel="canonical" href="https://appbitacora.es/herramientas/extracto/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://appbitacora.es/herramientas/extracto/">
+<meta property="og:site_name" content="Bitácora">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="¿En qué se te va el dinero?">
+<meta property="og:description" content="Abre el extracto de tu banco y míralo por categoría, comercio y mes. Sin cuenta y sin que el archivo salga de tu dispositivo.">
+<meta property="og:image" content="https://appbitacora.es/og-image.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="stylesheet" href="/herramientas/paginas.css?v=1">
+<style>
+#ex-zona { margin-top: 32px; display: grid; gap: 16px; border: 2px dashed transparent; }
+#ex-zona.encima { border-color: var(--accent); }
+.ex-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.ex-elige { position: relative; }
+.ex-elige input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+.ex-elige:focus-within { outline: 2px solid #2E5CAE; outline-offset: 3px; }
+#ex-aviso { min-height: 1.6em; font-weight: 500; }
+#ex-duda { display: grid; gap: 14px; max-width: 420px; }
+#ex-salida { margin-top: 28px; scroll-margin-top: 20px; }
+#ex-gastado { font-size: clamp(40px, 7vw, 76px); line-height: 1.05; letter-spacing: -.045em; font-weight: 700; font-variant-numeric: tabular-nums; outline: 0; }
+#ex-notas { margin-top: 12px; font-size: 15px; color: var(--suave); max-width: 68ch; }
+.ex-dos { display: grid; gap: 48px; margin-top: 48px; }
+.ex-dos h2 + * { margin-top: 14px; }
+#ex-categorias { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px; }
+#ex-categorias li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; }
+#ex-categorias b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#ex-categorias i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--accent); }
+#ex-categorias small { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.ex-dos td { overflow-wrap: anywhere; }
+.ex-dos td:not(:first-child), .ex-dos th:not(:first-child) { text-align: right; white-space: nowrap; padding-right: 0; padding-left: 12px; }
+#ex-quitar { margin-top: 40px; }
+@media (min-width: 900px) { .ex-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 72px; } }
+</style>
+</head>
+<body>
+<header class="cab">
+    <a class="cab-marca" href="/" aria-label="bitácora, ir a la portada">bitácora<i></i></a>
+    <nav aria-label="otras herramientas"><a href="/herramientas/nota-necesaria/">qué nota necesito.</a></nav>
+</header>
+<main>
+    <h1>¿en qué se te va <em>el dinero?</em></h1>
+    <p class="entrada">Abre el extracto de tu banco y míralo por categoría, por comercio y por mes. El archivo se lee en tu navegador: no se envía, no se guarda y al cerrar la página no queda nada.</p>
+    <section class="tarjeta" id="ex-zona" aria-label="tu extracto">
+        <p>Vale un CSV o un Excel (.xlsx) descargado de la web de tu banco. En el ordenador también puedes arrastrarlo aquí.</p>
+        <div class="ex-botones">
+            <label class="boton ex-elige">elegir mi extracto.<input type="file" id="ex-archivo" accept=".csv,.txt,.xlsx,text/csv" disabled></label>
+            <button type="button" class="boton claro" id="ex-ejemplo" disabled>ver un ejemplo.</button>
+        </div>
+        <div id="ex-duda" hidden>
+            <div id="ex-duda-fechas"><label for="ex-fechas">las fechas del archivo son</label><select id="ex-fechas"><option value="">elige.</option><option value="dmy">día/mes/año (04/05 es 4 de mayo)</option><option value="mdy">mes/día/año (04/05 es 5 de abril)</option></select></div>
+            <div id="ex-duda-decimal"><label for="ex-decimal">en los importes</label><select id="ex-decimal"><option value="">elige.</option><option value=",">la coma es decimal (1,234 son 1,23 €)</option><option value=".">el punto es decimal (1,234 son 1.234 €)</option></select></div>
+        </div>
+        <p id="ex-aviso" role="status"></p>
+        <noscript>Para leer el archivo en tu navegador hace falta JavaScript.</noscript>
+    </section>
+    <section id="ex-salida" aria-label="en qué gastas" hidden>
+        <div class="oscura"><p id="ex-gastado" tabindex="-1"></p><p id="ex-periodo"></p><p id="ex-notas"></p></div>
+        <div class="ex-dos">
+            <div><h2>por categoría.</h2><ul id="ex-categorias"></ul></div>
+            <div><h2>donde más.</h2><table><thead><tr><th scope="col">comercio</th><th scope="col">cuántas</th><th scope="col">total</th></tr></thead><tbody id="ex-comercios"></tbody></table></div>
+            <div><h2>mes a mes.</h2><table><thead><tr><th scope="col">mes</th><th scope="col">entró</th><th scope="col">gastaste</th></tr></thead><tbody id="ex-meses"></tbody></table></div>
+        </div>
+        <button type="button" class="boton claro" id="ex-quitar">quitar el extracto.</button>
+    </section>
+    <div class="texto">
+        <h2>¿seguro que no sale de aquí?</h2>
+        <p>Sí. La página le prohíbe al navegador conectarse a ningún sitio mientras está abierta, y por eso tampoco lleva contador de visitas. Puedes comprobarlo: cárgala, corta la conexión y abre el archivo; funciona igual.</p>
+        <h2>cómo se reparte.</h2>
+        <p>La categoría sale del nombre del comercio, con las mismas palabras que usa Bitácora. Lo que no reconoce queda en «Sin clasificar». Las transferencias, los bizum y el cajero van aparte, porque muchas son entre tus propias cuentas.</p>
+        <h2>¿qué bancos lee?</h2>
+        <p>Los mismos que la app: Revolut, BBVA, ING, Sabadell, N26, PayPal, Ibercaja y, en general, cualquier CSV o Excel con una columna de fecha, otra de concepto y otra de importe. Un PDF, no.</p>
+    </div>
+    <p class="vuelta">En <a href="/?ref=extracto">Bitácora</a> este mismo extracto se cuadra con tu saldo, aprende las categorías que pones tú y te dice cuánto te queda este mes. En el navegador es gratis.</p>
+</main>
+<footer><nav aria-label="pie"><a href="/">portada.</a><a href="/herramientas/nota-necesaria/">qué nota necesito.</a><a href="/herramientas/calendario-escolar/">calendario escolar.</a><a href="/legal.html#privacidad">privacidad.</a><a href="/soporte.html">soporte.</a></nav></footer>
+<script defer src="/js/finanzas.js"></script>
+<script defer src="/js/finanzas-pro.js"></script>
+<script defer src="/js/apuntar.js"></script>
+<script defer src="/herramientas/extracto/extracto.js?v=1"></script>
+</body>
+</html>
