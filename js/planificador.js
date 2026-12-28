@@ -119,6 +119,7 @@
                 ['modo una cosa.', () => openUnaCosa()],
                 ['cierre tranquilo.', () => openCierreTranquilo()],
                 ['semana de mínimos.', () => openMinimos()],
+                ['hoy en papel.', () => openPapel()],
             ]);
         }
 

@@ -226,3 +226,19 @@ test('las rutinas acaban el día a las 4:00: a la 1:30 aún se marca ayer, y la 
     assert.equal(run('habitStreak(habits[0])'), 3);
     run(`currentView = 'planner'`);
 });
+
+test('hoy en papel: junta eventos, clases, tareas y rutinas del día, escapa los textos y la semana son siete bandas', () => {
+    bajoDemanda('papel');
+    reloj('2026-12-28T10:00:00');
+    run(`studies = { subjects: [], schedule: { lun: [{ time: '12:00', endTime: '13:30', subject: 'Historia' }] }, quickNotes: [] }; recurringTasks = [];
+        entries = [{ id: 'e1', type: 'event', title: 'Dentista <b>', date: '2026-12-28', time: '16:00', endTime: '16:45' }, { id: 'e2', type: 'event', title: 'Comida', date: '2026-12-30', time: '14:00' }];
+        habits = [{ id: 'h', texto: 'Leer', activo: true, completadas: {} }];`);
+    planner({ '2026-12-28': [{ id: 'a', title: 'Llamar', time: '09:00', duracion: 30, done: false }, { id: 'b', title: 'Ya hecha', time: '', done: true }] });
+    assert.deepEqual(deApp(`papelCosas('2026-12-28').map(c => [c.hora, c.titulo, !!c.casilla])`), [['09:00', 'Llamar', true], ['12:00', 'Historia', false], ['16:00', 'Dentista <b>', false]]);
+    const dia = run(`papelDia('2026-12-28')`);
+    assert.match(dia, /Dentista &lt;b&gt;/);
+    assert.match(dia, /Leer/);
+    const semana = run(`papelSemana('2026-12-28')`);
+    assert.equal(semana.split('papel-banda').length - 1, 7);
+    assert.match(semana, /Comida/);
+});

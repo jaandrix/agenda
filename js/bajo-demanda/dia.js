@@ -19,6 +19,15 @@ function cabeFranja() {
 }
 const cabeHora = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
+// Las clases de un día, del horario de Estudios y del de Profesorado. En festivo, ninguna.
+function diaClases(fecha) {
+    if (festivoDe(fecha)) return [];
+    const jsDia = new Date(fecha + 'T12:00:00').getDay(), res = [];
+    if (apartadoVisible('studies')) (studies.schedule?.[STUDIES_DAY_KEYS_BY_JS_DAY[jsDia]] || []).forEach(b => res.push({ titulo: b.subject || 'clase', ini: b.time, fin: b.endTime }));
+    if (apartadoVisible('profesorado') && !(profesorado?.festivos || []).includes(fecha)) (profesorado?.clases || []).forEach(c => (c.horario || []).filter(h => Number(h.dia) === jsDia).forEach(h => res.push({ titulo: c.nombre || 'clase', ini: h.inicio, fin: h.fin })));
+    return res;
+}
+
 // Lo que ocupa cada cosa con hora. Lo que acaba antes de empezar acaba al día siguiente; lo que no dice cuándo acaba
 // cuenta una hora y sale marcado, para que se sepa que es una suposición.
 function cabeOcupado(fecha, tareas) {
@@ -38,11 +47,7 @@ function cabeOcupado(fecha, tareas) {
         const titulo = e.title || (e.type === 'work' ? e.company || 'trabajo' : e.destination) || 'sin título';
         if ((varios && e.type !== 'work') || !poner(titulo, e.time || e.startTime, e.endTime)) sinHora.push(titulo);
     });
-    const jsDia = new Date(fecha + 'T12:00:00').getDay();
-    if (!festivoDe(fecha)) {
-        if (apartadoVisible('studies')) (studies.schedule?.[STUDIES_DAY_KEYS_BY_JS_DAY[jsDia]] || []).forEach(b => poner(b.subject || 'clase', b.time, b.endTime));
-        if (apartadoVisible('profesorado') && !(profesorado?.festivos || []).includes(fecha)) (profesorado?.clases || []).forEach(c => (c.horario || []).filter(h => Number(h.dia) === jsDia).forEach(h => poner(c.nombre || 'clase', h.inicio, h.fin)));
-    }
+    diaClases(fecha).forEach(c => poner(c.titulo, c.ini, c.fin));
     // Un evento apuntado también como tarea (mismo título y hora) se cuenta una vez.
     const clave = (t, m) => `${String(t).trim().toLowerCase()}|${m}`;
     const ya = new Set(ocupado.map(o => clave(o.titulo, o.ini)));
