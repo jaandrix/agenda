@@ -428,19 +428,24 @@
             goToLogin();
         }
 
+        function verClaveAlta(ver) {
+            const boton = document.getElementById('signup-ver');
+            document.getElementById('signup-password').type = ver ? 'text' : 'password';
+            boton.textContent = ver ? 'ocultar.' : 'ver.';
+            boton.setAttribute('aria-label', ver ? 'ocultar la contraseña' : 'ver la contraseña');
+        }
+
         async function handleSignup() {
             const email = document.getElementById('signup-email').value.trim();
             const password = document.getElementById('signup-password').value;
-            const password2 = document.getElementById('signup-password2').value;
             const errorEl = document.getElementById('signup-error');
             const successEl = document.getElementById('signup-success');
             const btn = document.getElementById('signup-btn');
             errorEl.textContent = '';
             successEl.textContent = '';
 
-            if (!email || !password || !password2) { errorEl.textContent = 'Rellena todos los campos.'; return; }
+            if (!email || !password) { errorEl.textContent = 'Rellena todos los campos.'; return; }
             { const fallo = await revisarContrasena(password); if (fallo) { errorEl.textContent = fallo; return; } }
-            if (password !== password2) { errorEl.textContent = 'Las contraseñas no coinciden.'; return; }
 
             btn.disabled = true;
             btn.textContent = 'creando...';
@@ -456,7 +461,7 @@
                     'Cuenta creada. Revisa tu email (también la carpeta de spam o promociones) para confirmar la cuenta antes de entrar. <button type="button" class="enlace-reenviar" onclick="reenviarConfirmacion(this)">¿no te llega? reenviar.</button>';
                 document.getElementById('signup-email').value = '';
                 document.getElementById('signup-password').value = '';
-                document.getElementById('signup-password2').value = '';
+                verClaveAlta(false);
             }
         }
 

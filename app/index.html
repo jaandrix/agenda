@@ -176,8 +176,8 @@
                 <h1>crea tu cuenta<span class="login-punto">.</span></h1>
                 <p class="sub">Tu cuaderno empieza aquí.</p>
                 <input type="email" id="signup-email" placeholder="Email" aria-label="Email" aria-describedby="signup-error" autocomplete="email">
-                <input type="password" id="signup-password" placeholder="Contraseña (mín. 8 caracteres)" aria-label="Contraseña (mín. 8 caracteres)" aria-describedby="signup-error" autocomplete="new-password">
-                <input type="password" id="signup-password2" placeholder="Repite la contraseña" aria-label="Repite la contraseña" aria-describedby="signup-error" autocomplete="new-password">
+                <div class="clave-ver"><input type="password" id="signup-password" placeholder="Contraseña (mín. 8 caracteres)" aria-label="Contraseña (mín. 8 caracteres)" aria-describedby="signup-error" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+                    <button type="button" id="signup-ver" aria-controls="signup-password" aria-label="ver la contraseña" onclick="verClaveAlta(document.getElementById('signup-password').type === 'password')">ver.</button></div>
                 <input type="text" id="signup-amigo" placeholder="Código de un amigo (opcional)" aria-label="Código de un amigo (opcional)" aria-describedby="signup-error" autocomplete="off" autocapitalize="characters">
                 <button id="signup-btn" onclick="handleSignup()">crear cuenta.</button>
                 <div id="signup-error" role="alert"></div>

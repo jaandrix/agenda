@@ -10900,3 +10900,7 @@ body.pwa .login-ajeno, .app-pwa .login-ajeno, .app-ios-wrapper .login-ajeno { di
 .profe-enlace { padding:0; border:0; background:none; font:inherit; font-weight:600; color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 @media (max-width:700px) { .conector-fila-cab { flex-wrap:wrap; } .conector-fila-cab > div:first-child { flex:1 1 100%; } }
 .conector-pasos + b { display:block; margin-top:14px; }
+.clave-ver { position:relative; }
+#login-screen #login-box .clave-ver input { padding-right:74px; }
+#login-screen #login-box .clave-ver button { position:absolute; right:0; top:0; width:auto; min-height:44px; margin:0; padding:0 4px 0 12px; background:none; color:#12233A; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+#login-screen #login-box .clave-ver button:hover { background:none; }
