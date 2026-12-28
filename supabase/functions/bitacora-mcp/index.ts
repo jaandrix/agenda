@@ -125,7 +125,7 @@ function ahorroAInversion(a: any) {
 const cuentaInvNombrada = (data: any, texto: string) => (data.financeProfile?.investmentAccounts || [])
     .filter((c: any) => norm(c.name).trim() && norm(texto).includes(norm(c.name).trim()))
     .sort((x: any, y: any) => String(y.name).length - String(x.name).length)[0];
-const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0€';
 
 // ---------------------------------------------------------------- bandeja
 // Misma lógica que aplicarOpConector en app.js, sobre una copia de los
@@ -661,7 +661,7 @@ async function patrimonio(data: any) {
                 ganancia_pct: d.valor === null || d.coste <= 0 ? undefined : Math.round((d.valor - d.coste) / d.coste * 10000) / 100,
                 ganancia_realizada: d.realizado ? euros(d.realizado) : undefined, _neto: d.neto, _valor: d.valor === null ? d.coste : d.valor,
                 plan: p.plan && Object.keys(p.plan).length ? { por_que: p.plan.motivo || undefined, precio_objetivo: p.plan.objetivo || undefined, venderia: p.plan.salida || undefined, aportacion: p.plan.aportacion ? `${euros(p.plan.aportacion)} cada ${p.plan.cada}` : undefined } : undefined,
-                operaciones: (p.operaciones || []).map((o: any) => `${o.fecha} ${o.tipo} ${o.cantidad} a ${o.precio} €${o.comision ? ` (+${o.comision} € comisión)` : ''}`),
+                operaciones: (p.operaciones || []).map((o: any) => `${o.fecha} ${o.tipo} ${o.cantidad} a ${o.precio}\u00a0€${o.comision ? ` (+${o.comision}\u00a0€ comisión)` : ''}`),
             };
         });
         let valor: number;
@@ -2436,7 +2436,7 @@ async function llamar(userId: string, nombre: string, a: any) {
                 if (!(isFinite(sueldo) && a.sueldo !== undefined) && !(isFinite(aport) && a.aportaciones !== undefined)) throw new Error('Falta sueldo o aportaciones');
                 Object.assign(op, { accion: 'sueldo', ...(a.sueldo !== undefined && isFinite(sueldo) && sueldo >= 0 ? { sueldo } : {}), ...(a.aportaciones !== undefined && isFinite(aport) && aport >= 0 ? { aportaciones: aport } : {}) });
                 await encolar(userId, op);
-                return `${mes}: ${[op.sueldo !== undefined && `sueldo ${op.sueldo} €`, op.aportaciones !== undefined && `aportaciones ${op.aportaciones} €`].filter(Boolean).join(', ')}.${SOLO}`;
+                return `${mes}: ${[op.sueldo !== undefined && `sueldo ${op.sueldo}\u00a0€`, op.aportaciones !== undefined && `aportaciones ${op.aportaciones}\u00a0€`].filter(Boolean).join(', ')}.${SOLO}`;
             }
             const casillasPlan = plan.allocations || [];
             const listaCats = () => cats.map((c: any) => c.name).join(', ') || 'ninguna';
@@ -2451,7 +2451,7 @@ async function llamar(userId: string, nombre: string, a: any) {
                 const cat = cats.find((c: any) => norm(c.name).trim() === q) || cats.find((c: any) => norm(c.name).includes(q) || q.includes(norm(c.name)));
                 if (!cat) throw new Error(`No hay ninguna categoría de gasto «${x.categoria}». Las que hay: ${listaCats()}.`);
                 const suyas = casillasPlan.filter((y: any) => !y.auto && y.categoryId === cat.id);
-                if (suyas.length > 1) throw new Error(`${cat.name} tiene ${suyas.length} casillas en ${mes} (${suyas.map((y: any) => `${y.id}: ${y.label || 'sin nombre'}, ${y.amount} €`).join('; ')}). Di cuál con casilla_id.`);
+                if (suyas.length > 1) throw new Error(`${cat.name} tiene ${suyas.length} casillas en ${mes} (${suyas.map((y: any) => `${y.id}: ${y.label || 'sin nombre'}, ${y.amount}\u00a0€`).join('; ')}). Di cuál con casilla_id.`);
                 if (paraQuitar && !suyas.length) throw new Error(`${cat.name} no tiene casilla en ${mes}.`);
                 return { casillaId: suyas[0]?.id || null, categoriaId: cat.id, nombreCat: cat.name };
             };
@@ -2471,7 +2471,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             });
             Object.assign(op, { accion: 'poner', cambios: cambios.map(({ _cat, ...c }: any) => c) });
             await encolar(userId, op);
-            return `${mes}: ${cambios.map((c: any) => `${c._cat} ${c.importe} €${c.casillaId ? '' : ' (nueva)'}`).join(', ')}.${SOLO}`;
+            return `${mes}: ${cambios.map((c: any) => `${c._cat} ${c.importe}\u00a0€${c.casillaId ? '' : ' (nueva)'}`).join(', ')}.${SOLO}`;
         }
         case 'posicion': {
             const accion = String(a.accion || '');
@@ -2522,7 +2522,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             op.operacion = { fecha, tipo: accion, cantidad, precio, comision: Number(a.comision) > 0 ? Number(a.comision) : 0 };
             await encolar(userId, op);
             const total = Math.round((cantidad * precio + (accion === 'compra' ? 1 : -1) * op.operacion.comision) * 100) / 100;
-            return `${accion === 'compra' ? 'Compra' : 'Venta'} de ${cantidad} ${activo.simbolo || activo.nombre} a ${precio} € en «${op.cuenta}»${acc ? '' : ' (cuenta nueva)'}, ${fecha}: ${total} €. Su precio se sigue en directo (${activo.fuente === 'coingecko' ? 'CoinGecko' : 'Yahoo Finance'}, ${activo.id}).${accion === 'venta' ? ` Los ${euros(total)} quedan como efectivo dentro de «${op.cuenta}»; si el usuario ya los ha pasado a otra cuenta, regístralo con registrar_movimiento tipo sacar_inversion y cuenta_inversion «${op.cuenta}».` : ''}${SOLO}`;
+            return `${accion === 'compra' ? 'Compra' : 'Venta'} de ${cantidad} ${activo.simbolo || activo.nombre} a ${precio}\u00a0€ en «${op.cuenta}»${acc ? '' : ' (cuenta nueva)'}, ${fecha}: ${total}\u00a0€. Su precio se sigue en directo (${activo.fuente === 'coingecko' ? 'CoinGecko' : 'Yahoo Finance'}, ${activo.id}).${accion === 'venta' ? ` Los ${euros(total)} quedan como efectivo dentro de «${op.cuenta}»; si el usuario ya los ha pasado a otra cuenta, regístralo con registrar_movimiento tipo sacar_inversion y cuenta_inversion «${op.cuenta}».` : ''}${SOLO}`;
         }
         case 'inversion': {
             const mes = String(a.mes || '').trim();
@@ -2540,7 +2540,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             Object.keys(correo).forEach(k => correo[k] === undefined && delete correo[k]);
             await encolar(userId, { tipo: 'inversion', cuentaId: acc?.id || null, cuenta: acc?.name || buscada, mes, correo });
             const ya = acc && (acc.contributions || []).find((c: any) => c.month === mes);
-            return `${acc ? `«${acc.name}»` : `Cuenta nueva «${buscada}»`}, ${mes}: cartera ${valor} €${ya && ya.guardado ? ' (el mes ya estaba guardado a mano: solo se añaden los datos del correo)' : ''}.${SOLO}`;
+            return `${acc ? `«${acc.name}»` : `Cuenta nueva «${buscada}»`}, ${mes}: cartera ${valor}\u00a0€${ya && ya.guardado ? ' (el mes ya estaba guardado a mano: solo se añaden los datos del correo)' : ''}.${SOLO}`;
         }
         case 'objetivo': {
             const plazos: Record<string, string> = { corto: 'short', medio: 'medium', largo: 'long' };
@@ -2697,7 +2697,7 @@ async function llamar(userId: string, nombre: string, a: any) {
             await encolar(userId, { tipo: 'ticket', tienda, fecha, total, lista: a.lista ? String(a.lista) : '', lista_planeada: Array.isArray(a.lista_planeada) ? a.lista_planeada.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 80) : [], gasto: a.gasto === true, lineas });
             const extras = lineas.filter((l: any) => !l.de_lista);
             const sumaExtras = extras.reduce((s: number, l: any) => s + (l.importe || 0), 0);
-            return `Ticket${tienda ? ' de ' + tienda : ''} del ${fecha} guardado en el historial de Despensa: ${lineas.length} productos, ${total.toFixed(2).replace('.', ',')} €. ${lineas.length - extras.length} estaban en la lista y ${extras.length} se añadieron en la tienda${extras.length ? ' (' + sumaExtras.toFixed(2).replace('.', ',') + ' €: ' + extras.map((l: any) => l.producto).join(', ') + ')' : ''}.${a.gasto === true ? ' El gasto NO se apunta en Finanzas con el ticket: si el usuario lo quiere ya, usa registrar_movimiento.' : ''} Lo comprado sale de la lista.${SOLO}`;
+            return `Ticket${tienda ? ' de ' + tienda : ''} del ${fecha} guardado en el historial de Despensa: ${lineas.length} productos, ${total.toFixed(2).replace('.', ',')}\u00a0€. ${lineas.length - extras.length} estaban en la lista y ${extras.length} se añadieron en la tienda${extras.length ? ' (' + sumaExtras.toFixed(2).replace('.', ',') + '\u00a0€: ' + extras.map((l: any) => l.producto).join(', ') + ')' : ''}.${a.gasto === true ? ' El gasto NO se apunta en Finanzas con el ticket: si el usuario lo quiere ya, usa registrar_movimiento.' : ''} Lo comprado sale de la lista.${SOLO}`;
         }
         case 'proyecto': {
             const q = norm(a.proyecto).trim();

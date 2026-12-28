@@ -11,7 +11,7 @@
         const FMT_MES_ANIO = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 
         function financeMoney(value) {
-            return FMT_EUROS.format(Number(value || 0)) + '€';
+            return FMT_EUROS.format(Number(value || 0)) + '\u00a0€';
         }
 
         function financeMonthKey(date = new Date()) {

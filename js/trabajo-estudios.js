@@ -230,7 +230,7 @@
                             <span>${getCotizationDays(w, todayStr)} días cotizados, ${getCotizationSource(w)}</span>
                             ${modalidadLabel ? `<span>${modalidadLabel}</span>` : ''}
                             ${scheduleText ? `<span>${scheduleText}</span>` : ''}
-                            ${w.salary ? `<span>${w.salary}€/mes</span>` : ''}
+                            ${w.salary ? `<span>${w.salary}\u00a0€/mes</span>` : ''}
                         </div>
                         ${w.notes ? `<div style="font-size:13px;color:rgba(255,255,255,.75);margin-top:8px">${linkifyText(w.notes)}</div>` : ''}
                         ${w.logros ? `<div class="work-current-card-logros"><strong>Logros:</strong> ${linkifyText(w.logros)}</div>` : ''}
@@ -368,7 +368,7 @@
                 }
                 const metaParts = [`${w.startDate || ''} ${w.endDate ? '→ ' + w.endDate : '→ Actual'}`, `${daysHere} días`];
                 if (WORK_MODALIDAD_LABELS[w.modalidad]) metaParts.push(WORK_MODALIDAD_LABELS[w.modalidad]);
-                if (w.salary) metaParts.push(`${w.salary}€/mes`);
+                if (w.salary) metaParts.push(`${w.salary}\u00a0€/mes`);
                 doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRAY);
                 doc.text(metaParts.join('  ,   '), marginX, y);
                 y += 16;

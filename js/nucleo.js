@@ -1765,7 +1765,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const lineas = [
                 renglon('planner', 'tareas de hoy', total ? `${hechas} de ${total}` : 'ninguna'),
                 renglon('habits', 'rutinas', activos.length ? `${habHechos} de ${activos.length}` : 'ninguna hoy'),
-                renglon('finances', `gastado en ${MOBILE_MESES[new Date().getMonth()]}`, `${Math.round(expense).toLocaleString('es-ES')}€`),
+                renglon('finances', `gastado en ${MOBILE_MESES[new Date().getMonth()]}`, `${Math.round(expense).toLocaleString('es-ES')}\u00a0€`),
                 !apartadoVisible('studies') || !examen ? '' : renglon('studies', escapeHtml(examen.title || 'el examen').toLowerCase(), diasExamen === 0 ? 'hoy' : diasExamen === 1 ? 'mañana' : `en ${diasExamen} días`),
             ].filter(Boolean);
             // Cuatro como mucho, para que el inicio respire: las tres de siempre

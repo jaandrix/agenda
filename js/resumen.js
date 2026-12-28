@@ -290,7 +290,7 @@
             const cDinero = () => {
                 if (!(financePro.transactions || []).length) return vacio('Aún no hay movimientos.');
                 const mes = financeProMonthTotals(hoy.slice(0, 7));
-                const dinero = n => `${Math.round(n).toLocaleString('es-ES')}€`;
+                const dinero = n => `${Math.round(n).toLocaleString('es-ES')}\u00a0€`;
                 return `<span class="pano-cifras">${cifra(dinero(mes.expense), 'gastado este mes')}${cifra(dinero(mes.income), 'ingresado')}${cifra(dinero(saldoLiquido()), 'en tus cuentas')}</span>`;
             };
             const cRutinas = () => {
@@ -630,7 +630,7 @@
             return { con: ma, sin: mb, n: a.length + b.length, t };
         }
 
-        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + '€'; }
+        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + '\u00a0€'; }
         function patronesPct(x) { return Math.round(x * 100) + ' %'; }
         function patronesNum(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: 1 }); }
         function patronesVeces(con, sin) {

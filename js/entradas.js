@@ -101,7 +101,7 @@
                 if(modalidadLabel)fields+=detailField('Modalidad',modalidadLabel);
                 fields+=detailField('Fechas',escapeHtml((entry.startDate||'')+(entry.endDate?' → '+entry.endDate:' → Actual')));
                 if(entry.schedule)fields+=detailField('Horario',escapeHtml(entry.schedule));
-                if(entry.salary)fields+=detailField('Salario',entry.salary+'€/mes');
+                if(entry.salary)fields+=detailField('Salario',entry.salary+'\u00a0€/mes');
                 if(entry.logros)fields+=detailField('Logros / aprendizajes',linkifyText(entry.logros));
                 if(entry.endDate&&entry.motivoSalida)fields+=detailField('Motivo de salida',escapeHtml(entry.motivoSalida));
                 if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
@@ -378,7 +378,7 @@
                         ${expenses.map((exp, i) => renderExpenseRow(exp, i)).join('')}
                     </div>
                     <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ Añadir gasto</button>
-                    <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}€</div>
+                    <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}\u00a0€</div>
                     <div class="modal-label">Notas</div>
                     <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
@@ -465,7 +465,7 @@
                     ${isEdit && Array.isArray(entry.tareas) ? '' : `<div class="modal-label">Tareas (una por línea; luego se gestionan dentro del proyecto)</div>
                     <textarea id="modal-tasks" class="modal-input" rows="3">${isEdit ? escapeHtml((entry.tasks || []).map(t => t.text + (t.done ? ' ✓' : '')).join('\n')) : ''}</textarea>`}
                     <div class="modal-label">Características (una por línea, formato Etiqueta: Valor)</div>
-                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500€&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? escapeHtml((entry.features || []).map(f => f.label + ': ' + f.value).join('\n')) : ''}</textarea>
+                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500 €&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? escapeHtml((entry.features || []).map(f => f.label + ': ' + f.value).join('\n')) : ''}</textarea>
                     <div class="modal-label">Notas</div>
                     <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
@@ -946,7 +946,7 @@
             const totalEl = document.getElementById('expenses-total');
             if (!totalEl) return;
             const total = window._expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-            totalEl.textContent = 'Total: ' + total.toLocaleString('es-ES') + '€';
+            totalEl.textContent = 'Total: ' + total.toLocaleString('es-ES') + '\u00a0€';
         }
 
         // ============================================================

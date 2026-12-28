@@ -129,13 +129,13 @@ final class CalculoFinanzasTests: XCTestCase {
     }
 
     func testFormatoDeEurosComoIntl() {
-        XCTAssertEqual(JS.euros(1234.5), "1234,50€")
-        XCTAssertEqual(JS.euros(12345.678), "12.345,68€")
-        XCTAssertEqual(JS.euros(1234567), "1.234.567,00€")
-        XCTAssertEqual(JS.euros(0.125), "0,13€")
-        XCTAssertEqual(JS.euros(1.005), "1,01€")
-        XCTAssertEqual(JS.euros(-3.5), "-3,50€")
-        XCTAssertEqual(JS.euros(-0.0), "0,00€")
+        XCTAssertEqual(JS.euros(1234.5), "1234,50\u{00A0}€")
+        XCTAssertEqual(JS.euros(12345.678), "12.345,68\u{00A0}€")
+        XCTAssertEqual(JS.euros(1234567), "1.234.567,00\u{00A0}€")
+        XCTAssertEqual(JS.euros(0.125), "0,13\u{00A0}€")
+        XCTAssertEqual(JS.euros(1.005), "1,01\u{00A0}€")
+        XCTAssertEqual(JS.euros(-3.5), "-3,50\u{00A0}€")
+        XCTAssertEqual(JS.euros(-0.0), "0,00\u{00A0}€")
         XCTAssertEqual(JS.redondo(-0.5), -0.0)
         XCTAssertEqual(JS.redondo(2.5), 3)
         XCTAssertEqual(JS.numero(" 12.5 "), 12.5)

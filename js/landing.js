@@ -515,7 +515,7 @@ function novedadesMas(btn) {
             partes.push(dias >= 0 && dias < 7 ? DIAS[d.getDay()] : d.getDate() + ' de ' + MESES[d.getMonth()]);
         }
         if (r.hora) partes.push(r.hora);
-        if (r.importe) partes.push(r.importe.toFixed(2).replace('.', ',') + ' €');
+        if (r.importe) partes.push(r.importe.toFixed(2).replace('.', ',') + '\u00a0€');
         return partes.join(', ') || 'hoy';
     }
 

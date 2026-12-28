@@ -133,7 +133,7 @@ test('las pantallas se pintan con cobros de varios meses', () => {
         const h = run(c);
         assert.doesNotMatch(h, /undefined|NaN|Infinity|Invalid/, c);
     }
-    assert.match(run('renderGestorSuscripciones()'), /cada año, el 15 mar, 10,00€ al mes/);
+    assert.match(run('renderGestorSuscripciones()'), /cada año, el 15 mar, 10,00\u00a0€ al mes/);
 });
 
 // ---- el mes ya comprometido ----
