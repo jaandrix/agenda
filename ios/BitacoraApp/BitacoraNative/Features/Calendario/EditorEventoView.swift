@@ -8,6 +8,24 @@ struct EditorEvento: Identifiable, Equatable {
     var titulo = ""
     var lugar = ""
     var notas = ""
+    // «Solo ese día» de una serie: `id` es el del evento suelto que se va a crear y esto, la serie de la que sale.
+    var sueltoDe: String? = nil
+}
+
+// «Se repite» tal como se elige en el editor.
+struct ReglaEditor: Equatable {
+    var cada = ""
+    var dias: Set<Int> = []
+    var conHasta = false
+    var hasta = Date()
+
+    // Los días y la fecha solo cuentan si se usan.
+    static func == (a: ReglaEditor, b: ReglaEditor) -> Bool {
+        a.cada == b.cada && (a.cada != "semana" || a.dias == b.dias)
+            && (a.cada.isEmpty || (a.conHasta == b.conHasta && (!a.conHasta || a.hasta == b.hasta)))
+    }
+
+    static let opciones: [(String, String)] = [("", "no se repite."), ("dia", "cada día."), ("semana", "cada semana."), ("mes", "cada mes."), ("anio", "cada año.")]
 }
 
 struct EditorEventoView: View {
@@ -40,6 +58,12 @@ struct EditorEventoView: View {
     @State private var categoria = ""
     @State private var categoriaInicial = ""
     @State private var categoriaTocada = false
+    @State private var regla = ReglaEditor()
+    @State private var reglaInicial = ReglaEditor()
+    @State private var avisos: Set<Int> = [60]
+    @State private var avisosIniciales: Set<Int> = [60]
+    // Hasta leer lo guardado no se sabe si se repite: guardar antes movería la fecha de una serie como la de un evento.
+    @State private var leido = false
     static let opcionesOcio: [(String, String)] = [("", "nada."), ("movie", "película."), ("series", "serie."), ("concierto", "concierto."),
                                                    ("teatro", "teatro."), ("book", "libro."), ("game", "videojuego.")]
 
@@ -103,6 +127,9 @@ struct EditorEventoView: View {
                     .tarjeta(relleno: Medida.rellenoTarjeta)
                     .environment(\.locale, Locale(identifier: "es_ES"))
 
+                    if inicial.sueltoDe == nil { seccionRepite }
+                    if conHora { seccionAvisos.transition(.opacity) }
+
                     EtiquetaSeccion(texto: "categoría").padding(.top, Medida.xs)
                     filaCategorias(CategoriaEvento.lista, elegida: CategoriaEvento.deportes.contains(categoria) ? "deportes" : categoria)
                     if categoria == "deportes" || CategoriaEvento.deportes.contains(categoria) {
@@ -156,9 +183,9 @@ struct EditorEventoView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button(guardando ? "guardando…" : "guardar.") { Task { await enviar(guardado) } }
+                Button(guardando ? "guardando…" : "guardar.") { Task { await guardar() } }
                     .buttonStyle(.capsula(.oscuro, ancho: true))
-                    .disabled(guardando || limpio(titulo).isEmpty)
+                    .disabled(guardando || limpio(titulo).isEmpty || !(inicial.nuevo || leido))
                     .padding(.horizontal, Medida.margen)
                     .padding(.vertical, Medida.xs)
                     .background(Lienzo.fondo)
@@ -168,18 +195,24 @@ struct EditorEventoView: View {
         .tint(Lienzo.naranja)
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: ocio.isEmpty)
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: categoria)
-        .confirmationDialog("¿borrar este evento?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
-            Button("borrar.", role: .destructive) { Task { await enviar(.borrarEntrada(id: inicial.id)) } }
+        .confirmationDialog(!reglaInicial.cada.isEmpty ? "¿borrar toda la serie, también lo pasado?" : "¿borrar este evento?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
+            Button("borrar.", role: .destructive) { Task { await enviar(borrado) } }
             Button("cancelar.", role: .cancel) {}
         }
         .onAppear { if inicial.nuevo { enfocado = true } }
+        .onChange(of: fecha) { antes, ahora in
+            // Una semanal de un solo día, el de su fecha, sigue a la fecha.
+            if regla.cada == "semana", regla.dias == [Repeticion.diaSemana(Self.dia(antes))] { regla.dias = [Repeticion.diaSemana(Self.dia(ahora))] }
+        }
         .onChange(of: titulo) { _, t in
             guard inicial.nuevo, !ocioTocado else { return }
             ocio = ValorarOcio.clase(["title": .string(t)]) ?? ""
         }
         .task {
-            guard !inicial.nuevo, let doc = await c.documentoVisible(),
-                  let e = (((try? doc.valor(de: "entries")) ?? nil)?.lista ?? []).first(where: { $0["id"]?.comoId == inicial.id })?.objeto else { return }
+            defer { leido = true }
+            guard !inicial.nuevo, !leido, let doc = await c.documentoVisible(),
+                  let e = (((try? doc.valor(de: "entries")) ?? nil)?.lista ?? []).first(where: { $0["id"]?.comoId == (inicial.sueltoDe ?? inicial.id) })?.objeto else { return }
+            leerRegla(e)
             let t = e["eventType"]?.texto ?? ""
             categoriaInicial = t
             if !categoriaTocada { categoria = t }
@@ -273,20 +306,137 @@ struct EditorEventoView: View {
 
     private func limpio(_ s: String, _ max: Int = 500) -> String { String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max)) }
 
+    private static func dia(_ f: Date) -> LocalDay {
+        let d = cal.dateComponents([.year, .month, .day], from: f)
+        return LocalDay(year: d.year!, month: d.month!, day: d.day!)!
+    }
+
+    private func leerRegla(_ e: [String: JSONValue]) {
+        avisos = Set(Repeticion.avisos(e))
+        avisosIniciales = avisos
+        guard inicial.sueltoDe == nil, let r = Repeticion.regla(e) else { return }
+        regla.cada = r["cada"]?.texto ?? ""
+        if regla.cada == "semana" { regla.dias = Set(Repeticion.diasSemana(e)) }
+        if let h = r["hasta"]?.texto.flatMap(LocalDay.init(iso:)) {
+            regla.conHasta = true
+            regla.hasta = Self.cal.date(from: DateComponents(year: h.year, month: h.month, day: h.day, hour: 12)) ?? regla.hasta
+        }
+        reglaInicial = regla
+    }
+
+    @ViewBuilder private var seccionRepite: some View {
+        EtiquetaSeccion(texto: "se repite").padding(.top, Medida.xs)
+        filaChips(ReglaEditor.opciones.map { ($0.0, $0.1) }, activa: { regla.cada == $0 }) { k in
+            regla.cada = k
+            if k == "semana", regla.dias.isEmpty { regla.dias = [Repeticion.diaSemana(Self.dia(fecha))] }
+            if !regla.conHasta { regla.hasta = max(regla.hasta, fecha) }
+        }
+        if regla.cada == "semana" {
+            filaChips([1, 2, 3, 4, 5, 6, 0].map { ($0, Repeticion.nombresDias[$0] + ".") }, activa: { regla.dias.contains($0) }) { n in
+                // Al menos un día: sin ninguno no habría serie.
+                if regla.dias.contains(n) { if regla.dias.count > 1 { regla.dias.remove(n) } } else { regla.dias.insert(n) }
+            }
+            .transition(.opacity)
+        }
+        if !regla.cada.isEmpty {
+            VStack(spacing: 0) {
+                interruptor("hasta un día.", $regla.conHasta)
+                if regla.conHasta {
+                    SeparadorFila(sangria: 0)
+                    fila("último día.") { DatePicker("último día.", selection: $regla.hasta, displayedComponents: .date).labelsHidden() }
+                        .transition(.opacity)
+                }
+            }
+            .tarjeta(relleno: Medida.rellenoTarjeta)
+            .environment(\.locale, Locale(identifier: "es_ES"))
+            .transition(.opacity)
+            if ["mes", "anio"].contains(regla.cada), Self.dia(fecha).day > 28 {
+                Text("si un mes no tiene ese día, cae en el último.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                    .padding(.horizontal, Medida.xxs)
+            }
+        }
+    }
+
+    @ViewBuilder private var seccionAvisos: some View {
+        // Los minutos que no están en la lista (los puede poner la web o el conector) también se ven, para poder quitarlos.
+        let minutos = Set(Repeticion.opcionesAviso.map(\.minutos)).union(avisosIniciales).sorted()
+        EtiquetaSeccion(texto: "avisos").padding(.top, Medida.xs)
+        filaChips(minutos.map { ($0, Repeticion.textoAvisos([$0]) + ".") }, activa: { avisos.contains($0) }) { n in
+            if avisos.contains(n) { avisos.remove(n) } else { avisos.insert(n) }
+        }
+    }
+
+    private func filaChips<K: Hashable>(_ opciones: [(K, String)], activa: @escaping (K) -> Bool, tocar: @escaping (K) -> Void) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Medida.xs) {
+                ForEach(opciones, id: \.0) { o in
+                    Button {
+                        Haptica.seleccion()
+                        withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { tocar(o.0) }
+                    } label: {
+                        Chip(texto: o.1, tono: activa(o.0) ? .oscuro : .blanco).frame(minHeight: Medida.toque)
+                    }
+                    .buttonStyle(.pulsable(0.92))
+                    .accessibilityAddTraits(activa(o.0) ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Medida.margen)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -Medida.margen)
+    }
+
+    private var borrado: OperacionBitacora {
+        if let serie = inicial.sueltoDe { return SeriesOp.opSoltar(serie: serie, dia: inicial.fecha) }
+        return reglaInicial.cada.isEmpty ? .borrarEntrada(id: inicial.id) : SeriesOp.opBorrar(serie: inicial.id)
+    }
+
+    // La repetición y los avisos van aparte de los campos: su operación recalcula el primer día de la serie, como la web.
+    private var guardadoSerie: OperacionBitacora? {
+        let dia = Self.dia(fecha)
+        var repite: JSONValue?
+        if regla != reglaInicial {
+            if regla.cada.isEmpty { repite = .null } else {
+                var r: [String: JSONValue] = ["cada": .string(regla.cada)]
+                if regla.cada == "semana" { r["dias"] = .array(regla.dias.sorted().map { .number(String($0)) }) }
+                if regla.conHasta { r["hasta"] = .string(Self.dia(regla.hasta).iso) }
+                repite = .object(r)
+            }
+        }
+        let mueve = !reglaInicial.cada.isEmpty && dia != inicial.fecha
+        let otros = avisos != avisosIniciales
+        guard repite != nil || mueve || otros else { return nil }
+        return SeriesOp.opGuardar(id: inicial.id, fecha: mueve ? dia : nil, repite: repite, avisos: otros ? avisos.sorted() : nil)
+    }
+
+    private func guardar() async {
+        if !regla.cada.isEmpty, regla.conHasta, Self.dia(regla.hasta) < Self.dia(fecha) {
+            error = "la repetición acaba antes de empezar."
+            return
+        }
+        await enviar(guardado, despues: guardadoSerie)
+    }
+
     private var guardado: OperacionBitacora {
-        let d = Self.cal.dateComponents([.year, .month, .day], from: fecha)
-        let dia = LocalDay(year: d.year!, month: d.month!, day: d.day!)!
+        let dia = Self.dia(fecha)
         let h = Self.cal.dateComponents([.hour, .minute], from: hora)
         let horaTexto = conHora ? String(format: "%02d:%02d", h.hour ?? 0, h.minute ?? 0) : nil
         if inicial.nuevo {
             return .guardarEvento(id: inicial.id, fecha: dia.iso, hora: horaTexto, titulo: limpio(titulo), lugar: limpio(lugar), notas: limpio(notas, 2000))
+        }
+        if let serie = inicial.sueltoDe {
+            var campos = ["title": limpio(titulo), "place": limpio(lugar), "notes": limpio(notas, 2000), "date": dia.iso, "time": horaTexto ?? ""]
+            if ocio != ocioInicial { campos.merge(Self.camposOcio(ocio)) { _, b in b } }
+            if finTexto != finInicial { campos["endTime"] = finTexto ?? "" }
+            if categoriaTocada, categoria != categoriaInicial { campos["eventType"] = categoria }
+            return SeriesOp.opSuelto(serie: serie, dia: inicial.fecha, id: inicial.id, campos: campos)
         }
         // Solo lo que cambió: si la web tocó otro campo mientras tanto, se queda.
         var campos: [String: String] = [:]
         if limpio(titulo) != inicial.titulo { campos["title"] = limpio(titulo) }
         if limpio(lugar) != inicial.lugar { campos["place"] = limpio(lugar) }
         if limpio(notas, 2000) != inicial.notas { campos["notes"] = limpio(notas, 2000) }
-        if dia != inicial.fecha { campos["date"] = dia.iso }
+        if dia != inicial.fecha, reglaInicial.cada.isEmpty { campos["date"] = dia.iso }
         if horaTexto != inicial.hora { campos["time"] = horaTexto ?? "" }
         if ocio != ocioInicial { campos.merge(Self.camposOcio(ocio)) { _, b in b } }
         if finTexto != finInicial { campos["endTime"] = finTexto ?? "" }
@@ -303,7 +453,8 @@ struct EditorEventoView: View {
         let textos = limpio(titulo) != limpio(inicial.titulo) || limpio(lugar) != limpio(inicial.lugar)
         let notasCambiadas = limpio(notas, 2000) != limpio(inicial.notas, 2000)
         let cuando = dia != inicial.fecha || horaTexto != inicial.hora || finTexto != finInicial
-        return textos || notasCambiadas || cuando || (ocioTocado && ocio != ocioInicial) || (categoriaTocada && categoria != categoriaInicial)
+        let serie = regla != reglaInicial || avisos != avisosIniciales
+        return textos || notasCambiadas || cuando || serie || (ocioTocado && ocio != ocioInicial) || (categoriaTocada && categoria != categoriaInicial)
     }
 
     private var finTexto: String? {
@@ -319,7 +470,7 @@ struct EditorEventoView: View {
     }
 
     // El id viene decidido al abrir: dos toques en «guardar.» guardan el mismo evento una vez.
-    private func enviar(_ op: OperacionBitacora) async {
+    private func enviar(_ op: OperacionBitacora, despues: OperacionBitacora? = nil) async {
         guard !guardando else { return }
         guardando = true
         defer { guardando = false }
@@ -330,6 +481,7 @@ struct EditorEventoView: View {
             if inicial.nuevo, let f = finTexto { extra["endTime"] = f }
             if inicial.nuevo, categoriaTocada, !categoria.isEmpty { extra["eventType"] = categoria }
             if !extra.isEmpty { ops.append(.parcharEvento(id: inicial.id, campos: extra)) }
+            if let despues { ops.append(despues) }
             // «valorar …» suena con la app cerrada solo si hay permiso de avisos.
             if !ocio.isEmpty { _ = await Recordatorios.pedirPermiso() }
             try await c.encolar(ops)

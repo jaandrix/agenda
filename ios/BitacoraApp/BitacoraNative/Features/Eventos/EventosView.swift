@@ -18,8 +18,8 @@ struct VistaEventos: Sendable, Equatable {
             c["id"]?.comoId.map { ($0, c["name"]?.texto ?? "") } }, uniquingKeysWith: { a, _ in a })
         for x in ((try? doc.valor(de: "entries")) ?? nil)?.lista ?? [] {
             guard let o = x.objeto, o["type"]?.texto == "event", let id = o["id"]?.comoId, !LecturaCalendario.esMarca(o, id: id),
-                  let dia = (o["date"]?.texto).flatMap(LocalDay.init(iso:)) else { continue }
-            let f = Fila(evento: LecturaCalendario.evento(o, id: id, tipo: "event", anio: dia.year, categorias: cats), dia: dia,
+                  let dia = Repeticion.diaEnLista(o, hoy: hoy) else { continue }
+            let f = Fila(evento: LecturaCalendario.evento(o, id: id, tipo: "event", anio: dia.year, categorias: cats, dia: dia), dia: dia,
                          categoria: TonoEventos.categoria(o["eventType"]?.texto))
             if dia >= hoy { v.proximos.append(f) } else { v.pasados.append(f) }
         }
@@ -241,7 +241,7 @@ struct EventosView: View {
         Haptica.ligera()
         Task { @MainActor in
             guard let doc = await c.documentoVisible() else { return }
-            let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == f.evento.id }?["entradas"]?.lista ?? []
+            let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == f.evento.idGuardado }?["entradas"]?.lista ?? []
             let entradas = lista.compactMap(EntradaQR.desde)
             // Si ninguna se puede leer, la ficha: allí se ven y se pueden volver a añadir.
             guard !entradas.isEmpty else { c.modal = .ficha(f.evento, dia: f.dia); return }

@@ -84,7 +84,10 @@ struct MacroPanorama: Sendable, Equatable {
             }
             switch o["type"]?.texto {
             case "event":
-                if (o["date"]?.texto ?? "").hasPrefix(mes), !LecturaCalendario.esMarca(o, id: id) { m.eventosMes += 1 }
+                if LecturaCalendario.esMarca(o, id: id) { break }
+                if Repeticion.regla(o) != nil, let uno = LocalDay(iso: mes + "-01") {
+                    m.eventosMes += Repeticion.entre(o, desde: uno, hasta: uno.sumando(dias: Repeticion.diasDelMes(uno.year, uno.month) - 1)).count
+                } else if (o["date"]?.texto ?? "").hasPrefix(mes) { m.eventosMes += 1 }
             case "travel":
                 if ((o["startDate"]?.texto ?? o["date"]?.texto) ?? "").hasPrefix(anio) { m.viajesAnio += 1 }
             default: break

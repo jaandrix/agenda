@@ -29,7 +29,7 @@ struct BotonQRDirecto: View {
         Haptica.ligera()
         Task { @MainActor in
             guard let doc = await c.documentoVisible() else { return }
-            let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == evento.id }?["entradas"]?.lista ?? []
+            let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == evento.idGuardado }?["entradas"]?.lista ?? []
             let entradas = lista.compactMap(EntradaQR.desde)
             guard !entradas.isEmpty else { c.modal = .ficha(evento, dia: dia); return }
             abierto = QREventoAbierto(id: evento.id, titulo: evento.titulo, detalle: evento.meta, entradas: entradas)

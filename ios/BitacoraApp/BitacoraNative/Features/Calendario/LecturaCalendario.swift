@@ -18,6 +18,15 @@ struct EventoDia: Sendable, Identifiable, Equatable {
     var fin: String? = nil
     // `eventType` de un evento (social, cine, futbol...): su símbolo y su nombre (3.7).
     var tipoEvento = ""
+    // Minutos de antelación de sus avisos (`avisos`; sin él, una hora).
+    var avisos: [Int] = [60]
+    // Un día de un evento que se repite (Repeticion): el id de lo guardado, «cada lunes» y su primer día.
+    var serie: String? = nil
+    var repeticion = ""
+    var primero: LocalDay? = nil
+
+    /// El id de la entrada guardada: el de un día de una serie («<id>@<fecha>») no existe en `entries`.
+    var idGuardado: String { serie ?? id }
 }
 
 struct VistaMes: Sendable, Equatable {
@@ -58,6 +67,13 @@ enum LecturaCalendario {
                     d = d.sumando(dias: 1)
                 }
                 continue
+            } else if Repeticion.regla(o) != nil, Repeticion.primerDia(o) != nil {
+                guard let uno = LocalDay(year: mes.year, month: mes.month, day: 1) else { continue }
+                let ultimo = uno.sumando(dias: Repeticion.diasDelMes(mes.year, mes.month) - 1)
+                for d in Repeticion.entre(o, desde: uno, hasta: ultimo) {
+                    r[d, default: []].append(evento(o, id: id, tipo: tipo, anio: mes.year, categorias: cats, dia: d))
+                }
+                continue
             } else {
                 dia = (o["date"]?.texto).flatMap(LocalDay.init(iso:)) ?? (o["startDate"]?.texto).flatMap(LocalDay.init(iso:))
             }
@@ -88,7 +104,7 @@ enum LecturaCalendario {
         o["calendarLog"]?.booleano == true || id.hasPrefix("weekly_task_done_") || id.hasPrefix("planner_done_") || id.hasPrefix("recurring_done_")
     }
 
-    static func evento(_ o: [String: JSONValue], id: String, tipo: String, anio: Int, categorias: [String: String] = [:]) -> EventoDia {
+    static func evento(_ o: [String: JSONValue], id: String, tipo: String, anio: Int, categorias: [String: String] = [:], dia: LocalDay? = nil) -> EventoDia {
         var titulo = o["title"]?.texto ?? ""
         if tipo == "birthday" {
             var t = "cumpleaños de \(titulo)"
@@ -108,11 +124,13 @@ enum LecturaCalendario {
         } else {
             categoria = o["categoryId"]?.comoId.flatMap { categorias[$0] } ?? ""
         }
-        return EventoDia(id: id, titulo: titulo, hora: hora, lugar: o["place"]?.texto ?? "", notas: o["notes"]?.texto ?? "",
+        let repite = dia != nil && Repeticion.regla(o) != nil
+        return EventoDia(id: dia.map { repite ? Repeticion.idOcurrencia(id, o, $0) : id } ?? id, titulo: titulo, hora: hora, lugar: o["place"]?.texto ?? "", notas: o["notes"]?.texto ?? "",
                          tipo: tipo, editable: tipo == "event" && o["linkedItemId"] == nil, sinAviso: o["sinAviso"]?.booleano == true,
                          meta: [o["place"]?.texto ?? "", categoria].filter { !$0.isEmpty }.joined(separator: ", "),
                          entradas: o["entradas"]?.lista?.count ?? 0, fin: o["endTime"]?.texto.flatMap { $0.isEmpty ? nil : $0 },
-                         tipoEvento: tipoEvento)
+                         tipoEvento: tipoEvento, avisos: Repeticion.avisos(o), serie: repite ? id : nil,
+                         repeticion: repite ? Repeticion.texto(o) : "", primero: repite ? Repeticion.primerDia(o) : nil)
     }
 
     static let tiposLaborales = ["reunion": "reunión", "turno": "turno", "formacion": "formación", "viaje": "viaje de trabajo", "otro": "trabajo"]

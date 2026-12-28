@@ -1,7 +1,8 @@
 import Foundation
 import UserNotifications
 
-// Un aviso una hora antes de cada evento con hora de los próximos 30 días, con id fijo `evento-<id>-<fecha>`: al
+// Los avisos de cada evento con hora (`avisos`; sin él, una hora antes) que tocan en los próximos 30 días, con id fijo
+// `evento-<id>-<fecha>` y, si no es el de una hora, sus minutos. Lo que se repite avisa en cada uno de sus días. Al
 // reconciliar se quitan los que sobran y se reponen los demás (mismo id = se sustituye, nunca se duplica). Respeta
 // `sinAviso` y `preferenciasAvisos.eventos === false`, como avisos-diarios en el servidor. Desactivado por defecto:
 // quien ya recibe los push de la web los tendría dos veces.
@@ -43,20 +44,35 @@ enum AvisosLocales {
         let hoy = calendario.dia(de: ahora)
         var r: [Aviso] = []
         var mes = hoy.yearMonth
-        for _ in 0..<2 {
-            for (dia, eventos) in LecturaCalendario.mes(doc, mes).porDia where dia >= hoy && dia <= hoy.sumando(dias: 30) {
+        let limite = ahora.addingTimeInterval(30 * 86400)
+        // Hasta una semana más: el aviso de un evento puede ir siete días por delante.
+        let ultimo = hoy.sumando(dias: 38)
+        while mes <= ultimo.yearMonth {
+            for (dia, eventos) in LecturaCalendario.mes(doc, mes).porDia where dia >= hoy && dia <= ultimo {
                 for e in eventos where !e.sinAviso && e.tipo != "birthday" {
                     let p = (e.hora ?? "").split(separator: ":").compactMap { Int($0) }
-                    guard p.count >= 2, let empieza = cal.date(from: DateComponents(year: dia.year, month: dia.month, day: dia.day, hour: p[0], minute: p[1])) else { continue }
-                    let cuando = empieza.addingTimeInterval(-3600)
-                    guard cuando > ahora else { continue }
-                    r.append(Aviso(id: "\(prefijo)\(e.id)-\(dia.iso)", titulo: e.titulo, cuerpo: "a las \(e.hora!)" + (e.lugar.isEmpty ? "." : ", \(e.lugar)."), cuando: cuando))
+                    guard p.count >= 2 else { continue }
+                    for antes in e.avisos {
+                        // Los días se restan en el calendario: «un día antes» es a la misma hora aunque esa noche cambie.
+                        let d = dia.sumando(dias: -(antes / 1440))
+                        guard let base = cal.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: p[0], minute: p[1])) else { continue }
+                        let cuando = base.addingTimeInterval(TimeInterval(-(antes % 1440) * 60))
+                        guard cuando > ahora, cuando <= limite else { continue }
+                        r.append(Aviso(id: "\(prefijo)\(e.id)-\(dia.iso)" + (antes == 60 ? "" : "-\(antes)"), titulo: e.titulo,
+                                       cuerpo: cuerpo(e, antes), cuando: cuando))
+                    }
                 }
             }
             mes = mes.month == 12 ? YearMonth(year: mes.year + 1, month: 1)! : YearMonth(year: mes.year, month: mes.month + 1)!
         }
         // iOS guarda como mucho 64 avisos pendientes por app (recordatorios 14 y «valorar» 6).
         return Array(r.sorted { $0.cuando < $1.cuando }.prefix(44))
+    }
+
+    static func cuerpo(_ e: EventoDia, _ antes: Int) -> String {
+        let dias = antes / 1440
+        let previo = antes == 0 ? "empieza ahora, " : dias == 1 ? "mañana, " : dias == 7 ? "en una semana, " : dias > 1 ? "en \(dias) días, " : ""
+        return previo + "a las \(e.hora ?? "")" + (e.lugar.isEmpty ? "." : ", \(e.lugar).")
     }
 
     static func reconciliar(_ doc: DocumentoBitacora) async {

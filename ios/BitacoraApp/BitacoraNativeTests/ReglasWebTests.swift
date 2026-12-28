@@ -1,0 +1,134 @@
+import XCTest
+@testable import BitacoraNative
+
+// Las reglas que la web y el iPhone calculan cada uno por su lado. CasosReglas.json sale de js/ con
+// `node pruebas/reglas-ios.mjs --escribir`. Datos inventados.
+final class ReglasWebTests: XCTestCase {
+    private func dia(_ s: String) -> LocalDay { LocalDay(iso: s)! }
+    private func doc(_ s: String) throws -> DocumentoBitacora { try DocumentoBitacora(datos: Data(s.utf8)) }
+    private func madrid(_ iso: String, _ hora: Int, _ minuto: Int = 0) -> Date {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = CalendarioBitacora.madrid.zona
+        let d = dia(iso)
+        return cal.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: hora, minute: minuto))!
+    }
+    private func casos() throws -> JSONValue {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "CasosReglas", withExtension: "json"))
+        return try LectorJSON.valor(Data(contentsOf: url))
+    }
+    private func entradas(_ d: DocumentoBitacora) -> [JSONValue] { ((try? d.valor(de: "entries")) ?? nil)?.lista ?? [] }
+    private func aplicar(_ d: DocumentoBitacora, _ ops: OperacionBitacora...) -> DocumentoBitacora { AplicarOperaciones.sobre(d, ops).0 }
+
+    // MARK: eventos que se repiten
+
+    func testCadaSerieCaeEnLosMismosDiasQueEnLaWeb() throws {
+        let c = try casos()
+        let hoy = dia(c["hoy"]!.texto!)
+        let series = try XCTUnwrap(c["series"]?.lista)
+        XCTAssertGreaterThan(series.count, 10)
+        for s in series {
+            let e = try XCTUnwrap(s["e"]?.objeto), id = e["id"]!.texto!
+            let dias = Repeticion.entre(e, desde: dia("2026-12-01"), hasta: dia("2028-03-01"), max: 900)
+            XCTAssertEqual(dias.map(\.iso), s["dias"]!.lista!.compactMap { $0["date"]?.texto }, id)
+            XCTAssertEqual(dias.map { Repeticion.idOcurrencia(id, e, $0) }, s["dias"]!.lista!.compactMap { $0["id"]?.texto }, id)
+            XCTAssertEqual(Repeticion.diaEnLista(e, hoy: hoy)?.iso, s["enLista"]?.texto, id)
+            if let t = s["texto"]?.texto, !t.isEmpty { XCTAssertEqual(Repeticion.texto(e), t) }
+            for x in s["soltar"]?.lista ?? [] {
+                let f = dia(x["fecha"]!.texto!)
+                var lista = [JSONValue.object(e)]
+                SeriesOp.soltarDia(id, f, &lista)
+                XCTAssertEqual(JSONValue.array(lista), x["queda"], "\(id) \(f.iso)")
+                // Reintentar la misma operación no quita otro día.
+                let una = lista
+                SeriesOp.soltarDia(id, f, &lista)
+                XCTAssertEqual(lista, una, "\(id) \(f.iso)")
+            }
+        }
+        for a in c["avisos"]?.lista ?? [] {
+            XCTAssertEqual(Repeticion.avisos(a["e"]!.objeto!).map { String($0) }, a["minutos"]!.lista!.compactMap(\.comoId))
+        }
+    }
+
+    private let serie = #"{"entries": [{"id": "e1", "type": "event", "title": "clase", "date": "2026-12-28", "time": "09:00", "nuevoDeLaWeb": 7, "coste": {"gastos": ["t1"]}, "entradas": [{"id": "q1", "qr": "abc"}], "repite": {"cada": "semana", "dias": [1, 3], "algo": "x"}}, {"id": "otro", "type": "event", "title": "cena", "date": "2026-12-30"}]}"#
+
+    func testElCalendarioYEventosEnsenanCadaDia() throws {
+        let d = try doc(serie)
+        let enero = LecturaCalendario.mes(d, YearMonth(year: 2027, month: 1)!).porDia
+        XCTAssertEqual(enero.keys.sorted().map(\.iso), ["2027-01-04", "2027-01-06", "2027-01-11", "2027-01-13", "2027-01-18", "2027-01-20", "2027-01-25", "2027-01-27"])
+        let e = try XCTUnwrap(enero[dia("2027-01-04")]?.first)
+        XCTAssertEqual([e.id, e.idGuardado, e.repeticion], ["e1@2027-01-04", "e1", "cada lunes y miércoles"])
+        XCTAssertEqual(e.primero, dia("2026-12-28"))
+        let primero = LecturaCalendario.mes(d, YearMonth(year: 2026, month: 12)!).porDia[dia("2026-12-28")]?.first
+        XCTAssertEqual([primero?.id, primero?.serie], ["e1", "e1"])
+        // En la lista de eventos, una fila: la de su próximo día.
+        let v = VistaEventos.desde(d, hoy: dia("2026-12-29"))
+        XCTAssertEqual(v.proximos.map(\.evento.id).sorted(), ["e1@2026-12-30", "otro"])
+        XCTAssertTrue(v.pasados.isEmpty)
+    }
+
+    func testSoloEseDiaSacaUnEventoSueltoYConservaLoQueNoConoce() throws {
+        let op = SeriesOp.opSuelto(serie: "e1", dia: dia("2027-01-04"), id: "nuevo", campos: ["title": "clase en otra aula", "date": "2027-01-05", "time": "10:00", "noExiste": "x"])
+        let d = aplicar(try doc(serie), op)
+        let l = entradas(d)
+        XCTAssertEqual(l.count, 3)
+        XCTAssertEqual(l[0]["repite"]?["salvo"], .array([.string("2027-01-04")]))
+        XCTAssertEqual(l[0]["repite"]?["algo"], .string("x"))
+        let s = l[2]
+        XCTAssertEqual([s["id"], s["serieId"], s["title"], s["date"], s["time"]].map { $0?.texto }, ["nuevo", "e1", "clase en otra aula", "2027-01-05", "10:00"])
+        XCTAssertEqual(s["nuevoDeLaWeb"], .number("7"))
+        XCTAssertEqual(s["entradas"]?.lista?.count, 1)
+        for k in ["repite", "coste", "noExiste"] { XCTAssertNil(s[k], k) }
+        XCTAssertEqual(entradas(aplicar(d, op)), l)
+        // Borrar la serie se lleva sus días sueltos y nada más.
+        XCTAssertEqual(entradas(aplicar(d, SeriesOp.opBorrar(serie: "e1"))).compactMap { $0["id"]?.texto }, ["otro"])
+    }
+
+    func testGuardarLaRepeticionComoElFormularioDeLaWeb() throws {
+        let base = try doc(#"{"entries": [{"id": "e1", "type": "event", "title": "clase", "date": "2026-12-29", "time": "09:00", "raro": [1]}]}"#)
+        func regla(_ s: String) -> JSONValue { try! LectorJSON.valor(Data(s.utf8)) }
+        // Un martes con lunes y miércoles: empieza el miércoles.
+        let op = SeriesOp.opGuardar(id: "e1", repite: regla(#"{"cada": "semana", "dias": [3, 1]}"#), avisos: [10, 1440])
+        var d = aplicar(base, op)
+        XCTAssertEqual(entradas(d)[0]["date"], .string("2026-12-30"))
+        XCTAssertEqual(entradas(d)[0]["repite"], regla(#"{"cada": "semana", "dias": [1, 3]}"#))
+        XCTAssertEqual(entradas(d)[0]["avisos"], regla("[10, 1440]"))
+        XCTAssertEqual(entradas(d)[0]["raro"], regla("[1]"))
+        XCTAssertEqual(entradas(aplicar(d, op)), entradas(d))
+        // Mover la fecha quita los días quitados que ya no cuentan.
+        d = aplicar(d, SeriesOp.opSoltar(serie: "e1", dia: dia("2027-01-04")), SeriesOp.opSoltar(serie: "e1", dia: dia("2027-01-13")),
+                    SeriesOp.opGuardar(id: "e1", fecha: dia("2027-01-06")))
+        XCTAssertEqual(entradas(d)[0]["repite"]?["salvo"], regla(#"["2027-01-13"]"#))
+        XCTAssertEqual(entradas(d)[0]["date"], .string("2027-01-06"))
+        // El ancla del día 31 se queda si no cambian ni la fecha ni el tipo.
+        let mes = try doc(#"{"entries": [{"id": "m", "type": "event", "date": "2027-02-28", "repite": {"cada": "mes", "ancla": "2027-01-31"}}]}"#)
+        let igual = aplicar(mes, SeriesOp.opGuardar(id: "m", repite: regla(#"{"cada": "mes", "hasta": "2027-12-31"}"#)))
+        XCTAssertEqual(entradas(igual)[0]["repite"], regla(#"{"cada": "mes", "ancla": "2027-01-31", "hasta": "2027-12-31"}"#))
+        let movida = aplicar(mes, SeriesOp.opGuardar(id: "m", fecha: dia("2027-03-15")))
+        XCTAssertEqual(entradas(movida)[0]["repite"], regla(#"{"cada": "mes"}"#))
+        // Dejar de repetirse, y los avisos de siempre sin campos.
+        d = aplicar(d, SeriesOp.opGuardar(id: "e1", repite: .null, avisos: [60]))
+        XCTAssertNil(entradas(d)[0]["repite"])
+        XCTAssertNil(entradas(d)[0]["avisos"])
+        XCTAssertEqual(entradas(aplicar(d, SeriesOp.opGuardar(id: "e1", avisos: [])))[0]["sinAviso"], .bool(true))
+    }
+
+    func testCadaAntelacionEsUnAvisoYCabenEnElLimite() throws {
+        let d = try doc(#"{"entries": [{"id": "a", "type": "event", "title": "médico", "date": "2027-01-10", "time": "10:00", "place": "centro", "avisos": [0, 60, 1440, 10080]}, {"id": "b", "type": "event", "title": "callado", "date": "2026-12-29", "time": "10:00", "sinAviso": true}]}"#)
+        let a = AvisosLocales.deseados(d, ahora: madrid("2026-12-28", 12))
+        XCTAssertEqual(a.map(\.id), ["evento-a-2027-01-10-10080", "evento-a-2027-01-10-1440", "evento-a-2027-01-10", "evento-a-2027-01-10-0"])
+        XCTAssertEqual(a.map(\.cuando), [madrid("2027-01-03", 10), madrid("2027-01-09", 10), madrid("2027-01-10", 9), madrid("2027-01-10", 10)])
+        XCTAssertEqual(a.map(\.cuerpo), ["en una semana, a las 10:00, centro.", "mañana, a las 10:00, centro.", "a las 10:00, centro.", "empieza ahora, a las 10:00, centro."])
+
+        // Una diaria con dos avisos: los más próximos, sin pasar del cupo de iOS.
+        let diaria = try doc(#"{"entries": [{"id": "s", "type": "event", "title": "paseo", "date": "2026-12-01", "time": "20:00", "repite": {"cada": "dia"}, "avisos": [0, 30]}]}"#)
+        let l = AvisosLocales.deseados(diaria, ahora: madrid("2026-12-28", 12))
+        XCTAssertEqual(l.count, 44)
+        XCTAssertEqual(l.first?.id, "evento-s@2026-12-28-2026-12-28-30")
+        XCTAssertEqual(l.last?.cuando, madrid("2027-01-18", 20))
+        XCTAssertEqual(Set(l.map(\.id)).count, 44)
+
+        // «Un día antes» es a la misma hora aunque esa noche se adelante el reloj.
+        let marzo = try doc(#"{"entries": [{"id": "m", "type": "event", "title": "x", "date": "2027-03-28", "time": "10:00", "avisos": [1440]}]}"#)
+        XCTAssertEqual(AvisosLocales.deseados(marzo, ahora: madrid("2027-03-20", 12)).map(\.cuando), [madrid("2027-03-27", 10)])
+    }
+}

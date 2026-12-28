@@ -21,6 +21,8 @@ on:
       - 'js/inversion.js'
       - 'js/finanzas-salud.js'
       - 'js/asistente.js'
+      - 'js/calendario.js'
+      - 'js/planificador.js'
       - 'pruebas/contrato-ios.mjs'
       - 'pruebas/comprobar.mjs'
       - 'pruebas/apuntar-casos.mjs'
@@ -28,6 +30,7 @@ on:
       - 'pruebas/importar-ios-web.mjs'
       - 'pruebas/concurrencia-ios.mjs'
       - 'pruebas/finanzas-ios.mjs'
+      - 'pruebas/reglas-ios.mjs'
       - 'pruebas/finanzas-swift-casos.mjs'
       - 'pruebas/finanzas.mjs'
       - 'pruebas/extractos/**'
@@ -57,7 +60,7 @@ jobs:
 
       - name: Contrato de datos con la web
         working-directory: .
-        run: node --test pruebas/contrato-ios.mjs pruebas/apuntar-p0.mjs pruebas/importar-ios-web.mjs pruebas/concurrencia-ios.mjs
+        run: node --test pruebas/contrato-ios.mjs pruebas/apuntar-p0.mjs pruebas/importar-ios-web.mjs pruebas/concurrencia-ios.mjs pruebas/reglas-ios.mjs
 
       - name: Comprobación general del repositorio
         working-directory: .

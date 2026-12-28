@@ -28,6 +28,7 @@ enum OperacionesExtra {
         case ListasOp.tipo, ListasOp.aHoy: return ListasOp.claves(tipo)
         case ColeccionesOp.tipoGuardar, ColeccionesOp.tipoQuitar, ColeccionesOp.tipoCategoria: return ColeccionesOp.claves
         case EtiquetasOp.tipo: return ["entries"]
+        case SeriesOp.guardar, SeriesOp.soltar, SeriesOp.suelto, SeriesOp.borrar: return ["entries"]
         case OcioDatosOp.tipo: return ["entries"]
         case ProfeOp.hecha, ProfeOp.nota, ProfeOp.entregado: return ProfeOp.claves
         case PerfilPersonalOp.tipo: return PerfilPersonalOp.claves
@@ -40,6 +41,7 @@ enum OperacionesExtra {
     static func aplicar(_ tipo: String, _ json: String, _ valores: [String: JSONValue?]) -> [String: JSONValue?] {
         guard let d = (try? LectorJSON.valor(Data(json.utf8)))?.objeto else { return valores }
         var r = valores
+        if SeriesOp.tipos.contains(tipo) { return SeriesOp.aplicar(tipo, d, valores) }
         switch tipo {
         case entradaQR:
             // Como la op `entrada` del conector (js/conector.js): no repite el mismo QR ni el mismo id.
