@@ -103,7 +103,11 @@ enum BandejaConector {
             aplicar.append(f)
         }
         if !aplicar.isEmpty, await c.guardar(aplicar.map { opConector($0, origen: "auto") }) {
-            c.avisar(resumen(aplicar))
+            let doc = await c.documentoVisible()
+            let bien = aplicar.filter { !OperacionesExtra.fallida("ia_" + $0.id, en: doc) }
+            let mal = aplicar.count - bien.count
+            c.avisar([bien.isEmpty ? "" : resumen(bien), mal == 0 ? "" : mal == 1 ? "un cambio se ha quedado sin aplicar." : "\(mal) cambios se han quedado sin aplicar."]
+                .filter { !$0.isEmpty }.joined(separator: " "))
         }
         guard c.sesion?.userId == uid else { return }
         let hechas = Set(aplicar.map(\.id))
@@ -161,7 +165,7 @@ enum BandejaConector {
     }
 
     // describirOpConector, en corto, para lo que suele esperar validación.
-    static func describir(_ op: [String: JSONValue]) -> (tipo: String, texto: String, meta: String) {
+    nonisolated static func describir(_ op: [String: JSONValue]) -> (tipo: String, texto: String, meta: String) {
         let t = { (k: String) in op[k]?.texto ?? "" }
         let importe = op["importe"].map { $0.texto ?? EscritorJSON.texto($0) } ?? ""
         switch t("tipo") {
@@ -315,7 +319,7 @@ struct BandejaView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(l["resumen"]?.texto ?? "").font(Letra.cuerpo)
                     .foregroundStyle(deshecho ? Lienzo.tintaTerciaria : Lienzo.tinta).strikethrough(deshecho)
-                Text([origen == "auto" ? "aplicado solo" : origen == "validado" ? "validado" : origen == "descartado" ? "descartado" : origen,
+                Text([origen == "auto" ? "aplicado solo" : origen == "validado" ? "validado" : origen == "descartado" ? "descartado" : origen == "fallido" ? "sin aplicar" : origen,
                       deshecho ? "deshecho" : ""].filter { !$0.isEmpty }.joined(separator: ", ") + ".")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
             }
@@ -325,6 +329,8 @@ struct BandejaView: View {
                     .font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta)
                     .frame(minHeight: Medida.toque)
                     .buttonStyle(.pulsable(0.92))
+            } else if !deshecho, l["deshacer"]?.objeto != nil {
+                Text("se deshace en la web.").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
             }
         }
         .padding(.horizontal, Medida.rellenoTarjeta)
@@ -348,7 +354,11 @@ struct BandejaView: View {
                 withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) {
                     estado.pendientes.removeAll { f in sabe.contains { $0.id == f.id } }
                 }
-                c.avisar(sabe.count == 1 ? "cambio validado." : "\(sabe.count) cambios validados.")
+                let doc = await c.documentoVisible()
+                let mal = sabe.filter { OperacionesExtra.fallida("ia_" + $0.id, en: doc) }.count
+                let bien = sabe.count - mal
+                c.avisar([bien == 0 ? "" : bien == 1 ? "cambio validado." : "\(bien) cambios validados.",
+                          mal == 0 ? "" : mal == 1 ? "uno se ha quedado sin aplicar." : "\(mal) se han quedado sin aplicar."].filter { !$0.isEmpty }.joined(separator: " "))
                 await cargarRegistro()
             } catch { c.avisar("no se pudo guardar en este iphone.") }
         }
@@ -377,10 +387,20 @@ struct BandejaView: View {
 
     private func deshacer(_ ref: String) {
         Task {
-            await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarConector, ["ref": .string(ref)]))
-            Haptica.ligera()
-            c.avisar("deshecho.")
+            // Lo que se cambió después se respeta, y se dice (mirado antes de deshacer, sobre lo que se ve).
+            let dh = registro.first { $0["id"]?.comoId == ref }?["deshacer"]?.objeto ?? [:]
+            var valores: [String: JSONValue?] = [:]
+            if let doc = await c.documentoVisible() { for k in OperacionesExtra.clavesConector { valores[k] = (try? doc.valor(de: k)) ?? nil } }
+            let respetado = ParcheConector.deshacer(dh, valores)?.saltado ?? false
+            guard await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarConector, ["ref": .string(ref)])) else { return }
             await cargarRegistro()
+            guard registro.first(where: { $0["id"]?.comoId == ref })?["deshecho"]?.booleano == true else {
+                Haptica.error()
+                c.avisar("no se ha podido deshacer: todo sigue como estaba.")
+                return
+            }
+            Haptica.ligera()
+            c.avisar(respetado ? "deshecho, menos lo que habías cambiado después." : "deshecho.")
         }
     }
 }

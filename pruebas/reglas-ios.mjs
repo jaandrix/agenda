@@ -1,4 +1,4 @@
-// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos, los cobros, la semana de mínimos y las cartas. Los casos salen
+// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos, los cobros, la semana de mínimos, las cartas y deshacer lo del conector. Los casos salen
 // de js/ y ReglasWebTests.swift comprueba que Swift da lo mismo con ios/BitacoraApp/BitacoraNativeTests/CasosReglas.json.
 // Datos inventados.
 //     node --test pruebas/reglas-ios.mjs            comprueba que el archivo está al día
@@ -94,6 +94,34 @@ const CARTAS = {
     ].map((c, i) => ({ id: 'n' + i, suelta: true, date: '', content: '', createdAt: '2026-12-01T10:00:00.000Z', carta: { texto: 'secreto', cerrada: '2026-12-01T10:00:00.000Z', ...c } })),
 };
 
+// Deshacer con `parche` (js/conector.js): cómo estaba, cómo lo dejó la operación y cómo está ahora.
+const ficha = (mas = {}) => ({ id: 'a', title: 'cena', date: '2026-12-28', time: '21:00', ...mas });
+const PARCHES = [
+    ['campo', ficha(), ficha({ title: 'ia' }), ficha({ title: 'ia', notes: 'mía' })],
+    ['campoCambiado', ficha(), ficha({ title: 'ia', place: 'casa' }), ficha({ title: 'mía', place: 'casa' })],
+    ['fechaYHoraJuntas', ficha(), ficha({ date: '2027-01-02', time: '20:00', title: 'ia' }), ficha({ date: '2027-01-02', time: '19:00', title: 'ia' })],
+    ['campoQuitado', ficha({ place: 'casa' }), ficha(), ficha({ notes: 'mía' })],
+    ['campoNuevo', ficha(), ficha({ endTime: '23:00' }), ficha({ endTime: '23:00' })],
+    ['nulos', ficha({ nota: null }), ficha({ nota: 8 }), ficha({ nota: 8 })],
+    ['numeros', { n: 5 }, { n: 7.5 }, { n: 7.5, otro: 1 }],
+    ['objetoNuevo', { id: 'h', completadas: {} }, { id: 'h', completadas: { '2026-12-28': true }, cuentas: { '2026-12-28': 3 } }, { id: 'h', completadas: { '2026-12-28': true, '2026-12-27': true }, cuentas: { '2026-12-28': 3 } }],
+    ['nuevoEnLista', [ficha()], [ficha(), { id: 'n', title: 'ia' }], [{ id: 'n', title: 'ia' }, ficha({ title: 'mía' }), { id: 'm' }]],
+    ['nuevoConCosasMias', [], [{ id: 'l', titulo: 'ia', tareas: [{ id: 't', texto: 'x' }] }], [{ id: 'l', titulo: 'ia', tareas: [{ id: 't', texto: 'x' }, { id: 'mia', texto: 'mía' }] }]],
+    ['quitadoDeLista', [{ id: 'x' }, ficha(), { id: 'z' }], [{ id: 'x' }, { id: 'z' }], [{ id: 'nueva' }, { id: 'x' }, { id: 'z' }]],
+    ['cambiadoYBorrado', [ficha(), { id: 'z' }], [ficha({ title: 'ia' }), { id: 'z' }], [{ id: 'z' }]],
+    ['orden', [{ id: '1' }, { id: '2' }, { id: '3' }], [{ id: '3' }, { id: '1' }, { id: '2' }], [{ id: '3' }, { id: 'mia' }, { id: '1' }, { id: '2' }]],
+    ['sinId', [{ time: '09:00', subject: 'á "b"/c', 2: 1, 10: 2 }, 'suelto'], [{ time: '09:00', subject: 'á "b"/c', 2: 1, 10: 2 }, { time: '12:00', subject: 'ia' }, 'suelto', 'suelto', 4], [{ subject: 'á "b"/c', 10: 2, 2: 1, time: '09:00' }, { subject: 'ia', time: '12:00' }, 'suelto', 'suelto', 4, { time: '13:00' }]],
+    ['porTexto', [{ text: 'uno', done: false }], [{ text: 'uno', done: true }, { text: 'uno', done: false }], [{ text: 'uno', done: true }, { text: 'uno', done: false }, { text: 'mío' }]],
+    ['yaNoEsta', { a: [1], b: { c: 1 } }, { a: [1, 2], b: { c: 2 } }, {}],
+];
+const PLANES = [
+    ['moverla', { days: { '2026-12-28': [tarea('a'), tarea('b')], '2026-12-29': [tarea('c')] }, backlog: [] }, { days: { '2026-12-28': [tarea('a')], '2026-12-29': [tarea('c'), tarea('b', { time: '12:00' })] }, backlog: [] },
+        { days: { '2026-12-28': [tarea('a', { title: 'mía' })], '2026-12-29': [tarea('b', { time: '12:00', notes: 'mía' }), tarea('c')] }, backlog: [], minimos: { hasta: '2027-01-01' } }],
+    ['arrastrada', { days: { '2026-12-28': [tarea('a')] }, backlog: [] }, { days: { '2026-12-28': [tarea('a', { title: 'ia' })] }, backlog: [] },
+        { days: { '2026-12-28': [], '2026-12-29': [tarea('a', { title: 'ia', arrastrado: true, fechaPrevista: '2026-12-28' })] }, backlog: [tarea('m')] }],
+    ['aPendientes', { days: { '2026-12-28': [tarea('a')] }, backlog: [tarea('m')] }, { days: { '2026-12-28': [] }, backlog: [tarea('a'), tarea('m')] }, { days: { '2026-12-28': [tarea('n')] }, backlog: [tarea('a'), tarea('m')] }],
+];
+
 export function casos() {
     const c = { hoy: HOY };
     c.series = SERIES.map(e => ({
@@ -117,6 +145,10 @@ export function casos() {
     const ve = n => deApp(`(() => { dayPlanner = d; const l = plannerVisibles(${n}); return l.map(t => ({ id: t.id, atrasada: !!t.arrastrado })).sort((a, b) => a.id < b.id ? -1 : 1); })()`, PLAN);
     c.plan = { dayPlanner: PLAN, hoy: ve(0), manana: ve(1), sinDia: deApp('(() => { dayPlanner = d; resetDayPlannerIfNeeded(); return backlogVisibles(); })()', PLAN) };
     c.cartas = { ...CARTAS, textos: deApp('(() => { entries = d.entries; studies = d.studies; return d.notes.map(cartaTexto); })()', CARTAS) };
+    c.parches = PARCHES.map(([id, antes, despues, ahora]) => ({ id, ahora,
+        ...deApp('(() => { const parche = parcheConector(d.antes, d.despues), ctx = { saltado: false }, queda = revertirParche(clonarDatos(parche), d.ahora, ctx); return { parche, queda, saltado: ctx.saltado }; })()', { antes, despues, ahora }) }));
+    c.planes = PLANES.map(([id, antes, despues, ahora]) => ({ id, ahora,
+        ...deApp('(() => { const parche = parcheConector(plannerEnLista(d.antes), plannerEnLista(d.despues)), ctx = { saltado: false }; dayPlanner = d.ahora; const queda = plannerDesdeLista(revertirParche(clonarDatos(parche), plannerEnLista(dayPlanner), ctx)); return { parche, queda, saltado: ctx.saltado }; })()', { antes, despues, ahora }) }));
     return c;
 }
 

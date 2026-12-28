@@ -215,6 +215,73 @@ final class ReglasWebTests: XCTestCase {
         XCTAssertEqual(Array(try e.valor(de: "notes")!.lista!.prefix(c["notes"]!.lista!.count)), c["notes"]!.lista!)
     }
 
+    // MARK: deshacer lo del conector y recurrentes
+
+    func testElParcheSeDeshaceComoEnLaWeb() throws {
+        let c = try casos()
+        for x in try XCTUnwrap(c["parches"]?.lista) {
+            let id = x["id"]!.texto!
+            var m = ParcheConector()
+            XCTAssertEqual(m.revertir(x["parche"]!.objeto!, x["ahora"]), x["queda"], id)
+            XCTAssertEqual(m.saltado, x["saltado"]?.booleano, id)
+        }
+        for x in try XCTUnwrap(c["planes"]?.lista) {
+            let id = x["id"]!.texto!, dh = ["accion": JSONValue.string("tarea"), "parche": .object(["dayPlanner": x["parche"]!])]
+            let r = try XCTUnwrap(ParcheConector.deshacer(dh, ["dayPlanner": x["ahora"]!]), id)
+            XCTAssertEqual(r.r["dayPlanner"] ?? nil, x["queda"], id)
+            XCTAssertEqual(r.saltado, x["saltado"]?.booleano, id)
+        }
+    }
+
+    func testDeshacerUnaLineaConParcheRespetaLoTuyo() throws {
+        let linea = #"{"id": "ia_1", "tipo": "cambio", "resumen": "x", "origen": "auto", "deshacer": {"accion": "restaurar", "id": "e1", "antes": {"title": "cena", "place": "casa"}, "parche": {"entries": {"l": [{"k": "ie1", "p": {"o": {"title": {"a": "cena", "d": "ia"}}}}]}}}}"#
+        let d = try doc(#"{"registroConector": [\#(linea)], "entries": [{"id": "e1", "type": "event", "title": "ia", "place": "mía", "nuevoDeLaWeb": 1}]}"#)
+        let l = try d.valor(de: "registroConector")!.lista![0].objeto!
+        XCTAssertTrue(OperacionesExtra.sePuedeDeshacer(l))
+        let q = aplicar(d, OperacionesExtra.op(OperacionesExtra.quitarConector, ["ref": .string("ia_1")]))
+        let e = try XCTUnwrap(entradas(q).first)
+        XCTAssertEqual([e["title"]?.texto, e["place"]?.texto], ["cena", "mía"])
+        XCTAssertEqual(e["nuevoDeLaWeb"], .number("1"))
+        XCTAssertEqual(try q.valor(de: "registroConector")!.lista![0]["deshecho"], .bool(true))
+        // Lo que rehace cuentas de inversión o del fondo se deshace en la web: aquí ni se ofrece ni se toca.
+        for dh in [#"{"accion": "fondo", "parche": {"financeProfile": {"o": {}}}}"#, #"{"accion": "quitar", "coleccion": "movimiento", "id": "t1", "emergencia": 20}"#, #"{"accion": "dia", "parche": {"dailyEffort": {"o": {}}}}"#] {
+            XCTAssertFalse(OperacionesExtra.sePuedeDeshacer(["deshacer": try LectorJSON.valor(Data(dh.utf8))]), dh)
+        }
+    }
+
+    func testLoQueNoSePuedeAplicarQuedaDicho() throws {
+        func op(_ ref: String, _ json: String) throws -> OperacionBitacora {
+            OperacionesExtra.op(OperacionesExtra.conector, ["ref": .string(ref), "op": try LectorJSON.valor(Data(json.utf8)), "cuando": .string("2026-12-28T10:00:00.000Z"), "hoy": .string("2026-12-28"), "origen": .string("auto")])
+        }
+        let d = try doc(#"{"dayPlanner": {"days": {}, "backlog": []}, "registroConector": []}"#)
+        let falla = try op("ia_1", #"{"tipo": "editar_tarea", "id": "no-existe", "cambios": {"titulo": "x"}, "resumen": "llamar"}"#)
+        let q = aplicar(d, falla, try op("ia_2", #"{"tipo": "tarea", "titulo": "buena"}"#), falla)
+        let reg = try q.valor(de: "registroConector")!.lista!
+        XCTAssertEqual(reg.compactMap { $0["id"]?.texto }, ["ia_2", "ia_1"])
+        XCTAssertEqual(reg[1]["origen"]?.texto, "fallido")
+        XCTAssertEqual(reg[1]["deshacer"], .null)
+        XCTAssertTrue(reg[1]["resumen"]!.texto!.hasPrefix("no se ha podido aplicar: "))
+        XCTAssertTrue(OperacionesExtra.fallida("ia_1", en: q))
+        XCTAssertFalse(OperacionesExtra.fallida("ia_2", en: q))
+    }
+
+    func testUnaRecurrenteAManoGuardaLoElegido() throws {
+        var a = AjustesRecurrente()
+        a.frecuencia = "semanal"; a.diasSemana = [4, 1]
+        var m = AjustesRecurrente()
+        m.frecuencia = "mensual"; m.diaMes = 31
+        var n = AjustesRecurrente()
+        n.frecuencia = "intervalo"; n.intervaloDias = 3; n.intervaloInicio = "2026-12-28"
+        let ops = [("s", a), ("m", m), ("n", n)].map { RutinasRecurrentesOp.opGuardarRecurrente(id: $0.0, texto: $0.0, ajustes: $0.1, hoy: "2026-12-28") }
+        let l = try AplicarOperaciones.sobre(try doc("{}"), ops).0.valor(de: "recurringTasks")!.lista!.map { $0.objeto! }
+        XCTAssertEqual(l.map { $0["frecuencia"]?.texto }, ["semanal", "mensual", "intervalo"])
+        XCTAssertEqual(l.map { AjustesRecurrente.de($0) }.map(\.frecuencia), ["semanal", "mensual", "intervalo"])
+        let toca = { (o: [String: JSONValue], iso: String) in LecturaPlanificador.tocaHoy(o, self.dia(iso)) }
+        XCTAssertEqual(["2026-12-28", "2026-12-29", "2026-12-31"].map { toca(l[0], $0) }, [true, false, true])
+        XCTAssertEqual(["2027-02-27", "2027-02-28", "2028-02-28", "2028-02-29"].map { toca(l[1], $0) }, [false, true, false, true])
+        XCTAssertEqual(["2026-12-28", "2026-12-29", "2026-12-31"].map { toca(l[2], $0) }, [true, false, true])
+    }
+
     func testCadaAntelacionEsUnAvisoYCabenEnElLimite() throws {
         let d = try doc(#"{"entries": [{"id": "a", "type": "event", "title": "médico", "date": "2027-01-10", "time": "10:00", "place": "centro", "avisos": [0, 60, 1440, 10080]}, {"id": "b", "type": "event", "title": "callado", "date": "2026-12-29", "time": "10:00", "sinAviso": true}]}"#)
         let a = AvisosLocales.deseados(d, ahora: madrid("2026-12-28", 12))

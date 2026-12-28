@@ -5349,5 +5349,819 @@
    "ya se puede abrir.",
    "cerrada hasta aprobar «x4»."
   ]
- }
+ },
+ "parches": [
+  {
+   "id": "campo",
+   "ahora": {
+    "id": "a",
+    "title": "ia",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "notes": "mía"
+   },
+   "parche": {
+    "o": {
+     "title": {
+      "a": "cena",
+      "d": "ia"
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "notes": "mía"
+   },
+   "saltado": false
+  },
+  {
+   "id": "campoCambiado",
+   "ahora": {
+    "id": "a",
+    "title": "mía",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "place": "casa"
+   },
+   "parche": {
+    "o": {
+     "title": {
+      "a": "cena",
+      "d": "ia"
+     },
+     "place": {
+      "d": "casa"
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "mía",
+    "date": "2026-12-28",
+    "time": "21:00"
+   },
+   "saltado": true
+  },
+  {
+   "id": "fechaYHoraJuntas",
+   "ahora": {
+    "id": "a",
+    "title": "ia",
+    "date": "2027-01-02",
+    "time": "19:00"
+   },
+   "parche": {
+    "o": {
+     "title": {
+      "a": "cena",
+      "d": "ia"
+     },
+     "date": {
+      "a": "2026-12-28",
+      "d": "2027-01-02"
+     },
+     "time": {
+      "a": "21:00",
+      "d": "20:00"
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "cena",
+    "date": "2027-01-02",
+    "time": "19:00"
+   },
+   "saltado": true
+  },
+  {
+   "id": "campoQuitado",
+   "ahora": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "notes": "mía"
+   },
+   "parche": {
+    "o": {
+     "place": {
+      "a": "casa"
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "notes": "mía",
+    "place": "casa"
+   },
+   "saltado": false
+  },
+  {
+   "id": "campoNuevo",
+   "ahora": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "endTime": "23:00"
+   },
+   "parche": {
+    "o": {
+     "endTime": {
+      "d": "23:00"
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00"
+   },
+   "saltado": false
+  },
+  {
+   "id": "nulos",
+   "ahora": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00",
+    "nota": 8
+   },
+   "parche": {
+    "o": {
+     "nota": {
+      "a": null,
+      "d": 8
+     }
+    }
+   },
+   "queda": {
+    "id": "a",
+    "title": "cena",
+    "date": "2026-12-28",
+    "time": "21:00"
+   },
+   "saltado": false
+  },
+  {
+   "id": "numeros",
+   "ahora": {
+    "n": 7.5,
+    "otro": 1
+   },
+   "parche": {
+    "o": {
+     "n": {
+      "a": 5,
+      "d": 7.5
+     }
+    }
+   },
+   "queda": {
+    "n": 5,
+    "otro": 1
+   },
+   "saltado": false
+  },
+  {
+   "id": "objetoNuevo",
+   "ahora": {
+    "id": "h",
+    "completadas": {
+     "2026-12-28": true,
+     "2026-12-27": true
+    },
+    "cuentas": {
+     "2026-12-28": 3
+    }
+   },
+   "parche": {
+    "o": {
+     "completadas": {
+      "o": {
+       "2026-12-28": {
+        "d": true
+       }
+      }
+     },
+     "cuentas": {
+      "o": {
+       "2026-12-28": {
+        "d": 3
+       }
+      },
+      "nuevo": 1
+     }
+    }
+   },
+   "queda": {
+    "id": "h",
+    "completadas": {
+     "2026-12-27": true
+    }
+   },
+   "saltado": false
+  },
+  {
+   "id": "nuevoEnLista",
+   "ahora": [
+    {
+     "id": "n",
+     "title": "ia"
+    },
+    {
+     "id": "a",
+     "title": "mía",
+     "date": "2026-12-28",
+     "time": "21:00"
+    },
+    {
+     "id": "m"
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "in",
+      "mas": 1
+     }
+    ]
+   },
+   "queda": [
+    {
+     "id": "a",
+     "title": "mía",
+     "date": "2026-12-28",
+     "time": "21:00"
+    },
+    {
+     "id": "m"
+    }
+   ],
+   "saltado": false
+  },
+  {
+   "id": "nuevoConCosasMias",
+   "ahora": [
+    {
+     "id": "l",
+     "titulo": "ia",
+     "tareas": [
+      {
+       "id": "t",
+       "texto": "x"
+      },
+      {
+       "id": "mia",
+       "texto": "mía"
+      }
+     ]
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "il",
+      "mas": 1,
+      "d": {
+       "id": "l",
+       "titulo": "ia",
+       "tareas": [
+        {
+         "id": "t",
+         "texto": "x"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "queda": [
+    {
+     "id": "l",
+     "titulo": "ia",
+     "tareas": [
+      {
+       "id": "mia",
+       "texto": "mía"
+      }
+     ]
+    }
+   ],
+   "saltado": true
+  },
+  {
+   "id": "quitadoDeLista",
+   "ahora": [
+    {
+     "id": "nueva"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "z"
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "ia",
+      "i": 1,
+      "a": {
+       "id": "a",
+       "title": "cena",
+       "date": "2026-12-28",
+       "time": "21:00"
+      }
+     }
+    ]
+   },
+   "queda": [
+    {
+     "id": "nueva"
+    },
+    {
+     "id": "a",
+     "title": "cena",
+     "date": "2026-12-28",
+     "time": "21:00"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "z"
+    }
+   ],
+   "saltado": false
+  },
+  {
+   "id": "cambiadoYBorrado",
+   "ahora": [
+    {
+     "id": "z"
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "ia",
+      "p": {
+       "o": {
+        "title": {
+         "a": "cena",
+         "d": "ia"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "queda": [
+    {
+     "id": "z"
+    }
+   ],
+   "saltado": true
+  },
+  {
+   "id": "orden",
+   "ahora": [
+    {
+     "id": "3"
+    },
+    {
+     "id": "mia"
+    },
+    {
+     "id": "1"
+    },
+    {
+     "id": "2"
+    }
+   ],
+   "parche": {
+    "l": [],
+    "orden": {
+     "a": [
+      "i1",
+      "i2",
+      "i3"
+     ],
+     "d": [
+      "i3",
+      "i1",
+      "i2"
+     ]
+    }
+   },
+   "queda": [
+    {
+     "id": "1"
+    },
+    {
+     "id": "mia"
+    },
+    {
+     "id": "2"
+    },
+    {
+     "id": "3"
+    }
+   ],
+   "saltado": false
+  },
+  {
+   "id": "sinId",
+   "ahora": [
+    {
+     "2": 1,
+     "10": 2,
+     "subject": "á \"b\"/c",
+     "time": "09:00"
+    },
+    {
+     "subject": "ia",
+     "time": "12:00"
+    },
+    "suelto",
+    "suelto",
+    4,
+    {
+     "time": "13:00"
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "c{\"subject\":\"ia\",\"time\":\"12:00\"}",
+      "mas": 1
+     },
+     {
+      "k": "v\"suelto\"#2",
+      "mas": 1
+     },
+     {
+      "k": "v4",
+      "mas": 1
+     }
+    ]
+   },
+   "queda": [
+    {
+     "2": 1,
+     "10": 2,
+     "subject": "á \"b\"/c",
+     "time": "09:00"
+    },
+    "suelto",
+    {
+     "time": "13:00"
+    }
+   ],
+   "saltado": false
+  },
+  {
+   "id": "porTexto",
+   "ahora": [
+    {
+     "text": "uno",
+     "done": true
+    },
+    {
+     "text": "uno",
+     "done": false
+    },
+    {
+     "text": "mío"
+    }
+   ],
+   "parche": {
+    "l": [
+     {
+      "k": "tuno",
+      "p": {
+       "o": {
+        "done": {
+         "a": false,
+         "d": true
+        }
+       }
+      }
+     },
+     {
+      "k": "tuno#2",
+      "mas": 1
+     }
+    ]
+   },
+   "queda": [
+    {
+     "text": "uno",
+     "done": false
+    },
+    {
+     "text": "mío"
+    }
+   ],
+   "saltado": false
+  },
+  {
+   "id": "yaNoEsta",
+   "ahora": {},
+   "parche": {
+    "o": {
+     "a": {
+      "l": [
+       {
+        "k": "v2",
+        "mas": 1
+       }
+      ]
+     },
+     "b": {
+      "o": {
+       "c": {
+        "a": 1,
+        "d": 2
+       }
+      }
+     }
+    }
+   },
+   "queda": {},
+   "saltado": true
+  }
+ ],
+ "planes": [
+  {
+   "id": "moverla",
+   "ahora": {
+    "days": {
+     "2026-12-28": [
+      {
+       "id": "a",
+       "title": "mía",
+       "time": "",
+       "notes": "",
+       "done": false
+      }
+     ],
+     "2026-12-29": [
+      {
+       "id": "b",
+       "title": "b",
+       "time": "12:00",
+       "notes": "mía",
+       "done": false
+      },
+      {
+       "id": "c",
+       "title": "c",
+       "time": "",
+       "notes": "",
+       "done": false
+      }
+     ]
+    },
+    "backlog": [],
+    "minimos": {
+     "hasta": "2027-01-01"
+    }
+   },
+   "parche": {
+    "o": {
+     "tareas": {
+      "l": [
+       {
+        "k": "ib",
+        "p": {
+         "o": {
+          "time": {
+           "a": "",
+           "d": "12:00"
+          },
+          "dia": {
+           "a": "2026-12-28",
+           "d": "2026-12-29"
+          }
+         }
+        }
+       }
+      ],
+      "orden": {
+       "a": [
+        "ia",
+        "ib",
+        "ic"
+       ],
+       "d": [
+        "ia",
+        "ic",
+        "ib"
+       ]
+      }
+     }
+    }
+   },
+   "queda": {
+    "minimos": {
+     "hasta": "2027-01-01"
+    },
+    "days": {
+     "2026-12-28": [
+      {
+       "id": "a",
+       "title": "mía",
+       "time": "",
+       "notes": "",
+       "done": false
+      },
+      {
+       "id": "b",
+       "title": "b",
+       "time": "",
+       "notes": "mía",
+       "done": false
+      }
+     ],
+     "2026-12-29": [
+      {
+       "id": "c",
+       "title": "c",
+       "time": "",
+       "notes": "",
+       "done": false
+      }
+     ]
+    },
+    "backlog": []
+   },
+   "saltado": false
+  },
+  {
+   "id": "arrastrada",
+   "ahora": {
+    "days": {
+     "2026-12-28": [],
+     "2026-12-29": [
+      {
+       "id": "a",
+       "title": "ia",
+       "time": "",
+       "notes": "",
+       "done": false,
+       "arrastrado": true,
+       "fechaPrevista": "2026-12-28"
+      }
+     ]
+    },
+    "backlog": [
+     {
+      "id": "m",
+      "title": "m",
+      "time": "",
+      "notes": "",
+      "done": false
+     }
+    ]
+   },
+   "parche": {
+    "o": {
+     "tareas": {
+      "l": [
+       {
+        "k": "ia",
+        "p": {
+         "o": {
+          "title": {
+           "a": "a",
+           "d": "ia"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "queda": {
+    "days": {
+     "2026-12-28": [],
+     "2026-12-29": [
+      {
+       "id": "a",
+       "title": "a",
+       "time": "",
+       "notes": "",
+       "done": false,
+       "arrastrado": true,
+       "fechaPrevista": "2026-12-28"
+      }
+     ]
+    },
+    "backlog": [
+     {
+      "id": "m",
+      "title": "m",
+      "time": "",
+      "notes": "",
+      "done": false
+     }
+    ]
+   },
+   "saltado": false
+  },
+  {
+   "id": "aPendientes",
+   "ahora": {
+    "days": {
+     "2026-12-28": [
+      {
+       "id": "n",
+       "title": "n",
+       "time": "",
+       "notes": "",
+       "done": false
+      }
+     ]
+    },
+    "backlog": [
+     {
+      "id": "a",
+      "title": "a",
+      "time": "",
+      "notes": "",
+      "done": false
+     },
+     {
+      "id": "m",
+      "title": "m",
+      "time": "",
+      "notes": "",
+      "done": false
+     }
+    ]
+   },
+   "parche": {
+    "o": {
+     "tareas": {
+      "l": [
+       {
+        "k": "ia",
+        "p": {
+         "o": {
+          "dia": {
+           "a": "2026-12-28",
+           "d": ""
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "queda": {
+    "days": {
+     "2026-12-28": [
+      {
+       "id": "n",
+       "title": "n",
+       "time": "",
+       "notes": "",
+       "done": false
+      },
+      {
+       "id": "a",
+       "title": "a",
+       "time": "",
+       "notes": "",
+       "done": false
+      }
+     ]
+    },
+    "backlog": [
+     {
+      "id": "m",
+      "title": "m",
+      "time": "",
+      "notes": "",
+      "done": false
+     }
+    ]
+   },
+   "saltado": false
+  }
+ ]
 }

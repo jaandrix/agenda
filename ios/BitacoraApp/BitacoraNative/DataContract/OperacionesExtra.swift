@@ -94,7 +94,7 @@ enum OperacionesExtra {
         case quitarConector:
             r = quitarLoDelConector(d, r)
         case conector:
-            r = aplicarConector(d, r)
+            r = aplicarConectorODecirlo(d, r)
         case descartarConector:
             r = descartar(d, r)
         case CambioFinanzas.tipo:
@@ -167,7 +167,10 @@ enum OperacionesExtra {
               let n = reg.firstIndex(where: { $0["id"]?.comoId == ref }), var l = reg[n].objeto, l["deshecho"]?.booleano != true,
               let dh = l["deshacer"]?.objeto else { return r }
         let id = dh["id"]?.comoId ?? ""
-        switch (dh["accion"]?.texto ?? "", dh["coleccion"]?.texto ?? "") {
+        if dh["parche"] != nil {
+            guard let hecho = ParcheConector.deshacer(dh, valores) else { return r }
+            r = hecho.r
+        } else { switch (dh["accion"]?.texto ?? "", dh["coleccion"]?.texto ?? "") {
         case ("quitar", "tarea"):
             var p = AplicarOperaciones.planificador(valores["dayPlanner"] ?? nil)
             var dias = p["days"]?.objeto ?? [:]
@@ -187,7 +190,7 @@ enum OperacionesExtra {
         default:
             guard let otro = deshacerMas(dh, valores) else { return r }
             r = otro
-        }
+        } }
         l["deshecho"] = .bool(true)
         reg[n] = .object(l)
         r["registroConector"] = .some(.array(reg))
@@ -196,6 +199,9 @@ enum OperacionesExtra {
 
     static func sePuedeDeshacer(_ l: [String: JSONValue]) -> Bool {
         guard l["deshecho"]?.booleano != true, let dh = l["deshacer"]?.objeto else { return false }
+        if dh["parche"] != nil { return ParcheConector.sabe(dh) }
+        // Lo que sumó al fondo de emergencia hay que restarlo de él: lo hace la web.
+        if dh["emergencia"] != nil { return false }
         switch (dh["accion"]?.texto ?? "", dh["coleccion"]?.texto ?? "") {
         case ("quitar", "tarea"), ("quitar", "evento"), ("entrada", _), ("pedido_quitar", _): return true
         default: return deshacerMasPosible(dh)
