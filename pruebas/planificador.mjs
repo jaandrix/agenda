@@ -242,3 +242,31 @@ test('hoy en papel: junta eventos, clases, tareas y rutinas del día, escapa los
     assert.equal(semana.split('papel-banda').length - 1, 7);
     assert.match(semana, /Comida/);
 });
+
+test('carta con llave: cerrada no enseña el texto en ningún sitio, se abre por fecha, examen, viaje u objetivo, y no pierde nada', async () => {
+    bajoDemanda('carta');
+    reloj('2026-12-28T10:00:00');
+    run(`entries = [{ id: 'v', type: 'travel', title: 'Oporto', startDate: '2027-01-02', endDate: '2027-01-05' }, { id: 'g', type: 'goal', title: 'Correr 10 km', status: 'Pendiente' }];
+        studies = { subjects: [{ id: 's', name: 'Historia', assignments: [], exams: [{ id: 'ex', title: 'Final', date: '2027-01-10', grade: '' }, { id: 'viejo', title: 'Parcial', grade: '7,5' }] }], schedule: {}, quickNotes: [] };
+        notes = ['a', 'b', 'c', 'd'].map(id => ({ id, suelta: true, date: '', title: 'Para luego', content: 'secreto ' + id, createdAt: '2026-12-20T10:00:00Z', updatedAt: '2026-12-20T10:00:00Z' }));`);
+    assert.deepEqual(deApp(`cartaMotivos().map(m => m.id)`), ['ex', 'v', 'g']);
+    run(`const __m = Object.fromEntries(cartaMotivos().map(m => [m.tipo, m]));
+        cartaCerrar(notes[0], { hasta: '2027-01-03' }); cartaCerrar(notes[1], { cuando: __m.examen }); cartaCerrar(notes[2], { cuando: __m.viaje }); cartaCerrar(notes[3], { cuando: __m.objetivo });`);
+    assert.equal(run('notasSueltas().length'), 4);
+    assert.doesNotMatch(run(`renderNotes() + renderMobileNotes() + notes.map(renderNoteDetail).join('')`), /secreto/);
+    assert.match(run('renderNoteDetail(notes[1])'), /No es un cifrado/);
+    assert.equal(run(`searchEntriesForPalette('secreto').length`), 0);
+    run(`autoSaveNote('a', 'pisada'); editarNota('a')`);
+    assert.equal(run('notes[0].carta.texto'), 'secreto a');
+    assert.deepEqual(deApp('notes.map(cartaLista)'), [false, false, false, false]);
+    run(`globalThis.confirm = () => false`);
+    await run(`abrirCarta('a')`);
+    assert.equal(run('cartaCerrada(notes[0])'), true);
+    reloj('2027-01-06T10:00:00');
+    run(`studies.subjects[0].exams[0].grade = '4,9'`);
+    assert.deepEqual(deApp('notes.map(cartaLista)'), [true, false, true, false]);
+    run(`studies.subjects[0].exams[0].grade = '5'; entries[1].status = 'Completado'`);
+    assert.deepEqual(deApp('notes.map(cartaLista)'), [true, true, true, true]);
+    await run(`abrirCarta('b')`);
+    assert.deepEqual(deApp(`[notes[1].content, 'texto' in notes[1].carta, notaEditable(notes[1])]`), ['secreto b', false, true]);
+});

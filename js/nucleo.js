@@ -10,7 +10,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -34,7 +34,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -2111,11 +2111,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <button class="m-boton m-boton-ancho" onclick="openNotaSuelta()">+ nota suelta.</button>
                 ${lista.length ? '' : '<div class="m-vacio-grande"><b>un sitio para ti.</b>Cómo fue el día, una idea suelta, algo que no quieres olvidar. Una nota por día y las sueltas que quieras, sin formato y sin prisa.</div>'}
                 ${lista.map((n, i) => {
-                    const extracto = extractoNota(n.content);
+                    const extracto = cartaCerrada(n) ? cartaTexto(n) : extractoNota(n.content);
                     const cab = !sueltas.length ? '' : i === 0 ? '<div class="m-bloque-cab"><div class="m-etiqueta">sueltas.</div></div>' : i === sueltas.length ? '<div class="m-bloque-cab"><div class="m-etiqueta">diarias.</div></div>' : '';
                     return `${cab}<div class="m-nota" onclick="openReadNote('${n.id}')">
                         <div class="m-fila-meta">${notaCuando(n)}</div>
-                        <div class="m-nota-titulo">${n.title ? escapeHtml(n.title) : 'sin título.'}</div>
+                        <div class="m-nota-titulo">${n.title ? escapeHtml(n.title) : cartaCerrada(n) ? 'carta con llave.' : 'sin título.'}</div>
                         ${extracto ? `<div class="m-nota-texto">${escapeHtml(extracto)}</div>` : ''}
                     </div>`;
                 }).join('')}`;

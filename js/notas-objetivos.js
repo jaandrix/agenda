@@ -5,11 +5,11 @@
 
         // Notas sueltas (28-12): `suelta: true` y `date` vacía. No son de ningún día, se editan siempre y conviven con la
         // nota diaria, que sigue siendo una por día y editable solo ese día.
-        function notaEditable(n) { return !!n && (n.suelta ? true : n.date === todayISO()); }
-        function notaVacia(n) { return !String(n.content || '').trim() && !n.title; }
+        function notaEditable(n) { return !!n && !cartaCerrada(n) && (n.suelta ? true : n.date === todayISO()); }
+        function notaVacia(n) { return !String(n.content || '').trim() && !n.title && !n.carta; }
         function notaNombre(n) {
             if (!n.suelta) return formatNoteTitle(n.date);
-            return n.title || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || 'nota suelta';
+            return n.title || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || (n.carta ? 'carta con llave' : 'nota suelta');
         }
         function notasSueltas() {
             const cuando = n => n.updatedAt || n.createdAt || '';
@@ -17,6 +17,33 @@
         }
         function notaCuando(n) {
             return n.suelta ? `cambiada el ${formatNoteFecha(isoLocal(new Date(n.updatedAt || n.createdAt || Date.now())))}` : `${formatNoteFecha(n.date)}${n.date === todayISO() ? ', hoy' : ''}`;
+        }
+
+        // Carta con llave (28-12): cerrarla está en js/bajo-demanda/carta.js. Mientras está cerrada, el texto vive en
+        // `carta.texto` y `content` va vacío; al abrirla vuelve a `content` y es una nota suelta más.
+        function cartaCerrada(n) { return !!n?.carta && !n.carta.abierta; }
+        function cartaLista(n) {
+            const { hasta, cuando } = n.carta, hoy = todayISO();
+            if (hasta) return hoy >= hasta;
+            if (cuando?.tipo === 'examen') return (studies.subjects || []).some(s => (s.exams || []).some(x => x.id === cuando.id && parseFloat(String(x.grade ?? '').replace(',', '.')) >= 5));
+            const e = entries.find(x => x.id === cuando?.id);
+            if (cuando?.tipo === 'viaje') return !!e && !!(e.endDate || e.startDate) && (e.endDate || e.startDate) < hoy;
+            return cuando?.tipo === 'objetivo' && e?.status === 'Completado';
+        }
+        function cartaTexto(n) {
+            if (cartaLista(n)) return 'ya se puede abrir.';
+            const { hasta, cuando } = n.carta;
+            if (hasta) return `cerrada hasta el ${fechaEs(hasta, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+            return `cerrada hasta ${{ examen: 'aprobar', viaje: 'que acabe', objetivo: 'completar' }[cuando?.tipo] || 'que pase'} «${cuando?.nombre || 'algo'}».`;
+        }
+        async function abrirCarta(id) {
+            const n = notes.find(x => x.id === id);
+            if (!cartaCerrada(n) || (!cartaLista(n) && !confirm('Aún no es el momento. ¿Abrirla de todas formas?'))) return;
+            n.content = n.carta.texto || '';
+            delete n.carta.texto;
+            n.carta.abierta = new Date().toISOString();
+            pintarNota(n);
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         function openNotaSuelta() {
@@ -61,11 +88,11 @@
             const lista = escritas
                 .filter(n => !q || stripAccents(`${n.title || ''} ${n.content || ''}`.toLowerCase()).includes(q));
             const tarjeta = n => {
-                const extracto = extractoNota(n.content);
+                const extracto = cartaCerrada(n) ? cartaTexto(n) : extractoNota(n.content);
                 return `
                     <div class="note-card ${n.title ? '' : 'sin-titulo'} ${n.date === hoy ? 'note-card-hoy' : ''}" onclick="openReadNote('${n.id}')">
                         <div class="note-card-fecha">${notaCuando(n)}</div>
-                        <div class="note-card-title">${n.title ? escapeHtml(n.title) : 'sin título.'}</div>
+                        <div class="note-card-title">${n.title ? escapeHtml(n.title) : cartaCerrada(n) ? 'carta con llave.' : 'sin título.'}</div>
                         ${extracto ? `<div class="note-card-extracto">${escapeHtml(extracto)}</div>` : ''}
                     </div>`;
             };
@@ -188,6 +215,19 @@
             const editando = deHoy && notaEditando === note.id;
             const content = note.content || '';
             const titulo = `<textarea class="note-titulo-input" id="note-title-input" rows="1" placeholder="título de la nota." maxlength="120" oninput="autoSaveNoteTitle('${note.id}', this.value);autoResizeNote(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${escapeHtml(note.title || '')}</textarea>`;
+            if (cartaCerrada(note)) return `
+                <div class="note-detail note-detail-wide">
+                    <div class="note-barra" style="display:flex;justify-content:space-between;gap:10px;margin-bottom:16px">
+                        <button class="btn-secondary" style="width:auto;margin:0" onclick="closeNoteDetail()"><i class='ico ico-izq' aria-hidden='true'></i> notas.</button>
+                        ${cartaLista(note) ? `<button class="btn-modal-primary" style="width:auto;margin:0" onclick="abrirCarta('${jsAttr(note.id)}')">abrir.</button>` : ''}
+                    </div>
+                    <div class="note-detail-fecha">carta con llave.</div>
+                    <div class="note-titulo-input note-titulo-vista">${note.title ? escapeHtml(note.title) : 'sin título.'}</div>
+                    <div class="note-readonly">${escapeHtml(cartaTexto(note))} La cerraste el ${formatNoteFecha(isoLocal(new Date(note.carta.cerrada || Date.now())))}.</div>
+                    <div class="note-detail-hint">No es un cifrado: solo no se enseña hasta entonces. El texto sigue en tus datos y en tu copia de seguridad.</div>
+                    ${cartaLista(note) ? '' : `<button class="pl-enlace nota-eliminar" onclick="abrirCarta('${jsAttr(note.id)}')">abrir antes de tiempo.</button>`}
+                    <button class="pl-enlace nota-eliminar" onclick="eliminarNotaSuelta('${jsAttr(note.id)}')">eliminar esta carta.</button>
+                </div>`;
             const texto = `<div class="note-readonly">${content ? linkifyText(content) : '<span style="color:var(--text-muted)">(Nota vacía)</span>'}</div>`;
 
             return `
@@ -208,6 +248,7 @@
                         <div class="note-detail-hint">${note.suelta ? 'Esta nota no es de ningún día: puedes cambiarla cuando quieras.' : 'Solo se puede editar hoy.'} Escribe [[Título exacto]] o /palabra para enlazar.</div>
                     ` : `
                         ${texto}
+                        ${note.suelta && content.trim() ? `<button class="pl-enlace nota-eliminar" onclick="openCartaLlave('${note.id}')">cerrar con llave.</button>` : ''}
                         ${note.suelta ? `<button class="pl-enlace nota-eliminar" onclick="eliminarNotaSuelta('${note.id}')">eliminar esta nota.</button>` : ''}
                         ${deHoy ? '' : `<div class="note-detail-hint">Escrita el ${formatNoteFecha(note.date)}: el texto ya no se cambia, el título sí.</div>`}
                     `}
