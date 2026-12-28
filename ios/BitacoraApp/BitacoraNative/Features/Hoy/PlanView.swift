@@ -65,7 +65,7 @@ final class PlanModel {
         carga = .lista(v)
         if hecha { marcadas += 1 }
         defer { enVuelo.remove(r.id) }
-        await guardar(.marcarRecurrente(id: r.id, dia: v.hoyCivil.iso, hecha: hecha, momentoMs: Self.ahoraMs), c)
+        await guardar(.marcarRecurrente(id: r.id, dia: v.dia.iso, hecha: hecha, momentoMs: Self.ahoraMs), c)
     }
 
     func guardar(_ op: OperacionBitacora, _ c: AppCoordinator) async {

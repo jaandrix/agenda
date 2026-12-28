@@ -391,9 +391,10 @@ enum AplicarOperaciones {
                 let t = "\(listaK == "exams" ? "Examen" : "Entrega"): \(titulo.isEmpty ? "Sin título" : titulo) (\(s["name"]?.texto ?? ""))"
                 if let e = enlazada, var o = lista[e].objeto {
                     o["title"] = .string(t); o["date"] = .string(f); o["time"] = .string(hora ?? "")
+                    if o["eventType"]?.texto == "otro" { o["eventType"] = .string("estudios") }
                     lista[e] = .object(o)
                 } else {
-                    lista.append(.object(["id": .string("evt_" + id), "type": .string("event"), "eventType": .string("otro"), "title": .string(t),
+                    lista.append(.object(["id": .string("evt_" + id), "type": .string("event"), "eventType": .string("estudios"), "title": .string(t),
                                           "date": .string(f), "time": .string(hora ?? ""), "notes": .string(""), "linkedItemId": .string(id),
                                           "linkedSubjectId": .string(aid), "linkedKind": .string(listaK)]))
                 }
@@ -1098,12 +1099,13 @@ enum AplicarOperaciones {
                                                    "date": .string(fecha), "time": .string(hora ?? "")]
                 if let n = ent.firstIndex(where: { $0["linkedItemId"]?.comoId == id }), var e = ent[n].objeto {
                     campos.forEach { e[$0.key] = $0.value }
+                    if e["eventType"]?.texto == "otro" { e["eventType"] = .string("estudios") }
                     ent[n] = .object(e)
                 } else {
                     var e = campos
                     e["id"] = .string("evt_" + id)
                     e["type"] = .string("event")
-                    e["eventType"] = .string("otro")
+                    e["eventType"] = .string("estudios")
                     e["notes"] = .string("")
                     e["linkedItemId"] = .string(id)
                     e["linkedSubjectId"] = .string(aid)

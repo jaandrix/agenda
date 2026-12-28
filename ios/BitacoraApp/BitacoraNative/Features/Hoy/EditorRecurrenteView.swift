@@ -201,7 +201,7 @@ struct EditorRecurrenteView: View {
         }
         do {
             try await c.encolar(RutinasRecurrentesOp.opGuardarRecurrente(id: inicial.id, texto: limpio, ajustes: ajustes,
-                                                                       hoy: CalendarioBitacora.madrid.dia(de: Date()).iso))
+                                                                       hoy: CalendarioBitacora.madrid.diaLogico(Date()).iso))
             Haptica.exito()
             cerrar()
         } catch {

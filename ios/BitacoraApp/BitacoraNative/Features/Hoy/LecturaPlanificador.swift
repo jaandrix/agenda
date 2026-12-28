@@ -82,15 +82,16 @@ enum LecturaPlanificador {
         }.map(\.element)
         let sinDia = (planner?["backlog"]?.lista ?? []).compactMap(tarea).filter { !$0.hecha }.enumerated()
             .sorted { a, b in orden(a.element.prioridad) != orden(b.element.prioridad) ? orden(a.element.prioridad) < orden(b.element.prioridad) : a.offset < b.offset }.map(\.element)
-        // La web usa el día del calendario (todayISO), no el lógico de las 4:00, para las recurrentes.
+        // Las recurrentes van con el día del plan (de 4:00 a 4:00), como en la web: a la 1:10 aún se ve ayer, y lo que se
+        // marca es de ayer. «en este día» sigue con el del calendario.
         let hoyCivil = calendario.dia(de: ahora)
         var recurrentes: [RecurrenteHoy] = []
         if desplazamiento == 0, let lista = ((try? doc.valor(de: "recurringTasks")) ?? nil)?.lista {
             for x in lista {
-                guard let o = x.objeto, let id = o["id"]?.comoId, tocaHoy(o, hoyCivil) else { continue }
-                let hecha = o["completadas"]?[hoyCivil.iso]?.booleano == true
+                guard let o = x.objeto, let id = o["id"]?.comoId, tocaHoy(o, hoy) else { continue }
+                let hecha = o["completadas"]?[hoy.iso]?.booleano == true
                 recurrentes.append(RecurrenteHoy(id: id, texto: o["texto"]?.texto ?? "", hecha: hecha,
-                                                 atrasadaDesde: hecha ? nil : atrasadaDesde(o, hoyCivil), ajustes: .de(o)))
+                                                 atrasadaDesde: hecha ? nil : atrasadaDesde(o, hoy), ajustes: .de(o)))
             }
         }
         let recuerdos = desplazamiento == 0 ? Recuerdo.deHoy(doc, hoy: hoyCivil) : []
@@ -114,7 +115,10 @@ enum LecturaPlanificador {
         case "semanal":
             let lista = (t["diasSemana"]?.lista ?? []).compactMap { Dinero.decimal($0).map { NSDecimalNumber(decimal: $0).intValue } }
             return (lista.isEmpty ? [numero("diaSemana")].compactMap { $0 } : lista).contains(semana)
-        case "mensual": return numero("diaMes") == dia.day
+        // Un mes sin ese día (29, 30 o 31) la pone en el último, como los cargos.
+        case "mensual":
+            let ultimo = cal.range(of: .day, in: .month, for: fecha)?.count ?? 31
+            return numero("diaMes").map { min($0, ultimo) } == dia.day
         case "intervalo":
             guard let inicio = t["intervaloInicio"]?.texto.flatMap(LocalDay.init(iso:)), let cada = numero("intervaloDias"), cada > 0,
                   let a = cal.date(from: DateComponents(year: inicio.year, month: inicio.month, day: inicio.day, hour: 12)) else { return false }
