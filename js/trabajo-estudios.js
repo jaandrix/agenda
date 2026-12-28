@@ -600,14 +600,6 @@
             return best;
         }
 
-        // Créditos (ECTS) de una asignatura, si se han rellenado — se usan
-        // como peso en la nota media del expediente; las asignaturas sin
-        // créditos cuentan con peso 1, para no obligar a rellenarlos todos.
-        function subjectCreditsWeight(s) {
-            const c = Number(s.creditos);
-            return Number.isFinite(c) && c > 0 ? c : null;
-        }
-
         function gradeTierClass(grade) {
             if (grade >= 9) return 'nota-matricula';
             if (grade >= 5) return 'nota-aprobado';
