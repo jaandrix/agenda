@@ -247,6 +247,7 @@
         }
 
         async function pushNotificationsStatus() {
+            if (equipoAjeno()) return 'ajeno';
             if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
             if (typeof Notification === 'undefined') return 'unsupported';
             if (Notification.permission === 'denied') return 'denied';
@@ -259,6 +260,7 @@
         }
 
         async function enablePushNotifications(permisoPedido) {
+            if (equipoAjeno()) { showToast('En un ordenador que no es tuyo no se activan los avisos', true); return false; }
             if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
                 showToast('Este navegador no soporta notificaciones push', true);
                 return false;
@@ -425,6 +427,7 @@
                 const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !isMobileStandaloneMode();
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${iosSinInstalar ? 'En el iPhone, las notificaciones solo funcionan con Bitácora añadida a la pantalla de inicio: Compartir → «Añadir a pantalla de inicio», y ábrela desde ese icono.' : 'Este navegador no soporta notificaciones push.'}</div>`;
             }
+            if (status === 'ajeno') return '<div style="font-size:12.5px;color:var(--text-secondary)">En un ordenador que no es tuyo no se pueden activar.</div>';
             if (status === 'denied') {
                 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${ios ? 'Bloqueadas en el iPhone: ve a Ajustes del iPhone → Notificaciones → Bitácora y activa «Permitir notificaciones». Después vuelve aquí.' : 'Bloqueadas desde los ajustes del navegador/sistema: actívalas ahí para poder usarlas aquí.'}</div>`;
@@ -694,9 +697,13 @@
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias semanales.</button>
                             </div>`)}
-                        ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
+                        ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', equipoAjeno() ? 'Has entrado como «este no es mi ordenador.»: al cerrar esta ventana, aquí no queda nada. Si vas a dejarla abierta, cierra la sesión.' : 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="cerrarSesionEnLosDemas(this)">cerrar sesión en los demás dispositivos.</button>
+                            </div>`)}
+                        ${bloqueAjuste('settings-dos-pasos-section', 'sesiones', 'verificación en dos pasos.', 'Un código de tu móvil al entrar, además de la contraseña. Es opcional.', `
+                            <div class="ajuste-botones">
+                                <button class="btn-secondary" style="width:auto" onclick="openDosPasos()">verla o activarla.</button>
                             </div>`)}
                     </div>
 

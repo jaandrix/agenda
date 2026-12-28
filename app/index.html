@@ -50,6 +50,33 @@
 </head>
 <body>
     <script>
+        // «este no es mi ordenador.»: todo lo que la app recuerda en el navegador (la sesión también) va a la ventana
+        // (sessionStorage) y no al ordenador. Va lo primero para que nada lea antes el almacén de siempre. El navegador
+        // puede devolver una ventana cerrada con lo suyo dentro: si han pasado dos minutos sin latido, se vacía.
+        (function () {
+            var MARCA = 'bitacora-ajeno', reloj = 0;
+            function activo() { try { return !!sessionStorage.getItem(MARCA); } catch (e) { return false; } }
+            function latido() { if (activo()) sessionStorage.setItem(MARCA, Date.now()); }
+            function avisar(e) { if (activo() && typeof quedanCambios === 'function' && quedanCambios()) e.preventDefault(); }
+            function poner(si) {
+                if (si === activo() && !!reloj === si) return;
+                clearInterval(reloj); reloj = 0;
+                removeEventListener('pagehide', latido); removeEventListener('beforeunload', avisar);
+                if (!si) { sessionStorage.removeItem(MARCA); delete window.localStorage; if (original) Object.defineProperty(window, 'localStorage', original); return; }
+                sessionStorage.setItem(MARCA, Date.now());
+                Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return sessionStorage; } });
+                reloj = setInterval(latido, 20000);
+                addEventListener('pagehide', latido); addEventListener('beforeunload', avisar);
+            }
+            var original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+            window.bitacoraAjeno = { activo: activo, poner: poner };
+            try {
+                if (activo() && Date.now() - Number(sessionStorage.getItem(MARCA)) > 120000) sessionStorage.clear();
+                if (activo()) poner(true);
+            } catch (e) {}
+        })();
+    </script>
+    <script>
         // Red de seguridad del arranque (30-10, la app se quedaba en negro en el iPhone): apunta los errores desde el
         // primer momento y, si a los 12 s no se ve ni la app ni la portada ni el acceso, enseña esta pantalla con el
         // error y dos salidas. Va escrita aquí, sin depender de styles.css ni de js/, para que salga aunque fallen.
@@ -135,6 +162,8 @@
                 <p class="sub">Entra en tu bitácora.</p>
                 <input type="email" id="login-email" placeholder="Email" aria-label="Email" aria-describedby="login-error" autocomplete="email">
                 <input type="password" id="login-password" placeholder="Contraseña" aria-label="Contraseña" aria-describedby="login-error" autocomplete="current-password">
+                <label class="login-ajeno"><input type="checkbox" id="login-ajeno"> <span>este no es mi ordenador.</span>
+                    <small>Al cerrar la ventana no queda nada aquí. Mientras tanto hace falta conexión: sin ella no se guarda nada.</small></label>
                 <button id="login-btn" onclick="handleLogin()">entrar.</button>
                 <div id="login-error" role="alert"></div>
                 <div class="login-links">
@@ -174,6 +203,21 @@
                 <button id="reset-btn" onclick="handleResetPassword()">guardar contraseña.</button>
                 <div id="reset-error" role="alert"></div>
                 <div id="reset-success"></div>
+            </div>
+
+            <div id="mode-codigo" style="display:none">
+                <h1>tu código<span class="login-punto">.</span></h1>
+                <p class="sub">Las 6 cifras que enseña ahora tu app de códigos.</p>
+                <input type="text" id="codigo-2fa" class="codigo-2fa" placeholder="000000" aria-label="Código de 6 cifras" aria-describedby="codigo-error" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+                <button id="codigo-btn" onclick="handleCodigo()">entrar.</button>
+                <div id="codigo-error" role="alert"></div>
+                <details class="codigo-perdido">
+                    <summary>no tengo el móvil.</summary>
+                    <p>Si guardaste la clave al activarlo, métela en la app de códigos de otro móvil y te dará el mismo código.</p>
+                    <p>Si tienes Bitácora abierta en otro dispositivo, quítalo allí: Ajustes, «verificación en dos pasos.».</p>
+                    <p>Y si no te queda ninguna de las dos, escribe a soporte@appbitacora.es desde el correo de tu cuenta.</p>
+                </details>
+                <a class="login-back" href="#" onclick="event.preventDefault(); cancelarSegundoPaso()">← entrar con otra cuenta.</a>
             </div>
         </div>
         <aside class="login-marca" aria-hidden="true">

@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Con «este no es mi ordenador.» (app/index.html), tampoco aquí se guarda nada fuera de la ventana. */
+try { if (sessionStorage.getItem('bitacora-ajeno')) Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return sessionStorage; } }); } catch (e) {}
+</script>
 <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Apuntes — Bitácora</title>

@@ -600,6 +600,8 @@ const GUIA = [
             [guiaBoton('solucionador de errores.'), 'Desplegable en herramientas: exporta cualquier apartado concreto (sin contraseñas ni Vault) para revisarlo con una IA y aplica aquí su archivo de corrección. Enseña qué va a cambiar antes de hacerlo y la última corrección se puede deshacer. «películas en español.» pone el título de España a las películas que Letterboxd trajo en inglés.'],
             [guiaBoton('modo desarrollador.'), 'Enseña funciones ocultas.'],
             [guiaBoton('cerrar sesión en los demás dispositivos.'), 'En cuenta, tus sesiones: saca a los otros móviles y navegadores y aquí sigues dentro.'],
+            [guiaBoton('verificación en dos pasos.'), 'Opcional, en cuenta: al entrar pide, además de la contraseña, un código de 6 cifras de una app de tu móvil. Al activarla se te da una clave: guárdala fuera del móvil, porque es lo que te deja entrar si lo pierdes. La app de iPhone todavía no lo pide.'],
+            [guiaBoton('este no es mi ordenador.'), 'Casilla de la pantalla de entrar: la sesión y lo que recuerda la app duran lo que la ventana y no queda nada en ese ordenador. Hace falta conexión: sin ella no se guarda.'],
             [guiaBoton('cerrar sesión en todas partes.'), 'Cierra tu sesión en todos los dispositivos.'],
         ],
     },
