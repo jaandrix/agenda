@@ -104,6 +104,14 @@ if (new Set(versiones).size > 1) fallos.push(`valores ?v= distintos en index.htm
 const git = (...args) => spawnSync('git', ['-C', raiz, ...args], { encoding: 'utf8' });
 const cambiados = git('diff', '--name-only', 'origin/main', '--', 'js', 'styles.css', 'css').stdout.trim();
 const versionSubida = (git('show', 'origin/main:app/index.html').stdout ? git('show', 'origin/main:app/index.html') : git('show', 'origin/main:index.html')).stdout.match(/styles\.css\?v=([^"'&\s>]+)/)?.[1];
+// Un «:has(...) > *» se revisa entero en cada cambio de la página: uno solo costaba 130 ms por cambio, en cualquier pantalla (28-12).
+for (const f of ['styles.css', ...git('ls-files', 'css').stdout.trim().split('\n').filter(x => x.endsWith('.css'))]) {
+    const css = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const trozo of css.split('{')) {
+        const sel = trozo.slice(Math.max(trozo.lastIndexOf('}'), trozo.lastIndexOf(';')) + 1).trim();
+        if (sel.includes(':has(') && (sel.endsWith('> *') || /> :not\([^()]*\)$/.test(sel))) fallos.push(`${f}: «${sel.slice(0, 90)}» acaba en cualquier elemento después de :has(); usa una clase`);
+    }
+}
 if (cambiados && versionSubida === versiones[0]) fallos.push(`hay cambios en js/ o styles.css sin subir ?v= en index.html (sigue en ${versionSubida})`);
 
 // Conserva `/` como separador lógico: una barra invertida es parte del nombre en POSIX y hacía que macOS considerase
