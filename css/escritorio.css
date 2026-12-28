@@ -62,8 +62,8 @@
         --border: #E3E3E3;
         --border-strong: #D3D3D3;
         --text-primary: #161616;
-        --text-secondary: #6A6A6A;
-        --text-muted: #8C8C8C;
+        --text-secondary: #626262;
+        --text-muted: #6F6F6F;
         --accent: #161616;
         --accent-contrast: #FFFFFF;
         --badge-pending-bg: #EFEFEF;
@@ -94,6 +94,10 @@
     --verde-stoic: #4E8A68;
     --rojo-stoic: #B5483D;
     --ambar-stoic: #BE8E3A;
+    /* Los mismos tres tonos para letra: los de arriba, en texto, se quedaban entre 2,5 y 4 de contraste. */
+    --verde-texto: #3F7356;
+    --rojo-texto: #9E3B31;
+    --ambar-texto: #8A6829;
     --fs-cifra: 28px;
     --fs-titulo: 17px;
     --fs-cuerpo: 14px;
@@ -107,7 +111,13 @@ body:not(.papel) {
     --verde-stoic: #7CBF98;
     --rojo-stoic: #E58C80;
     --ambar-stoic: #DDB466;
+    --verde-texto: #8CCBA6;
+    --rojo-texto: #EDA398;
+    --ambar-texto: #DDB466;
 }
+/* En los temas claros de color el fondo es más oscuro que el blanco de papel. */
+body.acuarela, body.oliva { --azul-texto: #415B8B; --verde-texto: #366549; --ambar-texto: #7D5E24; }
+body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E332A; --ambar-texto: #6B501E; }
 
 @media (min-width: 769px) {
     /* ---------- Barra lateral ---------- */
@@ -218,7 +228,7 @@ body:not(.papel) {
     .nav-mas-cuenta {
         display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
         border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-        font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+        font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary);
         transition: transform .3s var(--ease-muelle);
     }
     .nav-mas-toggle .ico { margin-left: auto; width: 10px; height: 10px; transition: transform .4s var(--ease-suave); }
@@ -398,12 +408,11 @@ body:not(.papel) {
    día sigue con sus naranjas y rojos de cercanía, así que el color de la
    categoría nunca va en la tarjeta entera. */
 :root { --granate: #8A2233; --granate-suave: #F4E6E8; }
-body:not(.papel) { --granate: #D98A97; --granate-suave: #2D1A1F; }
+body:not(.papel) { --granate: #DE95A1; --granate-suave: #2D1A1F; }
 @media (min-width: 769px) {
     body:not(.mobile-standalone) #sidebar-nav-top .nav-item.active .nav-ico,
     body:not(.mobile-standalone) .sidebar-nav .nav-mas .nav-fila .nav-item.active .nav-ico { color: var(--azul-stoic); }
     body:not(.mobile-standalone) .portada-saludo .username-link { color: var(--azul-texto); }
-    body:not(.mobile-standalone) .pl-marcas i.on { background: var(--azul-stoic); }
     body:not(.mobile-standalone) .home-pattern-kicker { color: var(--granate); }
 
     body:not(.mobile-standalone) #content .event-sq-icon { --cat: var(--text-secondary); color: var(--cat); background: color-mix(in srgb, var(--cat) 13%, transparent); border-radius: 10px; width: 38px; height: 38px; padding: 7px; }

@@ -52,8 +52,8 @@
                         ${collectibleCategories.map(cat => chip(cat.id, cat.name.toLowerCase(), collectibles.filter(c => c.category === cat.id).length)).join('')}
                     </div>
                     <div class="coll-busqueda">
-                        <input class="modal-input" type="search" placeholder="Buscar por nombre, set o número…" value="${escapeHtml(collBusqueda)}" oninput="setCollBusqueda(this.value)">
-                        <select class="modal-input" onchange="setCollOrden(this.value)">
+                        <input class="modal-input" type="search" aria-label="buscar en tus coleccionables" placeholder="Buscar por nombre, set o número…" value="${escapeHtml(collBusqueda)}" oninput="setCollBusqueda(this.value)">
+                        <select class="modal-input" aria-label="orden" onchange="setCollOrden(this.value)">
                             <option value="valor" ${collOrden === 'valor' ? 'selected' : ''}>Valor ↓</option>
                             <option value="nombre" ${collOrden === 'nombre' ? 'selected' : ''}>Nombre</option>
                             <option value="recientes" ${collOrden === 'recientes' ? 'selected' : ''}>Recientes</option>

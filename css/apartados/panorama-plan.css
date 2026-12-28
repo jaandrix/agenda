@@ -106,7 +106,6 @@
     .pl-sub { margin-top: 0; font-size: var(--fs-sub); gap: 4px 18px; justify-content: center; }
     .pl-sub > span:first-child { opacity: 1; display: inline-block; }
     .pl-sub > span:first-child::first-letter { text-transform: uppercase; }
-    .pl-marcas { display: none; }
 
     .pl-cuerpo { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 440px); gap: 20px; }
     .pl-agenda { padding: 24px 32px 12px; border-radius: 16px; background: var(--bg-card); }
@@ -124,7 +123,7 @@
     .pl-punto { box-shadow: 0 0 0 4px var(--bg-card); }
     .pl-ed .planner-item-check { background: var(--bg-card); }
     .pl-ed .planner-item-check:checked::after { border-color: var(--bg-card); }
-    .pl-ed .planner-item-time { opacity: .6; }
+    .pl-ed .planner-item-time { opacity: .75; }
     .pl-ed .pl-granate .planner-item-time { opacity: 1; }
     .pl-ed .luz-dia { border-bottom: 0; }
     .pl-vacio { padding: 36px 0; text-align: center; }
@@ -185,9 +184,9 @@
    «hoy.» lleva además un fondo con un tinte del azul. El color sigue sin pintar tarjetas enteras de golpe. */
 @media (min-width: 769px) {
     .pano.pano-res .pano-card { --pc: var(--azul-stoic); --pc-t: var(--azul-texto); }
-    .pano.pano-res .pano-card:is(.tareas, .rutinas) { --pc: var(--verde-stoic); --pc-t: var(--verde-stoic); }
+    .pano.pano-res .pano-card:is(.tareas, .rutinas) { --pc: var(--verde-stoic); --pc-t: var(--verde-texto); }
     .pano.pano-res .pano-card:is(.entregas, .revision) { --pc: var(--granate); --pc-t: var(--granate); }
-    .pano.pano-res .pano-card:is(.prox, .viaje) { --pc: var(--ambar-stoic); --pc-t: color-mix(in srgb, var(--ambar-stoic) 78%, var(--text-primary)); }
+    .pano.pano-res .pano-card:is(.prox, .viaje) { --pc: var(--ambar-stoic); --pc-t: var(--ambar-texto); }
 
     .pano.pano-res .pano-card .pano-card-tit b { display: inline-flex; align-items: center; gap: 8px; }
     .pano.pano-res .pano-card .pano-card-tit b::before {
@@ -204,6 +203,7 @@
     .pano.pano-res .pano-card.pano-hoy-estable:hover { background: color-mix(in srgb, var(--azul-stoic) 12%, var(--bg-card)); }
     .pano.pano-res .pano-hoy-estable :is(.pano-dia-fila, .pano-lt-fila) i { background: var(--azul-stoic); opacity: 1; }
     .pano.pano-res .pano-hoy-estable .pano-manana b { color: var(--azul-texto); }
+    .pano.pano-res .pano-hoy-estable .pano-hora { color: var(--text-secondary); }
 }
 
 /* 15-12: rediseño de modales «estadísticas.» y «patrones.» con los colores de Panorama (sin anillos decorativos ni tarjetas dentro de tarjetas). */
@@ -258,9 +258,9 @@
 }
 
 .pano-stat-fila.tono-azul, .pano-patron.tono-azul { --pc: var(--azul-stoic, #7A94C7); --pc-t: var(--azul-texto, #4A6496); }
-.pano-stat-fila.tono-verde, .pano-patron.tono-verde { --pc: var(--verde-stoic, #4E8A68); --pc-t: var(--verde-stoic, #4E8A68); }
+.pano-stat-fila.tono-verde, .pano-patron.tono-verde { --pc: var(--verde-stoic, #4E8A68); --pc-t: var(--verde-texto); }
 .pano-stat-fila.tono-granate, .pano-patron.tono-granate { --pc: var(--granate, var(--rojo-stoic, #B5483D)); --pc-t: var(--granate, var(--rojo-stoic, #B5483D)); }
-.pano-stat-fila.tono-ambar, .pano-patron.tono-ambar { --pc: var(--ambar-stoic, #BE8E3A); --pc-t: color-mix(in srgb, var(--ambar-stoic, #BE8E3A) 78%, var(--text-primary)); }
+.pano-stat-fila.tono-ambar, .pano-patron.tono-ambar { --pc: var(--ambar-stoic, #BE8E3A); --pc-t: var(--ambar-texto); }
 
 .pano-patrones-lista { display: flex; flex-direction: column; }
 .pano-patron {
