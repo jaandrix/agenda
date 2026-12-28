@@ -891,6 +891,8 @@
         // Se deshacen juntos o no se tocan: la hora de antes con el día nuevo no es ninguna de las dos cosas.
         const PARCHE_JUNTOS = [['date', 'time', 'endTime', 'fecha', 'hora', 'ini', 'fin', 'startDate', 'endDate', 'dia'], ['type', 'transferTo', 'ahorro']];
 
+        // Sin depender del orden de las claves: la nube (jsonb) las devuelve en otro que la memoria.
+        const canonico = v => JSON.stringify(v, (k, x) => esObjetoPlano(x) ? Object.keys(x).sort().reduce((o, c) => (o[c] = x[c], o), {}) : x);
         function parcheClaves(lista) {
             const vistas = new Map();
             return lista.map(x => {
