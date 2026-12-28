@@ -105,7 +105,7 @@
             if (plannerLastTodayKey !== todayKey) {
                 plannerLastTodayKey = todayKey;
                 resetDayPlannerIfNeeded();
-                if (currentView === 'planner') render();
+                if (currentView === 'planner' || currentView === 'habits') render();
             }
         }
 

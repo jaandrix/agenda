@@ -19,7 +19,7 @@
         function renderTodayWidget() {
             resetDayPlannerIfNeeded();
             const today = currentPlannerDayKey();
-            const plannerToday = [...plannerItemsForOffset(0)].sort((a, b) => String(a.time).localeCompare(String(b.time)));
+            const plannerToday = [...plannerVisibles(0)].sort((a, b) => String(a.time).localeCompare(String(b.time)));
             const dueToday = recurringTasksDueToday();
             const weekly = getCurrentWeeklyTasks();
 
@@ -151,7 +151,7 @@
             const esEvento = e => e.type === 'event' || e.type === 'birthday' || e.type === 'travel';
             const hora = e => e.time || e.startTime || '';
             const eventos = getDayAllEntries(hoy).filter(esEvento).sort((a, b) => (hora(a) || '99').localeCompare(hora(b) || '99'));
-            const tareas = plannerItemsForOffset(0);
+            const tareas = plannerVisibles(0);
             const pendientes = tareas.filter(t => !t.done);
             const conHora = [...eventos.filter(hora).map(e => ({ hora: hora(e), titulo: e.type === 'birthday' ? 'cumpleaños de ' + e.title : e.title })), ...pendientes.filter(t => t.time).map(t => ({ hora: t.time, titulo: t.title || t.text || '' }))]
                 // Un evento puede estar también en el planificador del día: se enseña una vez.
@@ -174,7 +174,7 @@
                 ? `<span class="pano-dia">${filas.map(x => `<span class="pano-dia-fila"><span class="pano-hora">${escapeHtml(x.hora)}</span><i class="ev" aria-hidden="true"></i><span class="pano-linea-txt">${escapeHtml(x.titulo)}</span></span>`).join('')}</span>`
                 : `<span class="pano-vacio">No tienes nada con hora.</span>`;
             const pendiente = d.sinHora.length ? `<span class="pano-vacio">Te ${d.sinHora.length === 1 ? 'queda' : 'quedan'} ${d.sinHora.length} tarea${d.sinHora.length === 1 ? '' : 's'} sin hora.</span>` : '';
-            const tareasManana = plannerItemsForOffset(1).filter(t => !t.done);
+            const tareasManana = plannerVisibles(1).filter(t => !t.done);
             const deManana = [...plannerEventosDia(1, tareasManana), ...tareasManana]
                 .sort((x, y) => String(x.time || '99').padStart(5, '0').localeCompare(String(y.time || '99').padStart(5, '0')));
             const manana = `<span class="pano-manana"><b>mañana.</b>${deManana.length
@@ -200,7 +200,7 @@
             const esEvento = e => e.type === 'event' || e.type === 'birthday' || e.type === 'travel';
             const hora = e => e.time || e.startTime || '';
             const eventosHoy = getDayAllEntries(hoy).filter(esEvento).sort((a, b) => (hora(a) || '99').localeCompare(hora(b) || '99'));
-            const tareasHoy = plannerItemsForOffset(0);
+            const tareasHoy = plannerVisibles(0);
             const pendHoy = tareasHoy.filter(t => !t.done);
             const rut = typeof rutinasResumenHoy === 'function' ? rutinasResumenHoy() : { total: 0, hechas: 0 };
             const cifra = (n, etq, alerta) => `<span class="pano-cifra ${alerta ? 'alerta' : ''}"><b>${n}</b><small>${etq}</small></span>`;
@@ -213,7 +213,7 @@
                 <span class="pano-cifras">${cifra(eventosHoy.length, eventosHoy.length === 1 ? 'evento' : 'eventos')}${cifra(pendHoy.length, pendHoy.length === 1 ? 'tarea' : 'tareas')}${rut.total ? cifra(rut.total - rut.hechas, rut.total - rut.hechas === 1 ? 'rutina' : 'rutinas') : ''}</span>`;
 
             // tareas.
-            const sinDia = (dayPlanner.backlog || []).filter(t => !t.done);
+            const sinDia = (dayPlanner.backlog || []).filter(t => !t.done && !tareaApartada(t));
             const arrastradas = pendHoy.filter(t => t.arrastrado);
             const pendientes = [...pendHoy, ...sinDia];
             const prio = k => pendientes.filter(t => t.prioridad === k).length;
@@ -294,6 +294,7 @@
                 return `<span class="pano-cifras">${cifra(dinero(mes.expense), 'gastado este mes')}${cifra(dinero(mes.income), 'ingresado')}${cifra(dinero(saldoLiquido()), 'en tus cuentas')}</span>`;
             };
             const cRutinas = () => {
+                const hoy = rutinaHoy();
                 const deHoy = habits.filter(h => h.activo !== false && rutinaToca(h, hoy));
                 if (!deHoy.length) return vacio('Hoy no toca ninguna rutina.');
                 return `<span class="pano-tareas">${deHoy.slice(0, 4).map(h => `<span class="pano-tarea ${h.completadas?.[hoy] ? 'hecha' : ''}"><i class="pano-prio" aria-hidden="true"></i><span class="pano-linea-txt">${escapeHtml(h.texto)}</span></span>`).join('')}</span>

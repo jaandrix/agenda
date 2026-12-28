@@ -741,6 +741,9 @@
                 notes: subject?.name ? `Asignatura: ${subject.name}` : '',
                 done: !!item.done,
                 arrastrado: false,
+                // Lo que se le puso en el planificador sobrevive a rehacerla (se rehace en cada arranque).
+                ...(existing?.duracion ? { duracion: existing.duracion } : {}),
+                ...(existing?.apartada ? { apartada: existing.apartada } : {}),
                 linkedAssignmentId: item.id
             }, item.date, item.time));
         }

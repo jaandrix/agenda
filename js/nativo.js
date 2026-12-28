@@ -92,7 +92,7 @@ function nativoAvisosLista() {
 function nativoTareasPendientesHoy() {
     try {
         const hoy = currentPlannerDayKey();
-        const tareas = typeof plannerItemsForOffset === 'function' ? plannerItemsForOffset(0).filter(i => !i.done).length : 0;
+        const tareas = typeof plannerVisibles === 'function' ? plannerVisibles(0).filter(i => !i.done).length : 0;
         const recurrentes = typeof recurringTasksDueToday === 'function' ? recurringTasksDueToday().filter(t => !t.completadas?.[hoy]).length : 0;
         return tareas + recurrentes;
     } catch (_) { return 0; }

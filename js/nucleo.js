@@ -10,7 +10,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -34,7 +34,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -1205,11 +1205,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (view === 'bandeja') return bandejaPendiente.length;
             if (view === 'actualizaciones') return pedidos.filter(p => p.estado !== 'entregado').length;
             if (view === 'planner') {
-                return plannerItemsForOffset(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
+                return plannerVisibles(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
             }
             if (view === 'habits') {
-                const hoy = todayISO();
-                return habits.filter(h => h.activo !== false && !h.completadas?.[hoy]).length;
+                const hoy = rutinaHoy();
+                return habits.filter(h => h.activo !== false && !enPausa(h, hoy) && !h.completadas?.[hoy]).length;
             }
             return 0;
         }
@@ -1271,7 +1271,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // ---- Inicio: el mes en bolitas ----
         function mobileDiaPlanner(date) {
             resetDayPlannerIfNeeded();
-            return Array.isArray(dayPlanner.days[date]) ? dayPlanner.days[date] : [];
+            return Array.isArray(dayPlanner.days[date]) ? dayPlanner.days[date].filter(it => !tareaApartada(it, date)) : [];
         }
 
         // Lo que "ocupa" un día: eventos, cumpleaños, viajes, exámenes y
@@ -1633,7 +1633,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // Las sin día hechas se enseñan solo el día (del planificador, de 4:00 a 4:00) en que se marcaron:
             // si no, «ver las hechas.» arrastraba para siempre todo lo que se había hecho alguna vez.
             const hechaHoy = it => typeof it.hechaEn === 'number' && isoLocal(new Date(it.hechaEn - 4 * 3600e3)) === currentPlannerDayKey();
-            const lista = (dayPlanner.backlog || []).filter(it => (!it.done || hechaHoy(it)) && sigue(it.done, it.hechaEn));
+            const lista = (dayPlanner.backlog || []).filter(it => !tareaApartada(it) && (!it.done || hechaHoy(it)) && sigue(it.done, it.hechaEn));
             if (!lista.length) return '';
             // Reducido (06-11): el contador, «ver todas» y solo la primera; abierto, todas con «→ hoy» y «+ añadir.».
             const todas = mobilePendientesTodas, sinHacer = lista.filter(it => !it.done).length;
@@ -1642,7 +1642,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${todas ? `<button class="m-mini m-pend-anadir" onclick="openAddBacklogTask()">+ añadir.</button>` : ''}
                 <div class="m-lista">${(todas ? lista : lista.slice(0, 1)).map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)">→ hoy</button>`}
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarPendiente('${it.id}', this)" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>
@@ -1670,7 +1670,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const meta = [it.arrastrado && !it.done ? 'de ayer' : '', subs.length ? `${subs.filter(s => s.done).length}/${subs.length} subtareas` : '', it.notes || ''].filter(Boolean).map(escapeHtml).join(', ');
             return `<div class="m-fila ${it.done ? 'hecha' : ''} ${it.arrastrado && !it.done ? 'arrastrada' : ''} ${it.prioridad ? `prioridad-${it.prioridad}` : ''}">
                 <span class="m-fila-hora">${escapeHtml(it.time || '—')}</span>
-                <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${it.id}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}</div>
+                <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${it.id}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}</div>
                 <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarTarea('${it.id}', ${offset}, this)" aria-label="Marcar hecha"></button>
             </div>`;
         }
@@ -1746,11 +1746,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
 
         function renderMobileTeselas() {
             const hoy = todayISO();
-            const tareas = plannerItemsForOffset(0), rec = recurringTasksDueToday();
+            const tareas = plannerVisibles(0), rec = recurringTasksDueToday();
             const total = tareas.length + rec.length;
             const hechas = tareas.filter(i => i.done).length + rec.filter(t => t.completadas?.[currentPlannerDayKey()]).length;
-            const activos = habits.filter(h => h.activo !== false);
-            const habHechos = activos.filter(h => h.completadas?.[hoy]).length;
+            const activos = habits.filter(h => h.activo !== false && !enPausa(h, rutinaHoy()));
+            const habHechos = activos.filter(h => h.completadas?.[rutinaHoy()]).length;
             const { expense } = financeProMonthTotals(financeMonthKey());
             const examen = nextUpcomingExam();
             const diasExamen = examen ? Math.round((new Date(examen.date + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000) : null;
@@ -1835,7 +1835,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function renderMobilePlanner() {
             resetDayPlannerIfNeeded();
             const off = plannerDayOffset;
-            const tareasDia = plannerItemsForOffset(off);
+            const tareasDia = plannerVisibles(off);
             const items = [...tareasDia, ...plannerEventosDia(off, tareasDia)].sort((a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')) || (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3));
             const hoy = currentPlannerDayKey();
             const rec = off === 0 ? recurringTasksDueToday() : [];
@@ -1844,6 +1844,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const backlog = backlogVisibles();
             return `${renderMobileCabecera('planificador', total ? `${hechas} de ${total} hechas.` : 'nada planeado.')}
                 <div class="m-pestanas">${['hoy', 'mañana', 'pasado'].map((l, i) => `<button class="${off === i ? 'activa' : ''}" onclick="setPlannerDayOffset(${i})">${l}.</button>`).join('')}</div>
+                ${renderMinimosAviso()}
                 <div class="m-lista">
                     ${rec.map(t => {
                         const hecha = !!t.completadas?.[hoy];
@@ -1858,14 +1859,15 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-acciones m-acciones-tras-lista">
                     <button class="m-boton m-boton-acento" onclick="openAddPlannerItem()">+ tarea.</button>
                     <button class="m-boton" onclick="openManageRecurringTasks()">recurrentes.</button>
+                    <button class="m-boton m-boton-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu"><i class="ico ico-puntos" aria-hidden="true"></i></button>
                 </div>
                 <div class="m-bloque-cab"><div class="m-etiqueta">pendientes sin día.</div><button class="m-mini" onclick="openAddBacklogTask()">+ añadir.</button></div>
                 ${backlog.length ? `<div class="m-lista">${backlog.map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
                         <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
-                    </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
+                    </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
                 ${backlogBotonHechas('m-mini m-backlog-hechas')}
                 ${typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : ''}
                 ${off <= 1 && typeof renderLuzBoton === 'function' ? renderLuzBoton(servMasDias(currentPlannerDayKey(), off)) : ''}`;
@@ -2108,15 +2110,18 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function renderMobileNotes() {
             const abierta = window.openNoteId && notes.find(n => n.id === window.openNoteId);
             if (abierta) return `<div class="m-generico m-nota-abierta">${renderNoteDetail(abierta)}</div>`;
-            const lista = [...notes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const sueltas = notasSueltas(), diarias = notes.filter(n => !n.suelta).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const lista = [...sueltas, ...diarias];
             return `${renderMobileCabecera('notas', lista.length ? `${lista.length} escrita${lista.length === 1 ? '' : 's'}.` : 'ninguna todavía.')}
                 <button class="m-boton m-boton-acento m-boton-ancho" onclick="openWriteNote()">+ nota de hoy.</button>
-                ${lista.length ? '' : '<div class="m-vacio-grande"><b>un sitio para ti.</b>Cómo fue el día, una idea suelta, algo que no quieres olvidar. Una nota por día, sin formato y sin prisa.</div>'}
-                ${lista.map(n => {
-                    const extracto = extractoNota(n.content);
-                    return `<div class="m-nota" onclick="openReadNote('${n.id}')">
-                        <div class="m-fila-meta">${formatNoteFecha(n.date)}${n.date === todayISO() ? ', hoy' : ''}</div>
-                        <div class="m-nota-titulo">${n.title ? escapeHtml(n.title) : 'sin título.'}</div>
+                <button class="m-boton m-boton-ancho" onclick="openNotaSuelta()">+ nota suelta.</button>
+                ${lista.length ? '' : '<div class="m-vacio-grande"><b>un sitio para ti.</b>Cómo fue el día, una idea suelta, algo que no quieres olvidar. Una nota por día y las sueltas que quieras, sin formato y sin prisa.</div>'}
+                ${lista.map((n, i) => {
+                    const extracto = cartaCerrada(n) ? cartaTexto(n) : extractoNota(n.content);
+                    const cab = !sueltas.length ? '' : i === 0 ? '<div class="m-bloque-cab"><div class="m-etiqueta">sueltas.</div></div>' : i === sueltas.length ? '<div class="m-bloque-cab"><div class="m-etiqueta">diarias.</div></div>' : '';
+                    return `${cab}<div class="m-nota" onclick="openReadNote('${n.id}')">
+                        <div class="m-fila-meta">${notaCuando(n)}</div>
+                        <div class="m-nota-titulo">${n.title ? escapeHtml(n.title) : cartaCerrada(n) ? 'carta con llave.' : 'sin título.'}</div>
                         ${extracto ? `<div class="m-nota-texto">${escapeHtml(extracto)}</div>` : ''}
                     </div>`;
                 }).join('')}`;
@@ -2765,6 +2770,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         }
 
         function formatNoteTitle(dateISO) {
+            if (!dateISO) return 'nota suelta';
             const [y, m, d] = dateISO.split('-');
             return '#' + d + '/' + m + '/' + y;
         }
@@ -2837,7 +2843,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (_linkableIndexCache) return _linkableIndexCache;
             const idx = [];
             entries.forEach(e => { if (e.title) idx.push({ title: e.title, kind: 'entry', id: e.id }); });
-            (notes || []).forEach(n => idx.push({ title: formatNoteTitle(n.date), kind: 'note', id: n.id }));
+            (notes || []).forEach(n => idx.push({ title: notaNombre(n), kind: 'note', id: n.id }));
             (studies?.subjects || []).forEach(s => idx.push({ title: s.name, kind: 'subject', id: s.id }));
             (financeProfile?.movements || []).forEach(m => { if (m.label) idx.push({ title: m.label, kind: 'movement', id: m.id }); });
             (collectibles || []).forEach(c => idx.push({ title: c.name, kind: 'collectible', id: c.id }));
@@ -3066,8 +3072,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 if (haystack.includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
             });
             notes.forEach(n => {
-                const label = formatNoteTitle(n.date);
-                if ((n.content || '').toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
+                const label = notaNombre(n);
+                if (`${n.title || ''} ${n.content || ''}`.toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
                     results.push({ kind: 'note', id: n.id, text: label });
                 }
             });
