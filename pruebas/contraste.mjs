@@ -13,8 +13,8 @@ import { extname, join } from 'node:path';
 const RAIZ = join(import.meta.dirname, '..');
 const TEMAS = ['asfalto', 'papel', 'acuarela', 'pizarra', 'oliva', 'fundador'];
 const VISTAS = 'calendar home planner compra habits notes events finances work studies estudiar universidad profesorado documents goals projects links culture friends travels actualizaciones transporte collectibles tags graph avisos bandeja suggestions settings'.split(' ');
-// Lo que baja de 4,5 a propósito: adornos y días de otro mes, que están apagados y no se pulsan.
-const EXCEPCIONES = [];
+// Sin medir: los días de otro mes (apagados, no se pulsan) y el centro de Conexiones (su fondo es un círculo del SVG).
+const SIN_MEDIR = '.vt-interior > div:not([class]) > span, .conexiones-centro-texto';
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json' };
 
@@ -69,7 +69,7 @@ function preparar() {
     document.head.append(s);
 }
 
-function medir() {
+function medir(sinMedir) {
     const lienzo = window.__lienzo ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     // El navegador traduce cualquier color (color-mix, oklab, srgb...) a rgba pintándolo en un punto.
     const memo = window.__colores ||= new Map();
@@ -82,7 +82,7 @@ function medir() {
     const salida = [], vistos = new Set(), w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
         const texto = w.currentNode.textContent.trim(), e = w.currentNode.parentElement;
-        if (!texto || vistos.has(e) || e.closest('script,style,option,[inert],.m-menu-dormido,[disabled],[aria-disabled=true],[aria-hidden=true]')) continue;
+        if (!texto || vistos.has(e) || e.closest('script,style,option,[inert],.m-menu-dormido,[disabled],[aria-disabled=true],[aria-hidden=true],' + sinMedir)) continue;
         vistos.add(e);
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
         if (r.width <= 1 || r.height <= 1 || s.visibility === 'hidden') continue;
@@ -186,10 +186,9 @@ for (const modo of modos) {
                 const antes = temaEnGrises() + '' + temaPapelNativo();
                 localStorage.setItem('bitacora_theme', t); aplicarClasesTema(t);
                 if (antes !== temaEnGrises() + '' + temaPapelNativo()) { render(); await new Promise(r => setTimeout(r, 160)); }
-                return (${medir})();
+                return (${medir})(${JSON.stringify(SIN_MEDIR)});
             }`, tema);
             for (const x of lista) {
-                if (EXCEPCIONES.some(e => e.sel.test(x.sel) && x.valor >= (e.min || 0))) continue;
                 const clave = `${modo} ${x.sel}`, g = grupos.get(clave) || { modo, ...x, temas: new Map(), vistas: new Set() };
                 g.valor = Math.min(g.valor, x.valor); if (x.valor < (g.temas.get(tema)?.valor ?? 99)) g.temas.set(tema, x); g.vistas.add(vista);
                 grupos.set(clave, g);

@@ -231,7 +231,7 @@
 }
 .hz-clase:active { transform: scale(.97); }
 .hz-clase b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex-shrink: 0; font-size: var(--fs-sub, 12.5px); font-weight: 700; line-height: 1.18; overflow: hidden; }
-.hz-clase small { font-size: var(--fs-mini, 11px); color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hz-clase small { font-size: var(--fs-mini, 11px); color: color-mix(in srgb, var(--text-primary) 45%, var(--text-secondary)); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .hz-clase.sin-fin { height: 26px; flex-direction: row; align-items: center; gap: 6px; padding: 0 9px; }
 .hz-clase.sin-fin b { display: block; white-space: nowrap; flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
 .hz-clase.sin-fin small { flex-shrink: 0; }

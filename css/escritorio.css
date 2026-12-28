@@ -228,7 +228,7 @@ body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E3
     .nav-mas-cuenta {
         display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
         border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-        font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+        font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary);
         transition: transform .3s var(--ease-muelle);
     }
     .nav-mas-toggle .ico { margin-left: auto; width: 10px; height: 10px; transition: transform .4s var(--ease-suave); }
@@ -408,7 +408,7 @@ body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E3
    día sigue con sus naranjas y rojos de cercanía, así que el color de la
    categoría nunca va en la tarjeta entera. */
 :root { --granate: #8A2233; --granate-suave: #F4E6E8; }
-body:not(.papel) { --granate: #D98A97; --granate-suave: #2D1A1F; }
+body:not(.papel) { --granate: #DE95A1; --granate-suave: #2D1A1F; }
 @media (min-width: 769px) {
     body:not(.mobile-standalone) #sidebar-nav-top .nav-item.active .nav-ico,
     body:not(.mobile-standalone) .sidebar-nav .nav-mas .nav-fila .nav-item.active .nav-ico { color: var(--azul-stoic); }

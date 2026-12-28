@@ -204,6 +204,7 @@
     .pano.pano-res .pano-card.pano-hoy-estable:hover { background: color-mix(in srgb, var(--azul-stoic) 12%, var(--bg-card)); }
     .pano.pano-res .pano-hoy-estable :is(.pano-dia-fila, .pano-lt-fila) i { background: var(--azul-stoic); opacity: 1; }
     .pano.pano-res .pano-hoy-estable .pano-manana b { color: var(--azul-texto); }
+    .pano.pano-res .pano-hoy-estable .pano-hora { color: var(--text-secondary); }
 }
 
 /* 15-12: rediseño de modales «estadísticas.» y «patrones.» con los colores de Panorama (sin anillos decorativos ni tarjetas dentro de tarjetas). */
