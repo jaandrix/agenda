@@ -741,49 +741,6 @@ const NOVEDADES = [
         b.addEventListener('click', cambiar);
     });
 
-    // Tu ia: cuatro pasos. Si la sección cabe en la pantalla, se queda fija y el scroll los recorre (la raya de
-    // cada paso se llena al bajar); si no, avanzan solos al verla. Los pasos también se tocan.
-    const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
-    const iaPista = document.getElementById('l3-ia');
-    const iaCaja = iaPista?.querySelector('.l3-ia');
-    const iaBotones = [...document.querySelectorAll('.l3-ia-guia button')];
-    let iaPaso = 0, iaTocado = false, iaFija = false;
-    window.l3Ia = function (n) {
-        if (n === iaPaso) return;
-        iaPaso = n;
-        document.getElementById('l3-ia-frag').dataset.paso = n;
-        const h = document.getElementById('l3-ia-t');
-        h.textContent = IA_FRASES[n];
-        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-        iaBotones.forEach((b, i) => { b.classList.toggle('on', i === n); b.classList.toggle('hecho', i < n); b.setAttribute('aria-selected', String(i === n)); });
-    };
-    function iaMedir() {
-        if (!iaPista || !iaCaja) return;
-        const alto = iaCaja.offsetHeight;
-        iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
-        iaPista.classList.toggle('fija', iaFija);
-        iaPista.style.height = iaFija ? (alto + innerHeight) + 'px' : '';
-        iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
-    }
-    function iaScroll() {
-        if (!iaFija) return;
-        const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-        const p = Math.max(0, Math.min(.9999, (Number.parseFloat(iaCaja.style.top) - r.top) / recorrido));
-        const n = Math.floor(p * 4);
-        l3Ia(n);
-        iaBotones.forEach((b, i) => b.style.setProperty('--lleno', i < n ? 1 : i === n ? (p * 4 - n).toFixed(3) : 0));
-    }
-    iaBotones.forEach((b, i) => b.addEventListener('click', () => {
-        iaTocado = true;
-        if (iaFija) {
-            const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-            scrollTo({ top: scrollY + r.top - Number.parseFloat(iaCaja.style.top) + recorrido * (i + .5) / 4, behavior: reducido ? 'auto' : 'smooth' });
-        } else l3Ia(i);
-    }));
-    iaMedir();
-    addEventListener('resize', iaMedir);
-    addEventListener('scroll', iaScroll, { passive: true });
-
     // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
         e.preventDefault();
@@ -805,8 +762,8 @@ const NOVEDADES = [
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
-        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
+    document.querySelectorAll('.l3-dia').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
         });
@@ -819,10 +776,6 @@ const NOVEDADES = [
             if (!e.isIntersecting) return;
             e.target.classList.add('visto');
             io.unobserve(e.target);
-            if (e.target.classList.contains('l3-ia-frag') && !iaTocado && !iaFija) {
-                let n = 0;
-                const t = setInterval(() => { if (iaTocado || iaFija || n >= 3) return clearInterval(t); n++; l3Ia(n); }, 2400);
-            }
         }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
         todas.forEach(el => io.observe(el));
     }

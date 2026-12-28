@@ -714,7 +714,7 @@
             sesionCerrada = true;
             const t = document.getElementById('toast');
             if (!t) return;
-            t.innerHTML = `Tu sesión se ha cerrado. Lo que cambies se guarda en este dispositivo y se subirá al volver a entrar. <button type="button" style="margin-left:10px;border:0;background:rgba(255,255,255,.18);color:inherit;font-family:inherit;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;cursor:pointer" onclick="volverAEntrar()">volver a entrar.</button>`;
+            t.innerHTML = `Tu sesión se ha cerrado. Lo que cambies se guarda en este dispositivo y se subirá al volver a entrar. <button type="button" class="toast-boton" onclick="volverAEntrar()">volver a entrar.</button>`;
             t.setAttribute('role', 'alert');
             t.setAttribute('aria-live', 'assertive');
             t.className = 'error show';
@@ -1391,6 +1391,12 @@
         // ============================================================
         //  TOAST
         // ============================================================
+        // En el móvil los dos avisos salen arriba: si hay una tarjeta, el breve va debajo.
+        function toastBajoTarjeta(t) {
+            const tarjeta = window.innerWidth <= 600 && document.getElementById('aviso-vivo');
+            t.style.marginTop = tarjeta ? tarjeta.offsetHeight + 8 + 'px' : '';
+        }
+
         function showToast(msg, isError = false, ms = 2500) {
             if (isError) contarFallo(null, '', 'toast');
             const t = document.getElementById('toast');
@@ -1398,9 +1404,11 @@
             t.setAttribute('role', isError ? 'alert' : 'status');
             t.setAttribute('aria-live', isError ? 'assertive' : 'polite');
             t.className = isError ? 'error' : '';
+            toastBajoTarjeta(t);
             t.classList.add('show');
             clearTimeout(t._timer);
-            t._timer = setTimeout(() => t.classList.remove('show'), ms);
+            // Lo justo para leerlo: un mensaje largo se iba a medias.
+            t._timer = setTimeout(() => t.classList.remove('show'), Math.max(ms, isError ? 5000 : 3200, Math.min(9000, 1600 + String(msg).length * 60)));
         }
 
         // Mensaje destacado en el centro de la pantalla, para avisos que

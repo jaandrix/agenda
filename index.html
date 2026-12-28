@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Bitácora">
-    <meta name="bitacora-build" content="20261228-lp25">
+    <meta name="bitacora-build" content="20261228-lp26">
     <meta name="theme-color" content="#12233A">
     <link rel="manifest" href="manifest.json?v=6">
     <link rel="icon" href="favicon.ico?v=4" sizes="any">
@@ -541,40 +541,6 @@ body.lp3 .l3-guia h2 em { color: #9FB3D6; }
 @media (min-width: 900px) { .l3-movil { grid-template-columns: 1fr 1fr; align-items: center; padding: 104px var(--m); } }
 @media (max-width: 899px) { .l3-moviles { max-width: 420px; } .l3-mov { border-radius: 18px; } .l3-movil { padding-top: 88px; padding-bottom: 88px; } }
 
-/* Tu ia */
-.l3-ia-pista { position: relative; background: var(--noche); }
-.l3-ia { display: grid; background: var(--noche); color: var(--claro); }
-.l3-ia-pista.fija .l3-ia { position: sticky; }
-.l3-ia-campo { padding: 72px var(--m) 32px; }
-.l3-ia-campo.der { order: -1; display: grid; place-items: center; min-height: 420px; padding-top: 40px; background: var(--fondo); background-image: radial-gradient(80% 70% at 50% 20%, #1F3150 0%, rgba(31, 49, 80, 0) 70%); }
-.l3-ia-frase { font-size: clamp(26px, 2.8vw, 40px); line-height: 1.06; letter-spacing: -.04em; font-weight: 700; max-width: 14ch; min-height: 2.1em; }
-.l3-ia-sub { margin-top: 18px; font-size: 15px; color: var(--suave); max-width: 44ch; }
-.l3-ia-tec { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--suave); opacity: .8; max-width: 46ch; }
-.l3-ia-frag { width: min(440px, 100%); background: var(--papel); color: var(--ink); border-radius: 16px; padding: 20px; min-height: 220px; position: relative; box-shadow: var(--sombra-hoja); }
-.l3-ia-p { position: absolute; inset: 20px; opacity: 0; transform: translateY(10px); transition: opacity .28s ease, transform .4s var(--sube); pointer-events: none; }
-.l3-ia-frag[data-paso="0"] .p0, .l3-ia-frag[data-paso="1"] .p1, .l3-ia-frag[data-paso="2"] .p2, .l3-ia-frag[data-paso="3"] .p3 { opacity: 1; transform: none; }
-.l3-bandeja-cab { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
-.l3-bandeja-cab span { font-weight: 500; font-size: 14px; color: var(--accent); margin-left: 6px; }
-.l3-bandeja-fila { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--blanco); border-radius: 10px; margin-top: 8px; font-size: 14px; }
-.l3-bandeja-fila.auto { background: none; color: var(--muted); }
-.l3-bandeja-nota { margin-top: 12px; font-size: 14px; color: var(--muted); }
-.l3-validar { background: var(--accent); color: var(--paper-ink); padding: 3px 12px; border-radius: 8px; font-weight: 600; }
-.l3-ia-guia { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 8px var(--m) 56px; }
-.l3-ia-guia button { --lleno: 0; display: grid; gap: 12px; padding: 0 0 8px; border: 0; background: none; text-align: left; color: var(--suave) !important; font: 500 15px/1.2 'Poppins', 'Poppins reserva', sans-serif; min-height: 48px; transition: color .2s ease; }
-.l3-ia-guia button i { position: relative; display: block; height: 3px; border-radius: 2px; background: rgba(237, 241, 246, .14); overflow: hidden; }
-.l3-ia-guia button i::after { content: ''; position: absolute; inset: 0; background: #B7A6F0; transform: scaleX(var(--lleno)); transform-origin: left; transition: transform .15s linear; }
-.l3-ia-pista:not(.fija) .l3-ia-guia button:is(.on, .hecho) i::after { transform: none; transition: transform .6s var(--ease); }
-.l3-ia-guia button.on, .l3-ia-guia button:hover { color: var(--claro) !important; }
-.l3-ia-guia button.on { font-weight: 600; }
-.l3-ia-guia button span { display: flex; align-items: center; gap: 8px; }
-.l3-ia-guia button.on span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #B7A6F0; }
-@media (min-width: 900px) {
-    .l3-ia { grid-template-columns: 1fr 1fr; }
-    .l3-ia-campo.der { order: 0; min-height: 0; padding: 100px var(--m) 72px; }
-    .l3-ia-campo.izq { padding-top: 140px; padding-bottom: 72px; }
-    .l3-ia-guia { grid-column: 1 / -1; padding: 8px var(--m) 48px; }
-}
-
 /* Preguntas: el título se queda a la izquierda y cada pregunta es una fila; la abierta se vuelve una ficha blanca */
 .l3-faq { max-width: calc(var(--ancho) + 2 * var(--m)); margin: 0 auto; padding: 96px var(--m); display: grid; gap: 36px; }
 .l3-faq-cab { display: grid; gap: 14px; align-content: start; }
@@ -895,7 +861,6 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
                             <li><b>Apunta.</b> Eventos, tareas, notas o la lista de la compra entran solos, con su deshacer.</li>
                             <li><b>Tú decides.</b> Lo que toca tu dinero o borra algo espera en la bandeja a que digas que sí.</li>
                         </ul>
-                        <a class="l3-hoja-mas" href="#l3-ia">verlo paso a paso.</a>
                     </div>
                     <div class="l3-frag" data-ui>
                         <div class="l3-burbuja tu">apúntame la cena con Ana el viernes a las nueve, 24 €.</div>
@@ -1033,31 +998,6 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
     </div>
 </section>
 
-<!-- TU IA: arrastrar por los cuatro pasos -->
-<section class="l3-ia-pista" id="l3-ia" aria-labelledby="l3-ia-t">
-<div class="l3-ia">
-    <div class="l3-ia-campo izq">
-        <h2 id="l3-ia-t" class="l3-ia-frase" aria-live="polite">primero, se lo pides a tu ia.</h2>
-        <p class="l3-ia-sub">Claude o ChatGPT, con tu propia cuenta y sin coste. Es opcional: Bitácora funciona igual sin ella.</p>
-        <p class="l3-ia-tec">Por dentro, un conector MCP propio. Lee tu agenda para responderte y lo que apunta se puede deshacer.</p>
-    </div>
-    <div class="l3-ia-campo der">
-        <div class="l3-ia-frag" data-ui id="l3-ia-frag" data-paso="0">
-            <div class="l3-ia-p p0"><div class="l3-burbuja tu">apúntame que el viernes ceno con Ana a las nueve y los 24 € de la cena.</div><div class="l3-burbuja ella">Hecho: un evento el viernes a las 21:00 y un gasto de 24 € en restaurantes. El gasto te espera en la bandeja.</div></div>
-            <div class="l3-ia-p p1"><div class="l3-bandeja-cab">bandeja. <span>1 por validar</span></div><div class="l3-bandeja-fila"><span>gasto, 24,00 €</span><span>restaurantes, vie</span></div><div class="l3-bandeja-fila auto"><span>evento, cena con Ana</span><span>ya en tu calendario</span></div></div>
-            <div class="l3-ia-p p2"><div class="l3-bandeja-cab">bandeja.</div><div class="l3-bandeja-fila"><span>gasto, 24,00 €</span><span class="l3-validar">validar.</span></div><div class="l3-bandeja-nota">Lo que toca tu dinero o borra algo espera a que digas que sí.</div></div>
-            <div class="l3-ia-p p3"><div class="l3-plan-cab"><b>viernes.</b><span>cena con Ana</span></div><div class="l3-plan-fila"><span class="l3-check"></span><span>cena con Ana</span><i>21:00</i></div><div class="l3-plan-fila"><span class="l3-dot-g"></span><span>restaurantes</span><i>24,00 €</i></div></div>
-        </div>
-    </div>
-    <div class="l3-ia-guia" role="tablist" aria-label="los cuatro pasos">
-        <button type="button" role="tab" class="on" aria-selected="true" data-paso="0"><i></i><span>pides.</span></button>
-        <button type="button" role="tab" aria-selected="false" data-paso="1"><i></i><span>llega.</span></button>
-        <button type="button" role="tab" aria-selected="false" data-paso="2"><i></i><span>validas.</span></button>
-        <button type="button" role="tab" aria-selected="false" data-paso="3"><i></i><span>queda.</span></button>
-    </div>
-</div>
-</section>
-
 <!-- CÓMO FUNCIONA: la barra de arriba baja hasta aquí -->
 <section class="l3-guia l3-guia-como" id="l3-como" aria-labelledby="l3-como-t">
 <div class="l3-guia-in">
@@ -1154,7 +1094,7 @@ body.lp3 .l3-faq-cab a { color: var(--ink); font-weight: 600; text-decoration: u
         location.href = '/app/?alta' + (String(origen) && '&' + origen);
     }
 </script>
-<script src="js/landing.js?v=20261228-lp25"></script>
-<script src="js/invitar.js?v=20261228-lp25"></script>
+<script src="js/landing.js?v=20261228-lp26"></script>
+<script src="js/invitar.js?v=20261228-lp26"></script>
 </body>
 </html>

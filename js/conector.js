@@ -166,7 +166,7 @@
             if (op.tipo === 'tarea') {
                 if (localizarTareaConector(ref)) return null;
                 if (op.fecha && op.hora) insertarConector('tarea', plazoPoner({ id: ref, time: op.hora, title: op.titulo, notes: op.notas || '', done: false }, op.fechaLimite, op.horaLimite), op.fecha);
-                else dayPlanner.backlog.unshift(plazoPoner({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + op.fecha : '', op.notas || ''].filter(Boolean).join(', '), done: false }, op.fechaLimite, op.horaLimite));
+                else dayPlanner.backlog.unshift(plazoPoner({ id: ref, title: op.titulo, notes: [op.fecha ? 'para el ' + fechaLegible(op.fecha) : '', op.notas || ''].filter(Boolean).join(', '), done: false }, op.fechaLimite, op.horaLimite));
                 return linea('tarea', `tarea «${corto(op.titulo)}»${op.fecha && op.hora ? ` el ${op.fecha} a las ${op.hora}` : ' en tareas pendientes'}${op.fechaLimite ? `, para entregar el ${op.fechaLimite}${op.horaLimite ? ' a las ' + op.horaLimite : ''}` : ''}.`, { accion: 'quitar', coleccion: 'tarea', id: ref });
             }
             if (op.tipo === 'movimiento' && op.clase === 'traspaso') {
@@ -1402,7 +1402,13 @@
                 }
                 const origenes = new Set(automaticas.map(f => f.op?.origen === 'siri' ? 'Siri' : f.op?.origen === 'correo' || f.op?.tipo === 'correo' ? 'tu correo' : 'Claude o ChatGPT'));
                 const avisos = [cambios ? `${cambios} ${cambios === 1 ? 'cambio aplicado' : 'cambios aplicados'} desde ${origenes.size === 1 ? [...origenes][0] : 'fuera de la app'}` : '', nuevasPendientes ? `${nuevasPendientes} ${nuevasPendientes === 1 ? 'espera' : 'esperan'} tu validación en «bandeja ia.»` : '', fallidas ? `${fallidas} sin aplicar, en el historial de «bandeja ia.»` : ''].filter(Boolean);
-                if (avisos.length && currentView !== 'bandeja') showToast(avisos.join(', ').replace(/^./, c => c.toUpperCase()), !!fallidas);
+                if (avisos.length && currentView !== 'bandeja') {
+                    const mayus = x => x.replace(/^./, c => c.toUpperCase());
+                    // Con qué ha cambiado, y no solo cuántas cosas: se lee sin tener que entrar en la bandeja.
+                    const hechos = automaticas.map(f => registroConector.find(l => l.id === 'ia_' + f.id)).filter(l => l && l.origen !== 'fallido').map(l => String(l.resumen || '').replace(/\.$/, '').replace(/\bel (\d{4}-\d{2}-\d{2})\b/g, (_, f) => f === todayISO() ? 'hoy' : 'el ' + fechaLegible(f)));
+                    const detalle = hechos.slice(0, 2).join('; ') + (hechos.length > 2 ? ` y ${hechos.length - 2} más` : '');
+                    avisoVivo(mayus(avisos[0]), [...avisos.slice(1), detalle].filter(Boolean).map(mayus).join('. '), () => switchView('bandeja'), '', { dura: 10000, error: !!fallidas });
+                }
             } catch (e) {
                 console.error('Bandeja del conector:', e);
             } finally {

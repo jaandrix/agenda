@@ -13,7 +13,7 @@ const raiz = new URL('../', import.meta.url);
 const { ctx, run } = cargarApp();
 for (const f of ['coleccionables', 'estudiar', 'test', 'profesorado', 'profesorado-aula']) vm.runInContext(readFileSync(new URL(`js/bajo-demanda/${f}.js`, raiz), 'utf8'), ctx, { filename: f });
 run(`
-cargarBajoDemanda = async () => {}; showToast = t => { globalThis.__aviso = t; }; render = () => {}; renderAllNavs = () => {}; refrescarBandeja = () => {}; repintarTrasModal = () => {};
+cargarBajoDemanda = async () => {}; showToast = t => { globalThis.__aviso = t; }; avisoVivo = (t, d) => { globalThis.__aviso = t + '. ' + d; }; render = () => {}; renderAllNavs = () => {}; refrescarBandeja = () => {}; repintarTrasModal = () => {};
 saveData = async () => {}; confirm = t => { globalThis.__pregunta = t; return true; };
 globalThis.__datos = () => {
     const h = todayISO(), d = n => { const x = new Date(h + 'T12:00:00'); x.setDate(x.getDate() + n); return isoLocal(x); };

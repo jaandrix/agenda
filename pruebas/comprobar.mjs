@@ -133,7 +133,7 @@ for (const archivo of archivosJs) if (!archivo.startsWith('bajo-demanda/') && !c
 
 // Las tandas, a la vez: una detrás de otra tardaban el doble. Finanzas del iPhone usa este mismo código (MotorFinanzas):
 // si un cambio aquí rompe la app nativa, se ve antes de subir.
-const TANDAS = [['Finanzas', ['finanzas.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
+const TANDAS = [['Finanzas', ['finanzas.mjs']], ['el dinero de cada plan', ['dinero-plan.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
     ['sincronizar', ['sincronizar.mjs', 'concurrencia-ios.mjs']], ['calendario', ['calendario.mjs', 'eventos-repetidos.mjs', 'calendario-ics.mjs', 'calendario-tareas.mjs']], ['el planificador y las notas', ['planificador.mjs']], ['el conector', readdirSync(join(raiz, 'pruebas')).filter(f => /^conector-.*\.mjs$/.test(f))], ['lo que se publica y el alta', ['publicado.mjs', 'alta.mjs', 'nota-necesaria.mjs', 'calendario-escolar.mjs', 'paginas.mjs', 'extracto.mjs']]];
 await Promise.all(TANDAS.map(([nombre, archivos]) => new Promise(ok => {
     let salida = '';
