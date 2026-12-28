@@ -109,20 +109,16 @@
             }
         }
 
-        // Vuelve a disparar la animación de entrada del contenido al
-        // cambiar de apartado (el nodo #content persiste entre renders,
-        // así que hay que forzar un reflow para reiniciar la animación).
         // ============================================================
         //  TRANSICIONES
         //  El movimiento explica la relación entre lo que se deja y lo
         //  que se abre: dirección según la barra lateral, deslizamiento
         //  lateral en lo que avanza en el tiempo, zoom desde el punto
-        //  pulsado y elementos que viajan de una vista a otra. Usa la
-        //  View Transitions API; sin ella, o con "reducir movimiento"
-        //  activado en el sistema, todo cambia como antes.
+        //  pulsado. Hasta el 28-12 iba con la View Transitions API: con
+        //  una hoja de estilos de este tamaño, cada cambio triplicaba el
+        //  trabajo del procesador. Ahora se mueve solo lo nuevo, con
+        //  opacity y transform. Con "reducir movimiento", al instante.
         // ============================================================
-        const VT_DISPONIBLE = typeof document.startViewTransition === 'function';
-        if (VT_DISPONIBLE) document.documentElement.classList.add('vt-on');
         let vtUltimoPuntero = null;
         document.addEventListener('pointerdown', e => { vtUltimoPuntero = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
 
@@ -134,21 +130,23 @@
             return vtUltimoPuntero && Date.now() - vtUltimoPuntero.t < 1000 ? vtUltimoPuntero : null;
         }
 
-        // Mientras dura una transición, el navegador pinta su "foto" por encima
-        // de todo: un modal o el buscador abiertos en ese momento quedaban
-        // debajo, tapados por las casillas del calendario. Por eso abrir
-        // cualquier capa corta la transición en curso (vtCortar), salvo
-        // cuando la propia capa es el cambio que se anima (showModalDesde).
-        let vtActiva = null, vtEnCambio = false;
+        const VT_ENTRADAS = { abajo: 'translateY(12px)', arriba: 'translateY(-12px)', adelante: 'translateX(28px)', atras: 'translateX(-28px)', acercar: 'scale(.95)', alejar: 'scale(1.03)', fundido: 'none' };
+        let vtActiva = null, vtOrigen = '';
+
+        function vtAnimar(tipo) {
+            vtActiva?.cancel();
+            const contenido = document.getElementById('content');
+            // Meses, semanas y días: solo se mueve su bloque; lo de alrededor se queda quieto.
+            const el = (tipo === 'adelante' || tipo === 'atras' ? contenido?.querySelector('.vt-interior') : tipo === 'acercar' || tipo === 'alejar' ? contenido?.querySelector('.cal-cuerpo') : null) || contenido;
+            if (!el?.animate) return;
+            const origen = tipo === 'acercar' && vtOrigen ? vtOrigen(el) : '50% 30%';
+            const t = vtActiva = el.animate([{ opacity: 0, transform: VT_ENTRADAS[tipo] || 'none', transformOrigin: origen }, { opacity: 1, transform: 'none', transformOrigin: origen }], { duration: tipo === 'fundido' ? 140 : 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+            t.onfinish = t.oncancel = () => { if (vtActiva === t) vtActiva = null; };
+        }
 
         function conTransicion(tipo, cambio) {
-            if (!VT_DISPONIBLE || vtReducido()) { cambio(); return null; }
-            const html = document.documentElement;
-            html.dataset.vt = tipo;
-            const t = document.startViewTransition(() => { vtEnCambio = true; try { cambio(); } finally { vtEnCambio = false; } });
-            vtActiva = t;
-            t.finished.finally(() => { if (vtActiva === t) vtActiva = null; if (html.dataset.vt === tipo) delete html.dataset.vt; });
-            return t;
+            cambio();
+            if (!vtReducido()) vtAnimar(tipo);
         }
 
         // Pantalla completa del navegador para una capa a toda la ventana
@@ -158,10 +156,9 @@
             else document.getElementById(id)?.requestFullscreen?.().catch(() => {});
         }
 
+        // Al abrir una capa encima (modal, buscador), lo de debajo se queda ya en su sitio.
         function vtCortar() {
-            if (!vtActiva || vtEnCambio) return;
-            try { vtActiva.skipTransition(); } catch (_) { /* ya había terminado */ }
-            vtActiva = null;
+            vtActiva?.finish();
         }
 
         // El orden de la barra lateral es el "mapa" de la app: bajar en
@@ -351,12 +348,7 @@
 
         function vtOrigenEnContenido() {
             const punto = vtPunteroReciente();
-            const content = document.getElementById('content');
-            const html = document.documentElement;
-            if (!punto || !content) { html.style.removeProperty('--vt-ox'); html.style.removeProperty('--vt-oy'); return; }
-            const r = content.getBoundingClientRect();
-            html.style.setProperty('--vt-ox', Math.round(punto.x - r.left) + 'px');
-            html.style.setProperty('--vt-oy', Math.round(punto.y - r.top) + 'px');
+            vtOrigen = punto && (el => { const r = el.getBoundingClientRect(); return `${Math.round(punto.x - r.left)}px ${Math.round(punto.y - r.top)}px`; });
         }
 
         function vtDireccionSidebar(desde, hasta) {
@@ -378,16 +370,6 @@
             const libre = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 300));
             const siguiente = () => { const g = grupos.shift(); if (g) cargarBajoDemanda(g).catch(() => {}).finally(() => libre(siguiente)); };
             libre(siguiente);
-        }
-
-        function animateContentSwitch() {
-            // Con View Transitions esta animación está apagada en el CSS: sin salir antes, se forzaba un layout para nada.
-            if (VT_DISPONIBLE && !vtReducido()) return;
-            const el = document.getElementById('content');
-            if (!el) return;
-            el.classList.remove('view-fade-in');
-            void el.offsetWidth;
-            el.classList.add('view-fade-in');
         }
 
         // "afterEnter" es un callback opcional para cuando switchView('finances')
@@ -454,15 +436,8 @@
                 promptFinancePrivacyThenEnter(afterEnter);
                 return;
             }
-            trasCambioDeVista(performSwitchView(view), afterEnter);
-        }
-
-        // Con transición, el cambio de vista se aplica un fotograma después
-        // (startViewTransition captura antes la pantalla vieja): lo que
-        // dependa de la vista nueva tiene que esperar a que esté pintada.
-        function trasCambioDeVista(transicion, fn) {
-            if (typeof fn !== 'function') return;
-            if (transicion) transicion.updateCallbackDone.then(fn, fn); else fn();
+            performSwitchView(view);
+            if (typeof afterEnter === 'function') afterEnter();
         }
 
         function promptFinancePrivacyThenEnter(afterEnter) {
@@ -481,20 +456,13 @@
             closeModal();
             const cb = window._financePrivacyPromptCallback;
             window._financePrivacyPromptCallback = null;
-            trasCambioDeVista(performSwitchView('finances'), cb);
+            performSwitchView('finances');
+            if (typeof cb === 'function') cb();
             saveData().catch(e => console.error(e));
         }
 
-        // Fotografiar y animar una página densa entera multiplicaba su coste (Finanzas a Panorama, 480 ms frente a 123, CPU 4x):
-        // en estas vistas, o en un dispositivo con poca memoria, solo funde el contenido.
-        const VISTAS_PESADAS = new Set(['home', 'finances', 'profesorado']);
         function performSwitchView(view) {
-            if (VISTAS_PESADAS.has(view) || VISTAS_PESADAS.has(currentView) || vistaPorCargar(view) || (navigator.deviceMemory || 8) <= 4) {
-                aplicarSwitchView(view);
-                if (!vtReducido()) document.getElementById('content')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
-                return null;
-            }
-            return conTransicion(vtDireccionSidebar(currentView, view), () => aplicarSwitchView(view));
+            conTransicion(vtDireccionSidebar(currentView, view), () => aplicarSwitchView(view));
         }
 
         function aplicarSwitchView(view) {
@@ -511,7 +479,6 @@
                 barraColocarIndicador();
                 updatePageTitle();
                 render();
-                animateContentSwitch();
 
                 const mobilePanel = document.getElementById('mobile-menu-panel');
                 if (mobilePanel && mobilePanel.classList.contains('open')) {

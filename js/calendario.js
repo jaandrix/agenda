@@ -622,7 +622,7 @@
             const clave = `${calViewMode}|${(body.match(/data-cal-date="(\d{4}-\d{2}-\d{2})"/) || [])[1] || calSelectedDate}`;
             const animar = calAnimClave !== clave;
             calAnimClave = clave;
-            html += `<div class="cal-cuerpo ${animar ? 'cal-view-anim' : ''}">${body}</div>`;
+            html += `<div class="cal-cuerpo">${body}</div>`;
 
             html += `</div>`;
             return html;

@@ -1376,12 +1376,32 @@
             background: rgba(255,255,255,0.08);
             color: rgba(255,255,255,0.75);
         }
-        .media-card-stars {
-            font-size: 15px;
-            color: #d9b23c;
-            letter-spacing: 2px;
-            text-shadow: 0 0 0.5px #d9b23c;
+        .estrellas {
+            --lado: 17px;
+            width: calc(var(--lado) * 5);
+            height: var(--lado);
+            box-sizing: border-box;
+            flex-shrink: 0;
+            cursor: pointer;
+            touch-action: manipulation;
+            background: linear-gradient(90deg, #d9b23c calc(var(--nota) * 20%), color-mix(in srgb, var(--text-secondary) 38%, transparent) 0);
+            -webkit-mask: var(--estrella) 0 50% / var(--lado) var(--lado) repeat-x;
+            mask: var(--estrella) 0 50% / var(--lado) var(--lado) repeat-x;
+            --estrella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 112 112'%3E%3Cpath d='M50 6l13 29 31 3-23 21 7 31-28-16-28 16 7-31L6 38l31-3z'/%3E%3C/svg%3E");
         }
+        body.papel .estrellas { background-image: linear-gradient(90deg, #a87b0c calc(var(--nota) * 20%), color-mix(in srgb, var(--text-secondary) 38%, transparent) 0); }
+        /* El contorno del foco lo recortaría la máscara de las estrellas: se marca con un fondo por detrás, en su hueco. */
+        :is(.media-card-status-slot, .estrellas-campo):focus-within:has(.estrellas:focus-visible) { outline: 2px solid var(--m-acento); outline-offset: 2px; border-radius: 8px; }
+        .estrellas-campo { display: flex; align-items: center; gap: 12px; width: fit-content; min-height: 40px; }
+        .estrellas-campo .estrellas { --lado: 30px; }
+        .estrellas-cifra { font-size: 13px; color: var(--text-secondary); }
+        /* En la tarjeta: con nota, las estrellas; sin ella, el estado. Con ratón, al pasar por encima salen para valorar sin abrir nada. */
+        .media-card-status-slot:not(.con-nota) .estrellas, .media-card-status-slot.con-nota .media-card-badge { display: none; }
+        @media (hover: hover) and (pointer: fine) {
+            .media-card:is(:hover, :focus-within) .media-card-status-slot .estrellas { display: block; }
+            .media-card:is(:hover, :focus-within) .media-card-status-slot .media-card-badge { display: none; }
+        }
+        @media not all and (hover: hover) { .media-card .estrellas { pointer-events: none; } }
         .media-card-gold {
             border: 3px solid rgba(217,178,60,0.95);
             box-shadow: 0 0 0 1px rgba(217,178,60,0.25) inset, 0 0 12px rgba(217,178,60,0.2);
@@ -3982,73 +4002,12 @@ details[open] > .studies-editorial-group-label::before { content:'– '; }
 .day-entry-card:hover .day-entry-delete { opacity:1; }
 .day-entry-delete:hover { color:var(--peligro); }
 
-/* Transición suave al cambiar de apartado en la sidebar */
 @keyframes viewFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-#content.view-fade-in { animation: viewFadeIn 0.26s var(--ease-out) both; }
-
-/* Transiciones con View Transitions API (ver "TRANSICIONES" en app.js).
-   Con la API disponible, las animaciones de entrada de antes se apagan:
-   si no, se sumarían a las de la transición. Solo se anima el contenido;
-   el resto de la pantalla (barra lateral, modales) cambia al instante. */
-html.vt-on #content.view-fade-in, html.vt-on #content .cal-view-anim:has(.vt-interior), html.vt-on .vt-interior { animation: none; }
-#content { view-transition-name: contenido; }
-::view-transition-old(root) { display: none; }
-::view-transition-new(root) { animation: none; }
-::view-transition-group(contenido) { animation-duration: .3s; animation-timing-function: var(--ease-out); }
-::view-transition-old(contenido), ::view-transition-new(contenido) { animation-duration: .22s; }
-@keyframes vtSalirArriba { to { opacity: 0; transform: translateY(-18px); } }
-@keyframes vtSalirAbajo { to { opacity: 0; transform: translateY(18px); } }
-@keyframes vtEntrarDesdeAbajo { from { opacity: 0; transform: translateY(26px); } }
-@keyframes vtEntrarDesdeArriba { from { opacity: 0; transform: translateY(-26px); } }
-html[data-vt="abajo"]::view-transition-old(contenido) { animation: vtSalirArriba .14s ease-out both; }
-html[data-vt="abajo"]::view-transition-new(contenido) { animation: vtEntrarDesdeAbajo .3s var(--ease-out) .08s both; }
-html[data-vt="arriba"]::view-transition-old(contenido) { animation: vtSalirAbajo .14s ease-out both; }
-html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntrarDesdeArriba .3s var(--ease-out) .08s both; }
-
-/* Capa 2: zoom desde el punto pulsado (calendario mes → semana → día y
-   modales). --vt-ox/--vt-oy las fija vtOrigenEnContenido(). */
-@keyframes vtFundirSalida { to { opacity: 0; } }
-@keyframes vtAcercarEntra { from { opacity: 0; transform: scale(.92); } }
-@keyframes vtAlejarSale { to { opacity: 0; transform: scale(.94); } }
-@keyframes vtAlejarEntra { from { opacity: 0; transform: scale(1.03); } }
-html[data-vt="acercar"]::view-transition-old(contenido) { animation: vtFundirSalida .14s ease-out both; }
-html[data-vt="acercar"]::view-transition-new(contenido) { animation: vtAcercarEntra .32s var(--ease-out) .04s both; transform-origin: var(--vt-ox, 50%) var(--vt-oy, 30%); }
-html[data-vt="alejar"]::view-transition-old(contenido) { animation: vtAlejarSale .18s var(--ease-out) both; transform-origin: var(--vt-ox, 50%) var(--vt-oy, 30%); }
-html[data-vt="alejar"]::view-transition-new(contenido) { animation: vtAlejarEntra .3s var(--ease-out) .06s both; }
+/* El movimiento al cambiar de vista lo pone vtAnimar (interfaz.js): la entrada propia de estos bloques se sumaría. */
+#content .vt-interior { animation: none; }
 @keyframes modalSheetDesdePunto { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
 @keyframes modalSheetHaciaPunto { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.9); } }
 .modal-sheet.modal-sheet-desde-punto { animation: modalSheetDesdePunto .22s var(--ease-out) both; }
-
-/* Capa 3: lo que avanza en el tiempo (días del planificador, meses,
-   semanas y días del calendario) se desliza en horizontal; el futuro
-   entra por la derecha. Solo se mueve el bloque .vt-interior: las
-   pestañas y cabeceras de alrededor se quedan quietas. */
-html[data-vt="adelante"] .vt-interior, html[data-vt="atras"] .vt-interior { view-transition-name: interior; }
-::view-transition-group(interior) { animation-duration: .3s; animation-timing-function: var(--ease-out); }
-@keyframes vtSalirIzquierda { to { opacity: 0; transform: translateX(-28px); } }
-@keyframes vtSalirDerecha { to { opacity: 0; transform: translateX(28px); } }
-@keyframes vtEntrarDesdeDerecha { from { opacity: 0; transform: translateX(36px); } }
-@keyframes vtEntrarDesdeIzquierda { from { opacity: 0; transform: translateX(-36px); } }
-html[data-vt="adelante"]::view-transition-old(interior) { animation: vtSalirIzquierda .16s ease-out both; }
-html[data-vt="adelante"]::view-transition-new(interior) { animation: vtEntrarDesdeDerecha .3s var(--ease-out) .06s both; }
-html[data-vt="atras"]::view-transition-old(interior) { animation: vtSalirDerecha .16s ease-out both; }
-html[data-vt="atras"]::view-transition-new(interior) { animation: vtEntrarDesdeIzquierda .3s var(--ease-out) .06s both; }
-
-/* Con nombre propio, el contenido se pintaría por encima del modal
-   durante la transición (los grupos con nombre se apilan sobre root). */
-html[data-vt="ficha"] #content { view-transition-name: none; }
-/* La foto de #content se pinta por encima de todo lo que no tenga nombre
-   propio: sin esto, al cambiar de apartado las tarjetas tapaban un momento
-   el botón de apuntar. En la ficha no, que ahí el botón va bajo el velo. */
-html[data-vt]:not([data-vt="ficha"]) #fab { view-transition-name: fab; }
-html[data-vt]:not([data-vt="ficha"]) .pomo-pastilla { view-transition-name: pomo-pastilla; }
-::view-transition-group(fab), ::view-transition-group(pomo-pastilla) { animation: none; }
-html[data-vt="ficha"]::view-transition-old(root) { display: block; animation: vtFundirSalida .26s ease both; }
-::view-transition-group(ficha) { animation-duration: .36s; animation-timing-function: var(--ease-out); }
-::view-transition-old(ficha), ::view-transition-new(ficha) { width: 100%; height: 100%; object-fit: cover; object-position: top; overflow: clip; }
-::view-transition-old(ficha) { animation: vtFundirSalida .1s ease-out both; }
-::view-transition-new(ficha) { animation: vtFundirEntrada .26s ease-out .04s both; }
-@keyframes vtFundirEntrada { from { opacity: 0; } }
 
 /* Modal "Corregir registros" */
 .finance-correction-row { padding:10px 0; border-bottom:1px solid var(--border); }
@@ -4884,7 +4843,6 @@ body.papel .nav-bandeja-badge { color: #a3243b; }
    viéndose. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 80ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
-    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms !important; }
 }
 
 /* Documentos: fichas con caducidad (sin archivo) */
@@ -5674,7 +5632,7 @@ body.fundador .ajustes-guia, body.fundador .pedido-btn-principal, body.fundador 
 .m-generico .culture-tab-content .media-card-title { grid-area:titulo; display:block; min-height:0; font-size:15px; white-space:nowrap; text-overflow:ellipsis; }
 .m-generico .culture-tab-content .media-card-meta { grid-area:meta; min-height:0; font-size:12.5px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .m-generico .culture-tab-content .media-card-status-slot { grid-area:estado; min-height:0; }
-.m-generico .culture-tab-content .media-card-stars { font-size:13px; letter-spacing:1px; }
+.m-generico .culture-tab-content .media-card .estrellas { --lado:14px; }
 .m-generico .culture-tab-content .media-card-badge { background:var(--bg-card); color:var(--text-secondary); text-transform:none; letter-spacing:0; font-size:11.5px; }
 .m-generico .culture-tab-content .media-card-gold { border:none; border-bottom:1px solid var(--border); box-shadow:none; }
 .m-generico .culture-tab-content .media-card-gold .media-card-icon { background:rgba(217,178,60,0.18); color:#d9b23c; }

@@ -241,7 +241,7 @@
             const { data: { user } } = await sb.auth.getUser();
             if (!user) return;
             const items = entries.filter(e => (list.entryIds || []).includes(e.id))
-                .map(e => ({ title: e.title, type: e.type, rating: e.rating || null }));
+                .map(e => ({ title: e.title, type: e.type, rating: notaOcio(e) || null }));
             if (!items.length) { showToast('Esta lista está vacía', true); return; }
             try {
                 const { error } = await sb.from('listas_ocio_compartidas').insert({
@@ -277,7 +277,7 @@
             const nuevaLista = { id: 'clist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name: lista.name || 'Lista compartida', entryIds: [] };
             (lista.items || []).forEach(item => {
                 const entryId = 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-                entries.push({ id: entryId, type: item.type, title: item.title, rating: item.rating || 0, createdAt: new Date().toISOString() });
+                entries.push({ id: entryId, type: item.type, title: item.title, ...camposNota(item.rating), createdAt: new Date().toISOString() });
                 nuevaLista.entryIds.push(entryId);
             });
             cultureLists.push(nuevaLista);
@@ -396,12 +396,106 @@
         // Las que ya se vieron una vez se pintan sin lazy.
         const portadasVistas = new Set();
 
+        // ============================================================
+        //  VALORACIÓN
+        //  De medio en medio punto. Se guarda como en el iPhone: `rating` lleva la parte entera y `ratingMedia`, la nota
+        //  con su medio, que solo vale mientras coincida con `rating` (si algo antiguo cambia la nota, manda `rating`).
+        // ============================================================
+        function notaOcio(e) {
+            const r = Number(e?.rating) || 0, m = Number(e?.ratingMedia) || 0;
+            return m && Math.floor(m) === Math.floor(r) ? m : r;
+        }
+
+        function camposNota(n) {
+            const nota = Math.min(5, Math.max(0, Math.round((Number(n) || 0) * 2) / 2));
+            return { rating: Math.floor(nota), ratingMedia: nota % 1 ? nota : undefined };
+        }
+
+        const notaTexto = n => n ? `${String(n).replace('.', ',')} de 5` : 'sin valorar';
+
+        // destino: `data-nota="id"` guarda al momento; `data-nota-campo` escribe en el campo oculto del formulario.
+        function estrellasHtml(nota, destino, titulo) {
+            return `<div class="estrellas" ${destino} role="slider" tabindex="0" aria-label="${escapeHtml(titulo ? `Valoración de ${titulo}` : 'Valoración')}" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${nota}" aria-valuetext="${notaTexto(nota)}" title="${notaTexto(nota)}" style="--nota:${nota}"></div>`;
+        }
+
+        function estrellasCampo(entry) {
+            return `<div class="estrellas-campo"><input type="hidden" id="modal-rating" value="${notaOcio(entry)}">${estrellasHtml(notaOcio(entry), 'data-nota-campo')}<span class="estrellas-cifra">${notaTexto(notaOcio(entry))}</span></div>`;
+        }
+
+        function estrellasPintar(el, nota) {
+            el.style.setProperty('--nota', nota);
+            el.setAttribute('aria-valuenow', nota);
+            el.setAttribute('aria-valuetext', notaTexto(nota));
+            el.title = notaTexto(nota);
+            const cifra = el.parentElement?.querySelector('.estrellas-cifra');
+            if (cifra) cifra.textContent = notaTexto(nota);
+        }
+
+        const estrellasNotaEn = (el, x) => {
+            const r = el.getBoundingClientRect();
+            return Math.min(5, Math.max(.5, Math.ceil((x - r.left) / r.width * 10) / 2));
+        };
+
+        async function ponerNota(el, nota) {
+            if (el.hasAttribute('data-nota-campo')) {
+                const campo = el.parentElement.querySelector('input');
+                campo.value = nota;
+                estrellasPintar(el, nota);
+                campo.dispatchEvent(new Event('input', { bubbles: true }));
+                return;
+            }
+            const e = entries.find(x => x.id === el.dataset.nota);
+            if (!e) return;
+            Object.assign(e, camposNota(nota));
+            if (!e.ratingMedia) delete e.ratingMedia;
+            if (e.type === 'movie' && nota > 0) completarTareaValorarPelicula(e.id);
+            // Se retoca lo que hay en pantalla: repintar la rejilla entera quitaría el foco y movería la página.
+            document.querySelectorAll('.estrellas[data-nota]').forEach(x => {
+                if (x.dataset.nota !== e.id) return;
+                estrellasPintar(x, nota);
+                const tarjeta = x.closest('.media-card');
+                if (!tarjeta) return;
+                x.parentElement.classList.toggle('con-nota', nota > 0);
+                tarjeta.classList.toggle('media-card-gold', nota === 5);
+                tarjeta.querySelector('.media-chapa')?.remove();
+                if (nota === 5) tarjeta.insertAdjacentHTML('afterbegin', MEDIA_CHAPA);
+            });
+            try { await saveData(); } catch (err) { console.error(err); showToast('No se pudo guardar en la nube', true); }
+        }
+
+        document.addEventListener('pointermove', e => {
+            if (e.pointerType !== 'mouse') return;
+            const el = e.target.closest?.('.estrellas');
+            if (el) el.style.setProperty('--nota', estrellasNotaEn(el, e.clientX));
+        }, { passive: true });
+        document.addEventListener('pointerout', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (el) el.style.setProperty('--nota', el.getAttribute('aria-valuenow'));
+        });
+        // En captura: la tarjeta de debajo abre su ficha con cualquier clic.
+        document.addEventListener('click', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (!el) return;
+            e.stopPropagation();
+            const nota = estrellasNotaEn(el, e.clientX);
+            ponerNota(el, nota === Number(el.getAttribute('aria-valuenow')) ? 0 : nota);
+        }, true);
+        document.addEventListener('keydown', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (!el || e.ctrlKey || e.metaKey || e.altKey) return;
+            const ahora = Number(el.getAttribute('aria-valuenow'));
+            const nota = { ArrowRight: ahora + .5, ArrowUp: ahora + .5, ArrowLeft: ahora - .5, ArrowDown: ahora - .5, Home: 0, End: 5, Delete: 0, Backspace: 0 }[e.key] ?? (/^[0-5]$/.test(e.key) ? Number(e.key) : null);
+            if (nota === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            ponerNota(el, Math.min(5, Math.max(0, nota)));
+        }, true);
+
+        const MEDIA_CHAPA = '<span class="media-chapa" title="5 estrellas"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 39l32-3z"/></svg></span>';
+
         function renderMediaCard(entry, metaLine, badge) {
-            const gold = Number(entry.rating) === 5;
-            const stars = entry.rating ? '★'.repeat(entry.rating) : '';
-            const statusContent = stars
-                ? `<div class="media-card-stars">${stars}</div>`
-                : (badge ? `<div class="media-card-badge">${escapeHtml(badge)}</div>` : '');
+            const nota = notaOcio(entry), gold = nota === 5;
+            const statusContent = estrellasHtml(nota, `data-nota="${escapeHtml(entry.id)}"`, entry.title) + (badge ? `<div class="media-card-badge">${escapeHtml(badge)}</div>` : '');
             // Todas las tarjetas tienen la forma de una portada (2:3) y el título
             // debajo, haya portada o no, para que la rejilla vaya a juego.
             const caja = entry.portada
@@ -409,11 +503,11 @@
                 : `<div class="media-portada sin-portada"><div class="media-card-icon">${mediaCardIcon(entry.type)}</div>${entry.portadaPendiente ? `<button class="media-card-elegir" onclick="event.stopPropagation();openElegirPortada('${entry.id}')">elegir portada.</button>` : ''}</div>`;
             return `
                 <div class="media-card media-card-portada media-card-type-${entry.type} ${gold ? 'media-card-gold' : ''}" data-open-entry="${entry.id}">
-                    ${gold ? '<span class="media-chapa" title="5 estrellas"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 39l32-3z"/></svg></span>' : ''}
+                    ${gold ? MEDIA_CHAPA : ''}
                     ${caja}
                     <div class="media-card-title">${escapeHtml(entry.title)}</div>
                     <div class="media-card-meta">${metaLine ? escapeHtml(metaLine) : ''}</div>
-                    <div class="media-card-status-slot">${statusContent}</div>
+                    <div class="media-card-status-slot ${nota ? 'con-nota' : ''}">${statusContent}</div>
                 </div>`;
         }
 
@@ -783,7 +877,7 @@
                         const rawDate = (iWatchedDate !== -1 && row[iWatchedDate]) ? row[iWatchedDate] : (iDate !== -1 ? row[iDate] : '');
                         const date = normalizeImportDate(rawDate);
                         const ratingRaw = iRating !== -1 ? parseFloat(row[iRating]) : NaN;
-                        const rating = isNaN(ratingRaw) ? 0 : Math.max(0, Math.min(5, Math.round(ratingRaw)));
+                        const nota = camposNota(ratingRaw);
                         const year = iYear !== -1 ? (row[iYear] || '').trim() : '';
                         const uri = iUri !== -1 ? (row[iUri] || '').trim() : '';
 
@@ -800,7 +894,7 @@
                             tituloOriginal: title,
                             year: /^\d{4}$/.test(year) ? year : undefined,
                             date,
-                            rating,
+                            ...nota,
                             notes: [listName ? `Lista Letterboxd: ${listName}` : '', year ? `Año: ${year}` : '', uri].filter(Boolean).join(', ')
                         });
                         added++;
@@ -876,7 +970,7 @@
                         const status = endDate ? 'Completada' : 'Viendo';
                         const ratingRaw = iRating !== -1 ? parseInt(row[iRating], 10) : NaN;
                         // Escala de IMDb (1-10) a la de Bitácora (0-5).
-                        const rating = isNaN(ratingRaw) ? 0 : Math.max(0, Math.min(5, Math.round(ratingRaw / 2)));
+                        const nota = camposNota(ratingRaw / 2);
 
                         const normTitle = stripAccents(title.toLowerCase());
                         const isDup = entries.some(en => en.type === 'series' &&
@@ -891,7 +985,7 @@
                             endDate,
                             date: startDate,
                             status,
-                            rating
+                            ...nota
                         });
                         added++;
                     }

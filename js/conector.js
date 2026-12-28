@@ -624,9 +624,9 @@
                     const antes = {};
                     Object.keys(op.datos || {}).forEach(k => { antes[k] = e[k]; });
                     Object.assign(e, op.datos || {});
-                    if (e.type === 'movie' && op.datos?.rating > 0) completarTareaValorarPelicula(e.id);
+                    if (e.type === 'movie' && notaOcio(op.datos) > 0) completarTareaValorarPelicula(e.id);
                     filteredEntries = [...entries];
-                    const que = [op.datos?.endDate ? 'terminado' : '', op.datos?.rating ? `${op.datos.rating}/5` : '', op.datos?.status && !op.datos?.endDate ? op.datos.status.toLowerCase() : ''].filter(Boolean).join(', ');
+                    const que = [op.datos?.endDate ? 'terminado' : '', notaOcio(op.datos) ? notaTexto(notaOcio(op.datos)) : '', op.datos?.status && !op.datos?.endDate ? op.datos.status.toLowerCase() : ''].filter(Boolean).join(', ');
                     return linea('ocio', `${nombre} «${corto(e.title)}»${que ? ': ' + que : ' actualizado'}.`, { accion: 'restaurar', id: e.id, antes });
                 }
                 if (entries.some(e => e.id === ref)) return null;

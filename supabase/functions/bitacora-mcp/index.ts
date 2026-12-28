@@ -833,7 +833,7 @@ function resumenPeriodo(data: any, desde: string, hasta: string) {
         (s.assignments || []).forEach((x: any) => { if (x?.date >= desde && x.date <= sumarDias(hasta, 14)) estudios.push({ fecha: x.date, entrega: x.title || 'trabajo', asignatura: s.name, hecho: !!x.done }); });
     });
     const notas = (data.notes || []).filter((x: any) => dentro(x.date)).map((x: any) => ({ fecha: x.date, titulo: x.title || undefined, extracto: String(x.content || '').slice(0, 300) }));
-    const ocio = (data.entries || []).filter((e: any) => ['book', 'movie', 'series', 'game'].includes(e?.type) && (dentro(e.endDate) || dentro(e.date))).map((e: any) => ({ tipo: e.type, titulo: e.title, valoracion: e.rating || undefined }));
+    const ocio = (data.entries || []).filter((e: any) => ['book', 'movie', 'series', 'game'].includes(e?.type) && (dentro(e.endDate) || dentro(e.date))).map((e: any) => ({ tipo: e.type, titulo: e.title, valoracion: e.ratingMedia || e.rating || undefined }));
     return {
         periodo: { desde, hasta, dias: n },
         eventos,
@@ -1002,7 +1002,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
             if (!destino[e?.type]) return;
             grupos[destino[e.type]].push({
                 id: e.id, titulo: e.title, autor: e.author, estado: e.status, fecha: e.type === 'movie' ? e.date : undefined,
-                fecha_inicio: e.startDate, fecha_fin: e.endDate, valoracion: Number(e.rating) > 0 ? Number(e.rating) : undefined,
+                fecha_inicio: e.startDate, fecha_fin: e.endDate, valoracion: Number(e.ratingMedia) || Number(e.rating) || undefined,
                 notas: e.notes, etiquetas: e.tags,
             });
         });
@@ -1530,7 +1530,7 @@ const HERRAMIENTAS = [
             type: 'object',
             properties: {
                 tipo: { type: 'string', enum: Object.keys(OCIO_TIPOS) }, titulo: { type: 'string' }, autor: { type: 'string', description: 'Solo libros' },
-                fecha_inicio: { type: 'string' }, fecha_fin: { type: 'string' }, valoracion: { type: 'number', minimum: 1, maximum: 5 },
+                fecha_inicio: { type: 'string' }, fecha_fin: { type: 'string' }, valoracion: { type: 'number', minimum: 0.5, maximum: 5, description: 'De medio en medio punto: 4.5' },
                 estado: { type: 'string', description: 'Libros: Leyendo/Por leer/Completado/Abandonado. Series: Viendo/Por ver/Completada/Abandonada. Videojuegos: Jugando/Por jugar/Completado/Abandonado.' },
                 anio: { type: 'string', description: 'Año de estreno o de publicación (películas y series: ayuda a encontrar la portada)' },
                 notas: { type: 'string' },
@@ -2952,8 +2952,9 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (esFecha(a.fecha_inicio)) { datos.startDate = a.fecha_inicio; datos.date = a.fecha_inicio; }
             if (esFecha(a.fecha_fin)) datos.endDate = a.fecha_fin;
             if (t === 'movie' && (esFecha(a.fecha_fin) || esFecha(a.fecha_inicio))) datos.date = esFecha(a.fecha_fin) ? a.fecha_fin : a.fecha_inicio;
-            const v = Math.round(Number(a.valoracion));
-            if (v >= 1 && v <= 5) datos.rating = v;
+            // Como en la app: la parte entera en `rating` y la nota con medio, si lo lleva, en `ratingMedia`.
+            const v = Math.round(Number(a.valoracion) * 2) / 2;
+            if (v >= 0.5 && v <= 5) { datos.rating = Math.floor(v); datos.ratingMedia = v % 1 ? v : null; }
             // 3.4: lo demás que guardan la web y el iPhone en Ocio.
             if (a.anio && /^\d{4}/.test(String(a.anio))) datos.year = String(a.anio).slice(0, 4);
             if (typeof a.notas === 'string' && a.notas.trim()) datos.notes = a.notas.trim().slice(0, 2000);

@@ -123,6 +123,7 @@
                 if(entry.tags?.length)fields+=detailField('Etiquetas',entry.tags.map(t=>escapeHtml(t)).join(', '));
                 fields+=renderEntryDocsSection('events',entry.id,'Documentos');
             }else{
+                if(PORTADA_TIPOS.includes(entry.type))fields+=detailField('Valoración',`<div class="estrellas-campo">${estrellasHtml(notaOcio(entry),`data-nota="${escapeHtml(entry.id)}"`,entry.title)}<span class="estrellas-cifra">${notaTexto(notaOcio(entry))}</span></div>`);
                 fields+=detailField('Fecha',escapeHtml(fechaLegible(entry.date||entry.startDate||''))); fields+=detailField('Estado',escapeHtml(entry.status||''));
                 fields+=detailField('Lugar',escapeHtml(entry.place||entry.destination||'')); fields+=detailField('Notas',entry.notes?linkifyText(entry.notes):'');
                 if(entry.tags?.length)fields+=detailField('Etiquetas',entry.tags.map(t=>escapeHtml(t)).join(', '));
@@ -292,10 +293,8 @@
                     ${isEdit ? `
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -306,10 +305,8 @@
                     <div class="modal-label">Fecha</div>
                     <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
                     ${isEdit ? `
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                         <div class="modal-label">Notas</div>
                         <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                     ` : ''}
@@ -331,10 +328,8 @@
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -352,10 +347,8 @@
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -665,7 +658,7 @@
                 entry.date = entry.startDate;
                 if (editId) {
                     entry.endDate = document.getElementById('modal-end')?.value || '';
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.endDate = '';
                     entry.rating = 0;
@@ -678,9 +671,9 @@
             } else if (type === 'movie') {
                 entry.date = document.getElementById('modal-date')?.value || '';
                 if (editId) {
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                     entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
-                    if (entry.rating > 0) completarTareaValorarPelicula(entry.id);
+                    if (notaOcio(entry) > 0) completarTareaValorarPelicula(entry.id);
                 } else {
                     entry.rating = 0;
                     entry.notes = '';
@@ -699,7 +692,7 @@
                     // valor por defecto "Viendo", se asume completada automáticamente.
                     if (entry.endDate && status === 'Viendo') status = 'Completada';
                     entry.status = status;
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.status = 'Viendo';
                     entry.endDate = '';
@@ -713,7 +706,7 @@
                     let status = document.getElementById('modal-status')?.value || 'Jugando';
                     if (entry.endDate && status === 'Jugando') status = 'Completado';
                     entry.status = status;
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.status = 'Jugando';
                     entry.endDate = '';
