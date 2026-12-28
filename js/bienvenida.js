@@ -56,7 +56,7 @@ function renderBienvenidaPaso() {
             <div class="bienvenida-lista">${opcionales.map(o => `
                 <label class="bienvenida-fila">
                     <span><b>${o.titulo}</b><small>${o.texto}</small></span>
-                    <button class="finance-pro-switch ${b.opcionales[o.view] ? 'on' : ''}" onclick="event.preventDefault();bienvenidaBorrador.opcionales['${o.view}']=!bienvenidaBorrador.opcionales['${o.view}'];bienvenidaRepintar()" aria-label="${o.titulo}"><span class="finance-pro-switch-knob"></span></button>
+                    <button class="finance-pro-switch ${b.opcionales[o.view] ? 'on' : ''}" role="switch" aria-checked="${!!b.opcionales[o.view]}" onclick="event.preventDefault();bienvenidaBorrador.opcionales['${o.view}']=!bienvenidaBorrador.opcionales['${o.view}'];bienvenidaRepintar()" aria-label="${o.titulo}"><span class="finance-pro-switch-knob"></span></button>
                 </label>`).join('')}</div>`;
     } else if (paso === 'primero') {
         cuerpo = `

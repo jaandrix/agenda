@@ -4450,7 +4450,7 @@ body.papel {
    ============================================================ */
 .finance-pro-inline-toggle { display:flex; align-items:center; gap:9px; }
 .finance-pro-inline-toggle span { font-size:11px; font-weight:700; color:var(--text-secondary); }
-.finance-pro-switch { position:relative; width:44px; height:24px; border-radius:999px; border:2px solid var(--border-strong); background:var(--bg-input); cursor:pointer; flex-shrink:0; padding:0; transition:background .2s ease, border-color .2s ease; }
+.finance-pro-switch, .m-generico .finance-pro-switch { position:relative; width:44px; height:24px; min-height:0; border-radius:999px; border:2px solid var(--border-strong); background:var(--bg-input); cursor:pointer; flex-shrink:0; padding:0; transition:background .2s ease, border-color .2s ease; }
 .finance-pro-switch-knob { position:absolute; top:1px; left:1px; width:16px; height:16px; border-radius:50%; background:var(--text-secondary); box-shadow:0 2px 6px rgba(0,0,0,.25); transition:transform .2s var(--ease-in-out), background .2s ease; }
 .finance-pro-switch.on { border-color: var(--text-primary); }
 .finance-pro-switch.on .finance-pro-switch-knob { transform:translateX(20px); background: var(--text-primary); }
@@ -10904,4 +10904,13 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
     #login-screen::before { width:150vw; height:150vw; right:-90vw; top:-30vw; }
 }
 @media (prefers-reduced-motion: reduce) { #login-screen.entra::before, #login-screen.entra .login-tarjeta { animation:none; } }
+/* Primer salto con el tabulador: pasa de largo el menú. Solo se ve con el foco puesto. */
+.saltar-contenido { position:fixed; top:-60px; left:12px; z-index:60; padding:10px 16px; border:0; border-radius:10px; background:var(--text-primary); color:var(--bg-app); font-family:var(--font-family); font-size:14px; font-weight:600; cursor:pointer; }
+.saltar-contenido:focus { top:12px; }
+#content:focus, #content:focus-visible { outline:none; }
+body.mobile-standalone .saltar-contenido { display:none; }
+/* Con menos de 16 px el iPhone amplía la página sola al tocar un campo. */
+@media (max-width:768px), (pointer:coarse) {
+    body:not(.mobile-standalone) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size:16px !important; }
+}
 #login-screen .login-back-corner { position:absolute; top:24px; left:clamp(18px, 4vw, 48px); margin:0; font-weight:600; }
