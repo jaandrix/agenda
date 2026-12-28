@@ -61,3 +61,30 @@ test('lo que cabe resta eventos, clases y tareas con hora, solo desde ahora, y n
     assert.deepEqual(d.ocupado.filter(o => o.supuesta).map(o => o.titulo), ['Café']);
     assert.equal(deApp(`huecosDelDia('2026-12-28', [], [480, 1380], 1500)`).libre, 0);
 });
+
+test('notas sueltas: se editan cualquier día, conviven con la diaria, salen en el buscador y la vacía no se queda', async () => {
+    reloj('2026-12-28T10:00:00');
+    run(`pintarNota = () => {}; notes = [{ id: 'd1', date: '2026-12-20', content: 'Un día cualquiera', createdAt: '2026-12-20T20:00:00Z' }]; openNotaSuelta();`);
+    assert.equal(run('notes.length'), 2);
+    run('closeNoteDetail()');
+    assert.equal(run('notes.length'), 1);
+    run(`openNotaSuelta(); globalThis.__s = notes.find(n => n.suelta).id; autoSaveNote(__s, 'Medidas de la mesa: 120 x 80'); autoSaveNoteTitle(__s, 'Mesa del salón'); clearTimeout(noteSaveTimer); clearTimeout(noteTitleTimer); closeNoteDetail();`);
+    reloj('2027-01-15T10:00:00');
+    run(`editarNota(__s)`);
+    assert.equal(run('notaEditando === __s'), true);
+    run(`autoSaveNote(__s, 'Medidas: 140 x 80'); clearTimeout(noteSaveTimer); autoSaveNote('d1', 'cambiada'); clearTimeout(noteSaveTimer);`);
+    assert.equal(run(`notes.find(n => n.id === __s).content`), 'Medidas: 140 x 80');
+    assert.equal(run(`notes.find(n => n.id === 'd1').content`), 'Un día cualquiera');
+    run('notaEditando = null');
+    const html = run('renderNotes()');
+    assert.ok(html.indexOf('sueltas.') > 0 && html.indexOf('Mesa del salón') < html.indexOf('Un día cualquiera'));
+    assert.match(run('renderMobileNotes()'), /Mesa del salón/);
+    assert.deepEqual(deApp(`searchEntriesForPalette('mesa del').filter(r => r.kind === 'note').map(r => r.text)`), ['Mesa del salón']);
+    assert.ok(deApp(`barraCandidatos(null).filter(c => c.tipo === 'nota').map(c => c.titulo)`).includes('Mesa del salón'));
+    run(`autoSaveNote('nada', 'x'); openWriteNote();`);
+    assert.equal(run(`notes.filter(n => n.date === '2027-01-15').length`), 1);
+    await run(`eliminarNotaSuelta(__s)`);
+    assert.equal(run(`notes.some(n => n.suelta)`), false);
+    await run('__deshacer()');
+    assert.equal(run(`notes.find(n => n.suelta).title`), 'Mesa del salón');
+});

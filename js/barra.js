@@ -169,7 +169,7 @@ function barraCandidatos(rango) {
         (s.assignments || []).forEach(x => x.date && anadir({ tipo: 'examen', fecha: x.date, hora: x.time || '', titulo: `entrega: ${x.title || 'trabajo'} (${s.name})`, texto: norm(`entrega trabajo ${x.title} ${s.name}`), abrir: () => typeof openSubjectDetail === 'function' ? openSubjectDetail(s.id) : switchView('studies') }));
     });
     (financePro.transactions || []).forEach(t => t.date && t.type !== 'transfer' && anadir({ tipo: 'gasto', fecha: t.date, hora: t.hora || '', titulo: t.note || t.bankNote || 'movimiento', importe: (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), texto: norm([t.note, t.bankNote, financeProCategoryById(t.category)?.name].join(' ')), abrir: () => typeof openFinanceProTransactionModal === 'function' ? openFinanceProTransactionModal(t.id) : switchView('finances') }));
-    (notes || []).forEach(n => n.content && anadir({ tipo: 'nota', fecha: n.date || '', hora: '', titulo: n.content.split('\n').find(l => l.trim()) || 'nota', texto: norm(n.content), abrir: () => { switchView('notes'); if (typeof openReadNote === 'function') openReadNote(n.id); } }));
+    (notes || []).forEach(n => (n.content || n.title) && anadir({ tipo: 'nota', fecha: n.date || '', hora: '', titulo: n.title || n.content.split('\n').find(l => l.trim()) || 'nota', texto: norm(`${n.title || ''} ${n.content || ''}`), abrir: () => { switchView('notes'); if (typeof openReadNote === 'function') openReadNote(n.id); } }));
     return out;
 }
 

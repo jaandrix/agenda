@@ -3,6 +3,41 @@
         // ============================================================
         let notasFiltro = '';
 
+        // Notas sueltas (28-12): `suelta: true` y `date` vacía. No son de ningún día, se editan siempre y conviven con la
+        // nota diaria, que sigue siendo una por día y editable solo ese día.
+        function notaEditable(n) { return !!n && (n.suelta ? true : n.date === todayISO()); }
+        function notaVacia(n) { return !String(n.content || '').trim() && !n.title; }
+        function notaNombre(n) {
+            if (!n.suelta) return formatNoteTitle(n.date);
+            return n.title || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || 'nota suelta';
+        }
+        function notasSueltas() {
+            const cuando = n => n.updatedAt || n.createdAt || '';
+            return notes.filter(n => n.suelta && !notaVacia(n)).sort((a, b) => cuando(b).localeCompare(cuando(a)));
+        }
+        function notaCuando(n) {
+            return n.suelta ? `cambiada el ${formatNoteFecha(isoLocal(new Date(n.updatedAt || n.createdAt || Date.now())))}` : `${formatNoteFecha(n.date)}${n.date === todayISO() ? ', hoy' : ''}`;
+        }
+
+        function openNotaSuelta() {
+            let note = notes.find(n => n.suelta && notaVacia(n));
+            if (!note) {
+                const ahora = new Date().toISOString();
+                note = { id: 'note_' + Date.now(), suelta: true, date: '', content: '', createdAt: ahora, updatedAt: ahora };
+                notes.push(note);
+            }
+            openReadNote(note.id, true);
+        }
+
+        async function eliminarNotaSuelta(id) {
+            const i = notes.findIndex(n => n.id === id && n.suelta);
+            if (i < 0) return;
+            const [quitada] = notes.splice(i, 1);
+            closeNoteDetail();
+            showToastConDeshacer('Nota eliminada.', async () => { notes.push(quitada); render(); await saveData(); });
+            try { await saveData(); } catch (e) { console.error('Error eliminando la nota:', e); showToast('No se pudo guardar en la nube', true); }
+        }
+
         function renderNotes() {
             // Un repintado (sincronizar, por ejemplo) con el editor abierto no debe sacar de la nota.
             const editor = document.getElementById('note-content-input');
@@ -24,20 +59,23 @@
             }).join('');
             const q = stripAccents(notasFiltro.toLowerCase().trim());
             const lista = escritas
-                .filter(n => !q || stripAccents(`${n.title || ''} ${n.content || ''}`.toLowerCase()).includes(q))
-                .sort((a, b) => b.date.localeCompare(a.date));
-            let mesActual = '';
-            const tarjetas = lista.map(n => {
-                const mes = fechaEs(n.date, { month: 'long', year: 'numeric' }).replace(' de ', ' ');
-                const cab = mes !== mesActual ? `<div class="notas-mes">${mes}.</div>` : '';
-                mesActual = mes;
+                .filter(n => !q || stripAccents(`${n.title || ''} ${n.content || ''}`.toLowerCase()).includes(q));
+            const tarjeta = n => {
                 const extracto = extractoNota(n.content);
-                return `${cab}
+                return `
                     <div class="note-card ${n.title ? '' : 'sin-titulo'} ${n.date === hoy ? 'note-card-hoy' : ''}" onclick="openReadNote('${n.id}')">
-                        <div class="note-card-fecha">${formatNoteFecha(n.date)}${n.date === hoy ? ', hoy' : ''}</div>
+                        <div class="note-card-fecha">${notaCuando(n)}</div>
                         <div class="note-card-title">${n.title ? escapeHtml(n.title) : 'sin título.'}</div>
                         ${extracto ? `<div class="note-card-extracto">${escapeHtml(extracto)}</div>` : ''}
                     </div>`;
+            };
+            const enLista = new Set(lista), sueltas = notasSueltas().filter(n => enLista.has(n));
+            let mesActual = '';
+            const tarjetas = (sueltas.length ? `<div class="notas-mes">sueltas.</div>${sueltas.map(tarjeta).join('')}` : '') + lista.filter(n => !n.suelta).sort((a, b) => b.date.localeCompare(a.date)).map(n => {
+                const mes = fechaEs(n.date, { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+                const cab = mes !== mesActual ? `<div class="notas-mes">${mes}.</div>` : '';
+                mesActual = mes;
+                return cab + tarjeta(n);
             }).join('');
             return `
             <div class="notas-vista">
@@ -46,6 +84,7 @@
                         <div class="notas-titulo">notas.</div>
                         <div class="notas-sub">${escritas.length} ${escritas.length === 1 ? 'nota escrita' : 'notas escritas'}, ${escritosMes.size} ${escritosMes.size === 1 ? 'día' : 'días'} este mes.</div>
                     </div>
+                    <button class="btn-secondary notas-escribir" onclick="openNotaSuelta()">+ nota suelta.</button>
                     <button class="btn-modal-primary notas-escribir" onclick="openWriteNote()">${notaHoy ? 'seguir con la de hoy.' : 'escribir la de hoy.'}</button>
                 </div>
                 <div class="notas-tira" aria-label="Días con nota este mes">${tira}</div>
@@ -76,7 +115,7 @@
             if (!note) return;
             window.openNoteId = id;
             notaEditando = null;
-            if (note.date === todayISO() && (editar || !String(note.content || '').trim())) empezarEdicionNota(note);
+            if (notaEditable(note) && (editar || !String(note.content || '').trim())) empezarEdicionNota(note);
             // En el móvil, #content está oculto: la nota se abre dentro de la
             // página de Notas del móvil (renderMobileNotes la enseña).
             if (mobileStandaloneActive && currentView !== 'notes') aplicarSwitchView('notes');
@@ -112,7 +151,7 @@
 
         function editarNota(id) {
             const note = notes.find(n => n.id === id);
-            if (!note || note.date !== todayISO()) return;
+            if (!notaEditable(note)) return;
             empezarEdicionNota(note);
             pintarNota(note);
         }
@@ -145,7 +184,7 @@
         }
 
         function renderNoteDetail(note) {
-            const deHoy = note.date === todayISO();
+            const deHoy = notaEditable(note);
             const editando = deHoy && notaEditando === note.id;
             const content = note.content || '';
             const titulo = `<textarea class="note-titulo-input" id="note-title-input" rows="1" placeholder="título de la nota." maxlength="120" oninput="autoSaveNoteTitle('${note.id}', this.value);autoResizeNote(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${escapeHtml(note.title || '')}</textarea>`;
@@ -162,19 +201,22 @@
                             ${deHoy ? `<button class="btn-modal-primary" style="width:auto;margin:0" onclick="editarNota('${note.id}')">editar.</button>` : ''}
                         `}
                     </div>
-                    <div class="note-detail-fecha">${deHoy ? 'hoy, ' : ''}${formatNoteFecha(note.date, true)}</div>
+                    <div class="note-detail-fecha">${note.suelta ? 'nota suelta.' : `${deHoy ? 'hoy, ' : ''}${formatNoteFecha(note.date, true)}`}</div>
                     ${deHoy && !editando ? `<div class="note-titulo-input note-titulo-vista">${note.title ? escapeHtml(note.title) : 'sin título.'}</div>` : titulo}
                     ${editando ? `
-                        <textarea id="note-content-input" class="note-textarea" placeholder="Escribe tu nota del día..." oninput="autoSaveNote('${note.id}', this.value);autoResizeNote(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();guardarNota();}">${escapeHtml(content)}</textarea>
-                        <div class="note-detail-hint">Solo se puede editar hoy. Escribe [[Título exacto]] o /palabra para enlazar.</div>
+                        <textarea id="note-content-input" class="note-textarea" placeholder="${note.suelta ? 'Escribe lo que quieras guardar...' : 'Escribe tu nota del día...'}" oninput="autoSaveNote('${note.id}', this.value);autoResizeNote(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();guardarNota();}">${escapeHtml(content)}</textarea>
+                        <div class="note-detail-hint">${note.suelta ? 'Esta nota no es de ningún día: puedes cambiarla cuando quieras.' : 'Solo se puede editar hoy.'} Escribe [[Título exacto]] o /palabra para enlazar.</div>
                     ` : `
                         ${texto}
+                        ${note.suelta ? `<button class="pl-enlace nota-eliminar" onclick="eliminarNotaSuelta('${note.id}')">eliminar esta nota.</button>` : ''}
                         ${deHoy ? '' : `<div class="note-detail-hint">Escrita el ${formatNoteFecha(note.date)}: el texto ya no se cambia, el título sí.</div>`}
                     `}
                 </div>`;
         }
 
         function closeNoteDetail() {
+            const abierta = window.openNoteId;
+            notes = notes.filter(n => !(n.id === abierta && n.suelta && notaVacia(n)));
             window.openNoteId = null;
             notaEditando = null;
             if (mobileStandaloneActive) renderMobileShell();
@@ -185,8 +227,9 @@
 
         function autoSaveNote(id, value) {
             const note = notes.find(n => n.id === id);
-            if (!note || note.date !== todayISO()) return;
+            if (!notaEditable(note)) return;
             note.content = value;
+            if (note.suelta) note.updatedAt = new Date().toISOString();
             clearTimeout(noteSaveTimer);
             noteSaveTimer = setTimeout(async () => {
                 try { await saveData(); } catch (e) { console.error('Error guardando nota:', e); }
@@ -201,6 +244,7 @@
             const note = notes.find(n => n.id === id);
             if (!note) return;
             note.title = value.trim() || undefined;
+            if (note.suelta) note.updatedAt = new Date().toISOString();
             clearTimeout(noteTitleTimer);
             noteTitleTimer = setTimeout(async () => {
                 try { await saveData(); } catch (e) { console.error('Error guardando el título:', e); }

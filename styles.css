@@ -10894,3 +10894,4 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 .cabe-franja { display:flex; flex-wrap:wrap; gap:10px 14px; font-size:13.5px; color:var(--text-secondary); }
 .cabe-franja label { display:flex; align-items:center; gap:8px; }
 .cabe-franja .modal-input { width:auto; margin:0; }
+.nota-eliminar { margin-top:14px; padding:10px 0; font-size:13px; }

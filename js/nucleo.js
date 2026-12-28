@@ -2103,14 +2103,17 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function renderMobileNotes() {
             const abierta = window.openNoteId && notes.find(n => n.id === window.openNoteId);
             if (abierta) return `<div class="m-generico m-nota-abierta">${renderNoteDetail(abierta)}</div>`;
-            const lista = [...notes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const sueltas = notasSueltas(), diarias = notes.filter(n => !n.suelta).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const lista = [...sueltas, ...diarias];
             return `${renderMobileCabecera('notas', lista.length ? `${lista.length} escrita${lista.length === 1 ? '' : 's'}.` : 'ninguna todavía.')}
                 <button class="m-boton m-boton-acento m-boton-ancho" onclick="openWriteNote()">+ nota de hoy.</button>
-                ${lista.length ? '' : '<div class="m-vacio-grande"><b>un sitio para ti.</b>Cómo fue el día, una idea suelta, algo que no quieres olvidar. Una nota por día, sin formato y sin prisa.</div>'}
-                ${lista.map(n => {
+                <button class="m-boton m-boton-ancho" onclick="openNotaSuelta()">+ nota suelta.</button>
+                ${lista.length ? '' : '<div class="m-vacio-grande"><b>un sitio para ti.</b>Cómo fue el día, una idea suelta, algo que no quieres olvidar. Una nota por día y las sueltas que quieras, sin formato y sin prisa.</div>'}
+                ${lista.map((n, i) => {
                     const extracto = extractoNota(n.content);
-                    return `<div class="m-nota" onclick="openReadNote('${n.id}')">
-                        <div class="m-fila-meta">${formatNoteFecha(n.date)}${n.date === todayISO() ? ', hoy' : ''}</div>
+                    const cab = !sueltas.length ? '' : i === 0 ? '<div class="m-bloque-cab"><div class="m-etiqueta">sueltas.</div></div>' : i === sueltas.length ? '<div class="m-bloque-cab"><div class="m-etiqueta">diarias.</div></div>' : '';
+                    return `${cab}<div class="m-nota" onclick="openReadNote('${n.id}')">
+                        <div class="m-fila-meta">${notaCuando(n)}</div>
                         <div class="m-nota-titulo">${n.title ? escapeHtml(n.title) : 'sin título.'}</div>
                         ${extracto ? `<div class="m-nota-texto">${escapeHtml(extracto)}</div>` : ''}
                     </div>`;
@@ -2760,6 +2763,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         }
 
         function formatNoteTitle(dateISO) {
+            if (!dateISO) return 'nota suelta';
             const [y, m, d] = dateISO.split('-');
             return '#' + d + '/' + m + '/' + y;
         }
@@ -2832,7 +2836,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (_linkableIndexCache) return _linkableIndexCache;
             const idx = [];
             entries.forEach(e => { if (e.title) idx.push({ title: e.title, kind: 'entry', id: e.id }); });
-            (notes || []).forEach(n => idx.push({ title: formatNoteTitle(n.date), kind: 'note', id: n.id }));
+            (notes || []).forEach(n => idx.push({ title: notaNombre(n), kind: 'note', id: n.id }));
             (studies?.subjects || []).forEach(s => idx.push({ title: s.name, kind: 'subject', id: s.id }));
             (financeProfile?.movements || []).forEach(m => { if (m.label) idx.push({ title: m.label, kind: 'movement', id: m.id }); });
             (collectibles || []).forEach(c => idx.push({ title: c.name, kind: 'collectible', id: c.id }));
@@ -3061,8 +3065,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 if (haystack.includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
             });
             notes.forEach(n => {
-                const label = formatNoteTitle(n.date);
-                if ((n.content || '').toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
+                const label = notaNombre(n);
+                if (`${n.title || ''} ${n.content || ''}`.toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
                     results.push({ kind: 'note', id: n.id, text: label });
                 }
             });
