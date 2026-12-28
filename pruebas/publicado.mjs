@@ -85,3 +85,19 @@ test('datos estructurados y la imagen de compartir', () => {
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
     assert.ok(png.length < 300000, 'pesa demasiado para una vista previa');
 });
+
+// Con un tamaño declarado que no es el del archivo, Chrome y PWABuilder descartan la captura o el icono.
+test('manifest: iconos y capturas del tamaño que dicen', () => {
+    const m = JSON.parse(leer('manifest.json'));
+    const mide = src => {
+        const b = readFileSync(new URL('../' + src.split('?')[0], import.meta.url));
+        if (b.toString('latin1', 1, 4) === 'PNG') return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`;
+        const tipo = b.toString('latin1', 12, 16);
+        if (tipo === 'VP8X') return `${b.readUIntLE(24, 3) + 1}x${b.readUIntLE(27, 3) + 1}`;
+        if (tipo === 'VP8L') { const n = b.readUInt32LE(21); return `${(n & 0x3fff) + 1}x${((n >> 14) & 0x3fff) + 1}`; }
+        return `${b.readUInt16LE(26) & 0x3fff}x${b.readUInt16LE(28) & 0x3fff}`;
+    };
+    for (const i of [...m.icons, ...m.screenshots]) assert.equal(mide(i.src), i.sizes, i.src);
+    assert.equal(m.id, '/index.html', 'cambiar el id deja huérfanas las instalaciones');
+    for (const f of ['wide', 'narrow']) assert.ok(m.screenshots.some(s => s.form_factor === f), f);
+});
