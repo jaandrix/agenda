@@ -24,7 +24,7 @@
                     ${renderFichasDocumentos()}
                     <div class="docs2-seccion-cab">
                         <div class="docs2-seccion-titulo">archivos.</div>
-                        <input type="text" id="doc-search-input" class="modal-input docs2-buscar" placeholder="buscar por nombre..." value="${escapeHtml(docSearchQuery)}" oninput="setDocSearchQuery(this.value)">
+                        <input type="text" id="doc-search-input" class="modal-input docs2-buscar" aria-label="buscar documentos" placeholder="buscar por nombre..." value="${escapeHtml(docSearchQuery)}" oninput="setDocSearchQuery(this.value)">
                     </div>
                     <div id="doc-list">Cargando documentos...</div>
                     <div class="docs2-soltar">${DOC_ICONO}<span>suelta aquí tu PDF o HTML para subirlo.</span></div>
