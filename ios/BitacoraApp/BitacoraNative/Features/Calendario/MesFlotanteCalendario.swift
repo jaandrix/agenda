@@ -90,7 +90,7 @@ struct MesFlotanteCalendario: View {
                 Button {
                     elegir(hoy)
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { visible = hoy.yearMonth }
-                } label: { Chip(texto: "hoy", tono: .naranja).frame(minHeight: Medida.toque) }
+                } label: { Chip(texto: "hoy.", tono: .naranja).frame(minHeight: Medida.toque) }
                 .buttonStyle(.pulsable(0.9))
                 .transition(.scale(scale: 0.7).combined(with: .opacity))
                 .accessibilityLabel("volver a hoy")
@@ -184,7 +184,7 @@ struct MesFlotanteCalendario: View {
 
     private func titulo(_ m: YearMonth) -> String {
         let nombre = Self.meses[m.month - 1]
-        return m.year == hoy.year ? nombre : "\(nombre) \(m.year)"
+        return m.year == hoy.year ? nombre + "." : "\(nombre) \(m.year)."
     }
 
     // MARK: - Cuentas de calendario (días civiles, sin horas)

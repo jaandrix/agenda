@@ -21,6 +21,8 @@ protocol BitacoraRemoteDataSource: Sendable {
 enum ErrorServidor: Error, Equatable {
     // Faltan las funciones de escritura protegida: no se escribe y la cola espera.
     case sinActualizar
+    // La nube no admite los datos del cambio: volver a mandarlos daría lo mismo.
+    case rechazado(Int)
 }
 
 enum ResultadoMezcla: Equatable, Sendable {
@@ -45,6 +47,15 @@ struct RemotoSupabase: BitacoraRemoteDataSource {
         if c2 == 401 || c2 == 403 { throw ErrorRed.noAutorizado }
         guard c2 == 200 else { throw ErrorRed.servidor(c2) }
         return try RemotoSupabase.extraer(d2)
+    }
+
+    // Solo lo que es culpa de los propios datos: un parche demasiado grande (413) o un valor que Postgres no puede guardar
+    // (clases 22 y 54, o una restricción de la tabla). Cualquier otro rechazo puede ser de la red, de la sesión o del
+    // servidor, y el cambio espera en la cola.
+    static func rechazaLosDatos(_ codigo: Int, _ d: Data) -> Bool {
+        if codigo == 413 { return true }
+        guard codigo == 400, let c = (try? LectorJSON.valor(d))?["code"]?.texto else { return false }
+        return c.hasPrefix("22") || c.hasPrefix("54") || c == "23514"
     }
 
     static func faltaFuncion(_ codigo: Int, _ d: Data) -> Bool {
@@ -77,6 +88,7 @@ struct RemotoSupabase: BitacoraRemoteDataSource {
         if codigo == 401 || codigo == 403 { throw ErrorRed.noAutorizado }
         if (200..<300).contains(codigo) { return (try? LectorJSON.valor(d)) == .bool(true) ? .aplicada(protegida: true) : .conflicto }
         if RemotoSupabase.faltaFuncion(codigo, d) { throw ErrorServidor.sinActualizar }
+        if RemotoSupabase.rechazaLosDatos(codigo, d) { throw ErrorServidor.rechazado(codigo) }
         throw ErrorRed.servidor(codigo)
     }
 
@@ -94,6 +106,7 @@ struct RemotoSupabase: BitacoraRemoteDataSource {
         // Sin la función protegida no se escribe: el cambio espera en la cola (antes se caía a merge_bitacora_data, que
         // podía pisar lo de otro dispositivo).
         if RemotoSupabase.faltaFuncion(codigo, d) { throw ErrorServidor.sinActualizar }
+        if RemotoSupabase.rechazaLosDatos(codigo, d) { throw ErrorServidor.rechazado(codigo) }
         throw ErrorRed.servidor(codigo)
     }
 

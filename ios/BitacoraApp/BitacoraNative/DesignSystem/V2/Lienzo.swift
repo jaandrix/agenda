@@ -38,7 +38,7 @@ enum Lienzo {
         static let sobreNaranja: UInt32 = 0x111213     // texto sobre el azul (6,2:1; en blanco no llegaba a 4,5)
         static let tinta: UInt32 = 0x111213
         static let tintaSecundaria: UInt32 = 0x5F6267
-        static let tintaTerciaria: UInt32 = 0x9A9DA2
+        static let tintaTerciaria: UInt32 = 0x696C71
         static let sobreOscuro: UInt32 = 0xF2F2F0
         static let verde: UInt32 = 0x4E8A68
         static let rojo: UInt32 = 0xB5483D
@@ -72,7 +72,7 @@ enum Lienzo {
         static let sobreNaranja: UInt32 = 0x0E0E0F
         static let tinta: UInt32 = 0xF2F2F0
         static let tintaSecundaria: UInt32 = 0xA9A9A4
-        static let tintaTerciaria: UInt32 = 0x6E6E6A
+        static let tintaTerciaria: UInt32 = 0x949490
         static let sobreOscuro: UInt32 = 0x0E0E0F
         static let verde: UInt32 = 0x7CBF98
         static let rojo: UInt32 = 0xE58C80
@@ -132,7 +132,7 @@ enum Lienzo {
     // Tinta
     static let tinta = par(Hex.tinta, HexOscuro.tinta)                         // títulos y texto principal
     static let tintaSecundaria = par(Hex.tintaSecundaria, HexOscuro.tintaSecundaria) // texto que informa (4,5:1 sobre fondo y tarjeta)
-    static let tintaTerciaria = par(Hex.tintaTerciaria, HexOscuro.tintaTerciaria)    // decorativo, placeholders, iconos inactivos
+    static let tintaTerciaria = par(Hex.tintaTerciaria, HexOscuro.tintaTerciaria)    // placeholders, metadatos, iconos inactivos; 4,5:1 sobre fondo, tarjeta y sutil
     static let sobreOscuro = par(Hex.sobreOscuro, HexOscuro.sobreOscuro)       // texto sobre lo «oscuro»
     static let sobreOscuroSuave = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.56, 0.62)
     static let sobreOscuroTenue = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.32, 0.38)

@@ -70,7 +70,7 @@ struct AjustesView: View {
         .tareaVisible(id: c.revision) { await cargarDocumento() }
         .task { await cargarRemoto() }
         .confirmationDialog("¿cerrar sesión?", isPresented: $confirmarSalida, titleVisibility: .visible) {
-            Button("cerrar sesión.", role: .destructive) { Task { await c.salir() } }
+            Button("cerrar sesión.", role: .destructive) { Task { await c.pedirSalida() } }
             Button("cancelar.", role: .cancel) {}
         } message: {
             Text("se borra la copia de tus datos de este iphone. en la nube no cambia nada.")
@@ -205,11 +205,11 @@ struct AjustesView: View {
         VStack(alignment: .leading, spacing: 0) {
             GrupoMenu(titulo: "ayuda.") {
                 // 0.23 (auditoría): eran dos filas que abrían lo mismo; la web aún no tiene un enlace a cada guía.
-                Button { c.web = URL(string: "https://appbitacora.es/#settings")! } label: {
+                Button { c.web = URL(string: "https://appbitacora.es/app/#settings")! } label: {
                     FilaAjuste(icono: "ayuda", titulo: "guías.", detalle: "la de bitácora y la de tu ia, en ajustes de la web.", web: true)
                 }.buttonStyle(EstiloFila())
                 SeparadorMenu()
-                Button { c.web = Config.webURL } label: {
+                Button { c.web = Config.portadaURL } label: {
                     FilaAjuste(icono: "web", titulo: "novedades y la web.", detalle: "lo nuevo está en la portada, «actualizaciones.».", web: true)
                 }.buttonStyle(EstiloFila())
             }

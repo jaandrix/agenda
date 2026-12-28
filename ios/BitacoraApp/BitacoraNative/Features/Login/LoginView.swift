@@ -12,6 +12,7 @@ struct LoginView: View {
     @State private var enviando = false
     @State private var error: String?
     @State private var aparecido = false
+    @State private var confirmarBorrado = false
     @FocusState private var campo: Campo?
 
     private enum Campo { case email, contrasena }
@@ -24,6 +25,9 @@ struct LoginView: View {
 
                 if let aviso {
                     lineaAviso(aviso).entradaEscalonada(1)
+                }
+                if c.cambiosConservados > 0 {
+                    conservados.entradaEscalonada(1)
                 }
 
                 VStack(spacing: Medida.xs) {
@@ -66,7 +70,7 @@ struct LoginView: View {
                     .disabled(enviando || email.isEmpty || contrasena.isEmpty)
                     .accessibilityLabel(enviando ? "entrando" : "entrar")
 
-                    Link("crear una cuenta en appbitacora.es.", destination: Config.webURL)
+                    Link("crear una cuenta en appbitacora.es.", destination: Config.altaURL)
                         .font(Letra.pie)
                         .foregroundStyle(Lienzo.tintaSecundaria)
                         .frame(maxWidth: .infinity, minHeight: Medida.toque)
@@ -85,6 +89,26 @@ struct LoginView: View {
         .sensoryFeedback(.error, trigger: error) { _, nuevo in nuevo != nil }
         .onAppear {
             withAnimation(Muelle.o(Muelle.entrada, reducido: sinMovimiento)) { aparecido = true }
+        }
+    }
+
+    // De una cuenta cuya sesión caducó. Se dice cuántos son, nunca qué son: puede estar mirando otra persona.
+    private var conservados: some View {
+        let n = c.cambiosConservados
+        return VStack(alignment: .leading, spacing: 0) {
+            lineaAviso((n == 1 ? "este iphone guarda 1 cambio sin subir. se subirá" : "este iphone guarda \(n) cambios sin subir. se subirán")
+                       + " al volver a entrar con la misma cuenta. si no, se borra a los \(AlmacenLocal.diasConservada) días.")
+            Button("borrar lo que no ha subido.") { confirmarBorrado = true }
+                .font(Letra.pie).foregroundStyle(Lienzo.tinta)
+                .frame(minHeight: Medida.toque)
+                .buttonStyle(.pulsable(0.96))
+                .padding(.horizontal, Medida.xxs)
+        }
+        .confirmationDialog("¿borrar lo que no ha subido?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
+            Button("borrar.", role: .destructive) { Task { await c.borrarCambiosConservados() } }
+            Button("cancelar.", role: .cancel) {}
+        } message: {
+            Text("no se puede recuperar.")
         }
     }
 

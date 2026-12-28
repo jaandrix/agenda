@@ -24,3 +24,11 @@ enum UltimaGana {
 func ultimaGana<T: Sendable>(_ f: @escaping @Sendable () -> T, prioridad: TaskPriority = .userInitiated, archivo: String = #fileID, linea: Int = #line) async -> T? {
     await UltimaGana.calcular("\(archivo):\(linea)", prioridad: prioridad, f)
 }
+
+// Espera a que acabe `trabajo`, pero no más de `segundos`. No lo cancela: si tarda, sigue por su cuenta.
+func conLimite(_ segundos: Double, _ trabajo: @escaping @Sendable () async -> Void) async {
+    let (flujo, fin) = AsyncStream<Void>.makeStream()
+    Task { await trabajo(); fin.finish() }
+    Task { try? await Task.sleep(for: .seconds(segundos)); fin.finish() }
+    for await _ in flujo {}
+}

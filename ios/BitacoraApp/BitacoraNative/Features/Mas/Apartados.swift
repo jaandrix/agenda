@@ -1,7 +1,7 @@
 import Foundation
 
 // NAV_SECTIONS, APARTADOS_OPCIONALES, apartadoVisible y enMenu (js/nucleo.js): la misma lista y la misma visibilidad
-// que el menú del móvil. Lo que aún no es nativo abre su página de la web (`appbitacora.es/#vista`).
+// que el menú del móvil. Lo que aún no es nativo abre su página de la web (`appbitacora.es/app/#vista`).
 struct Apartado: Sendable, Identifiable, Equatable {
     let vista: String
     let nombre: String
@@ -21,7 +21,7 @@ enum Apartados {
     ]
     private static func a(_ v: String, _ n: String) -> Apartado { Apartado(vista: v, nombre: n) }
 
-    static func webURL(_ vista: String) -> URL { URL(string: "https://appbitacora.es/#\(vista)")! }
+    static func webURL(_ vista: String) -> URL { URL(string: "\(Config.webURL.absoluteString)#\(vista)")! }
 
     // Lo que no se puede ocultar (inicio, plan, menú y ajustes). «listas» (0.27) solo existe en el iPhone como página: en la
     // web son parte de Panorama, así que no tiene interruptor en apartados.

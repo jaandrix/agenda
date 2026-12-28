@@ -1,13 +1,15 @@
 import SwiftUI
 
 // Diagnóstico de la fase 1: qué hay en la copia local y si volver a escribirla conservaría todas las claves.
-// Enseña nombres de bloques, tamaños y recuentos; nunca contenido.
+// Enseña nombres de bloques, tamaños y recuentos; nunca contenido, salvo de lo que no se ha podido subir.
 // Estado 2.0 (24-11): grupos en tarjetas blancas de filas; lo que está en marcha (sincronizar, subir cambios,
 // comprobar la copia) lleva un punto que late.
 struct EstadoView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var conserva: Bool?
+    @State private var apartados: [CambioApartado] = []
+    @State private var aDescartar: CambioApartado?
 
     var body: some View {
         ScrollView {
@@ -75,6 +77,8 @@ struct EstadoView: View {
                     }
                 }
 
+                if !apartados.isEmpty { seccionApartados }
+
                 EtiquetaSeccion(texto: "en cola")
                     .padding(.top, Medida.entreSecciones - Medida.entreTarjetas)
                 grupo {
@@ -101,7 +105,55 @@ struct EstadoView: View {
         .fondoLienzo()
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) { conserva = await c.comprobarConservacion() }
+        .tareaVisible(id: c.revision) {
+            apartados = await c.cambiosApartados()
+            conserva = await c.comprobarConservacion()
+        }
+        .alert("¿descartar este cambio?", isPresented: Binding(get: { aDescartar != nil }, set: { if !$0 { aDescartar = nil } }), presenting: aDescartar) { a in
+            Button("cancelar.", role: .cancel) {}
+            Button("descartar.", role: .destructive) { Task { await c.descartarApartado(a) } }
+        } message: { a in
+            Text("\(a.descripcion). no se puede recuperar.")
+        }
+    }
+
+    // Lo que no se pudo subir. Aquí sí se enseña de qué es cada uno: hay que poder decidir.
+    private var seccionApartados: some View {
+        VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            EtiquetaSeccion(texto: "cambios que no se han podido subir")
+            grupo {
+                ForEach(Array(apartados.enumerated()), id: \.element.id) { i, a in
+                    if i > 0 { SeparadorFila(sangria: 0) }
+                    HStack(alignment: .center, spacing: Medida.s) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.descripcion).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+                            Text(a.explicacion).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        Spacer(minLength: Medida.xs)
+                        Button("descartar.") { aDescartar = a }
+                            .font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta)
+                            .frame(minHeight: Medida.toque)
+                            .buttonStyle(.pulsable(0.92))
+                    }
+                    .padding(.horizontal, Medida.rellenoTarjeta)
+                    .padding(.vertical, Medida.xs)
+                }
+            }
+            if apartados.contains(where: { $0.motivo != .archivo }) {
+                Button("volver a intentar.") {
+                    Haptica.ligera()
+                    Task { await c.reintentarApartados() }
+                }
+                .buttonStyle(.capsula(.claro, ancho: true))
+            }
+            Text("no están en la nube ni se ven en las pantallas. siguen aquí hasta que los subas o los descartes.")
+                .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                .padding(.horizontal, Medida.xxs)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, Medida.entreSecciones - Medida.entreTarjetas)
     }
 
     private var enError: Bool {

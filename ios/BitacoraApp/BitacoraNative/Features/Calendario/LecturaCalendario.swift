@@ -8,7 +8,7 @@ struct EventoDia: Sendable, Identifiable, Equatable {
     let notas: String
     let tipo: String
     let editable: Bool
-    let sinAviso: Bool
+    var sinAviso: Bool
     // Lo que la PWA pone debajo del título (.m-fila-meta) y las entradas con QR.
     var meta = ""
     var entradas = 0
@@ -44,7 +44,20 @@ enum LecturaCalendario {
             let dia: LocalDay?
             if tipo == "birthday" {
                 guard let n = o["birthDate"]?.texto.flatMap(LocalDay.init(iso:)) else { continue }
-                dia = LocalDay(year: mes.year, month: n.month, day: n.day)
+                // Los del 29 de febrero, el 28 los años que no lo tienen.
+                dia = LocalDay(year: mes.year, month: n.month, day: n.day) ?? LocalDay(year: mes.year, month: 2, day: 28)
+            } else if tipo == "travel", let ini = o["startDate"]?.texto.flatMap(LocalDay.init(iso:)),
+                      let fin = o["endDate"]?.texto.flatMap(LocalDay.init(iso:)), fin > ini {
+                // Un viaje sale todos sus días; el aviso, si tiene hora, solo el primero.
+                guard var d = LocalDay(year: mes.year, month: mes.month, day: 1) else { continue }
+                if ini > d { d = ini }
+                var e = evento(o, id: id, tipo: tipo, anio: mes.year, categorias: cats)
+                while d <= fin, d.yearMonth == mes {
+                    if d > ini { e.sinAviso = true }
+                    r[d, default: []].append(e)
+                    d = d.sumando(dias: 1)
+                }
+                continue
             } else {
                 dia = (o["date"]?.texto).flatMap(LocalDay.init(iso:)) ?? (o["startDate"]?.texto).flatMap(LocalDay.init(iso:))
             }

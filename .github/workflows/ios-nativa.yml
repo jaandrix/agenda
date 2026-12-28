@@ -8,14 +8,35 @@ on:
       - 'ios/**'
       - '.github/workflows/ios-nativa.yml'
       # Si la web cambia sus datos sin tocar iOS, la prueba del contrato tiene que enterarse.
+      # Todos los que la app lleva dentro (project.yml); pruebas/contrato-ios.mjs avisa si falta alguno.
       - 'js/datos.js'
       - 'js/nucleo.js'
+      - 'js/apuntar.js'
+      - 'js/entradas.js'
+      - 'js/finanzas.js'
+      - 'js/finanzas-pro.js'
+      - 'js/presupuesto.js'
+      - 'js/suscripciones.js'
+      - 'js/finanzas-resumen.js'
+      - 'js/inversion.js'
+      - 'js/finanzas-salud.js'
+      - 'js/asistente.js'
       - 'pruebas/contrato-ios.mjs'
       - 'pruebas/comprobar.mjs'
-      - 'js/apuntar.js'
       - 'pruebas/apuntar-casos.mjs'
+      - 'pruebas/apuntar-p0.mjs'
+      - 'pruebas/importar-ios-web.mjs'
       - 'pruebas/concurrencia-ios.mjs'
-  workflow_dispatch: {}
+      - 'pruebas/finanzas-ios.mjs'
+      - 'pruebas/finanzas-swift-casos.mjs'
+      - 'pruebas/finanzas.mjs'
+      - 'pruebas/extractos/**'
+  workflow_dispatch:
+    inputs:
+      rendimiento:
+        description: 'Comparar el rendimiento con la 0.22 (unos 20 minutos más)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -88,8 +109,9 @@ jobs:
       # Las medidas valen en Release (en Debug Swift va varias veces más lento); la misma prueba corre sobre el «antes» y
       # sobre este commit, y el resumen enseña las dos columnas.
       - name: Rendimiento (Release, simulador; antes y ahora)
-        # También si falla alguna prueba unitaria de otro apartado: las medidas no dependen de ellas.
-        if: ${{ !cancelled() }}
+        # Solo a mano: eran 20 de los 43 minutos y no bloquea nada. También si falla alguna prueba unitaria de otro
+        # apartado: las medidas no dependen de ellas.
+        if: ${{ !cancelled() && inputs.rendimiento }}
         continue-on-error: true
         run: |
           set -o pipefail
