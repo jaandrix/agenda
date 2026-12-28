@@ -7948,7 +7948,8 @@ body:not(.papel) .enlace-icono img { background:#efede6; }
 .viajes-seg { margin:0 0 18px; max-width:100%; overflow-x:auto; }
 .viajes-seg button { height:38px; }
 .viajes-seg .vista-contador { background:color-mix(in srgb, currentColor 14%, transparent); color:inherit; }
-body.oliva .viajes-seg [aria-selected="true"] .vista-contador { background:rgba(37,42,34,.14); }
+body.oliva .viajes-seg [aria-selected="false"] .vista-contador { color:var(--text-primary); }
+body.oliva .viajes-seg [aria-selected="true"] .vista-contador { background:rgba(37,42,34,.24); }
 .viajes-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
 .viaje-card { position:relative; display:flex; flex-direction:column; min-width:0; padding:14px 14px 12px; border:1px solid var(--border); border-radius:14px; background:var(--bg-modal); transition:border-color .15s ease; }
 .viaje-card:hover { border-color:var(--border-strong); }
@@ -9344,7 +9345,7 @@ button.fin-cuenta-inv:last-child { border-bottom:0; }
 .pano.pano-res .pano-card.revision { --pano-tono:#5c6b7a; }
 .pano.pano-res .pano-card-tit b::before { content:''; display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:3px; background:var(--pano-tono); vertical-align:1px; }
 .pano.pano-res .pano-cifra:first-child b { color:var(--pano-tono); }
-body:is(.pizarra, :not(.papel)) .pano.pano-res .pano-cifra:first-child b { color:var(--text-primary); }
+body:is(.pizarra, :not(.papel)) .pano.pano-res .pano-cifra:first-child b { color:color-mix(in srgb, var(--pano-tono) 65%, var(--text-primary)); }
 .pano.pano-res .pano-sem-barra i.ev { background:#6b5fa8; opacity:.85; }
 .pano.pano-res .pano-sem-barra i.ta { background:#6b5fa8; opacity:.4; }
 .pano.pano-res .pano-sem-dia.hoy small { color:#6b5fa8; font-weight:800; }
