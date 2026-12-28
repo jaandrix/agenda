@@ -1,4 +1,4 @@
-// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos, y los cobros. Los casos salen
+// Las reglas de la web que la app nativa calcula también en Swift: los eventos que se repiten y sus avisos, los cobros, la semana de mínimos y las cartas. Los casos salen
 // de js/ y ReglasWebTests.swift comprueba que Swift da lo mismo con ios/BitacoraApp/BitacoraNativeTests/CasosReglas.json.
 // Datos inventados.
 //     node --test pruebas/reglas-ios.mjs            comprueba que el archivo está al día
@@ -53,6 +53,47 @@ const COBROS = [
     cobro('demasiado', { cada: 121, importe: 120, dia: 5, mes: '2027-01' }),
 ];
 
+// La semana de mínimos: días hechos desde un mes atrás, con una pausa que acaba ayer, que sigue hoy o que empieza mañana.
+const hechas = (...dias) => Object.fromEntries(dias.map(d => [`2026-12-${String(d).padStart(2, '0')}`, true]));
+const pausa = (desde, hasta) => [{ id: 'p', desde: `2026-12-${desde}`, hasta: `2026-12-${hasta}` }];
+const rutina = (id, completadas, pausas, frecuencia = { tipo: 'diaria' }) => ({ id, texto: id, activo: true, completadas, frecuencia, ...(pausas ? { pausas } : {}) });
+const RUTINAS = [
+    rutina('sinPausa', hechas(19, 20, 26, 27)),
+    rutina('acabaAyer', hechas(19, 20, 21), pausa('22', '27')),
+    rutina('conHueco', hechas(19, 21), pausa('22', '27')),
+    rutina('hoyParada', hechas(26, 27), pausa('28', '30')),
+    rutina('desdeManana', hechas(26, 27, 28), pausa('29', '31')),
+    rutina('hechaEnPausa', hechas(20, 21, 23, 24), pausa('22', '27')),
+    rutina('algunosDias', hechas(18, 21), pausa('24', '26'), { tipo: 'dias', dias: [1, 5] }),
+    rutina('porSemana', hechas(7, 9, 14, 16), pausa('22', '24'), { tipo: 'semana', veces: 2 }),
+    rutina('porSemanaSinPausa', hechas(7, 9, 14, 16), null, { tipo: 'semana', veces: 2 }),
+];
+const recurrente = (id, mas) => ({ id, texto: id, activo: true, frecuencia: 'diaria', completadas: {}, ...mas });
+const RECURRENTES = [
+    recurrente('normal', {}), recurrente('parada', { pausas: pausa('28', '28') }), recurrente('paradaHecha', { pausas: pausa('20', '31'), completadas: hechas(28) }),
+    recurrente('yaPaso', { pausas: pausa('20', '27') }), recurrente('atrasada', { frecuencia: 'semanal', diasSemana: [0], sinAmontonar: true, pausas: pausa('27', '28') }),
+];
+const tarea = (id, mas = {}) => ({ id, title: id, time: '', notes: '', done: false, ...mas });
+const ap = (desde, hasta) => ({ apartada: { desde: `2026-12-${desde}`, hasta: `2026-12-${hasta}` } });
+const PLAN = {
+    days: {
+        '2026-12-26': [tarea('atrasada'), tarea('volvioHoy', ap('24', '27')), tarea('sigueApartada', ap('24', '30')), tarea('yaVeniaDeAntes', { ...ap('26', '27'), arrastrado: true }), tarea('empezoDespues', ap('27', '27'))],
+        '2026-12-28': [tarea('deHoy'), tarea('apartadaHoy', ap('28', '28')), tarea('hechaApartada', { ...ap('28', '30'), done: true }), tarea('desdeManana', ap('29', '30'))],
+        '2026-12-29': [tarea('deManana'), tarea('mananaApartada', ap('28', '29')), tarea('mananaLibre', ap('27', '28'))],
+    },
+    backlog: [tarea('sinDia'), tarea('sinDiaApartada', ap('28', '31')), tarea('sinDiaVuelve', ap('20', '27'))],
+};
+const CARTAS = {
+    entries: [{ id: 'v1', type: 'travel', title: 'costa', startDate: '2026-12-20', endDate: '2026-12-28' }, { id: 'v2', type: 'travel', title: 'sierra', startDate: '2026-12-27' },
+        { id: 'g1', type: 'goal', title: 'leer', status: 'Completado' }, { id: 'g2', type: 'goal', title: 'correr', status: 'En progreso' }],
+    studies: { subjects: [{ id: 's', name: 'Historia', exams: [{ id: 'x1', grade: '4,9' }, { id: 'x2', grade: '5,0' }, { id: 'x3', grade: 7 }, { id: 'x4' }] }] },
+    notes: [
+        ...['2027-02-28', '2026-12-29', '2026-12-28', '2026-12-01'].map(hasta => ({ hasta })),
+        ...[['viaje', 'v1'], ['viaje', 'v2'], ['viaje', 'borrado'], ['objetivo', 'g1'], ['objetivo', 'g2'], ['examen', 'x1'], ['examen', 'x2'], ['examen', 'x3'], ['examen', 'x4']]
+            .map(([tipo, id]) => ({ cuando: { tipo, id, nombre: id } })),
+    ].map((c, i) => ({ id: 'n' + i, suelta: true, date: '', content: '', createdAt: '2026-12-01T10:00:00.000Z', carta: { texto: 'secreto', cerrada: '2026-12-01T10:00:00.000Z', ...c } })),
+};
+
 export function casos() {
     const c = { hoy: HOY };
     c.series = SERIES.map(e => ({
@@ -71,6 +112,11 @@ export function casos() {
         // Los días en que sale en el calendario en dos años y medio.
         calendario: deApp(`(() => { const r = []; for (let f = '2026-12-01'; f < '2029-06-01'; f = servMasDias(f, 1)) getRecurringCalendarEntries(f, [d], []).filter(x => x._recurringPayment).forEach(x => r.push([f, x.amount])); return r; })()`, e),
     }));
+    c.rutinas = RUTINAS.map(h => ({ h, toca: deApp('rutinaToca(d, rutinaHoy())', h), racha: deApp('habitStreak(d)', h) }));
+    c.recurrentes = RECURRENTES.map(t => ({ t, toca: deApp('isRecurringTaskDueToday(d)', t) }));
+    const ve = n => deApp(`(() => { dayPlanner = d; const l = plannerVisibles(${n}); return l.map(t => ({ id: t.id, atrasada: !!t.arrastrado })).sort((a, b) => a.id < b.id ? -1 : 1); })()`, PLAN);
+    c.plan = { dayPlanner: PLAN, hoy: ve(0), manana: ve(1), sinDia: deApp('(() => { dayPlanner = d; resetDayPlannerIfNeeded(); return backlogVisibles(); })()', PLAN) };
+    c.cartas = { ...CARTAS, textos: deApp('(() => { entries = d.entries; studies = d.studies; return d.notes.map(cartaTexto); })()', CARTAS) };
     return c;
 }
 

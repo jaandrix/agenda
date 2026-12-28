@@ -68,7 +68,7 @@ struct VistaInicio: Equatable {
         var tipos: [LocalDay: [TipoPunto]] = [:]
         for d in rango {
             var s = Set((porDia[d] ?? []).map { TipoPunto.de($0.tipo) })
-            if !(diasPlan?[d.iso]?.lista ?? []).isEmpty { s.insert(.tarea) }
+            if (diasPlan?[d.iso]?.lista ?? []).contains(where: { !Pausas.apartada($0.objeto ?? [:], d.iso) }) { s.insert(.tarea) }
             if !s.isEmpty { tipos[d] = s.sorted() }
         }
         var v = VistaInicio(hoy: hoy, semana: semana, conCosas: Set(tipos.keys),

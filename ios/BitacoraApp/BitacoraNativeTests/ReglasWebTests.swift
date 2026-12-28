@@ -152,6 +152,69 @@ final class ReglasWebTests: XCTestCase {
         XCTAssertEqual(Cobro(entradas(d)[0].objeto!).cuando("2026-12-28", "2027-03-31"), "cada año, el 31 mar 2027")
     }
 
+    // MARK: semana de mínimos y cartas
+
+    func testLasRutinasYRecurrentesParadasComoEnLaWeb() throws {
+        let c = try casos(), hoy = dia(c["hoy"]!.texto!)
+        for x in try XCTUnwrap(c["rutinas"]?.lista) {
+            let id = x["h"]!["id"]!.texto!
+            let v = LecturaRutinas.vista(try doc(EscritorJSON.texto(.object(["habits": .array([x["h"]!])]))), hoy: hoy)
+            XCTAssertEqual(v.rutinas.count, x["toca"]?.booleano == true ? 1 : 0, id)
+            if let r = v.rutinas.first { XCTAssertEqual(r.racha, RutinasRecurrentesOp.entero(x["racha"]), id) }
+        }
+        for x in try XCTUnwrap(c["recurrentes"]?.lista) {
+            XCTAssertEqual(LecturaPlanificador.tocaHoy(x["t"]!.objeto!, hoy), x["toca"]?.booleano, x["t"]!["id"]!.texto!)
+        }
+    }
+
+    func testLoApartadoNoSaleYVuelveSinMarcaDeAtrasado() throws {
+        let p = try XCTUnwrap(try casos()["plan"])
+        let d = try doc(EscritorJSON.texto(.object(["dayPlanner": p["dayPlanner"]!])))
+        func igual(_ l: [TareaPlan], _ web: JSONValue?) {
+            let w = web?.lista ?? []
+            XCTAssertFalse(w.isEmpty)
+            let mias = l.sorted { $0.id < $1.id }
+            XCTAssertEqual(mias.map(\.id), w.compactMap { $0["id"]?.texto })
+            XCTAssertEqual(mias.map(\.arrastrada), w.map { $0["atrasada"]?.booleano == true })
+        }
+        let mediodia = madrid("2026-12-28", 12)
+        let hoy = LecturaPlanificador.vista(d, ahora: mediodia)
+        igual(hoy.tareas, p["hoy"])
+        igual(LecturaPlanificador.vista(d, desplazamiento: 1, ahora: mediodia).tareas, p["manana"])
+        XCTAssertEqual(hoy.sinDia.map(\.id), p["sinDia"]!.lista!.compactMap { $0["id"]?.texto })
+        // A la 1:30 del 29 aún es el 28: lo apartado solo el 28 sigue fuera; a las 4:00 ya sale.
+        XCTAssertFalse(LecturaPlanificador.vista(d, ahora: madrid("2026-12-29", 1, 30)).tareas.contains { $0.id == "apartadaHoy" })
+        let t = LecturaPlanificador.vista(d, ahora: madrid("2026-12-29", 4)).tareas.first { $0.id == "apartadaHoy" }
+        XCTAssertEqual(t?.arrastrada, false)
+        // Al marcarla se trae a hoy sin contarla como atrasada, y conserva lo suyo.
+        let ms = Int64(mediodia.timeIntervalSince1970 * 1000)
+        let q = aplicar(d, .marcarTarea(id: "volvioHoy", hecha: true, momento: ms), .marcarTarea(id: "atrasada", hecha: true, momento: ms))
+        let l = ((try q.valor(de: "dayPlanner"))?["days"]?["2026-12-28"]?.lista ?? [])
+        let vuelve = try XCTUnwrap(l.first { $0["id"]?.texto == "volvioHoy" }), tarde = try XCTUnwrap(l.first { $0["id"]?.texto == "atrasada" })
+        XCTAssertNil(vuelve["arrastrado"])
+        XCTAssertNil(vuelve["fechaPrevista"])
+        XCTAssertNotNil(vuelve["apartada"])
+        XCTAssertEqual(tarde["fechaPrevista"]?.texto, "2026-12-26")
+    }
+
+    func testUnaCartaCerradaNoEnsenaSuTexto() throws {
+        let c = try XCTUnwrap(try casos()["cartas"])
+        let d = try doc(EscritorJSON.texto(.object(["entries": c["entries"]!, "studies": c["studies"]!, "notes": c["notes"]!])))
+        XCTAssertEqual(c["notes"]!.lista!.map { CartaConLlave.texto($0.objeto!, d, hoy: dia("2026-12-28")) }, c["textos"]!.lista!.compactMap(\.texto))
+        let fichas = LecturaNotas.fichas(d)
+        XCTAssertEqual(fichas.count, c["notes"]!.lista!.count)
+        for f in fichas {
+            XCTAssertTrue(f.cerrada && f.suelta)
+            XCTAssertFalse([f.titulo, f.cuerpo, f.completo, f.extracto, f.clave].joined().contains("secreto"))
+        }
+        // Abierta en la web es una nota suelta más; y escribir en la nota de hoy no toca ninguna carta.
+        let abierta = LecturaNotas.fichas(try doc(#"{"notes": [{"id": "a", "suelta": true, "date": "", "content": "hola", "updatedAt": "2026-12-27T23:30:00.000Z", "carta": {"cerrada": "x", "abierta": "y"}}]}"#))[0]
+        XCTAssertEqual([abierta.titulo, abierta.fecha, abierta.mes], ["hola", "28.12.2026", "sueltas"])
+        XCTAssertFalse(abierta.cerrada)
+        let e = aplicar(d, .anadirANota(id: "nueva", dia: "2026-12-28", texto: "algo", creada: "2026-12-28T10:00:00.000Z", apunteId: "ap"))
+        XCTAssertEqual(Array(try e.valor(de: "notes")!.lista!.prefix(c["notes"]!.lista!.count)), c["notes"]!.lista!)
+    }
+
     func testCadaAntelacionEsUnAvisoYCabenEnElLimite() throws {
         let d = try doc(#"{"entries": [{"id": "a", "type": "event", "title": "médico", "date": "2027-01-10", "time": "10:00", "place": "centro", "avisos": [0, 60, 1440, 10080]}, {"id": "b", "type": "event", "title": "callado", "date": "2026-12-29", "time": "10:00", "sinAviso": true}]}"#)
         let a = AvisosLocales.deseados(d, ahora: madrid("2026-12-28", 12))

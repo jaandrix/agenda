@@ -4569,5 +4569,785 @@
    "proximo": "2027-01-01",
    "calendario": []
   }
- ]
+ ],
+ "rutinas": [
+  {
+   "h": {
+    "id": "sinPausa",
+    "texto": "sinPausa",
+    "activo": true,
+    "completadas": {
+     "2026-12-19": true,
+     "2026-12-20": true,
+     "2026-12-26": true,
+     "2026-12-27": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    }
+   },
+   "toca": true,
+   "racha": 2
+  },
+  {
+   "h": {
+    "id": "acabaAyer",
+    "texto": "acabaAyer",
+    "activo": true,
+    "completadas": {
+     "2026-12-19": true,
+     "2026-12-20": true,
+     "2026-12-21": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-22",
+      "hasta": "2026-12-27"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 3
+  },
+  {
+   "h": {
+    "id": "conHueco",
+    "texto": "conHueco",
+    "activo": true,
+    "completadas": {
+     "2026-12-19": true,
+     "2026-12-21": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-22",
+      "hasta": "2026-12-27"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 1
+  },
+  {
+   "h": {
+    "id": "hoyParada",
+    "texto": "hoyParada",
+    "activo": true,
+    "completadas": {
+     "2026-12-26": true,
+     "2026-12-27": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-28",
+      "hasta": "2026-12-30"
+     }
+    ]
+   },
+   "toca": false,
+   "racha": 2
+  },
+  {
+   "h": {
+    "id": "desdeManana",
+    "texto": "desdeManana",
+    "activo": true,
+    "completadas": {
+     "2026-12-26": true,
+     "2026-12-27": true,
+     "2026-12-28": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-29",
+      "hasta": "2026-12-31"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 3
+  },
+  {
+   "h": {
+    "id": "hechaEnPausa",
+    "texto": "hechaEnPausa",
+    "activo": true,
+    "completadas": {
+     "2026-12-20": true,
+     "2026-12-21": true,
+     "2026-12-23": true,
+     "2026-12-24": true
+    },
+    "frecuencia": {
+     "tipo": "diaria"
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-22",
+      "hasta": "2026-12-27"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 4
+  },
+  {
+   "h": {
+    "id": "algunosDias",
+    "texto": "algunosDias",
+    "activo": true,
+    "completadas": {
+     "2026-12-18": true,
+     "2026-12-21": true
+    },
+    "frecuencia": {
+     "tipo": "dias",
+     "dias": [
+      1,
+      5
+     ]
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-24",
+      "hasta": "2026-12-26"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 2
+  },
+  {
+   "h": {
+    "id": "porSemana",
+    "texto": "porSemana",
+    "activo": true,
+    "completadas": {
+     "2026-12-07": true,
+     "2026-12-09": true,
+     "2026-12-14": true,
+     "2026-12-16": true
+    },
+    "frecuencia": {
+     "tipo": "semana",
+     "veces": 2
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-22",
+      "hasta": "2026-12-24"
+     }
+    ]
+   },
+   "toca": true,
+   "racha": 2
+  },
+  {
+   "h": {
+    "id": "porSemanaSinPausa",
+    "texto": "porSemanaSinPausa",
+    "activo": true,
+    "completadas": {
+     "2026-12-07": true,
+     "2026-12-09": true,
+     "2026-12-14": true,
+     "2026-12-16": true
+    },
+    "frecuencia": {
+     "tipo": "semana",
+     "veces": 2
+    }
+   },
+   "toca": true,
+   "racha": 0
+  }
+ ],
+ "recurrentes": [
+  {
+   "t": {
+    "id": "normal",
+    "texto": "normal",
+    "activo": true,
+    "frecuencia": "diaria",
+    "completadas": {}
+   },
+   "toca": true
+  },
+  {
+   "t": {
+    "id": "parada",
+    "texto": "parada",
+    "activo": true,
+    "frecuencia": "diaria",
+    "completadas": {},
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-28",
+      "hasta": "2026-12-28"
+     }
+    ]
+   },
+   "toca": false
+  },
+  {
+   "t": {
+    "id": "paradaHecha",
+    "texto": "paradaHecha",
+    "activo": true,
+    "frecuencia": "diaria",
+    "completadas": {
+     "2026-12-28": true
+    },
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-20",
+      "hasta": "2026-12-31"
+     }
+    ]
+   },
+   "toca": true
+  },
+  {
+   "t": {
+    "id": "yaPaso",
+    "texto": "yaPaso",
+    "activo": true,
+    "frecuencia": "diaria",
+    "completadas": {},
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-20",
+      "hasta": "2026-12-27"
+     }
+    ]
+   },
+   "toca": true
+  },
+  {
+   "t": {
+    "id": "atrasada",
+    "texto": "atrasada",
+    "activo": true,
+    "frecuencia": "semanal",
+    "completadas": {},
+    "diasSemana": [
+     0
+    ],
+    "sinAmontonar": true,
+    "pausas": [
+     {
+      "id": "p",
+      "desde": "2026-12-27",
+      "hasta": "2026-12-28"
+     }
+    ]
+   },
+   "toca": false
+  }
+ ],
+ "plan": {
+  "dayPlanner": {
+   "days": {
+    "2026-12-26": [
+     {
+      "id": "atrasada",
+      "title": "atrasada",
+      "time": "",
+      "notes": "",
+      "done": false
+     },
+     {
+      "id": "volvioHoy",
+      "title": "volvioHoy",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-24",
+       "hasta": "2026-12-27"
+      }
+     },
+     {
+      "id": "sigueApartada",
+      "title": "sigueApartada",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-24",
+       "hasta": "2026-12-30"
+      }
+     },
+     {
+      "id": "yaVeniaDeAntes",
+      "title": "yaVeniaDeAntes",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-26",
+       "hasta": "2026-12-27"
+      },
+      "arrastrado": true
+     },
+     {
+      "id": "empezoDespues",
+      "title": "empezoDespues",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-27",
+       "hasta": "2026-12-27"
+      }
+     }
+    ],
+    "2026-12-28": [
+     {
+      "id": "deHoy",
+      "title": "deHoy",
+      "time": "",
+      "notes": "",
+      "done": false
+     },
+     {
+      "id": "apartadaHoy",
+      "title": "apartadaHoy",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-28",
+       "hasta": "2026-12-28"
+      }
+     },
+     {
+      "id": "hechaApartada",
+      "title": "hechaApartada",
+      "time": "",
+      "notes": "",
+      "done": true,
+      "apartada": {
+       "desde": "2026-12-28",
+       "hasta": "2026-12-30"
+      }
+     },
+     {
+      "id": "desdeManana",
+      "title": "desdeManana",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-29",
+       "hasta": "2026-12-30"
+      }
+     }
+    ],
+    "2026-12-29": [
+     {
+      "id": "deManana",
+      "title": "deManana",
+      "time": "",
+      "notes": "",
+      "done": false
+     },
+     {
+      "id": "mananaApartada",
+      "title": "mananaApartada",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-28",
+       "hasta": "2026-12-29"
+      }
+     },
+     {
+      "id": "mananaLibre",
+      "title": "mananaLibre",
+      "time": "",
+      "notes": "",
+      "done": false,
+      "apartada": {
+       "desde": "2026-12-27",
+       "hasta": "2026-12-28"
+      }
+     }
+    ]
+   },
+   "backlog": [
+    {
+     "id": "sinDia",
+     "title": "sinDia",
+     "time": "",
+     "notes": "",
+     "done": false
+    },
+    {
+     "id": "sinDiaApartada",
+     "title": "sinDiaApartada",
+     "time": "",
+     "notes": "",
+     "done": false,
+     "apartada": {
+      "desde": "2026-12-28",
+      "hasta": "2026-12-31"
+     }
+    },
+    {
+     "id": "sinDiaVuelve",
+     "title": "sinDiaVuelve",
+     "time": "",
+     "notes": "",
+     "done": false,
+     "apartada": {
+      "desde": "2026-12-20",
+      "hasta": "2026-12-27"
+     }
+    }
+   ]
+  },
+  "hoy": [
+   {
+    "id": "atrasada",
+    "atrasada": true
+   },
+   {
+    "id": "deHoy",
+    "atrasada": false
+   },
+   {
+    "id": "desdeManana",
+    "atrasada": false
+   },
+   {
+    "id": "empezoDespues",
+    "atrasada": true
+   },
+   {
+    "id": "hechaApartada",
+    "atrasada": false
+   },
+   {
+    "id": "volvioHoy",
+    "atrasada": false
+   },
+   {
+    "id": "yaVeniaDeAntes",
+    "atrasada": true
+   }
+  ],
+  "manana": [
+   {
+    "id": "deManana",
+    "atrasada": false
+   },
+   {
+    "id": "mananaLibre",
+    "atrasada": false
+   }
+  ],
+  "sinDia": [
+   {
+    "id": "sinDia",
+    "title": "sinDia",
+    "time": "",
+    "notes": "",
+    "done": false
+   },
+   {
+    "id": "sinDiaVuelve",
+    "title": "sinDiaVuelve",
+    "time": "",
+    "notes": "",
+    "done": false
+   }
+  ]
+ },
+ "cartas": {
+  "entries": [
+   {
+    "id": "v1",
+    "type": "travel",
+    "title": "costa",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-28"
+   },
+   {
+    "id": "v2",
+    "type": "travel",
+    "title": "sierra",
+    "startDate": "2026-12-27"
+   },
+   {
+    "id": "g1",
+    "type": "goal",
+    "title": "leer",
+    "status": "Completado"
+   },
+   {
+    "id": "g2",
+    "type": "goal",
+    "title": "correr",
+    "status": "En progreso"
+   }
+  ],
+  "studies": {
+   "subjects": [
+    {
+     "id": "s",
+     "name": "Historia",
+     "exams": [
+      {
+       "id": "x1",
+       "grade": "4,9"
+      },
+      {
+       "id": "x2",
+       "grade": "5,0"
+      },
+      {
+       "id": "x3",
+       "grade": 7
+      },
+      {
+       "id": "x4"
+      }
+     ]
+    }
+   ]
+  },
+  "notes": [
+   {
+    "id": "n0",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "hasta": "2027-02-28"
+    }
+   },
+   {
+    "id": "n1",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "hasta": "2026-12-29"
+    }
+   },
+   {
+    "id": "n2",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "hasta": "2026-12-28"
+    }
+   },
+   {
+    "id": "n3",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "hasta": "2026-12-01"
+    }
+   },
+   {
+    "id": "n4",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "viaje",
+      "id": "v1",
+      "nombre": "v1"
+     }
+    }
+   },
+   {
+    "id": "n5",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "viaje",
+      "id": "v2",
+      "nombre": "v2"
+     }
+    }
+   },
+   {
+    "id": "n6",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "viaje",
+      "id": "borrado",
+      "nombre": "borrado"
+     }
+    }
+   },
+   {
+    "id": "n7",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "objetivo",
+      "id": "g1",
+      "nombre": "g1"
+     }
+    }
+   },
+   {
+    "id": "n8",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "objetivo",
+      "id": "g2",
+      "nombre": "g2"
+     }
+    }
+   },
+   {
+    "id": "n9",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "examen",
+      "id": "x1",
+      "nombre": "x1"
+     }
+    }
+   },
+   {
+    "id": "n10",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "examen",
+      "id": "x2",
+      "nombre": "x2"
+     }
+    }
+   },
+   {
+    "id": "n11",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "examen",
+      "id": "x3",
+      "nombre": "x3"
+     }
+    }
+   },
+   {
+    "id": "n12",
+    "suelta": true,
+    "date": "",
+    "content": "",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "carta": {
+     "texto": "secreto",
+     "cerrada": "2026-12-01T10:00:00.000Z",
+     "cuando": {
+      "tipo": "examen",
+      "id": "x4",
+      "nombre": "x4"
+     }
+    }
+   }
+  ],
+  "textos": [
+   "cerrada hasta el 28 de febrero de 2027.",
+   "cerrada hasta el 29 de diciembre de 2026.",
+   "ya se puede abrir.",
+   "ya se puede abrir.",
+   "cerrada hasta que acabe «v1».",
+   "ya se puede abrir.",
+   "cerrada hasta que acabe «borrado».",
+   "ya se puede abrir.",
+   "cerrada hasta completar «g2».",
+   "cerrada hasta aprobar «x1».",
+   "ya se puede abrir.",
+   "ya se puede abrir.",
+   "cerrada hasta aprobar «x4»."
+  ]
+ }
 }

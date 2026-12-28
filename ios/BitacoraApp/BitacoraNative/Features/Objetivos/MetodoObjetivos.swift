@@ -14,12 +14,16 @@ struct PilarMandala: Sendable, Equatable {
 struct KaizenObjetivo: Sendable, Equatable {
     let id, texto: String
     let hechos: Set<String>
+    var pausas: [String: JSONValue] = [:]
 
     // Días seguidos hasta hoy (si hoy aún no, hasta ayer).
     func racha(hoy: LocalDay) -> Int {
         var d = hechos.contains(hoy.iso) ? hoy : hoy.sumando(dias: -1)
         var n = 0
-        while hechos.contains(d.iso) && n < 3660 { n += 1; d = d.sumando(dias: -1) }
+        for _ in 0..<3660 {
+            if hechos.contains(d.iso) { n += 1 } else if !Pausas.enPausa(pausas, d.iso) { break }
+            d = d.sumando(dias: -1)
+        }
         return n
     }
 }
@@ -38,7 +42,7 @@ enum LecturaMetodo {
         guard let hid = o["kaizenHabitId"]?.comoId,
               let h = habits.first(where: { $0["id"]?.comoId == hid })?.objeto, h["activo"]?.booleano != false else { return nil }
         let hechos = Set((h["completadas"]?.objeto ?? [:]).filter { $0.value != .bool(false) && $0.value != .null }.keys)
-        return KaizenObjetivo(id: hid, texto: h["texto"]?.texto ?? h["name"]?.texto ?? "", hechos: hechos)
+        return KaizenObjetivo(id: hid, texto: h["texto"]?.texto ?? h["name"]?.texto ?? "", hechos: hechos, pausas: h["pausas"].map { ["pausas": $0] } ?? [:])
     }
 }
 

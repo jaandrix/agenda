@@ -43,7 +43,8 @@ enum LecturaBusqueda {
         }
         if ve("notes") {
             for n in ((try? doc.valor(de: "notes")) ?? nil)?.lista ?? [] {
-                let txt = n["content"]?.texto ?? n["text"]?.texto ?? n["title"]?.texto ?? ""
+                // Una carta cerrada tiene `content` vacío: solo se encuentra por su título.
+                let txt = [n["content"]?.texto, n["text"]?.texto, n["title"]?.texto].compactMap { $0 }.first { !$0.isEmpty } ?? ""
                 if casa(txt) { r.append(.init(id: "n:" + (n["id"]?.comoId ?? UUID().uuidString), titulo: String(txt.prefix(80)), detalle: "nota", vista: "notes")) }
             }
         }

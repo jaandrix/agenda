@@ -1307,9 +1307,11 @@ enum AplicarOperaciones {
             // Si sigue en un día pasado, primero se trae a hoy como haría arrastrarPlanner en la web al abrirse.
             let hoy = CalendarioBitacora.madrid.diaLogico(Date(timeIntervalSince1970: Double(momento) / 1000)).iso
             if case let .dia(dia, _) = sitio, dia < hoy, var t = quitar(sitio, de: &p) {
-                t["arrastrado"] = .bool(true)
+                // Lo que estaba apartado ese día (semana de mínimos) no llega como atrasado.
+                let enMinimos = Pausas.cubre(t, dia)
+                if !enMinimos { t["arrastrado"] = .bool(true) }
                 // arrastrarPlanner: el día en que estaba prevista se conserva al arrastrarla.
-                if t["fechaPrevista"] == nil, tareaEn(sitio, planificador(valor))?["arrastrado"]?.booleano != true { t["fechaPrevista"] = .string(dia) }
+                if !enMinimos, t["fechaPrevista"] == nil, tareaEn(sitio, planificador(valor))?["arrastrado"]?.booleano != true { t["fechaPrevista"] = .string(dia) }
                 sitio = poner(t, en: hoy, de: &p)
             }
             cambiar(sitio, en: &p) { t in

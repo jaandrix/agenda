@@ -16,7 +16,7 @@ struct MenuMas: Sendable, Equatable {
         m.cuentas["planner"] = plan.tareas.filter { !$0.hecha }.count + plan.recurrentes.filter { !$0.hecha }.count
         let hoy = CalendarioBitacora.madrid.diaRutinas(ahora).iso
         m.cuentas["habits"] = (((try? doc.valor(de: "habits")) ?? nil)?.lista ?? []).filter {
-            $0["activo"]?.booleano != false && $0["completadas"]?[hoy]?.booleano != true }.count
+            $0["activo"]?.booleano != false && !Pausas.enPausa($0.objeto ?? [:], hoy) && $0["completadas"]?[hoy]?.booleano != true }.count
         m.cuentas["listas"] = VistaListas.desde(doc).pendientes
         m.cuentas["actualizaciones"] = (((try? doc.valor(de: "pedidos")) ?? nil)?.lista ?? []).filter { $0["estado"]?.texto != "entregado" }.count
         return m

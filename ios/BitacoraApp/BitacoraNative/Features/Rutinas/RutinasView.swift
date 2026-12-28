@@ -36,6 +36,15 @@ struct RutinasView: View {
                             seccion(m, v.de(m)).entradaEscalonada(i + 1)
                         }
                     }
+                    if !v.paradas.isEmpty {
+                        VStack(alignment: .leading, spacing: Medida.xxs) {
+                            EtiquetaSeccion(texto: "paradas estos días")
+                            Text(v.paradas.joined(separator: ", ") + ". no rompen la racha y vuelven solas.")
+                                .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, Medida.s)
+                    }
                 }
             }
             .padding(.horizontal, Medida.margen)
