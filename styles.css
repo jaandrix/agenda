@@ -9752,3 +9752,36 @@ body.mobile-standalone .saltar-contenido { display:none; }
 #mobile-shell .tiempo-widget.sin-ciudad span { display:none; }
 .cal-ir-hoy { min-height:36px; margin-left:auto; padding:0 14px; border:0; border-radius:10px; background:var(--bg-card); font:600 13px var(--font-family); color:var(--text-primary); cursor:pointer; }
 .cal-ir-hoy:hover { background:var(--bg-card-hover); }
+
+/* Dinero, 28-12: lo ya comprometido, lo que cuesta un plan, horas de trabajo y ensayar el mes. */
+.comp { font-size:14px; border-bottom:1px solid var(--border); }
+.comp summary { display:flex; justify-content:space-between; gap:12px; padding:8px 2px; cursor:pointer; list-style:none; }
+.comp summary::-webkit-details-marker { display:none; }
+.comp summary span::after { content:''; display:inline-block; width:6px; height:6px; margin-left:8px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(-3px) rotate(45deg); }
+.comp[open] summary span::after { transform:translateY(0) rotate(-135deg); }
+.comp summary span { color:var(--text-secondary); }
+.comp summary b, .comp-fila b { font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--text-primary); }
+.comp-fila { display:flex; justify-content:space-between; gap:12px; padding:6px 2px 6px 12px; }
+.comp-fila span { min-width:0; overflow-wrap:anywhere; color:var(--text-primary); }
+.comp-fila small { display:block; font-size:12px; color:var(--text-secondary); }
+.fin-res-lineas .comp, .fin-res-lineas .comp-fila { font-size:12px; }
+.fin-res-lineas .comp summary { padding:6px 0; }
+.fin-res-lineas .comp-fila { border-bottom:0; }
+.horas-trabajo { margin-top:14px; border-bottom:0; }
+.horas-trabajo .subs-fila-botones { justify-content:flex-start; }
+.horas-trabajo .btn-secondary { width:auto; }
+.wishlist-horas { grid-column:1 / -1; font-size:12px; color:var(--text-secondary); }
+.wishlist-horas:empty { display:none; }
+.coste-de { margin:0; }
+.coste-previsto { display:flex; gap:10px; align-items:center; }
+.coste-previsto .modal-input { flex:1; min-width:0; margin:0; }
+.coste-previsto .btn-secondary { width:auto; margin:0; }
+.coste-fila { display:grid; grid-template-columns:70px minmax(0, 1fr) auto auto; align-items:center; gap:10px; padding:7px 2px; border-bottom:1px solid var(--border); font-size:13px; }
+.coste-fila span { font-size:12px; color:var(--text-secondary); }
+.coste-fila b { font-weight:600; overflow-wrap:anywhere; }
+.coste-fila i { font-style:normal; font-weight:700; font-variant-numeric:tabular-nums; }
+#coste-plan .finance-viaje-fila b { white-space:normal; }
+#coste-plan .finance-viaje-fila small { display:block; font-weight:400; color:var(--text-secondary); }
+.ensayo-form { display:grid; grid-template-columns:minmax(0, 1fr) 120px; gap:10px; margin:10px 0; }
+.ensayo-form .modal-input { margin:0; }
+.vista-seg button[aria-pressed="true"] { background:var(--accent); color:var(--accent-contrast); }

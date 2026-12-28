@@ -35,7 +35,7 @@ const HORA_TARDE = 19;
 const CORTE_PAGO = '2026-09-15T00:00:00Z';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0€';
 
 function hoyMadrid() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -69,6 +69,31 @@ interface Aviso { clave: string; tipo: string; prioridad: number; titulo: string
 const esAuto = (t: any) => !!((t.recurringEntryId || t.programadoId) && !t.conciliado);
 const cicloMes = (t: any) => t.cicloMes || String(t.date || '').slice(0, 7);
 
+// Suscripciones y gastos fijos que se cobran cada varios meses: el dato va en «cobro» y amount y renewalDay van a cero
+// (cobroDe, js/suscripciones.js). El mismo bloque está en avisos-diarios y en bitacora-mcp.
+function cobroDe(e: any) {
+    const c = e?.cobro, cada = Math.round(Number(c?.cada));
+    if (cada > 1 && cada <= 120 && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mes || '')) return { cada, importe: Math.abs(Number(c.importe)) || 0, dia: Math.min(31, Math.max(1, Math.round(Number(c.dia)) || 1)), mes: String(c.mes), vigilar: !!c.vigilar };
+    return { cada: 1, importe: Number(e?.amount) || 0, dia: Number(e?.renewalDay) || 0, mes: '', vigilar: !!e?.vigilar };
+}
+const cobroIndice = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+const cobroToca = (e: any, iso: string) => { const c = cobroDe(e); return c.cada === 1 || (cobroIndice(iso) - cobroIndice(c.mes)) % c.cada === 0; };
+function cobroFecha(e: any, mes: string) {
+    const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+    return `${mes.slice(0, 7)}-${String(Math.min(cobroDe(e).dia || 1, ultimo)).padStart(2, '0')}`;
+}
+function cobroVigente(e: any, f: string) {
+    return !(e.altaDesde && f < e.altaDesde) && !(e.bajas || []).some((b: any) => b?.desde && f >= b.desde && (!b.hasta || f < b.hasta));
+}
+const cobroCada = (n: number) => ({ 1: 'cada mes', 3: 'cada trimestre', 12: 'cada año' } as any)[n] || `cada ${n} meses`;
+function cobroProximo(e: any, desde: string) {
+    for (let i = cobroIndice(desde), fin = i + cobroDe(e).cada * 2; i <= fin; i++) {
+        const mes = `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, f = cobroFecha(e, mes);
+        if (f >= desde && cobroToca(e, mes) && cobroVigente(e, f)) return f;
+    }
+    return '';
+}
+
 function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Aviso[] {
     const avisos: Aviso[] = [];
     const entries = (data.entries || []).filter(Boolean);
@@ -77,13 +102,21 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
     const diaHoy = Number(hoy.slice(8));
     const manana = sumarDias(hoy, 1);
 
-    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.vigilar && e.active !== false).forEach((e: any) => {
-        const [y, m] = mes.split('-').map(Number);
-        const dia = Math.min(Number(e.renewalDay) || 1, new Date(Date.UTC(y, m, 0)).getUTCDate());
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && cobroDe(e).vigilar && e.active !== false).forEach((e: any) => {
+        const fecha = cobroFecha(e, mes), dia = Number(fecha.slice(8));
+        if (cobroDe(e).cada > 1 && (!cobroToca(e, mes) || !cobroVigente(e, fecha))) return;
         if (diaHoy < dia + 3) return;
         const llegado = txs.some((t: any) => t.recurringEntryId === e.id && cicloMes(t) === mes && !esAuto(t));
         if (llegado) return;
-        avisos.push({ clave: `aportacion:${e.id}:${mes}`, tipo: 'aportaciones', prioridad: 1, titulo: titulo(e.title), texto: `El cargo de ${euros(Number(e.amount) || 0)} del día ${dia} todavía no aparece en el banco. Importa el extracto para confirmarlo.`, url: '/' });
+        avisos.push({ clave: `aportacion:${e.id}:${mes}`, tipo: 'aportaciones', prioridad: 1, titulo: titulo(e.title), texto: `El cargo de ${euros(cobroDe(e).importe)} del día ${dia} todavía no aparece en el banco. Importa el extracto para confirmarlo.`, url: '/' });
+    });
+
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && Number.isInteger(e.avisoCobro) && e.active !== false && cobroDe(e).importe > 0).forEach((e: any) => {
+        const fecha = cobroProximo(e, hoy);
+        if (!fecha || diasEntre(hoy, fecha) > e.avisoCobro) return;
+        if (txs.some((t: any) => t.recurringEntryId === e.id && cicloMes(t) === fecha.slice(0, 7) && !esAuto(t))) return;
+        const d = diasEntre(hoy, fecha);
+        avisos.push({ clave: `cobro:${e.id}:${fecha}`, tipo: 'cobros', prioridad: 2, titulo: titulo(e.title), texto: `Se cobra ${d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días, el ${fechaCorta(fecha)}`}: ${euros(cobroDe(e).importe)}.`, url: '/' });
     });
 
     entries.filter((e: any) => e.type === 'document' && e.date).forEach((e: any) => {
@@ -158,12 +191,10 @@ function avisoSemana(data: any, hoy: string): Aviso | null {
         for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === mdCumple(e.birthDate, f)) cumples.push(`cumple de ${e.title} el ${diaSemana(f)}`); }
     });
     let cargos = 0, totalCargos = 0;
-    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0).forEach((e: any) => {
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && cobroDe(e).importe > 0).forEach((e: any) => {
         for (let k = 1; k <= 7; k++) {
             const f = sumarDias(hoy, k);
-            const [y, m] = f.split('-').map(Number);
-            const dia = Math.min(Number(e.renewalDay) || 1, new Date(Date.UTC(y, m, 0)).getUTCDate());
-            if (Number(f.slice(8)) === dia) { cargos++; totalCargos += Number(e.amount); }
+            if (f === cobroFecha(e, f) && cobroToca(e, f) && cobroVigente(e, f)) { cargos++; totalCargos += cobroDe(e).importe; }
         }
     });
     const partes = [

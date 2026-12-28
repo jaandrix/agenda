@@ -1311,7 +1311,7 @@ enum JS {
             grupos.insert(String(resto), at: 0)
             conPuntos = grupos.joined(separator: ".")
         }
-        return (negativo ? "-" : "") + conPuntos + "," + dec + "€"
+        return (negativo ? "-" : "") + conPuntos + "," + dec + "\u{00A0}€"
     }
 
     /// Lo que JSON.stringify haría con NaN e infinitos (null), para que JSONSerialization no falle.

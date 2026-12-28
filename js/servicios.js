@@ -251,7 +251,7 @@
             return mejor;
         }
 
-        const luzEuros = v => v.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' €/kWh';
+        const luzEuros = v => v.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + '\u00a0€/kWh';
 
         // Una tarea con un aparato que gasta luz: cuándo conviene.
         function luzAviso(titulo, fecha, hora) {

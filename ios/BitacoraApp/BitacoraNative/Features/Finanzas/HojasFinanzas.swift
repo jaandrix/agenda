@@ -658,7 +658,7 @@ struct EditorSuscripcionView: View {
                         Picker("tipo.", selection: $d.tipo) { Text("suscripción.").tag("subscription"); Text("gasto fijo.").tag("fixed_expense") }.pickerStyle(.segmented)
                     }
                     TextField("nombre.", text: $d.titulo)
-                    TextField("importe mensual.", text: $d.importe).keyboardType(.decimalPad)
+                    TextField("importe de cada cobro.", text: $d.importe).keyboardType(.decimalPad)
                     TextField("web, para el logo (opcional).", text: $d.web).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Stepper("día de cargo: \(d.dia).", value: $d.dia, in: 1...31)
                     Toggle("activa.", isOn: $d.activa)

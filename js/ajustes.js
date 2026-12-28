@@ -333,6 +333,7 @@
         const AVISOS_AUTOMATICOS = [
             { tipo: 'eventos', titulo: 'eventos.', texto: 'Una hora antes de cada evento con hora. Para silenciar uno concreto, ábrelo y pulsa "silenciar.".' },
             { tipo: 'aportaciones', titulo: 'cargos vigilados.', texto: 'Una suscripción o gasto fijo con "avisarme si no aparece en el banco" que no ha llegado 3 días después de su día de cargo.' },
+            { tipo: 'cobros', titulo: 'cobros que llegan.', texto: 'Las suscripciones y gastos fijos en los que elegiste "avisarme antes del cobro", con los días que pusiste.' },
             { tipo: 'estudios', titulo: 'exámenes y entregas.', texto: 'Los exámenes y entregas de hoy, y los exámenes de mañana.' },
             { tipo: 'documentos', titulo: 'documentos que caducan.', texto: 'Fichas de Documentos a 30 días, 7 días, un día y el mismo día de su caducidad.' },
             { tipo: 'pedidos', titulo: 'envíos.', texto: 'Cuando un pedido con seguimiento automático cambia de estado (enviado, en reparto, listo para recoger, entregado).' },

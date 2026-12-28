@@ -350,8 +350,8 @@
             mes = mes || financeMonthKey();
             const { plan, recorded } = presupuestoPlanDe(mes);
             const m = financeBudgetUnifiedModel(mes, plan, recorded);
-            const subs = budgetAutoResumen('subscription');
-            const fijos = budgetAutoResumen('fixed_expense');
+            const subs = budgetAutoResumen('subscription', mes);
+            const fijos = budgetAutoResumen('fixed_expense', mes);
             return {
                 mes, cerrado: !!recorded,
                 duplicados: saludDuplicadosPlan(plan),
@@ -521,18 +521,8 @@
         }
 
         function saludCargosProximos(dias) {
-            const hoy = new Date(todayISO() + 'T12:00:00');
-            const r = [];
-            entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0).forEach(e => {
-                for (let i = 0; i <= dias; i++) {
-                    const d = new Date(hoy); d.setDate(d.getDate() + i);
-                    const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-                    if (Math.min(Number(e.renewalDay) || 1, ult) !== d.getDate()) continue;
-                    if (e.type === 'subscription' && !suscripcionVigente(e, isoLocal(d))) continue;
-                    r.push({ id: String(e.id), titulo: String(e.title || 'sin nombre'), importe: saludRedondo(e.amount), fecha: isoLocal(d) });
-                }
-            });
-            return r.sort((a, b) => a.fecha.localeCompare(b.fecha));
+            const hoy = todayISO();
+            return cobrosEntre(hoy, asistSumar(hoy, dias)).map(x => ({ id: String(x.e.id), titulo: String(x.e.title || 'sin nombre'), importe: saludRedondo(x.importe), fecha: x.fecha }));
         }
 
         function saludSemanal() {
@@ -578,7 +568,7 @@
                 const desde = e.revisadaEn || e.altaDesde || e.date || '';
                 const sinRevisar = desde ? saludDias(desde.slice(0, 10), hoy) : Infinity;
                 const sinUso = e.ultimoUso ? saludDias(e.ultimoUso, hoy) : null;
-                return { id: String(e.id), titulo: String(e.title || 'sin nombre'), importe: saludRedondo(e.amount), ultimoUso: e.ultimoUso || null, revisadaEn: e.revisadaEn || null, diasSinUso: sinUso, toca: sinRevisar >= 90 || (sinUso !== null && sinUso >= 30) };
+                return { id: String(e.id), titulo: String(e.title || 'sin nombre'), importe: saludRedondo(cobroDe(e).importe), ultimoUso: e.ultimoUso || null, revisadaEn: e.revisadaEn || null, diasSinUso: sinUso, toca: sinRevisar >= 90 || (sinUso !== null && sinUso >= 30) };
             }).sort((a, b) => (b.toca - a.toca) || ((b.diasSinUso ?? -1) - (a.diasSinUso ?? -1)));
         }
 

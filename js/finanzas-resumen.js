@@ -362,40 +362,42 @@
         }
 
         function finResPanelSuscripciones() {
-            const hoy = new Date(), dia = hoy.getDate();
-            const lista = entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0
-                && (e.type !== 'subscription' || typeof suscripcionVigente !== 'function' || suscripcionVigente(e, todayISO())))
-                .map(e => {
-                    const d = Number(e.renewalDay) || 1;
-                    return { e, d, faltan: d >= dia ? d - dia : d + new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - dia };
-                })
-                .sort((a, b) => a.faltan - b.faltan);
-            const mes = lista.reduce((s, x) => s + Number(x.e.amount), 0);
+            const hoy = todayISO();
+            const lista = cobrosActivos().filter(e => e.type !== 'subscription' || suscripcionVigente(e, hoy)).map(e => {
+                const f = cobroProximo(e, hoy);
+                return { e, faltan: f ? cobroDias(hoy, f) : Infinity };
+            }).sort((a, b) => a.faltan - b.faltan);
+            const mes = lista.reduce((s, x) => s + cobroAlMes(x.e), 0);
+            const conPeriodo = lista.some(x => cobroDe(x.e).cada > 1);
             if (lista.length) suscripcionesPedirLogos();
             return `<section class="finance-panel fin-res-panel fin-res-ancho">
-                <div class="fin-res-cab"><h3>suscripciones y fijos.</h3><span class="fin-res-sub">${financeMoney(mes)} al mes, ${financeMoney(mes * 12)} al año.</span></div>
+                <div class="fin-res-cab"><h3>suscripciones y fijos.</h3><span class="fin-res-sub">${financeMoney(mes)} al mes${conPeriodo ? ' de media' : ''}, ${financeMoney(mes * 12)} al año.</span></div>
                 ${lista.length ? `<div class="fin-res-subs">${lista.map(x => `
                     <div class="fin-res-sub-tesela ${x.faltan <= 3 ? 'pronto' : ''}" role="button" tabindex="0" title="Gestionar ${escapeHtml(x.e.title || '')}" onclick="openGestorSuscripciones()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
                         ${logoSuscripcionHtml(x.e, 'fin-res-inicial')}
                         <span class="fin-res-sub-nombre">${escapeHtml(x.e.title || 'sin nombre')}</span>
-                        <b>${financeMoney(Number(x.e.amount))}</b>
-                        <span class="fin-res-sub-dia">${x.faltan === 0 ? 'hoy.' : x.faltan === 1 ? 'mañana.' : `día ${x.d}, en ${x.faltan} días.`}</span>
+                        <b>${financeMoney(cobroDe(x.e).importe)}</b>
+                        <span class="fin-res-sub-dia">${cobroDe(x.e).cada > 1 || x.faltan > 1 ? cobroCuando(x.e) : cobroFaltanTexto(x.faltan)}.</span>
                     </div>`).join('')}</div>` : '<p class="fin-res-vacio">No tienes suscripciones ni gastos fijos activos.</p>'}
                 <div class="fin-res-pie"><button class="vista-btn" onclick="openGestorSuscripciones()">gestionar suscripciones.</button></div>
             </section>`;
         }
 
         // Fin de mes: saldo de hoy, menos los fijos que quedan, menos el gasto normal que falta (ritmo), más el sueldo por entrar
-        function finResPanelPrevision() {
-            const hoy = new Date(), dia = hoy.getDate(), mes = financeMonthKey();
+        function finResFinDeMes() {
             const saldo = saldoLiquido();
-            const diasMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
             // 3.2: los fijos que el banco aún no ha cobrado este mes (hasta que llega el cargo no están en el saldo).
-            const fijos = suscripcionesPorCobrarMes();
+            // 28-12: con los gastos programados y lo que falta por pagar de los planes con precio (mesComprometido).
+            const comp = mesComprometido();
             let variable = 0;
             try { const r = financeRitmoDatos(); if (r.suficiente) variable = Math.max(0, r.proyeccion - r.llevas); } catch (e) { /* sin ritmo: solo los fijos */ }
-            const porEntrar = finResSueldoPorEntrar(mes);
-            const fin = saldo - fijos - variable + porEntrar;
+            const porEntrar = finResSueldoPorEntrar(financeMonthKey());
+            return { saldo, comp, variable, porEntrar, fin: saldo - comp.total - variable + porEntrar };
+        }
+
+        function finResPanelPrevision() {
+            const hoy = new Date(), mes = financeMonthKey();
+            const { saldo, comp, variable, porEntrar, fin } = finResFinDeMes();
             const gastos = [1, 2, 3].map(i => financeProMonthTotals(finResMes(-i).clave).expense).filter(v => v > 0);
             const medio = gastos.length ? gastos.reduce((s, v) => s + v, 0) / gastos.length : 0;
             const colchon = medio ? (saldo + fondoEmergenciaTotal()) / medio : null;
@@ -405,14 +407,15 @@
             return `<section class="finance-panel fin-res-panel">
                 <div class="fin-res-cab"><h3>fin de mes.</h3><span class="fin-res-sub">previsión.</span></div>
                 <div class="fin-res-cifra ${fin < 0 ? 'finance-negative' : ''}">${financeMoney(fin)}</div>
-                <div class="fin-res-nota">en tus cuentas el día ${new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate()}, contando fijos${variable ? ', tu gasto normal' : ''}${porEntrar ? ' y el sueldo por entrar' : ''}.</div>
+                <div class="fin-res-nota">en tus cuentas el día ${new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate()}, contando lo ya comprometido${variable ? ', tu gasto normal' : ''}${porEntrar ? ' y el sueldo por entrar' : ''}.</div>
                 <div class="fin-res-lineas">
-                    <div><span>fijos que quedan.</span><b>${financeMoney(fijos)}</b></div>
+                    ${renderMesComprometido(comp)}
                     ${variable ? `<div><span>gasto normal hasta fin de mes.</span><b>${financeMoney(variable)}</b></div>` : ''}
                     ${porEntrar ? `<div><span>sueldo por entrar.</span><b>${financeMoney(porEntrar)}</b></div>` : ''}
                     ${colchon !== null ? `<div><span>colchón.</span><b>${colchon.toFixed(1).replace('.', ',')} meses</b></div>` : ''}
                     ${top ? `<div><span>donde más gastas.</span><b>${escapeHtml((financeProCategoryById(top[0])?.name || 'sin categoría').toLowerCase())}</b></div>` : ''}
                 </div>
+                <div class="fin-res-pie"><button class="subs-btn" onclick="openEnsayoMes()">ensayar el mes.</button></div>
             </section>`;
         }
 

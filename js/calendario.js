@@ -242,11 +242,11 @@
             const month = Number(String(dateStr).slice(5, 7));
             const daysInMonth = new Date(year, month, 0).getDate();
             return cobros.filter(e => {
-                if (!(e.type === 'subscription' || e.type === 'fixed_expense') || !suscripcionVigente(e, dateStr)) return false;
-                const renewalDay = Number(e.renewalDay);
-                if (!renewalDay) return false;
-                return Math.min(renewalDay, daysInMonth) === day;
-            }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(repetidosDelDia(dateStr, series), citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
+                if (!cobroEsRecurrente(e) || !suscripcionVigente(e, dateStr)) return false;
+                const c = cobroDe(e);
+                if (c.cada === 1 && !Number(e.renewalDay)) return false;
+                return Math.min(c.dia, daysInMonth) === day && cobroToca(e, String(dateStr).slice(0, 7));
+            }).map(e => ({ ...e, amount: cobroDe(e).importe, date: dateStr, _recurringPayment: true })).concat(repetidosDelDia(dateStr, series), citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
         }
 
         // Con dos años (una semana a caballo de Nochevieja), los cumpleaños salen en el suyo.

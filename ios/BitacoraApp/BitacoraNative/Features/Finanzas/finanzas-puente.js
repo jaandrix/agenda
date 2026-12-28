@@ -231,9 +231,9 @@
     function cargos(max) {
         var l = suscripcionesPrevistas(14);
         return {
-            total: l.reduce(function (t, x) { return t + Number(x.e.amount); }, 0),
+            total: l.reduce(function (t, x) { return t + x.importe; }, 0),
             lista: l.slice(0, max).map(function (x) {
-                return { id: String(x.e.id), titulo: String(x.e.title || ''), importe: Number(x.e.amount),
+                return { id: String(x.e.id), titulo: String(x.e.title || ''), importe: x.importe,
                     cuando: x.faltan < 0 ? 'por cobrar' : x.faltan === 0 ? 'hoy' : x.faltan === 1 ? 'mañana' : x.fecha.getDate() + ' ' + MESES[x.fecha.getMonth()].slice(0, 3) };
             })
         };
@@ -368,9 +368,10 @@
             var fechaObj = camino.mesesHasta ? (function () { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + camino.mesesHasta); return MESES[d.getMonth()] + ' ' + d.getFullYear(); })() : '';
             var dia = hoy.getDate();
             var subs = entries.filter(function (e) {
-                return (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0 && (e.type !== 'subscription' || suscripcionVigente(e, todayISO()));
+                return (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && cobroDe(e).importe > 0 && (e.type !== 'subscription' || suscripcionVigente(e, todayISO()));
             }).map(function (e) {
-                var d = Number(e.renewalDay) || 1;
+                var d = cobroDe(e).dia;
+                if (cobroDe(e).cada > 1) { var f = cobroProximo(e, todayISO()); return { e: e, d: d, faltan: f ? cobroDias(todayISO(), f) : 9999 }; }
                 return { e: e, d: d, faltan: d >= dia ? d - dia : d + new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - dia };
             }).sort(function (a, b) { return a.faltan - b.faltan; });
             // Fin de mes: lo mismo que finResPanelPrevision.
@@ -395,7 +396,7 @@
                 },
                 objetivo: { puntos: camino.puntos.map(function (p) { return [p.m, n2(p.v)]; }), actual: camino.actual, ritmo: camino.ritmo, objetivo: camino.objetivo, mesesHasta: camino.mesesHasta, conseguido: camino.conseguido, fecha: fechaObj },
                 activos: finResActivos().map(function (f) { return { nombre: String(f.nombre).toLowerCase(), valor: f.valor, pct: f.pct === undefined || (f.pct !== null && !isFinite(f.pct)) ? null : f.pct, cambio: f.cambio == null ? null : f.cambio, ficha: f.ficha || '' }; }),
-                suscripciones: subs.map(function (x) { return { id: String(x.e.id), titulo: String(x.e.title || 'sin nombre'), tipo: String(x.e.type), importe: Number(x.e.amount), dia: x.d, faltan: x.faltan }; }),
+                suscripciones: subs.map(function (x) { return { id: String(x.e.id), titulo: String(x.e.title || 'sin nombre'), tipo: String(x.e.type), importe: cobroDe(x.e).importe, dia: x.d, faltan: x.faltan }; }),
                 prevision: { fin: saldo - fijos - variable + porEntrar, ultimoDia: diasMes, fijos: fijos, variable: variable, porEntrar: porEntrar, colchon: medio ? (saldo + Number(financeProfile.emergency || 0)) / medio : null, top: top ? String((financeProCategoryById(top[0]) || {}).name || 'sin categoría').toLowerCase() : '' }
             };
         }
@@ -404,14 +405,14 @@
     function gestorSuscripciones() {
         var subs = entries.filter(function (e) { return e.type === 'subscription'; });
         var hoyDia = new Date().getDate();
-        var faltan = function (e) { var d = Number(e.renewalDay) || 1; return d >= hoyDia ? d - hoyDia : d + 31 - hoyDia; };
+        var faltan = function (e) { if (cobroDe(e).cada > 1) { var f = cobroProximo(e, todayISO()); return f ? cobroDias(todayISO(), f) : 9999; } var d = Number(e.renewalDay) || 1; return d >= hoyDia ? d - hoyDia : d + 31 - hoyDia; };
         var activas = subs.filter(function (e) { return e.active !== false; }).sort(function (a, b) { return faltan(a) - faltan(b); });
         var deBaja = subs.filter(function (e) { return e.active === false; });
         return {
-            activas: activas.map(function (e) { return { id: String(e.id), titulo: String(e.title || ''), importe: Number(e.amount) || 0, dia: Number(e.renewalDay) || 1, faltan: faltan(e) }; }),
+            activas: activas.map(function (e) { return { id: String(e.id), titulo: String(e.title || ''), importe: cobroDe(e).importe, dia: cobroDe(e).dia, faltan: faltan(e) }; }),
             deBaja: deBaja.map(function (e) {
                 var b = suscripcionBajaAbierta(e), c = suscripcionCobrosTrasBaja(e);
-                return { id: String(e.id), titulo: String(e.title || ''), importe: Number(e.amount) || 0, desde: b ? suscripcionFechaCorta(b.desde) : '', cobro: c.length ? { importe: Number(c[0].amount) || 0, fecha: suscripcionFechaCorta(c[0].date) } : null };
+                return { id: String(e.id), titulo: String(e.title || ''), importe: cobroDe(e).importe, desde: b ? suscripcionFechaCorta(b.desde) : '', cobro: c.length ? { importe: Number(c[0].amount) || 0, fecha: suscripcionFechaCorta(c[0].date) } : null };
             })
         };
     }
@@ -560,7 +561,7 @@
             cats[c.categoryId] = { nombre: String(c.name), gastado: c.spent, devuelto: c.refunded, disponible: c.available, estado: presupuestoEstadoTexto(c), status: c.status, mesPasado: c.lastMonth };
         });
         var comp = {};
-        m.commitments.forEach(function (c) { comp[String(c.allocation.id)] = { nombre: String(c.nombre), n: c.n, alMes: budgetAutoResumen(c.tipo).total, cargado: c.charged }; });
+        m.commitments.forEach(function (c) { comp[String(c.allocation.id)] = { nombre: String(c.nombre), n: c.n, alMes: budgetAutoResumen(c.tipo, month).total, cargado: c.charged }; });
         var rec = presupuestoPlanDe(month).recorded;
         return {
             mes: month, titulo: financeMonthLabel(month), cerrado: !!rec,
@@ -614,6 +615,9 @@
                 entry.active = f.activa !== false;
                 entry.proAccount = f.cuenta || '';
                 entry.vigilar = !!f.vigilar;
+                // El formulario del iPhone no sabe de periodicidad: el importe y el día se cambian dentro de «cobro».
+                var deAntes = entries.find(function (e) { return String(e.id) === String(f.id); });
+                if (deAntes && cobroDe(deAntes).cada > 1) cobroPoner(entry, { cada: cobroDe(deAntes).cada, mes: deAntes.cobro.mes, importe: entry.amount, dia: entry.renewalDay, vigilar: entry.vigilar });
                 var web = String(f.web || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
                 var idx = entries.findIndex(function (e) { return String(e.id) === String(f.id); });
                 var previa = idx >= 0 ? entries[idx] : null;
@@ -636,7 +640,7 @@
         },
         suscripcionDatos: function (id) {
             var e = entries.find(function (x) { return String(x.id) === id; });
-            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(e.amount != null ? e.amount : ''), dia: Number(e.renewalDay) || 1, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: !!e.vigilar, web: e.logoDominio || '' } : null);
+            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(cobroDe(e).cada > 1 ? cobroDe(e).importe : e.amount != null ? e.amount : ''), dia: cobroDe(e).dia, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: cobroDe(e).vigilar, web: e.logoDominio || '' } : null);
         },
         // openFinanceProTransactionModal: el borrador del editor con lo que hace falta para pintarlo.
         movimientoDatos: function (id, tipo) {

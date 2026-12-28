@@ -74,18 +74,19 @@
             let mejor = null, mejorDias = Infinity;
             entries.forEach(e => {
                 if (!(e.type === 'subscription' || e.type === 'fixed_expense') || e.active === false) return;
-                const importe = Number(e.amount) || 0;
+                const { importe, cada } = cobroDe(e);
                 const diff = Math.abs(importe - Number(real.amount));
                 const nombre = financeProCoincideNombre({ recurringEntryId: e.id, note: e.title }, texto);
                 const cuenta = financeProCuentaRecurrente(e);
                 if (!nombre && (diff >= 0.005 || (cuenta && cuenta !== real.account && financeProImporteRedondo(importe)))) return;
-                if (nombre && diff > Math.max(1, importe * 0.1)) return;
+                // De un año a otro un seguro sube más que una cuota de un mes a otro.
+                if (nombre && diff > Math.max(1, importe * (cada > 1 ? 0.25 : 0.1))) return;
                 const base = new Date(real.date + 'T12:00:00');
                 [-1, 0, 1].forEach(delta => {
                     const ref = new Date(base.getFullYear(), base.getMonth() + delta, 1);
                     const ciclo = financeMonthKey(ref);
-                    const dia = Math.min(Number(e.renewalDay) || 1, new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate());
-                    const dias = Math.abs((new Date(ref.getFullYear(), ref.getMonth(), dia, 12) - base) / 86400000);
+                    if (!cobroToca(e, ciclo)) return;
+                    const dias = Math.abs((new Date(cobroFecha(e, ciclo) + 'T12:00:00') - base) / 86400000);
                     if (dias > (nombre ? 6 : 3) || dias >= mejorDias) return;
                     if (financePro.transactions.some(t => t.recurringEntryId === e.id && financeProCicloMes(t) === ciclo && !financeProEsAuto(t))) return;
                     mejor = { entry: e, ciclo }; mejorDias = dias;
@@ -324,6 +325,7 @@
                 Object.assign(mejor, { date: b.date, account: cuenta, bankNote: b.bankNote ?? b.note, conciliado: true, pendiente: b.pendiente || undefined, hora: b.hora ?? mejor.hora, orden: b.orden ?? mejor.orden });
                 if (!mejor.category && b.category && !mejor.ahorro) mejor.category = b.category;
                 if (mejor.category || mejor.ahorro) mejor.needsReview = false;
+                if (typeof planCambiarGasto === 'function') planCambiarGasto(b.id, mejor.id);
                 financePro.transactions = financePro.transactions.filter(t => t !== b);
                 fusionados++;
             });
@@ -397,13 +399,14 @@
             financePro.transactions = financePro.transactions.filter(t => !(suscripcionEsProvisional(t) && t.recurringEntryId && financeProCicloMes(t) >= desde));
             if (financePro.transactions.length !== antes) changed = true;
             entries.forEach(e => {
-                if (!(e.type === 'subscription' || e.type === 'fixed_expense') || e.active === false || !(Number(e.amount) > 0)) return;
+                const { importe } = cobroDe(e);
+                if (!cobroEsRecurrente(e) || e.active === false || !(importe > 0)) return;
                 [prev, today].forEach(ref => {
                     const monthKey = financeMonthKey(ref);
-                    const daysInMonth = new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
-                    const fecha = monthKey + '-' + String(Math.min(Number(e.renewalDay) || 1, daysInMonth)).padStart(2, '0');
+                    if (!cobroToca(e, monthKey)) return;
+                    const fecha = cobroFecha(e, monthKey);
                     if (!suscripcionVigente(e, fecha) || suscripcionCargoDelCiclo(e, monthKey)) return;
-                    const previsto = { date: fecha, account: financeProCuentaRecurrente(e), type: 'expense', amount: Number(e.amount) || 0, note: e.title || '', recurringEntryId: e.id };
+                    const previsto = { date: fecha, account: financeProCuentaRecurrente(e), type: 'expense', amount: importe, note: e.title || '', recurringEntryId: e.id };
                     const real = financePro.transactions.find(t => !t.recurringEntryId && !t.programadoId && !t.conciliado && !financeProNeutro(t) && financeProMismoCargo(previsto, t));
                     if (!real) return;
                     if (!real.manual) real.conciliado = true;
@@ -1860,7 +1863,7 @@
             if (/top.?up|recarga|traspaso|transferencia (a|entre) (mis|cuentas)|cajero|atm |retirada|reintegro/.test(texto)) return null;
             const recurrente = entries.some(e => (e.type === 'subscription' || e.type === 'fixed_expense')
                 && financeProCoincideNombre({ recurringEntryId: e.id, note: e.title }, texto)
-                && Math.abs((Number(e.amount) || 0) - Math.abs(valor)) <= Math.max(1, (Number(e.amount) || 0) * 0.15));
+                && Math.abs(cobroDe(e).importe - Math.abs(valor)) <= Math.max(1, cobroDe(e).importe * 0.15));
             if (recurrente) return null;
             const esAjuste = id => financeProNormalizar(financeProCategoryById(id)?.name).trim() === 'ajuste de saldo';
             if (valor < 0) {
@@ -2081,8 +2084,8 @@
             const recurring = entries.filter(e => e.type === 'subscription' || e.type === 'fixed_expense');
             if (recurring.length) {
                 lines.push('## Gastos recurrentes y suscripciones');
-                lines.push(mdTable(['Nombre', 'Tipo', 'Importe/mes', 'Día de renovación', 'Activo'], recurring.map(e => [
-                    e.title, e.type === 'subscription' ? 'Suscripción' : 'Gasto fijo', financeMoney(e.amount || 0), e.renewalDay || '—', e.active === false ? 'no' : 'sí'
+                lines.push(mdTable(['Nombre', 'Tipo', 'Importe', 'Se cobra', 'Al mes', 'Activo'], recurring.map(e => [
+                    e.title, e.type === 'subscription' ? 'Suscripción' : 'Gasto fijo', financeMoney(cobroDe(e).importe), cobroDe(e).cada === 1 ? `el día ${cobroDe(e).dia} de cada mes` : cobroCuando(e, true), financeMoney(cobroAlMes(e)), e.active === false ? 'no' : 'sí'
                 ])));
                 lines.push('');
             }
@@ -2601,10 +2604,8 @@
             const d = window._financeProgramadoDraft;
             const cats = financePro.categories.filter(c => c.type === 'expense');
             const pendientes = [...(financePro.programados || [])].sort((a, b) => a.date.localeCompare(b.date));
-            const hoyDia = new Date().getDate();
-            const suscripciones = entries
-                .filter(e => e.type === 'subscription' && e.active !== false)
-                .sort((a, b) => ((Number(a.renewalDay) || 1) - hoyDia + 31) % 31 - ((Number(b.renewalDay) || 1) - hoyDia + 31) % 31);
+            const hoy = todayISO(), proximo = e => cobroProximo(e, hoy) || '9999';
+            const suscripciones = entries.filter(e => e.type === 'subscription' && e.active !== false).sort((a, b) => proximo(a).localeCompare(proximo(b)));
             return `
                 <div class="finance-correction-inputs">
                     <div><div class="modal-label">Fecha</div><input class="modal-input" type="date" value="${d.date}" onchange="financeProProgramadoSet('date',this.value)"></div>
@@ -2638,14 +2639,14 @@
 
                 ${suscripciones.length ? `
                 <div class="finance-kicker" style="margin:22px 0 8px">suscripciones.</div>
-                <div class="finance-modal-note" style="margin-bottom:6px">Se cargan solas cada mes, no hace falta programarlas.</div>
+                <div class="finance-modal-note" style="margin-bottom:6px">Ya cuentan como cargos previstos, no hace falta programarlas.</div>
                 ${suscripciones.map(e => `
                     <div class="finance-programado-row">
                         <div class="finance-programado-main">
                             <div>${escapeHtml(e.title || 'Suscripción')}</div>
-                            <div class="finance-programado-meta">Día ${Number(e.renewalDay) || 1} de cada mes, ${escapeHtml(financePro.accounts[financeProCuentaRecurrente(e)]?.name || '')}</div>
+                            <div class="finance-programado-meta">${cobroDe(e).cada === 1 ? `Día ${cobroDe(e).dia} de cada mes` : cobroCuando(e, true)}, ${escapeHtml(financePro.accounts[financeProCuentaRecurrente(e)]?.name || '')}</div>
                         </div>
-                        <span class="finance-negative">-${financeMoney(Number(e.amount) || 0)}</span>
+                        <span class="finance-negative">-${financeMoney(cobroDe(e).importe)}</span>
                     </div>`).join('')}` : ''}
             `;
         }
@@ -4468,14 +4469,10 @@
         function renderRecurringColumn(type, label, icon) {
             const items = entries.filter(e => e.type === type);
             const active = items.filter(i => i.active !== false);
-            const total = active.reduce((s, e) => s + (e.amount || 0), 0);
-            const todayDay = new Date().getDate();
+            const total = active.reduce((s, e) => s + cobroAlMes(e), 0);
+            const hoy = todayISO(), proximo = e => cobroProximo(e, hoy) || '9999';
             if (active.length) suscripcionesPedirLogos();
-            const sorted = [...active].sort((a, b) => {
-                const da = a.renewalDay < todayDay ? a.renewalDay + 31 : a.renewalDay;
-                const db = b.renewalDay < todayDay ? b.renewalDay + 31 : b.renewalDay;
-                return da - db;
-            });
+            const sorted = [...active].sort((a, b) => proximo(a).localeCompare(proximo(b)));
             return `
             <div style="flex:1;min-width:260px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -4483,22 +4480,19 @@
                     ${type === 'subscription' ? `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openGestorSuscripciones()">gestionar.</button>` : `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openNewEntry('${type}')">+ Añadir</button>`}
                 </div>
                 <div class="card" style="margin-bottom:12px">
-                    <div class="card-title">Total mensual</div>
-                    <div class="card-value">${total.toLocaleString('es-ES')}€</div>
-                    <div class="card-sub">${active.length} activos, ${(total * 12).toLocaleString('es-ES')}€/año</div>
+                    <div class="card-title">${active.some(e => cobroDe(e).cada > 1) ? 'Media al mes' : 'Total mensual'}</div>
+                    <div class="card-value">${financeMoney(total)}</div>
+                    <div class="card-sub">${active.length} activos, ${financeMoney(total * 12)} al año</div>
                 </div>
-                ${sorted.length ? sorted.map(s => {
-                    const daysUntil = s.renewalDay >= todayDay ? s.renewalDay - todayDay : s.renewalDay + 31 - todayDay;
-                    return `
+                ${sorted.length ? sorted.map(s => `
                     <div class="entry-item" data-open-entry="${s.id}">
                         ${logoSuscripcionHtml(s, 'entry-logo')}
                         <div class="entry-info">
                             <div class="entry-title">${escapeHtml(s.title)}</div>
-                            <div class="entry-meta">Día ${s.renewalDay}, en ${daysUntil} días</div>
+                            <div class="entry-meta">${cobroCuando(s)}</div>
                         </div>
-                        <span style="font-weight:600;font-size:13px">${s.amount.toLocaleString('es-ES')}€</span>
-                    </div>`;
-                }).join('') : `<div style="font-size:12px;color:var(--text-secondary);padding:8px 0">Nada por aquí todavía</div>`}
+                        <span style="font-weight:600;font-size:13px">${financeMoney(cobroDe(s).importe)}</span>
+                    </div>`).join('') : `<div style="font-size:12px;color:var(--text-secondary);padding:8px 0">Nada por aquí todavía</div>`}
             </div>`;
         }
 
@@ -5172,7 +5166,7 @@ async function rehacerCuenta() {
     const p = financeRehacerPlan(imp);
     await financeImportGuardarAntes(`rehacer ${financeProCuentaNombre(p.cuenta)} con su extracto`);
     const fuera = new Set(p.quitar);
-    const recuerdos = p.quitar.filter(t => t.type !== 'transfer' && ((t.category && !t.categoriaAuto) || t.viaje || (t.note && t.bankNote && t.note !== t.bankNote)));
+    const recuerdos = p.quitar.filter(t => t.type !== 'transfer' && ((t.category && !t.categoriaAuto) || t.viaje || entries.some(e => planIds(e).includes(String(t.id))) || (t.note && t.bankNote && t.note !== t.bankNote)));
     financePro.transactions = financePro.transactions.filter(t => !fuera.has(t));
     imp.excluidas = new Set([...p.filasConTraspaso, ...financeProFilasDelExtracto(imp).filter(f => f.fuera).map(f => f.fila)]);
     const antes = new Set(financePro.transactions);
@@ -5186,7 +5180,8 @@ async function rehacerCuenta() {
         if (!x) return;
         usados.add(x);
         if (v.category && !v.categoriaAuto) { x.category = v.category; x.needsReview = false; delete x.categoriaAuto; }
-        if (v.viaje) x.viaje = v.viaje;
+        if (v.viaje) { x.viaje = v.viaje; if (v.viajeId) x.viajeId = v.viajeId; }
+        planCambiarGasto(v.id, x.id);
         if (v.note && v.bankNote && v.note !== v.bankNote) { x.bankNote = x.note; x.note = v.note; }
         pasadas++;
     });
