@@ -838,6 +838,7 @@
             cursor: pointer;
             font-weight: 700;
         }
+        .portada-saludo .username-link { color: inherit; }
         #main-header h1 .username-link:hover {
             color: #60a5fa;
         }
@@ -9491,10 +9492,28 @@ body.mobile-standalone .anual-overlay, body.pwa .anual-overlay { transition: non
 .cal-hoy > b { font-size:16px; }
 .cal-hoy > span { color:var(--text-secondary); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-width:768px) {
-    #main-header #fab { display:none; }
+    /* Ventana estrecha sin instalar (también un portátil con zoom): el nombre del apartado en una línea y, a su lado,
+       el botón de apuntar; la barra de abajo solo sale desde 769 px. */
+    #main-header .header-left { flex:1; min-width:0; }
+    #main-header .header-right { flex-shrink:0; }
+    #main-header h1 { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #main-header #fab { min-width:44px; min-height:38px; justify-content:center; }
+    #main-header #fab .fab-texto { display:inline; }
     .cal-hoy { flex-wrap:wrap; }
     .cal-hoy > span { flex:1; }
 }
+@media (max-width:600px) {
+    #header-clock { display:none; }
+    #main-header .header-left, #main-header .header-right { gap:6px; }
+    #main-header .add-section-btn { padding:8px 11px; min-height:38px; }
+    #main-header { position:relative; }
+    #main-header .menu-hamburger { flex-shrink:0; }
+    #main-header .estado-sync { position:absolute; right:16px; bottom:0; margin:0; font-size:11px; line-height:1.3; }
+    #main-header .add-section-btn .add-icon, #main-header .estado-sync:not([data-estado="offline"]):not([data-estado="error"]) { display:none; }
+    #main-header #fab { padding:0; }
+    #main-header #fab .fab-texto { display:none; }
+}
+.planner-item .planner-subtask-add:focus-visible { opacity:1; }
 @media (prefers-reduced-motion:reduce) { .pano-ed-fila { transition:none; } }
 
 /* Zona táctil de 44 px en botones pequeños (auditoría M7): solo con dedo, el dibujo no cambia. */
@@ -10569,6 +10588,10 @@ body.papel .pl-ed { --pl-granate:#a3243b; }
 .pl-ed .planner-subtask-row { font-size:13px; color:var(--text-secondary); }
 .pl-ed .planner-item-subtasks:not(:has(.planner-subtask-row)) { margin:0; }
 .pl-ed .planner-subtask-add { position:absolute; top:21px; right:44px; font-size:12.5px; }
+/* Sin ratón, o en estrecho, «+ subtarea» está siempre a la vista: va debajo del texto, no encima del título. */
+@media (max-width:768px), (hover:none) {
+    .pl-ed .planner-subtask-add { position:static; min-height:32px; }
+}
 .pl-ed .planner-item-editar:hover { text-decoration:none; }
 .pl-ed .planner-item:hover .planner-item-editar { text-decoration:underline; text-decoration-color:var(--border-strong); text-underline-offset:4px; }
 .pl-ed .planner-item-done .planner-item-title { color:var(--text-secondary); text-decoration:line-through; text-decoration-thickness:1.5px; }
