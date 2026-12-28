@@ -1202,7 +1202,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 return plannerVisibles(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
             }
             if (view === 'habits') {
-                const hoy = todayISO();
+                const hoy = rutinaHoy();
                 return habits.filter(h => h.activo !== false && !enPausa(h, hoy) && !h.completadas?.[hoy]).length;
             }
             return 0;
@@ -1743,8 +1743,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const tareas = plannerVisibles(0), rec = recurringTasksDueToday();
             const total = tareas.length + rec.length;
             const hechas = tareas.filter(i => i.done).length + rec.filter(t => t.completadas?.[currentPlannerDayKey()]).length;
-            const activos = habits.filter(h => h.activo !== false && !enPausa(h, hoy));
-            const habHechos = activos.filter(h => h.completadas?.[hoy]).length;
+            const activos = habits.filter(h => h.activo !== false && !enPausa(h, rutinaHoy()));
+            const habHechos = activos.filter(h => h.completadas?.[rutinaHoy()]).length;
             const { expense } = financeProMonthTotals(financeMonthKey());
             const examen = nextUpcomingExam();
             const diasExamen = examen ? Math.round((new Date(examen.date + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000) : null;

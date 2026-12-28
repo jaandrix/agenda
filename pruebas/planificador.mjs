@@ -211,3 +211,18 @@ test('repartir el temario: hacia atrás desde el examen, sin tocar nada hasta ap
     run(`__d()`);
     assert.equal(run(`plannerItemsForOffset(0).some(t => t.id === 'x')`), true);
 });
+
+test('las rutinas acaban el día a las 4:00: a la 1:30 aún se marca ayer, y la racha y las bolitas van con él', () => {
+    run(`currentView = 'habits'; habits = [{ id: 'h', texto: 'Leer', activo: true, completadas: { '2026-12-26': true, '2026-12-27': true } }]; recurringTasks = [];`);
+    reloj('2026-12-29T01:30:00');
+    run(`repintarRutina = () => {}; toggleHabitToday('h')`);
+    assert.deepEqual(deApp(`Object.keys(habits[0].completadas).sort()`), ['2026-12-26', '2026-12-27', '2026-12-28']);
+    assert.equal(run('habitStreak(habits[0])'), 3);
+    assert.deepEqual(deApp('rutinasResumenHoy()'), { total: 1, hechas: 1 });
+    assert.match(run('renderRutina(habits[0])'), /on  hoy"[^>]*'2026-12-28'/);
+    assert.doesNotMatch(run('renderRutina(habits[0])'), /2026-12-29/);
+    reloj('2026-12-29T04:00:00');
+    assert.deepEqual(deApp('rutinasResumenHoy()'), { total: 1, hechas: 0 });
+    assert.equal(run('habitStreak(habits[0])'), 3);
+    run(`currentView = 'planner'`);
+});

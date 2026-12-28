@@ -1018,7 +1018,11 @@
             if (n >= rutinaObjetivo(h)) h.completadas[iso] = true; else delete h.completadas[iso];
         }
 
-        function rutinaTextoCuenta(h, iso = todayISO()) {
+        // El día de las rutinas acaba a las 4:00, como el del planificador: marcar una a la 1 de la madrugada cuenta para el
+        // día que aún no se ha cerrado (28-12; antes acababa a medianoche y rompía rachas).
+        function rutinaHoy() { return currentPlannerDayKey(); }
+
+        function rutinaTextoCuenta(h, iso = rutinaHoy()) {
             return `${rutinaCuenta(h, iso)} de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}.`;
         }
 
@@ -1037,7 +1041,7 @@
             return isoLocal(d);
         }
 
-        function rutinaHechasSemana(h, iso = todayISO()) {
+        function rutinaHechasSemana(h, iso = rutinaHoy()) {
             const d = new Date(rutinaLunes(iso) + 'T12:00:00');
             let n = 0;
             for (let i = 0; i < 7; i++) { if (h.completadas?.[isoLocal(d)]) n++; d.setDate(d.getDate() + 1); }
@@ -1052,7 +1056,7 @@
 
         // Los días que no tocan no rompen la racha; en las de "x veces por
         // semana" la racha se cuenta en semanas cumplidas.
-        function habitStreak(habit, dateStr = todayISO()) {
+        function habitStreak(habit, dateStr = rutinaHoy()) {
             const f = rutinaFrecuencia(habit);
             if (f.tipo === 'semana') {
                 const veces = Number(f.veces) || 1;
@@ -1079,7 +1083,7 @@
         }
 
         // Mejor racha histórica (respeta días que no tocan y semanas en frecuencia «semana»).
-        function habitMejorRacha(habit, dateStr = todayISO()) {
+        function habitMejorRacha(habit, dateStr = rutinaHoy()) {
             const hechas = Object.keys(habit.completadas || {}).filter(k => habit.completadas[k] && /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
             if (!hechas.length) return 0;
             const f = rutinaFrecuencia(habit);
@@ -1116,7 +1120,7 @@
         }
 
         // Porcentaje de cumplimiento en lo que va de mes (sobre los días en los que toca).
-        function habitPorcentajeMes(habit, dateStr = todayISO()) {
+        function habitPorcentajeMes(habit, dateStr = rutinaHoy()) {
             const [y, m, dia] = dateStr.split('-').map(Number);
             if (!y || !m || !dia) return null;
             const f = rutinaFrecuencia(habit);
@@ -1142,7 +1146,7 @@
             return Math.min(100, Math.round((hechas / tocan) * 100));
         }
 
-        function rutinaResumenMetricas(h, hoy = todayISO()) {
+        function rutinaResumenMetricas(h, hoy = rutinaHoy()) {
             const racha = habitStreak(h, hoy);
             const mejor = habitMejorRacha(h, hoy);
             const pct = habitPorcentajeMes(h, hoy);
@@ -1160,12 +1164,12 @@
             return 'todos los días.';
         }
 
-        function rutinaPasosHoy(h, iso = todayISO()) {
+        function rutinaPasosHoy(h, iso = rutinaHoy()) {
             return new Set((h.pasosHechos?.[iso] || []).filter(i => i < (h.pasos || []).length));
         }
 
         function renderRutina(h, movil = false) {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const on = !!h.completadas?.[hoy];
             const pasos = h.pasos || [];
             const hechos = rutinaPasosHoy(h);
@@ -1174,7 +1178,7 @@
             const objetivo = rutinaObjetivo(h);
             const parcial = on ? 0 : objetivo ? Math.min(1, rutinaCuenta(h, hoy) / objetivo) : pasos.length && hechos.size ? hechos.size / pasos.length : 0;
             const semana = Array.from({ length: 7 }, (_, i) => {
-                const d = new Date(); d.setDate(d.getDate() - 6 + i);
+                const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() - 6 + i);
                 const iso = isoLocal(d);
                 const toca = rutinaToca(h, iso);
                 return `<button class="rutina-dia ${h.completadas?.[iso] ? 'on' : ''} ${toca ? '' : 'libre'} ${iso === hoy ? 'hoy' : ''}" onclick="rutinaMarcarDia('${h.id}','${iso}')" aria-label="${iso}"><i>${RUTINA_LETRAS[d.getDay()]}</i><span></span></button>`;
@@ -1194,7 +1198,7 @@
         // El cuerpo es el mismo en escritorio y en el móvil: lo de hoy por
         // momentos del día, lo que hoy no toca y lo que está en pausa.
         function renderRutinasCuerpo(movil = false) {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const activas = habits.filter(h => h.activo !== false);
             const deHoy = activas.filter(h => rutinaToca(h, hoy));
             const enMinimos = activas.filter(h => enPausa(h, hoy));
@@ -1213,7 +1217,7 @@
         }
 
         function rutinasResumenHoy() {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const deHoy = habits.filter(h => h.activo !== false && rutinaToca(h, hoy));
             return { total: deHoy.length, hechas: deHoy.filter(h => h.completadas?.[hoy]).length };
         }
@@ -1251,7 +1255,7 @@
         async function toggleHabitToday(id) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            const today = todayISO();
+            const today = rutinaHoy();
             if (rutinaObjetivo(h)) {
                 rutinaPonerCuenta(h, today, rutinaCuenta(h, today) + 1);
                 haptico(h.completadas[today] ? 'exito' : 'suave');
@@ -1274,7 +1278,7 @@
         function rutinaMarcarPaso(id, i) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             h.pasosHechos = h.pasosHechos || {};
             const hechos = rutinaPasosHoy(h);
             if (h.completadas?.[hoy]) h.pasos.forEach((_, n) => hechos.add(n));
@@ -1291,7 +1295,7 @@
         function rutinaMarcarDia(id, iso) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            if (iso === todayISO() && !rutinaObjetivo(h)) { toggleHabitToday(id); return; }
+            if (iso === rutinaHoy() && !rutinaObjetivo(h)) { toggleHabitToday(id); return; }
             h.completadas = h.completadas || {};
             if (rutinaObjetivo(h)) rutinaPonerCuenta(h, iso, h.completadas[iso] ? 0 : rutinaObjetivo(h));
             else if (h.completadas[iso]) delete h.completadas[iso]; else h.completadas[iso] = true;
@@ -1312,12 +1316,12 @@
             toggleHabitToday(id);
         }
 
-        function openRutinaCuenta(id, iso = todayISO()) {
+        function openRutinaCuenta(id, iso = rutinaHoy()) {
             const h = habits.find(x => x.id === id);
             if (!h || !rutinaObjetivo(h)) return;
             openSheet({ mode: 'compacta', content: `
                 <div class="modal-title">${escapeHtml(h.texto.toLowerCase())}.</div>
-                <div class="modal-label">${iso === todayISO() ? 'hoy' : escapeHtml(iso)}, de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}</div>
+                <div class="modal-label">${iso === rutinaHoy() ? 'hoy' : escapeHtml(iso)}, de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}</div>
                 <div class="rutina-valor">
                     <button type="button" class="btn-secondary" onclick="rutinaValorPaso(-1)" aria-label="Uno menos">−</button>
                     <input id="rutina-valor-n" class="modal-input" type="number" min="0" inputmode="numeric" value="${rutinaCuenta(h, iso)}">

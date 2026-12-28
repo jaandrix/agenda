@@ -294,6 +294,7 @@
                 return `<span class="pano-cifras">${cifra(dinero(mes.expense), 'gastado este mes')}${cifra(dinero(mes.income), 'ingresado')}${cifra(dinero(saldoLiquido()), 'en tus cuentas')}</span>`;
             };
             const cRutinas = () => {
+                const hoy = rutinaHoy();
                 const deHoy = habits.filter(h => h.activo !== false && rutinaToca(h, hoy));
                 if (!deHoy.length) return vacio('Hoy no toca ninguna rutina.');
                 return `<span class="pano-tareas">${deHoy.slice(0, 4).map(h => `<span class="pano-tarea ${h.completadas?.[hoy] ? 'hecha' : ''}"><i class="pano-prio" aria-hidden="true"></i><span class="pano-linea-txt">${escapeHtml(h.texto)}</span></span>`).join('')}</span>
