@@ -162,7 +162,7 @@ struct MetodoSecciones: View {
     @State private var cambiarPaso = false
     @State private var pilar: Int?
 
-    private var hoy: LocalDay { CalendarioBitacora.madrid.dia(de: Date()) }
+    private var hoy: LocalDay { CalendarioBitacora.madrid.diaRutinas(Date()) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Medida.entreTarjetas) {

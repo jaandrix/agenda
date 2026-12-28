@@ -92,7 +92,7 @@ struct VistaRutinas: Sendable, Equatable {
 }
 
 enum LecturaRutinas {
-    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.dia(de: Date())) -> VistaRutinas {
+    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.diaRutinas(Date())) -> VistaRutinas {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         // 0 = domingo, como getDay() en la web.

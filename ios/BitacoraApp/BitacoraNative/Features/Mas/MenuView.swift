@@ -8,13 +8,13 @@ struct MenuMas: Sendable, Equatable {
     var estudios = "studies"
     struct Grupo: Sendable, Equatable { let nombre: String; let apartados: [Apartado] }
 
-    static func desde(_ doc: DocumentoBitacora) -> MenuMas {
+    static func desde(_ doc: DocumentoBitacora, ahora: Date = Date()) -> MenuMas {
         var m = MenuMas(grupos: Apartados.visibles(doc).map { Grupo(nombre: $0.0, apartados: $0.1) })
         m.estudios = Apartados.destinoEstudios(doc)
         // mobileCuentaMenu: lo que queda por hacer hoy en plan y rutinas y los envíos en camino.
-        let plan = LecturaPlanificador.vista(doc)
+        let plan = LecturaPlanificador.vista(doc, ahora: ahora)
         m.cuentas["planner"] = plan.tareas.filter { !$0.hecha }.count + plan.recurrentes.filter { !$0.hecha }.count
-        let hoy = CalendarioBitacora.madrid.dia(de: Date()).iso
+        let hoy = CalendarioBitacora.madrid.diaRutinas(ahora).iso
         m.cuentas["habits"] = (((try? doc.valor(de: "habits")) ?? nil)?.lista ?? []).filter {
             $0["activo"]?.booleano != false && $0["completadas"]?[hoy]?.booleano != true }.count
         m.cuentas["listas"] = VistaListas.desde(doc).pendientes

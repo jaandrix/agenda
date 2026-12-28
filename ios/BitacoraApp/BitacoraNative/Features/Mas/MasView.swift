@@ -32,7 +32,7 @@ struct VistaMas: Sendable, Equatable {
 // Rutinas (`habits`: rutinaToca y rutinaHechasSemana de la web, día del calendario), notas (`notes`) y lo que viene de
 // las asignaturas (`studies.subjects[].exams/assignments`).
 enum LecturaMas {
-    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.dia(de: Date())) -> VistaMas {
+    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.diaRutinas(Date())) -> VistaMas {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let semanaDe = { (d: LocalDay) -> Int in
