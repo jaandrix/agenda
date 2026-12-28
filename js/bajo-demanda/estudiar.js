@@ -570,6 +570,8 @@ function estTemaMarcar(id) {
     const t = datosEstudiar().temas.find(x => x.id === id);
     if (!t) return;
     t.hecho = !t.hecho;
+    // Si estaba repartido en el planificador, allí también queda hecho.
+    if (t.hecho) Object.values(dayPlanner.days || {}).flat().concat(dayPlanner.backlog || []).forEach(x => { if (x.temaId === id && !x.done) { x.done = true; x.hechaEn = Date.now(); } });
     render(); guardarEstudiar();
 }
 
@@ -589,6 +591,7 @@ function renderEstTemario() {
         return `<div class="est-bloque">
             <div class="est-bloque-cab"><b>${g.color ? `<i style="background:${escapeHtml(colorTema(g.color))}"></i>` : ''}${escapeHtml(g.nombre.toLowerCase())}.</b>${temas.length ? `<span>${hechos}/${temas.length} estudiados.</span>` : ''}</div>
             ${temas.length ? `<div class="est-barra"><i style="width:${hechos / temas.length * 100}%"></i></div>` : ''}
+            ${g.id && hechos < temas.length && repartoExamenes(g.id).length ? `<button class="est-enlace est-repartir" onclick="openRepartirTemario('${jsAttr(g.id)}')">repartir hasta el examen.</button>` : ''}
             ${temas.map(t => `<div class="est-tema ${t.hecho ? 'hecho' : ''}">
                 <button class="compra-check ${t.hecho ? 'on' : ''}" onclick="estTemaMarcar('${t.id}')" aria-label="Estudiado"></button>
                 <span>${escapeHtml(t.nombre)}</span>
@@ -602,6 +605,112 @@ function renderEstTemario() {
     }).join('')}
     ${!estAsignaturas().length ? `<div class="finance-empty-line">Si añades tus asignaturas en Estudios, el temario se agrupa por asignatura.</div>` : ''}
     </div>`;
+}
+
+// ------------------------------------------------------------
+//  REPARTIR EL TEMARIO (28-12). Solo cuando se pide: del examen hacia atrás, con vista previa. Los temas acaban como
+//  tareas del planificador con `temaId` y `examenId`; volver a repartir cambia de día las que sigan sin hacer.
+// ------------------------------------------------------------
+let repartoForm = null;
+
+function repartoExamenes(asignaturaId) {
+    const hoy = todayISO();
+    return (estAsignatura(asignaturaId)?.exams || []).filter(x => x.date > hoy && !x.done).sort((a, b) => a.date.localeCompare(b.date));
+}
+function repartoTemas(asignaturaId) { return datosEstudiar().temas.filter(t => t.asignaturaId === asignaturaId && !t.hecho); }
+
+// Puro: [{ fecha, temas }] en orden. Los últimos `repaso` días antes del examen quedan libres para repasar.
+function temarioReparto(temas, { desde, examen, sinDias = [], repaso = 0 }) {
+    const dias = [];
+    for (let d = desde, fin = servMasDias(examen, -1 - repaso); d <= fin; d = servMasDias(d, 1)) {
+        if (!sinDias.includes(new Date(d + 'T12:00:00').getDay())) dias.push(d);
+    }
+    if (!dias.length) return [];
+    const n = temas.length, porDia = {};
+    temas.forEach((t, i) => { const d = dias[dias.length - 1 - Math.floor((n - 1 - i) * dias.length / n)]; (porDia[d] = porDia[d] || []).push(t); });
+    return Object.keys(porDia).sort().map(fecha => ({ fecha, temas: porDia[fecha] }));
+}
+
+function openRepartirTemario(asignaturaId) {
+    const ex = repartoExamenes(asignaturaId);
+    if (!ex.length || !repartoTemas(asignaturaId).length) return;
+    repartoForm = { asignaturaId, examenId: ex[0].id, sinDias: [], repaso: 1, duracion: '' };
+    openSheet({ mode: 'editor', content: `
+        <div class="modal-title">repartir el temario.</div>
+        <p class="cabe-linea">Reparte los temas que te quedan de ${escapeHtml(estAsignatura(asignaturaId).name)} desde el examen hacia atrás. No se apunta nada hasta que pulses el botón.</p>
+        <div id="reparto-cuerpo">${renderReparto()}</div>` });
+    enfocarSiTeclado(() => document.querySelector('#reparto-cuerpo select, #reparto-cuerpo button'));
+}
+
+function repartoCalculo() {
+    const f = repartoForm, examen = repartoExamenes(f.asignaturaId).find(x => x.id === f.examenId);
+    return { examen, dias: temarioReparto(repartoTemas(f.asignaturaId), { desde: todayISO(), examen: examen.date, sinDias: f.sinDias, repaso: f.repaso }) };
+}
+
+function renderReparto() {
+    const f = repartoForm, lista = repartoExamenes(f.asignaturaId), { dias } = repartoCalculo();
+    const n = dias.reduce((s, d) => s + d.temas.length, 0), max = Math.max(0, ...dias.map(d => d.temas.length));
+    const yaHay = repartoTareas(f.examenId).length;
+    return `
+        <label class="modal-label" for="reparto-examen">Examen</label>
+        <select id="reparto-examen" class="modal-input" onchange="repartoCambiar({examenId:this.value})">${lista.map(x => `<option value="${escapeHtml(x.id)}" ${x.id === f.examenId ? 'selected' : ''}>${escapeHtml(x.title || 'examen')}, ${fechaEs(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</option>`).join('')}</select>
+        <div class="modal-label">Días que no quieres estudiar</div>
+        <div class="profe-dias-elegir">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="profe-chip ${f.sinDias.includes(d) ? 'activa' : ''}" aria-pressed="${f.sinDias.includes(d)}" data-dia="${d}" onclick="repartoDia(${d})">${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d]}</button>`).join('')}</div>
+        <div class="minimos-fechas">
+            <div><label class="modal-label" for="reparto-repaso">Días libres para repasar</label><select id="reparto-repaso" class="modal-input" onchange="repartoCambiar({repaso:+this.value})">${[0, 1, 2, 3, 4, 5, 7].map(k => `<option value="${k}" ${k === f.repaso ? 'selected' : ''}>${k || 'ninguno'}</option>`).join('')}</select></div>
+            <div><label class="modal-label" for="reparto-dura">Cuánto dura cada tema</label><select id="reparto-dura" class="modal-input" onchange="repartoCambiar({duracion:this.value})"><option value="">sin decirlo.</option>${DURACIONES_TAREA.filter(m => m >= 15).map(m => `<option value="${m}" ${String(m) === f.duracion ? 'selected' : ''}>${duracionTexto(m)}</option>`).join('')}</select></div>
+        </div>
+        <div class="modal-label">Así quedaría</div>
+        <div aria-live="polite">${dias.length ? `<p class="cabe-linea">${n === 1 ? 'un tema' : `${n} temas`} en ${dias.length === 1 ? 'un día' : `${dias.length} días`}${max > 1 ? `, hasta ${max} el mismo día` : ''}.</p>
+        <ul class="cabe-lista">${dias.map(d => `<li><span>${fechaEs(d.fecha, { weekday: 'short', day: 'numeric', month: 'short' })}</span><em>${d.temas.map(t => escapeHtml(t.nombre)).join('<br>')}</em></li>`).join('')}</ul>` : '<p class="cabe-linea">no queda ningún día antes del examen con esas condiciones.</p>'}</div>
+        ${yaHay ? `<p class="cabe-linea">Ya habías repartido este examen: ${yaHay === 1 ? 'la tarea que sigue' : `las ${yaHay} tareas que siguen`} sin hacer se ${yaHay === 1 ? 'cambia' : 'cambian'} por esto.</p>` : ''}
+        ${dias.length ? `<button class="btn-modal-primary" onclick="repartoAplicar()">ponerlo en el planificador.</button>` : ''}`;
+}
+
+function repartoCambiar(cambio) {
+    const foco = document.activeElement, id = foco?.id, dia = foco?.dataset?.dia;
+    Object.assign(repartoForm, cambio);
+    const c = document.getElementById('reparto-cuerpo');
+    if (!c) return;
+    c.innerHTML = renderReparto();
+    (id ? document.getElementById(id) : dia ? c.querySelector(`[data-dia="${dia}"]`) : null)?.focus({ preventScroll: true });
+}
+function repartoDia(d) {
+    const s = repartoForm.sinDias;
+    repartoCambiar({ sinDias: s.includes(d) ? s.filter(x => x !== d) : [...s, d] });
+}
+
+function repartoTareas(examenId) {
+    resetDayPlannerIfNeeded();
+    return [...Object.values(dayPlanner.days).flat(), ...dayPlanner.backlog].filter(t => t.examenId === examenId && t.temaId && !t.done);
+}
+function repartoQuitar(ids) {
+    const fuera = l => l.filter(t => !ids.has(t.id));
+    Object.keys(dayPlanner.days).forEach(k => { dayPlanner.days[k] = fuera(dayPlanner.days[k]); });
+    dayPlanner.backlog = fuera(dayPlanner.backlog);
+}
+// Pone las tareas y devuelve cómo volver a lo de antes.
+function repartoPoner(dias, examenId, notas, duracion) {
+    const viejas = new Set(repartoTareas(examenId).map(t => t.id)), antes = [];
+    Object.entries({ ...dayPlanner.days, '': dayPlanner.backlog }).forEach(([k, l]) => l.forEach(t => { if (viejas.has(t.id)) antes.push([k, t]); }));
+    repartoQuitar(viejas);
+    const nuevas = new Set();
+    dias.forEach(({ fecha, temas }) => temas.forEach(t => {
+        const id = 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+        nuevas.add(id);
+        (dayPlanner.days[fecha] = dayPlanner.days[fecha] || []).push(duracionPoner({ id, time: '', title: `estudiar: ${t.nombre}`, notes: notas, done: false, temaId: t.id, examenId }, duracion));
+    }));
+    return () => {
+        resetDayPlannerIfNeeded();
+        repartoQuitar(nuevas);
+        antes.forEach(([k, t]) => { if (k) (dayPlanner.days[k] = dayPlanner.days[k] || []).push(t); else dayPlanner.backlog.push(t); });
+    };
+}
+function repartoAplicar() {
+    const { examen, dias } = repartoCalculo(), n = dias.reduce((s, d) => s + d.temas.length, 0);
+    const deshacer = repartoPoner(dias, examen.id, estAsignatura(repartoForm.asignaturaId).name, repartoForm.duracion);
+    closeModal(); render(); guardarEstudiar();
+    showToastConDeshacer(n === 1 ? 'Un tema en el planificador.' : `${n} temas en el planificador.`, () => { deshacer(); render(); guardarEstudiar(); });
 }
 
 // ------------------------------------------------------------

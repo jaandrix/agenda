@@ -352,6 +352,7 @@
             // Una tarea de un proyecto o de una lista puede acabar aquí (cierre tranquilo): se marca también en su sitio.
             if (item.proyectoTareaId && typeof proyectoTareaDesdePlanner === 'function') proyectoTareaDesdePlanner(item.proyectoId, item.proyectoTareaId, item.done);
             if (item.listaTareaId && typeof listaTareaDesdePlanner === 'function') listaTareaDesdePlanner(item.listaId, item.listaTareaId, item.done);
+            plannerTemaHecho(item);
             if (currentView === 'planner') renderConFoco();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
@@ -660,6 +661,12 @@
             return { taskId: item.id, plannedDate: prevista, completedDate: currentPlannerDayKey(), automaticCarry: !!(item.fechaPrevista || item.arrastrado), source: 'pwa', completionSchema: 1 };
         }
 
+        // Las tareas que salen de repartir el temario (Repaso) marcan también su tema.
+        function plannerTemaHecho(item) {
+            const tema = item.temaId && (estudiar?.temas || []).find(t => t.id === item.temaId);
+            if (tema) tema.hecho = item.done;
+        }
+
         async function togglePlannerItemDone(id, offset = plannerDayOffset) {
             const item = plannerItemsForOffset(offset).find(it => it.id === id);
             if (!item) return;
@@ -677,6 +684,7 @@
             }
             if (item.proyectoTareaId && typeof proyectoTareaDesdePlanner === 'function') proyectoTareaDesdePlanner(item.proyectoId, item.proyectoTareaId, item.done);
             if (item.listaTareaId && typeof listaTareaDesdePlanner === 'function') listaTareaDesdePlanner(item.listaId, item.listaTareaId, item.done);
+            plannerTemaHecho(item);
 
             // Al completarla, queda constancia como evento en el calendario
             // (con la fecha real en que se completó); al desmarcarla, se retira.

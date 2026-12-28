@@ -179,3 +179,35 @@ test('cierre tranquilo: mueve solo lo elegido, no toca las entregas y se deshace
     assert.deepEqual(deApp(`plannerItemsForOffset(0)`).sort((x, y) => x.id.localeCompare(y.id)), antes);
     assert.deepEqual(deApp(`[plannerItemsForOffset(1).length, dayPlanner.backlog.length]`), [0, 0]);
 });
+
+test('repartir el temario: hacia atrás desde el examen, sin tocar nada hasta aplicarlo, se repite sin duplicar y se deshace', () => {
+    bajoDemanda('estudiar');
+    reloj('2026-12-28T10:00:00');
+    const reparto = (n, o) => deApp(`temarioReparto(${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}, ${JSON.stringify({ desde: '2026-12-28', ...o })})`);
+    // Más días que temas: el último cae justo antes del repaso y se espacian hacia atrás.
+    assert.deepEqual(reparto(3, { examen: '2027-01-04', repaso: 1 }), [{ fecha: '2026-12-29', temas: [1] }, { fecha: '2026-12-31', temas: [2] }, { fecha: '2027-01-02', temas: [3] }]);
+    // Más temas que días, sin fines de semana.
+    const denso = reparto(10, { examen: '2027-01-04', sinDias: [0, 6] });
+    assert.deepEqual(denso.map(d => d.fecha), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+    assert.deepEqual(denso.flatMap(d => d.temas), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.ok(denso.every(d => d.temas.length === 2));
+    assert.deepEqual(reparto(2, { examen: '2026-12-29', repaso: 3 }), []);
+
+    planner({ '2026-12-28': [{ id: 'x', title: 'Otra', done: false }] });
+    run(`studies = { subjects: [{ id: 's', name: 'Historia', assignments: [], exams: [{ id: 'ex', title: 'Final', date: '2027-01-04' }] }], schedule: {}, quickNotes: [] };
+        estudiar = { temas: [{ id: 't1', asignaturaId: 's', nombre: 'Roma' }, { id: 't2', asignaturaId: 's', nombre: 'Grecia' }, { id: 't3', asignaturaId: 's', nombre: 'Egipto', hecho: true }] };`);
+    const html = run(`(() => { openRepartirTemario('s'); return renderReparto(); })()`);
+    assert.match(html, /Roma/);
+    assert.doesNotMatch(html, /Egipto/);
+    assert.equal(run(`repartoTareas('ex').length`), 0);
+    run(`globalThis.__d = repartoPoner(repartoCalculo().dias, 'ex', 'Historia', '60')`);
+    assert.equal(run(`repartoTareas('ex').length`), 2);
+    run(`globalThis.__d2 = repartoPoner(repartoCalculo().dias, 'ex', 'Historia', '')`);
+    assert.equal(run(`repartoTareas('ex').length`), 2);
+    run(`__d2()`);
+    assert.deepEqual(deApp(`repartoTareas('ex').map(t => t.duracion)`), [60, 60]);
+    run(`dayPlanner.days['2026-12-28'].push({ id: 'p', title: 'estudiar: Roma', temaId: 't1', examenId: 'ex', done: false }); togglePlannerItemDone('p', 0)`);
+    assert.equal(run(`estudiar.temas[0].hecho`), true);
+    run(`__d()`);
+    assert.equal(run(`plannerItemsForOffset(0).some(t => t.id === 'x')`), true);
+});

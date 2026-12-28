@@ -10931,3 +10931,4 @@ body:has(.hoja-una-cosa) #toast { z-index:1200; }
 .cierre-ops span { display:flex; align-items:center; min-height:40px; padding:0 14px; border:1px solid var(--border); border-radius:10px; font-size:13.5px; color:var(--text-secondary); }
 .cierre-ops input:checked + span { border-color:var(--accent); background:var(--accent); color:var(--accent-contrast); }
 .cierre-ops input:focus-visible + span { outline:2px solid var(--text-primary); outline-offset:2px; }
+.est-repartir { display:block; min-height:32px; margin:4px 0 6px; }
