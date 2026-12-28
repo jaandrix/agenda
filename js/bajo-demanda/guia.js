@@ -62,7 +62,7 @@ const GUIA = [
         botones: [
             [guiaBoton('rayo'), 'Captura rápida. En Empleo late suavemente para recordarte que también sirve allí.'],
             [guiaBoton('+ Añadir'), 'Lo mismo que el rayo, desde la cabecera.'],
-            [guiaBoton('campana'), 'Tus notificaciones dentro de la app: solicitudes de amistad, recomendaciones y avisos.'],
+            [guiaBoton('campana'), 'Tus avisos dentro de la app: lo de hoy, lo que espera algo de ti y lo que te mandan tus amigos. El número son los que no has visto.'],
         ],
         trucos: ['Pulsar un día del calendario y luego «+ añadir.» crea la entrada con esa fecha ya puesta.', 'Dentro de cualquier nota o descripción, escribe [[ y el nombre de otra entrada para enlazarlas.'],
     },
@@ -114,7 +114,8 @@ const GUIA = [
         botones: [
             [guiaBoton('avisos automáticos. → elegir.'), 'Enciende o apaga cada tipo de aviso: eventos, estudios, documentos, cumpleaños, cargos vigilados, reembolsos, ritmo de gasto y bandeja.'],
             [guiaBoton('silenciar.'), 'En la ficha de un evento: quita el aviso solo de ese evento. También en su formulario, en «Avisos», donde puedes elegir varios.'],
-            [guiaBoton('campana'), 'Dentro de la app, la campana reúne lo de hoy: eventos, solicitudes de amistad, lo que te comparten, envíos que avanzan, los días que te quedan de prueba y, si das clase, las tareas que no pudiste dar.'],
+            [guiaBoton('campana'), 'Dentro de la app, la campana reúne lo de hoy y mañana (eventos, exámenes y cumpleaños), lo pendiente (la bandeja, cobros que llegan, documentos que caducan) y lo que te comparten. El número son los que no has visto; con la x se quita uno. En el móvil están en el apartado avisos.'],
+            [guiaBoton('ver.'), 'Con Bitácora abierta, cuando llega la hora de avisar de un evento sale una tarjeta arriba. Se va sola al empezar.'],
         ],
     },
     {
@@ -473,7 +474,7 @@ const GUIA = [
             [guiaBoton('buscar portadas.'), 'Busca en internet la portada de todo lo que no la tiene en la pestaña. Si no está seguro de cuál es, la tarjeta te ofrece <b>elegir portada.</b> con las coincidencias.'],
             [guiaBoton('portada. (en la ficha)'), 'Cambia la portada, pega el enlace de otra imagen o quítala.'],
         ],
-        trucos: ['Al añadir un libro, una serie, una película o un juego, Bitácora busca su portada sola.', 'Desde la ficha de una película o un libro puedes recomendarlo a un amigo.', 'Claude puede marcar algo como terminado y valorarlo, y se aplica solo.'],
+        trucos: ['Al añadir un libro, una serie, una película o un juego, Bitácora busca su portada sola.', 'En el ordenador, pasa el ratón por una tarjeta y pulsa una estrella para valorarla sin abrirla; la mitad izquierda de cada estrella es medio punto. Pulsar la misma nota la quita. En el móvil, desde la ficha.', 'Desde la ficha de una película o un libro puedes recomendarlo a un amigo.', 'Claude puede marcar algo como terminado y valorarlo, y se aplica solo.'],
     },
     {
         id: 'viajes', grupo: 'otros', titulo: 'viajes.',
@@ -568,7 +569,7 @@ const GUIA = [
     {
         id: 'avisos', grupo: 'sistema', titulo: 'avisos.',
         lema: 'Los cumpleaños y lo que Bitácora te avisa, en un sitio.',
-        intro: 'Arriba, todos los cumpleaños ordenados por cuál llega antes, con cuántos días faltan y cuántos cumple si sabes el año. Debajo, los avisos automáticos para encender o apagar uno a uno. Es lo mismo en la web y en la app del iPhone.',
+        intro: 'Arriba, lo que tienes ahora: lo de hoy, lo pendiente y lo de tus amigos. Después, todos los cumpleaños ordenados por cuál llega antes, con cuántos días faltan y cuántos cumple si sabes el año. Debajo, los avisos automáticos para encender o apagar uno a uno. Es lo mismo en la web y en la app del iPhone.',
         pasos: ['Pulsa «+ cumpleaños.» para apuntar uno. Si no sabes el año, marca «no sé el año.» (en el iPhone, apaga «sé el año.»): no se cuenta la edad.', 'Toca un cumpleaños para cambiar el nombre, la fecha o las notas (ideas de regalo), o para borrarlo.', 'En «automáticos.», apaga lo que no quieras recibir. Las notificaciones de cada dispositivo se encienden en Ajustes.'],
     },
     {

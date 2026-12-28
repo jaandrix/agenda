@@ -399,6 +399,7 @@
             }).join('');
             return `<div class="avisos-apartado">
                 <div class="vista-cab"><div><div class="vista-cab-titulo">avisos.</div><div class="vista-cab-sub">Cumpleaños y lo que Bitácora te avisa.</div></div><div class="vista-cab-acciones"><button class="vista-btn" onclick="openNewEntry('birthday')">+ cumpleaños.</button></div></div>
+                <section class="avisos-bloque avisos-para-ti"><h2 class="avisos-bloque-titulo">para ti.</h2><div id="avisos-para-ti">${renderNotifPanelHtml()}</div></section>
                 <section class="avisos-bloque">
                     <h2 class="avisos-bloque-titulo">cumpleaños. <small>${cumples.length}</small></h2>
                     ${filas || '<div class="vista-vacio">aún no hay ninguno. con «+ cumpleaños.» los apuntas, también sin saber el año.</div>'}
