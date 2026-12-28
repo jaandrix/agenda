@@ -10897,3 +10897,4 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 .login-ajeno small { grid-column:2; display:none; font-size:12px; font-weight:400; line-height:1.45; color:#46566C; }
 .login-ajeno input:checked ~ small { display:block; }
 body.pwa .login-ajeno, .app-pwa .login-ajeno, .app-ios-wrapper .login-ajeno { display:none !important; }
+.profe-enlace { padding:0; border:0; background:none; font:inherit; font-weight:600; color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }

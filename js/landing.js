@@ -231,6 +231,7 @@ aplicarPortadaPerfil();
 //  grande, se apunta aquí arriba del todo.
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-28', rama: 'work', nombre: 'alumnos con iniciales y borrado de fin de curso', para: 'quien da clase.', texto: 'Al añadir alumnos puedes dejar solo sus iniciales con un botón y, al acabar el curso, borrar sus datos de una vez sin perder el temario.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'verificación en dos pasos', para: 'quien quiere más seguridad al entrar.', texto: 'En Ajustes, cuenta, puedes pedir un código de tu móvil además de la contraseña. Es opcional y se quita cuando quieras.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'este no es mi ordenador', para: 'quien entra desde clase, el trabajo o una biblioteca.', texto: 'Marca la casilla al entrar y, al cerrar la ventana, en ese ordenador no queda ni la sesión ni tus datos.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'enlaces de la ia: solo lectura y un año de vida', para: 'quien usa Claude o ChatGPT con su bitácora.', texto: 'En Ajustes, conexiones, «+ enlace de solo lectura» deja que una IA consulte tu bitácora sin poder tocar nada. Los enlaces duran un año: te avisamos con un mes y se renuevan con un botón, sin volver a pegarlos. Y las inversiones y todo lo que quite algo esperan tu visto bueno en la bandeja.' },
