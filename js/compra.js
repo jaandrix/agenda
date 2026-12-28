@@ -964,6 +964,30 @@ function compraPlanNecesario(dias) {
     return [...g.entries()].map(([k, x]) => ({ clave: k, ...x }));
 }
 
+// Lo que ya tienes ese día y cambia la cena: un viaje, una clase o un turno que acaban tarde, un plan por la noche o una
+// comida fuera. Solo dice lo apuntado; no propone qué comer. De un plan solo se mira el título para saber si es de comer.
+const COMPRA_COMER_FUERA = /\b(cenas?|cenar|comidas?|comer|almuerzo|almorzar|brunch|tapas|restaurante|barbacoa|picnic|vermut|merienda)\b/i;
+function compraCondiciones(fecha) {
+    const res = [], tarde = h => !!h && (h >= '20:00' || h < '05:00'), noche = h => !!h && h >= '19:00';
+    const poner = (hora, t) => { if (!res.some(x => x[1] === t)) res.push([hora || '', t]); };
+    getDayAllEntries(fecha).forEach(e => {
+        if (e.type === 'travel') {
+            const sitio = e.title || e.destination || 'viaje', fin = e.endDate || e.startDate;
+            poner('', fecha === e.startDate && fecha === fin ? `viaje de un día: ${sitio}` : fecha === e.startDate ? `sales de viaje: ${sitio}` : fecha === fin ? `vuelves de viaje: ${sitio}` : `de viaje: ${sitio}`);
+        } else if (e.type === 'event' && !e.linkedItemId && !e._tarea && !e._laboral && !String(e.id).startsWith('srv_') && !isCalendarLogEntry(e)) {
+            if (noche(e.time) || (e.endTime && (tarde(e.endTime) || e.endTime < e.time)) || COMPRA_COMER_FUERA.test(e.title || '')) poner(e.time, `${e.title || 'evento'}${e.time ? (e.endTime ? `, de ${e.time} a ${e.endTime}` : `, a las ${e.time}`) : ''}`);
+        }
+    });
+    diaClases(fecha).filter(c => noche(c.ini) || tarde(c.fin)).forEach(c => poner(c.ini, `clase de ${c.titulo} ${c.fin ? `hasta las ${c.fin}` : `a las ${c.ini}`}`));
+    const turno = h => h && (noche(h.ini) || tarde(h.fin) || (h.fin && h.fin < h.ini));
+    const h = horarioLaboralDefinido() && !!labEmpleoActual() ? horarioLaboralDia(fecha) : null;
+    if (turno(h)) poner(h.ini, h.fin ? `trabajo de ${h.ini} a ${h.fin}` : `trabajo desde las ${h.ini}`);
+    citasLaborales(fecha).filter(turno).forEach(c => poner(c.ini, `${c.titulo || 'cita de trabajo'} ${c.fin ? `de ${c.ini} a ${c.fin}` : `a las ${c.ini}`}`));
+    const manana = compraSumarDias(fecha, 1);
+    asignaturasEnCurso().forEach(s => (s.exams || []).filter(x => x.date === manana && (x.grade === '' || x.grade == null)).forEach(x => poner('99', `examen de ${s.name} al día siguiente${x.time ? `, a las ${x.time}` : ''}`)));
+    return res.sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
+}
+
 function renderCompraPlan() {
     const d = datosCompra();
     const dias = compraPlanSemana();
@@ -984,8 +1008,10 @@ function renderCompraPlan() {
         ${vacia && !hayPasada ? `<div class="compra-vacio"><b>planifica lo que vas a comer.</b>Pon en cada día sus platos (de tus recetas o escritos a mano, con sus ingredientes). Abajo se junta todo lo que hace falta, sin repetir, y con un toque pasa a la lista de la compra lo que te falte.</div>` : ''}
         <div class="plan-dias">${dias.map((f, i) => {
             const platos = [...(d.plan[f] || [])].sort((a, b) => PLAN_MOMENTOS.findIndex(m => m[0] === a.momento) - PLAN_MOMENTOS.findIndex(m => m[0] === b.momento));
+            const cond = f < hoy ? [] : compraCondiciones(f);
             return `<div class="plan-dia ${f === hoy ? 'hoy' : ''} ${f < hoy ? 'pasado' : ''}" data-fecha="${f}">
                 <div class="plan-dia-cab"><b>${PLAN_DIAS[i]}.</b><small>${fmt(f)}</small><button class="plan-mas" onclick="openPlato('${f}')" aria-label="Añadir un plato el ${PLAN_DIAS[i]}"><i class='ico ico-mas' aria-hidden=true></i></button></div>
+                ${cond.length ? `<p class="plan-cond">${cond.map(c => `<span>${escapeHtml(c)}.</span>`).join(' ')}</p>` : ''}
                 <div class="plan-dia-platos">${platos.length ? platos.map(p => `<button class="plan-plato" onclick="if(!platoRecienMovido())openPlato('${f}','${jsAttr(p.id)}')"><span class="plan-asa" onpointerdown="platoArrastrar(event,'${f}','${jsAttr(p.id)}')" aria-hidden="true"></span><span class="plan-plato-txt"><small>${escapeHtml((PLAN_MOMENTOS.find(m => m[0] === p.momento) || ['', ''])[1])}</small><b>${escapeHtml(p.nombre)}</b></span></button>`).join('') : `<button class="plan-hueco" onclick="openPlato('${f}')">+ plato.</button>`}</div>
             </div>`;
         }).join('')}</div>
@@ -1013,7 +1039,7 @@ function openPlato(fecha, id) {
     window._platoReceta = p?.recetaId || null;
     showModal(`
         <div class="modal-title">${p ? 'el plato.' : 'plato nuevo.'}</div>
-        <p class="finance-modal-note" style="margin-top:0">${escapeHtml(dia)}.</p>
+        <p class="finance-modal-note" style="margin-top:0">${escapeHtml(dia)}.${compraCondiciones(fecha).map(c => ` ${escapeHtml(c)}.`).join('')}</p>
         <div class="modal-label">día</div>
         <input id="plato-fecha" class="modal-input" type="date" value="${fecha}">
         <div class="modal-label">cuándo</div>
