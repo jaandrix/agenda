@@ -682,6 +682,26 @@
         // pestañas entra ahora desde el lado de la pestaña elegida, con la
         // misma animación que el cambio de día del móvil.
         const PESTANAS_ANIMADAS = '.culture-tabs, .profe-pestanas, .social-subtabs, .m-pestanas, .est-pestanas, .fin-pestanas';
+        // Repinta una caja y devuelve el foco al control que lo tenía: al cambiar un interruptor con el teclado se
+        // rehacía la lista y el foco volvía al principio de la página.
+        function repintarConFoco(caja, html) {
+            const controles = () => [...caja.querySelectorAll('button, a[href], input, select, textarea')];
+            const i = controles().indexOf(document.activeElement);
+            caja.innerHTML = html;
+            if (i >= 0) controles()[i]?.focus({ preventScroll: true });
+        }
+
+        // Nombre para los campos cuya etiqueta es solo texto al lado, o que solo tienen el de ejemplo.
+        function nombrarCampos(raiz) {
+            raiz.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(campo => {
+                if (campo.labels?.length || campo.hasAttribute('aria-label') || campo.hasAttribute('aria-labelledby') || campo.title) return;
+                const antes = campo.previousElementSibling;
+                const etiqueta = antes?.matches('label, .modal-label') ? antes.textContent.trim() : '';
+                const nombre = etiqueta || campo.placeholder;
+                if (nombre) campo.setAttribute('aria-label', nombre);
+            });
+        }
+
         function animarCambioPestana(e) {
             const boton = e.target.closest?.('button');
             const grupo = boton?.closest(PESTANAS_ANIMADAS);

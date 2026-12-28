@@ -546,7 +546,7 @@ function renderEstHoy() {
                 <label class="est-inicio">empiezo a las <input type="time" value="${plan.inicio || ''}" onchange="estPlanInicio(this.value)"></label>
             </div>
             <div class="compra-anadir">
-                <input id="est-plan-nuevo" class="modal-input" placeholder="¿Qué vas a estudiar? Separa con comas..." onkeydown="if(event.key==='Enter'){event.preventDefault();estPlanAnadir(this.value)}" autocomplete="off">
+                <input id="est-plan-nuevo" class="modal-input" aria-label="qué vas a estudiar" placeholder="¿Qué vas a estudiar? Separa con comas..." onkeydown="if(event.key==='Enter'){event.preventDefault();estPlanAnadir(this.value)}" autocomplete="off">
                 <button class="btn-modal-primary" onclick="estPlanAnadir(document.getElementById('est-plan-nuevo').value)">añadir.</button>
             </div>
             ${e.temas.some(t => !t.hecho && !plan.items.some(i => i.temaId === t.id)) ?`<button class="est-enlace" onclick="openEstDelTemario()">+ del temario.</button>` : ''}
