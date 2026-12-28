@@ -254,7 +254,7 @@
             for (let k = 1; k <= 30 && prox.length < 3; k++) {
                 const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + k);
                 const iso = isoLocal(d);
-                getDayAllEntries(iso, indice).filter(esEvento).filter(e => !e.linkedKind && !(viajeConRango(e) && e.startDate <= hoy) && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => x.e.id === e.id)) prox.push({ iso, e }); });
+                getDayAllEntries(iso, indice).filter(esEvento).filter(e => !e.linkedKind && !(viajeConRango(e) && e.startDate <= hoy) && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => (x.e._serie || x.e.id) === (e._serie || e.id))) prox.push({ iso, e }); });
             }
             const cProx = prox.length ? prox.map(({ iso, e }) => {
                 const d = new Date(iso + 'T12:00:00');
@@ -437,7 +437,7 @@
         function openHomeUpcomingModal() {
             const rangeBirthdays = getBirthdaysInRange('month');
             const today = todayISO();
-            const upcoming = entries.filter(e => {
+            const upcoming = entries.map(eventoEnLista).filter(e => {
                 if (e.type === 'travel' && e.startDate && e.startDate > today) return true;
                 if (e.type === 'project' && e.endDate && e.endDate > today) return true;
                 if (e.type === 'work' && e.endDate && e.endDate > today) return true;
@@ -914,7 +914,7 @@
                 }
             }
 
-            const planesHoy = entries.filter(e => e && e.type === 'event' && e.date === hoy && !isCalendarLogEntry(e) && !e.linkedKind);
+            const planesHoy = [...entries, ...repetidosDelDia(hoy)].filter(e => e && e.type === 'event' && e.date === hoy && !isCalendarLogEntry(e) && !e.linkedKind);
             const hp = porClave('gasto-planes');
             if (planesHoy.length && hp && hp.con > hp.sin) {
                 avisos.push({

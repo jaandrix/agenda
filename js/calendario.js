@@ -134,7 +134,108 @@
             return e.type === 'travel' && !!e.startDate && e.endDate > e.startDate;
         }
 
-        function getRecurringCalendarEntries(dateStr, cobros = entries) {
+        // ============================================================
+        //  EVENTOS QUE SE REPITEN
+        //  Se guarda un solo evento con `repite`: { cada: 'dia' | 'semana' | 'mes' | 'anio', dias: [0-6, domingo es 0],
+        //  hasta, salvo: [fechas quitadas], ancla } y sus días se calculan al pintar. `date` es siempre su primer día.
+        //  Cada día posterior es una copia con el id «<id>@<fecha>» (entradaPorId la rehace). `ancla` guarda el primer
+        //  día original cuando se quita ese: sin ella, una del día 31 que pasa a empezar en febrero se quedaría en el 28.
+        //  La misma cuenta está en supabase/functions/_shared/repeticion.ts (pruebas/eventos-repetidos.mjs las compara).
+        // ============================================================
+        function repiteToca(e, iso) {
+            const r = e?.repite, base = e?.date || '';
+            if (!r || !base || iso < base) return false;
+            if (iso === base) return true;
+            if ((r.hasta && iso > r.hasta) || (r.salvo || []).includes(iso)) return false;
+            if (r.cada === 'dia') return true;
+            const dia = f => new Date(f + 'T12:00:00').getDay();
+            if (r.cada === 'semana') return (r.dias?.length ? r.dias : [dia(base)]).includes(dia(iso));
+            const ancla = r.ancla || base;
+            if (r.cada === 'anio') return cumpleEnAnio(ancla, iso.slice(0, 4)) === iso;
+            if (r.cada !== 'mes') return false;
+            const ultimo = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0).getDate();
+            return Number(iso.slice(8)) === Math.min(Number(ancla.slice(8, 10)), ultimo);
+        }
+        function repiteOcurrencia(e, iso) {
+            return iso === e.date ? e : { ...e, id: `${e.id}@${iso}`, date: iso, _serie: e.id, _primero: e.date };
+        }
+        // Los días de una serie entre dos fechas, incluido el primero. Sin `hasta`, mira dos años (basta para «cada año»).
+        function repiteEntre(e, desde, hasta, max = 400) {
+            const dias = [], d = new Date((desde > e.date ? desde : e.date) + 'T12:00:00');
+            for (let n = 0; n < 800 && dias.length < max; n++, d.setDate(d.getDate() + 1)) {
+                const iso = isoLocal(d);
+                if ((hasta && iso > hasta) || (e.repite.hasta && iso > e.repite.hasta && iso > e.date)) break;
+                if (repiteToca(e, iso)) dias.push(repiteOcurrencia(e, iso));
+            }
+            return dias;
+        }
+        // Lo que se repite en un día; el primer día de cada serie no, que ya sale por su fecha como cualquier evento.
+        function repetidosDelDia(iso, lista = entries) {
+            return lista.filter(e => e.repite && e.type === 'event' && e.date !== iso && repiteToca(e, iso)).map(e => repiteOcurrencia(e, iso));
+        }
+        function entradaPorId(id) {
+            const e = entries.find(x => x.id === id);
+            const m = !e && /^(.+)@(\d{4}-\d{2}-\d{2})$/.exec(String(id));
+            const serie = m && entries.find(x => x.id === m[1]);
+            return e || (serie && repiteToca(serie, m[2]) ? repiteOcurrencia(serie, m[2]) : undefined);
+        }
+        // En una lista por fechas, una serie sale una vez, en su próximo día (o en el primero si ya terminó).
+        const eventoEnLista = e => (e.repite && repiteEntre(e, todayISO(), '', 1)[0]) || e;
+        function repiteTexto(e) {
+            const r = e?.repite;
+            if (!r) return '';
+            const NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+            const ancla = r.ancla || e._primero || e.date;
+            const dias = [...(r.dias?.length ? r.dias : [new Date(ancla + 'T12:00:00').getDay()])].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(d => NOMBRES[d]);
+            const base = r.cada === 'dia' ? 'cada día'
+                : r.cada === 'semana' ? (dias.length === 7 ? 'cada día' : `cada ${dias.length > 1 ? dias.slice(0, -1).join(', ') + ' y ' : ''}${dias[dias.length - 1]}`)
+                : r.cada === 'mes' ? `cada mes, el día ${Number(ancla.slice(8, 10))}` : `cada año, el ${fechaEs(ancla, { day: 'numeric', month: 'long' })}`;
+            return base + (r.hasta ? `, hasta el ${fechaEs(r.hasta, { day: 'numeric', month: 'long', year: 'numeric' })}` : '');
+        }
+
+        // Los minutos en que acaba algo que empieza a `ini`: pasa de 1440 si termina de madrugada (hasta doce horas
+        // después). null si no tiene fin o no cuadra.
+        function calFin(ini, fin) {
+            const a = calMinutos(ini), b = calMinutos(fin);
+            if (a === null || b === null || a === b) return null;
+            return b > a ? b : b + 1440 - a <= 720 ? b + 1440 : null;
+        }
+
+        // Con qué otro evento se pisa uno, mirando sus días de los próximos dos meses. Un evento sin hora de fin cuenta solo
+        // como su hora de inicio. No entran los partidos que añade Bitácora, los viajes ni el trabajo de cada día.
+        function eventoQueSePisa(ev) {
+            const hoy = todayISO(), ini = calMinutos(ev.time);
+            if (!ev.date || ini === null) return null;
+            const tope = new Date(hoy + 'T12:00:00'); tope.setDate(tope.getDate() + 60);
+            const dias = ev.repite ? repiteEntre(ev, hoy, isoLocal(tope), 61).map(x => x.date) : ev.date >= hoy ? [ev.date] : [];
+            const fin = calFin(ev.time, ev.endTime) ?? ini, ix = indiceEntradas();
+            for (const dia of dias) {
+                const otro = getDayAllEntries(dia, ix).find(o => {
+                    if (o.type !== 'event' || o.id === ev.id || o._serie === ev.id || String(o.id).startsWith('srv_')) return false;
+                    const a = calMinutos(o.time), b = calFin(o.time, o.endTime) ?? a;
+                    return a !== null && (a === ini || (a < fin && ini < b));
+                });
+                if (otro) return { otro, dia };
+            }
+            return null;
+        }
+        function avisoSePisa(ev) {
+            const c = eventoQueSePisa(ev);
+            if (!c) return '';
+            const hora = c.otro.endTime ? `de ${c.otro.time} a ${c.otro.endTime}` : `a las ${c.otro.time}`;
+            return `Guardado. Se pisa con «${c.otro.title}», ${hora}${c.dia === ev.date ? '' : `, el ${fechaEs(c.dia, { day: 'numeric', month: 'long' })}`}`;
+        }
+
+        // Los avisos de un evento, en minutos de antelación. Sin `avisos`, el de siempre: una hora antes.
+        const AVISOS_EVENTO = [[0, 'a la hora'], [10, '10 min antes'], [30, '30 min antes'], [60, 'una hora antes'], [120, '2 horas antes'], [1440, 'un día antes'], [2880, '2 días antes'], [10080, 'una semana antes']];
+        function avisosDeEvento(e) {
+            if (e?.sinAviso) return [];
+            const l = [...new Set((Array.isArray(e?.avisos) ? e.avisos : []).filter(n => Number.isFinite(n) && n >= 0 && n <= 10080))];
+            return l.length ? l.sort((a, b) => a - b) : [60];
+        }
+        const avisosTexto = l => l.map(n => (AVISOS_EVENTO.find(a => a[0] === n) || [0, `${n} min antes`])[1]).join(', ');
+
+        function getRecurringCalendarEntries(dateStr, cobros = entries, series = entries) {
             const day = Number(String(dateStr).slice(8, 10));
             if (!day) return [];
             const year = Number(String(dateStr).slice(0, 4));
@@ -145,7 +246,7 @@
                 const renewalDay = Number(e.renewalDay);
                 if (!renewalDay) return false;
                 return Math.min(renewalDay, daysInMonth) === day;
-            }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
+            }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(repetidosDelDia(dateStr, series), citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
         }
 
         // Con dos años (una semana a caballo de Nochevieja), los cumpleaños salen en el suyo.
@@ -439,7 +540,6 @@
         //  navegador para pintarlo al instante y se renueva cada 30 min; al
         //  pulsarlo, máximas y mínimas y cambio de ciudad.
         // ============================================================
-        const CIUDAD_TIEMPO_DEFECTO = { nombre: 'Zaragoza', lat: 41.6488, lon: -0.8891 };
         const TIEMPO_CACHE = 'bitacora-tiempo';
         let tiempoActual = null;
         let tiempoCargando = false;
@@ -476,8 +576,7 @@
         }
 
         function tiempoClave() {
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
-            return `${c.lat.toFixed(3)},${c.lon.toFixed(3)}`;
+            return ciudadTiempo ? `${ciudadTiempo.lat.toFixed(3)},${ciudadTiempo.lon.toFixed(3)}` : '';
         }
 
         function contenidoTiempoWidget() {
@@ -488,22 +587,24 @@
         }
 
         function renderTiempoWidget() {
+            // Sin ciudad elegida no se inventa el tiempo de ninguna: solo un botón suave para elegirla.
+            if (!ciudadTiempo) return `<button class="tiempo-widget sin-ciudad" onclick="openTiempo()" title="Elige tu ciudad para ver el tiempo" aria-label="Elige tu ciudad para ver el tiempo">${tiempoIcono('claros', 18)}<span>tu ciudad.</span></button>`;
             if (!tiempoActual) {
                 try { const g = JSON.parse(localStorage.getItem(TIEMPO_CACHE) || 'null'); if (g && g.clave === tiempoClave()) tiempoActual = g; } catch (e) { /* sin almacenamiento: se pide a la red */ }
             }
             if (!tiempoActual || Date.now() - tiempoActual.hora > 30 * 60000 || !('sensacion' in tiempoActual)) setTimeout(() => cargarTiempo(!tiempoActual || !('sensacion' in tiempoActual)), 0);
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+            const c = ciudadTiempo;
             const desc = tiempoActual ? `${c.nombre}: ${TIEMPO_TEXTO[tiempoTipo(tiempoActual.code, tiempoActual.esDia)]}, ${Math.round(tiempoActual.temp)}°${Number.isFinite(tiempoActual.sensacion) ? `, sensación de ${Math.round(tiempoActual.sensacion)}°` : ''}` : c.nombre;
             return `<button class="tiempo-widget" onclick="openTiempo()" title="${escapeHtml(desc)}" aria-label="${escapeHtml(desc)}">${contenidoTiempoWidget()}</button>`;
         }
 
         async function cargarTiempo(forzar) {
-            if (tiempoCargando) return;
+            if (tiempoCargando || !ciudadTiempo) return;
             const clave = tiempoClave();
             if (!forzar && tiempoActual && tiempoActual.clave === clave && Date.now() - tiempoActual.hora < 30 * 60000) return;
             tiempoCargando = true;
             try {
-                const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+                const c = ciudadTiempo;
                 const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto`;
                 const r = await fetch(url).then(x => x.json());
                 if (!r?.current) return;
@@ -522,7 +623,13 @@
         }
 
         function renderTiempoModal() {
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+            const elegir = nombre => `
+                <div class="tiempo-ciudad">
+                    <div class="modal-label">ciudad.</div>
+                    <input class="modal-input" id="tiempo-ciudad-input" value="${escapeHtml(nombre)}" placeholder="Busca tu ciudad…" oninput="buscarCiudadTiempo(this.value)">
+                    <div id="tiempo-ciudad-resultados"></div>
+                </div>`;
+            if (!ciudadTiempo) return `<p class="finance-modal-note" style="margin-top:0">Elige tu ciudad para ver el tiempo de hoy y de los próximos días.</p>${elegir('')}`;
             if (!tiempoActual) return '<div class="finance-modal-note">Cargando la previsión…</div>';
             const tipo = tiempoTipo(tiempoActual.code, tiempoActual.esDia);
             const hoy = tiempoActual.dias?.[0];
@@ -544,11 +651,7 @@
                             <b>${Math.round(d.max)}°</b><small>${Math.round(d.min)}°</small>
                         </div>`).join('')}
                 </div>` : ''}
-                <div class="tiempo-ciudad">
-                    <div class="modal-label">ciudad.</div>
-                    <input class="modal-input" id="tiempo-ciudad-input" value="${escapeHtml(c.nombre)}" placeholder="Busca tu ciudad…" oninput="buscarCiudadTiempo(this.value)">
-                    <div id="tiempo-ciudad-resultados"></div>
-                </div>`;
+                ${elegir(ciudadTiempo.nombre)}`;
         }
 
         function openTiempo() {
@@ -601,6 +704,102 @@
             </header>`;
         }
 
+        // Lo que se elige en el «···» del calendario: `servicios.calendario` (sincronizado). Todo apagado si no se toca.
+        const calPref = () => servicios.calendario || {};
+        function calPrefPoner(cambios) {
+            servicios.calendario = { ...calPref(), ...cambios };
+            repintarTrasModal();
+            return servGuardarDatos();
+        }
+        // ============================================================
+        //  CALENDARIOS SUSCRITOS
+        //  La dirección de un .ics, su nombre y su color van en servicios.calendario.suscritos (sincronizado); lo
+        //  descargado, en localStorage de cada dispositivo (bitacora-ics-<id>: { url, t, ev }). Es una capa aparte: se ve
+        //  en el calendario y nada más, no pasa por `entries` ni por getDayAllEntries, así que no avisa, no cuenta en
+        //  Panorama ni se pisa con lo tuyo. Suscribirse, cambiarlos y descargarlos: js/bajo-demanda/calendarios.js.
+        // ============================================================
+        const SUSCRITOS_CADA = 6 * 3600e3;
+        const suscritosMemoria = {};
+        let suscritosMirado = 0;
+        const calSuscritos = () => (Array.isArray(calPref().suscritos) ? calPref().suscritos : []).filter(c => c?.id);
+        function suscritoLeer(c) {
+            const m = suscritosMemoria[c.id];
+            if (m && m.url === c.url) return m;
+            const g = servLeer('bitacora-ics-' + c.id), vale = g?.url === c.url && Array.isArray(g.ev);
+            const nuevo = suscritosMemoria[c.id] = { url: c.url, t: vale ? g.t || 0 : 0, ev: vale ? g.ev : [], dias: {} };
+            nuevo.ev.forEach((e, i) => { (nuevo.dias[e.date] = nuevo.dias[e.date] || []).push(i); });
+            return nuevo;
+        }
+        // Lo que se pinta en un día además de lo tuyo.
+        function capasDelDia(iso) {
+            const tareas = tareasDelDia(iso), lista = calSuscritos().filter(c => !c.oculto);
+            if (!lista.length) return tareas;
+            suscritosAlDia(lista);
+            return tareas.concat(lista.flatMap(c => { const m = suscritoLeer(c); return (m.dias[iso] || []).map(i => ({ ...m.ev[i], id: `sus_${c.id}_${i}`, type: 'event', _sus: c })); }));
+        }
+
+        // Las tareas del planificador que ya tienen día, si se eligen en el «···». El planificador solo guarda de hoy en
+        // adelante (lo pasado se archiva o se arrastra), así que en días pasados no hay. En la app del móvil no hace falta:
+        // su inicio ya las enseña y se marcan allí.
+        const CAL_TAREAS_POR_DEFECTO = false;
+        const calVerTareas = () => calPref().tareas ?? CAL_TAREAS_POR_DEFECTO;
+        function tareasDelDia(iso) {
+            const lista = !mobileStandaloneActive && calVerTareas() && dayPlanner.days?.[iso];
+            if (!Array.isArray(lista)) return [];
+            const offset = Math.round((new Date(iso + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 864e5);
+            if (offset < 0) return [];
+            // La entrega de un trabajo ya sale como evento ese día, y lo apuntado dos veces, una.
+            const clave = x => `${String(x.title || '').trim().toLowerCase()}|${x.time || ''}`;
+            const deEseDia = entries.filter(e => e.type === 'event' && e.date === iso && !isCalendarLogEntry(e));
+            const yaEsta = new Set(deEseDia.map(clave)), trabajos = new Set(deEseDia.map(e => e.linkedItemId).filter(Boolean));
+            return lista.filter(it => it && !yaEsta.has(clave(it)) && !trabajos.has(it.linkedAssignmentId))
+                .map(it => ({ id: 'tar_' + it.id, type: 'tarea', title: it.title || '', time: it.time || '', notes: it.notes || '', _tarea: { id: it.id, offset, hecha: !!it.done } }));
+        }
+        const tareaCasilla = e => `<button type="button" class="cal-tarea-check ${e._tarea.hecha ? 'on' : ''}" role="checkbox" aria-checked="${e._tarea.hecha}" aria-label="Hecha: ${escapeHtml(e.title)}" onclick="event.stopPropagation();marcarTareaCal(this,'${jsAttr(e._tarea.id)}',${e._tarea.offset})"></button>`;
+        const tareaAbrir = e => `event.stopPropagation();abrirTareaCal('${jsAttr(e._tarea.id)}',${e._tarea.offset})`;
+        function marcarTareaCal(b, id, offset) {
+            const on = b.classList.toggle('on');
+            b.setAttribute('aria-checked', String(on));
+            b.closest('.es-tarea')?.classList.toggle('hecha', on);
+            // Con la página del día abierta, el calendario de debajo se repinta al cerrarla.
+            mobileMarcarRapido = modalEnPantalla();
+            togglePlannerItemDone(id, offset);
+            mobileMarcarRapido = false;
+        }
+        function abrirTareaCal(id, offset) {
+            openAddPlannerItem(id, offset);
+            repintarAlCerrar = true;
+        }
+        // Al pintar, como mucho cada diez minutos, mira si alguno lleva más de seis horas sin bajarse y lo baja de fondo.
+        function suscritosAlDia(lista) {
+            if (Date.now() - suscritosMirado < 600e3 || navigator.onLine === false) return;
+            suscritosMirado = Date.now();
+            const viejos = lista.filter(c => Date.now() - suscritoLeer(c).t > SUSCRITOS_CADA);
+            if (viejos.length) setTimeout(() => cargarBajoDemanda('calendarios').then(() => suscritosBajar(viejos)).catch(() => {}), 1500);
+        }
+
+        function abrirMenuCalendario(boton) {
+            abrirMenuAcciones(boton, [
+                [calVerTareas() ? 'ocultar tareas.' : 'ver tareas.', () => calPrefPoner({ tareas: !calVerTareas() })],
+                ...(calViewMode === 'month' && matchMedia('(min-width: 1100px)').matches ? [[calPref().titulos ? 'ver solo puntos en el mes.' : 'ver títulos en el mes.', () => calPrefPoner({ titulos: !calPref().titulos })]] : []),
+                ['calendarios suscritos.', () => openCalendariosSuscritos()],
+                ['importar calendario.', () => openEventsImportModal()],
+            ]);
+        }
+
+        // Si lo que se ve (el mes, la semana o el día) es lo de hoy.
+        function calEnHoy() {
+            const hoy = todayISO();
+            if (calViewMode === 'month') return `${calYear}-${String(calMonth + 1).padStart(2, '0')}` === hoy.slice(0, 7);
+            const lunes = f => servMasDias(f, -((new Date(f + 'T12:00:00').getDay() + 6) % 7));
+            return calViewMode === 'week' ? lunes(calSelectedDate) === lunes(hoy) : calSelectedDate === hoy;
+        }
+        function calIrHoy() {
+            const hoy = todayISO();
+            const visto = calViewMode === 'month' ? `${calYear}-${String(calMonth + 1).padStart(2, '0')}` : calSelectedDate;
+            conTransicion(visto < hoy ? 'adelante' : 'atras', () => selectCalDate(hoy));
+        }
+
         function renderCalendar() {
             calSeguirHoy();
             let html = `<div class="cal-home">${renderPortadaSaludo()}`;
@@ -614,6 +813,8 @@
                 <button class="year-cal-btn" onclick="abrirCalendarioAnual()" title="Esfuerzo" aria-label="Esfuerzo">
                     <svg width="16" height="16" viewBox="0 0 100 100" fill="currentColor"><circle cx="20" cy="20" r="11"/><circle cx="50" cy="20" r="11"/><circle cx="80" cy="20" r="11"/><circle cx="20" cy="50" r="11"/><circle cx="50" cy="50" r="11"/><circle cx="80" cy="50" r="11"/><circle cx="20" cy="80" r="11"/><circle cx="50" cy="80" r="11"/><circle cx="80" cy="80" r="11"/></svg>
                 </button>
+                <button class="year-cal-btn" onclick="abrirMenuCalendario(this)" title="Opciones del calendario" aria-label="Opciones del calendario" aria-haspopup="menu" aria-expanded="false"><i class='ico ico-puntos' aria-hidden=true></i></button>
+                ${calEnHoy() ? '' : '<button class="cal-ir-hoy" onclick="calIrHoy()">hoy.</button>'}
             </div>`;
 
             const body = calViewMode === 'month' ? renderCalMonth() : calViewMode === 'week' ? renderCalWeek() : renderCalDay();
@@ -644,7 +845,7 @@
 
             for (let d = 1; d <= new Date(calYear, calMonth + 1, 0).getDate(); d++) {
                 const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const recurring = getRecurringCalendarEntries(dateStr);
+                const recurring = [...getRecurringCalendarEntries(dateStr), ...capasDelDia(dateStr)];
                 if (recurring.length) entriesByDate[dateStr] = [...(entriesByDate[dateStr] || []), ...recurring];
             }
 
@@ -668,7 +869,7 @@
                 <button class="cal-nav-arrow" onclick="changeMonth(1)" aria-label="Mes siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
             ${renderLineaFestivos('cal-linea', true)}
-            <div class="vt-interior" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">`;
+            <div class="vt-interior ${calPref().titulos ? 'cal-con-titulos' : ''}" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">`;
 
             dayNames.forEach(d => {
                 html +=
@@ -691,6 +892,7 @@
                 // el número de puntos refleje cuántos eventos hay ese día,
                 // de un vistazo, sin tener que abrirlo.
                 const barsHtml = dayEntries.slice(0, 4).map(e => {
+                    if (e._tarea) return `<span class="cal-punto-tarea ${e._tarea.hecha ? 'hecha' : ''}"></span>`;
                     const cat = categories.find(c => c.id === e.categoryId);
                     const color = cat ? tintaCategoria(cat.color) : 'var(--text-muted)';
                     return `<span style="width:5px;height:5px;border-radius:50%;display:block;background:${calPuntoColor(e, color)};flex-shrink:0"></span>`;
@@ -706,7 +908,8 @@
                 <div class="cal-month-cell ${isToday ? 'is-today' : ''} ${festivo ? 'es-festivo' : ''}" data-cal-date="${dateStr}" role="button" tabindex="${dateStr === conFoco ? 0 : -1}" aria-label="${calEtiquetaDia(dateStr, dayEntries.length)}" ${isToday ? 'aria-current="date"' : ''} onclick="showDayEntries('${dateStr}')" onkeydown="calTeclaDia(event)" ${festivo ? `title="${escapeHtml(festivo.nombre)}"` : ''}>
                     <span class="cal-num" style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;color:var(--text-primary)">${d}</span>
                     ${festivo ? `<span class="cal-festivo">${escapeHtml(festivo.nombre)}</span>` : ''}
-                    <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;align-items:center;justify-content:center">${festivoPunto}${barsHtml}${extra}</div>
+                    <div class="cal-puntos" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;align-items:center;justify-content:center">${festivoPunto}${barsHtml}${extra}</div>
+                    ${calPref().titulos ? renderCalTitulos(dayEntries) : ''}
                 </div>`;
             }
 
@@ -720,6 +923,15 @@
             html += `</div>`;
 
             return html;
+        }
+
+        // Los títulos del mes van siempre junto a los puntos: en ancho se ven unos y en estrecho otros (styles.css).
+        function renderCalTitulos(lista) {
+            const hora = e => e.time || e.startTime || '';
+            const hecha = e => (e._tarea?.hecha ? 1 : 0);
+            const orden = [...lista].sort((a, b) => hecha(a) - hecha(b) || hora(a).localeCompare(hora(b)));
+            const caben = orden.length > 3 ? 2 : 3;
+            return `<div class="cal-titulos" aria-hidden="true">${orden.slice(0, caben).map(e => `<span class="${e._tarea ? `es-tarea ${e._tarea.hecha ? 'hecha' : ''}` : ''}" style="--c:${escapeHtml(calPuntoColor(e, 'var(--text-muted)'))}"><i></i><b>${escapeHtml(e.type === 'work' ? e.company || 'trabajo' : e.title || '')}</b></span>`).join('')}${orden.length > caben ? `<small>${orden.length - caben} más</small>` : ''}</div>`;
         }
 
         function calEtiquetaDia(fecha, cuantas) {
@@ -768,11 +980,14 @@
             salud: '#F7D7D2', viajes: '#CBEAE8', travel: '#CBEAE8', birthday: '#FAEDB8',
         };
         function calSemanaColor(e) {
+            if (e._sus) return `color-mix(in srgb, ${colorSuscrito(e._sus)} 26%, #fff)`;
             if (e.type === 'event') return CAL_PASTEL[e.eventType] || '#E3E7EE';
             return CAL_PASTEL[e.type] || '#E7E7E7';
         }
         // Los puntos del mes heredan el color de la semana, más hondo para que se vea sobre blanco. En asfalto, su gris.
+        const colorSuscrito = c => /^#[0-9a-f]{6}$/i.test(c?.color || '') ? c.color : '#3f7be0';
         function calPuntoColor(e, color) {
+            if (e._sus) return colorSuscrito(e._sus);
             if (temaEnGrises()) return colorPunto(color, e.eventType || e.type);
             return paletaPapel(calSemanaColor(e).slice(1), .55, .5, .62);
         }
@@ -790,14 +1005,14 @@
                 const d = new Date(monday);
                 d.setDate(monday.getDate() + i);
                 const fecha = isoLocal(d);
-                const todas = [...(entriesByDate[fecha] || []), ...getRecurringCalendarEntries(fecha)];
+                const todas = [...(entriesByDate[fecha] || []), ...getRecurringCalendarEntries(fecha), ...capasDelDia(fecha)];
                 const conHora = [], sinHora = [];
                 todas.forEach(e => {
                     const ini = calMinutos(e.time || e.startTime);
                     if (ini === null) { sinHora.push(e); return; }
-                    let fin = calMinutos(e.endTime);
-                    const corta = fin === null || fin <= ini;
-                    if (corta) fin = ini + 40;
+                    let fin = calFin(e.time || e.startTime, e.endTime);
+                    const corta = fin === null;
+                    fin = corta ? ini + 40 : Math.min(fin, 24 * 60);
                     conHora.push({ e, ini, fin, corta });
                     primera = Math.min(primera, Math.floor(ini / 60) * 60);
                     ultima = Math.max(ultima, Math.ceil(fin / 60) * 60);
@@ -838,13 +1053,13 @@
                 </div>
                 ${haySinHora ? `<div class="cal-sem-todo">
                     <span class="cal-sem-etq">todo el día</span>
-                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => `<button class="cal-sem-chip" style="--c:${calSemanaColor(e)}" onclick="${abrir(e)}">${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
+                    ${dias.map(x => `<div class="cal-sem-todo-col">${x.sinHora.slice(0, 3).map(e => e._tarea ? `<div class="cal-sem-chip es-tarea ${e._tarea.hecha ? 'hecha' : ''}">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button></div>` : `<button class="cal-sem-chip" style="--c:${calSemanaColor(e)}" onclick="${abrir(e)}">${escapeHtml(e.title || '')}</button>`).join('')}${x.sinHora.length > 3 ? `<button class="cal-sem-mas" onclick="selectCalDate('${x.fecha}');setCalView('day')">${x.sinHora.length - 3} más</button>` : ''}</div>`).join('')}
                 </div>` : ''}
                 <div class="cal-sem-cuerpo">
                     <div class="cal-sem-rejilla" style="height:${alto(ultima)}px">
                         <div class="cal-sem-horas">${horas.map(m => `<span style="top:${alto(m)}px">${String(m / 60).padStart(2, '0')}:00</span>`).join('')}</div>
                         ${dias.map(x => `<div class="cal-sem-col ${x.hoy ? 'hoy' : ''}" onclick="selectCalDate('${x.fecha}');setCalView('day')">
-                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${calSemanaColor(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
+                            ${x.conHora.map(({ e, ini, fin, corta, carril, carriles }) => e._tarea ? `<div class="cal-sem-ev corta es-tarea ${e._tarea.hecha ? 'hecha' : ''}" style="top:${alto(ini)}px;height:${alto(fin) - alto(ini) - 2}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px)">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}<span>${escapeHtml(e.time)}</span></button></div>` : `<button class="cal-sem-ev ${corta ? 'corta' : ''}" style="top:${alto(ini)}px;height:${Math.max(alto(fin) - alto(ini) - 2, 22)}px;left:calc(${carril} * 100% / ${carriles} + 2px);width:calc(100% / ${carriles} - 4px);--c:${calSemanaColor(e)}" onclick="${abrir(e)}"><b>${escapeHtml(e.title || '')}</b><span>${escapeHtml(e.time || e.startTime || '')}${e.endTime && !corta ? ` a ${escapeHtml(e.endTime)}` : ''}</span></button>`).join('')}
                             ${x.hoy && minAhora >= primera && minAhora <= ultima ? `<div class="cal-sem-ahora" style="top:${alto(minAhora)}px"></div>` : ''}
                         </div>`).join('')}
                     </div>
@@ -888,7 +1103,7 @@
                 d.setDate(monday.getDate() + i);
                 const dateStr = isoLocal(d);
                 const isToday = dateStr === today;
-                const recurring = getRecurringCalendarEntries(dateStr);
+                const recurring = [...getRecurringCalendarEntries(dateStr), ...capasDelDia(dateStr)];
                 const dayEntries = [...(entriesByDate[dateStr] || []), ...recurring];
 
                 html += `
@@ -899,8 +1114,9 @@
                     </div>
                     <div class="cal-week-col-items">
                         ${dayEntries.slice(0, 4).map(e => {
+                            if (e._tarea) return `<div class="cal-week-item es-tarea ${e._tarea.hecha ? 'hecha' : ''}">${tareaCasilla(e)}<button type="button" class="cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button></div>`;
                             const cat = categories.find(c => c.id === e.categoryId);
-                            const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
+                            const color = (e._sus && colorSuscrito(e._sus)) || tintaCategoria(cat?.color) || 'var(--text-secondary)';
                             return `<div class="cal-week-item" style="border-left-color:${colorTema(color)}">${escapeHtml(e.title || '')}</div>`;
                         }).join('') || '<div class="cal-week-empty">—</div>'}
                         ${dayEntries.length > 4 ? `<div class="cal-week-more">+${dayEntries.length - 4} más</div>` : ''}
@@ -947,7 +1163,7 @@
             window._selectedDate = date;
             calSelectedDate = date;
             const fechaLarga = fechaEs(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
-            const all = getDayAllEntries(date);
+            const all = [...getDayAllEntries(date), ...capasDelDia(date)];
 
             showModalDesde(`.cal-month-cell[data-cal-date="${date}"]`, `
                 <div class="modal-title day-modal-title">
@@ -976,11 +1192,12 @@
         // Las entradas repartidas por día en una pasada. Quien pinta muchos días seguidos lo hace una vez y se lo pasa a
         // getDayAllEntries. No se guarda entre pintados: `entries` se cambia desde decenas de sitios y se quedaría viejo.
         function indiceEntradas() {
-            const ix = { dia: {}, cumples: [], viajes: [], trabajos: [], cobros: [] };
+            const ix = { dia: {}, cumples: [], viajes: [], trabajos: [], cobros: [], series: [] };
             const poner = (fecha, i) => (ix.dia[fecha] = ix.dia[fecha] || []).push(i);
             entries.forEach((e, i) => {
                 if (e.type === 'work') ix.trabajos.push(e);
                 if (e.type === 'subscription' || e.type === 'fixed_expense') ix.cobros.push(e);
+                if (e.repite) ix.series.push(e);
                 if (NON_CALENDAR_TYPES.includes(e.type) || isCalendarLogEntry(e)) return;
                 if (e.type === 'birthday' && e.birthDate) ix.cumples.push(i);
                 if (viajeConRango(e)) { ix.viajes.push(i); return; }
@@ -1007,7 +1224,7 @@
                 e.startDate && e.startDate <= date &&
                 (!e.endDate || e.endDate >= date)
             ).map(e => horario ? { ...e, startTime: horario.ini, endTime: horario.fin } : e);
-            const recurringEntries = getRecurringCalendarEntries(date, ix.cobros);
+            const recurringEntries = getRecurringCalendarEntries(date, ix.cobros, ix.series);
             return [...dayEntries, ...activeJobs, ...recurringEntries];
         }
 
@@ -1018,6 +1235,11 @@
             const orden = [...all].sort((a, b) => horaDe(a).localeCompare(horaDe(b)));
             const conHoras = orden.some(horaDe);
             return `<div class="dia-filas ${conHoras ? 'con-horas' : ''}">${orden.map(e => {
+                if (e._tarea) return `<div class="dia-fila es-tarea ${e._tarea.hecha ? 'hecha' : ''}" onclick="${tareaAbrir(e)}">
+                    ${tareaCasilla(e)}
+                    ${conHoras ? `<span class="dia-hora">${escapeHtml(e.time)}</span>` : ''}
+                    <div class="dia-texto"><button type="button" class="dia-titulo cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button><div class="dia-meta">tarea${e.notes ? ', ' + linkifyText(e.notes.split('\n')[0]) : ''}</div></div>
+                </div>`;
                 const cat = categories.find(c => c.id === e.categoryId);
                 const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
                 let titulo, meta = '';
@@ -1032,21 +1254,22 @@
                     titulo = `cumpleaños de ${escapeHtml(e.title)}${anios === null ? '' : ` (${anios} años)`}`;
                 } else {
                     titulo = escapeHtml(e.title);
-                    meta = [escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
+                    meta = [e._sus ? escapeHtml(e._sus.nombre) : '', e.time && e.endTime ? `hasta las ${escapeHtml(e.endTime)}` : '', escapeHtml(e.place || ''), e.notes ? linkifyText(String(e.notes).split('\n')[0]) : ''].filter(Boolean).join(', ');
                 }
                 return `<div class="dia-fila" data-open-entry="${escapeHtml(e.id)}">
                     <i class="dia-punto" style="background:${escapeHtml(calPuntoColor(e, color))}"></i>
                     ${conHoras ? `<span class="dia-hora">${escapeHtml(horaDe(e))}</span>` : ''}
                     <div class="dia-texto"><div class="dia-titulo">${titulo}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>${meta ? `<div class="dia-meta">${meta}</div>` : ''}</div>
-                    <button class="dia-quitar" aria-label="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                    ${e._sus ? '' : `<button class="dia-quitar" aria-label="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>`}
                 </div>`;
             }).join('')}</div>`;
         }
 
         function renderDayEntries(date) {
-            const all = getDayAllEntries(date);
+            const all = [...getDayAllEntries(date), ...capasDelDia(date)];
             if (!all.length) return '';
-            return `<div class="day-entry-list">${renderDayEntryCards(all, date)}</div>`;
+            const hora = e => e.time || e.startTime || '';
+            return `<div class="day-entry-list">${renderDayEntryCards(all.sort((a, b) => hora(a).localeCompare(hora(b))), date)}</div>`;
         }
 
         // Tarjetas de la vista Día de Home. Distintas de renderDayEntryRows
@@ -1054,6 +1277,14 @@
         // poder darles un aspecto propio sin tocar el popup.
         function renderDayEntryCards(all, date) {
             return all.map(e => {
+                if (e._tarea) return `
+                <div class="day-entry-card es-tarea ${e._tarea.hecha ? 'hecha' : ''}" onclick="${tareaAbrir(e)}">
+                    ${tareaCasilla(e)}
+                    <div class="day-entry-body">
+                        <button type="button" class="day-entry-title cal-tarea-abrir" onclick="${tareaAbrir(e)}">${escapeHtml(e.title)}</button>
+                        <div class="day-entry-meta">${e.time ? `a las ${escapeHtml(e.time)}, ` : ''}tarea${e.notes ? ', ' + linkifyText(e.notes) : ''}</div>
+                    </div>
+                </div>`;
                 const cat = categories.find(c => c.id === e.categoryId);
                 const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
                 const catName = cat?.name || 'Sin categoría';
@@ -1074,17 +1305,17 @@
                     metaHtml = 'Cumpleaños';
                 } else {
                     titleHtml = escapeHtml(e.title);
-                    metaHtml = `${escapeHtml(catName)}${e.notes ? ', ' + linkifyText(e.notes) : ''}`;
+                    metaHtml = `${e.time ? escapeHtml(e.endTime ? `de ${e.time} a ${e.endTime}` : `a las ${e.time}`) + ', ' : ''}${escapeHtml(e._sus ? e._sus.nombre : catName)}${e.notes ? ', ' + linkifyText(e._sus ? e.notes.split('\n')[0] : e.notes) : ''}`;
                 }
 
                 return `
                 <div class="day-entry-card" data-open-entry="${escapeHtml(e.id)}">
-                    <div class="day-entry-dot" style="background:${escapeHtml(colorTema(color))}"></div>
+                    <div class="day-entry-dot" style="background:${escapeHtml(e._sus ? colorSuscrito(e._sus) : colorTema(color))}"></div>
                     <div class="day-entry-body">
                         <div class="day-entry-title">${titleHtml}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>
                         <div class="day-entry-meta">${metaHtml}</div>
                     </div>
-                    <button class="day-entry-delete" title="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                    ${e._sus ? '' : `<button class="day-entry-delete" title="Eliminar" onclick="event.stopPropagation();deleteEntry('${jsAttr(e.id)}')"><i class='ico ico-x' aria-hidden=true></i></button>`}
                 </div>`;
             }).join('');
         }
@@ -1109,7 +1340,7 @@
             // Los eventos sincronizados desde un examen (linkedKind==='exams')
             // ya aparecen en el grupo "Exámenes" de arriba; se excluyen aquí
             // para no duplicarlos. Los de "Entrega" (trabajos) sí se listan.
-            const events = entries.filter(e => e.type === 'event' && e.date === today && e.linkedKind !== 'exams' && !isCalendarLogEntry(e));
+            const events = [...entries, ...repetidosDelDia(today)].filter(e => e.type === 'event' && e.date === today && e.linkedKind !== 'exams' && !isCalendarLogEntry(e));
             return { birthdays, exams, events };
         }
 

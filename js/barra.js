@@ -146,6 +146,11 @@ function barraCandidatos(rango) {
                 }
                 return;
             }
+            if (e.repite && e.type === 'event' && e.date) {
+                const dias = repiteEntre(e, rango ? rango.desde : hoy, rango ? rango.hasta : '', rango ? 60 : 1);
+                dias.forEach(o => anadir({ tipo: 'evento', fecha: o.date, hora: o.time || '', titulo: o.title || '', texto: norm([o.title, o.place, o.notes, o.eventType].join(' ')), abrir: () => barraAbrirEntrada(o.id, o.date) }));
+                if (dias.length || rango) return;
+            }
             const fecha = e.date || e.startDate;
             if (fecha) anadir({ tipo: tipoEntrada(e), fecha, hora: e.time || '', titulo: e.title || '', texto: norm([e.title, e.place, e.notes, e.eventType].join(' ')), abrir: () => barraAbrirEntrada(e.id, fecha) });
         });

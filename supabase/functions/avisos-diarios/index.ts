@@ -4,8 +4,9 @@
 // La lanza pg_cron cada 5 minutos (ver supabase/sql/avisos_diarios.sql):
 // - El resumen del día, a las 9:00 de Madrid (así sigue el cambio de
 //   horario sola), una sola vez al día aunque haya varias pasadas en esa hora.
-// - Los eventos con hora, una hora antes de que empiecen (salvo que el
-//   evento tenga sinAviso o el usuario haya apagado el tipo "eventos").
+// - Los eventos con hora, con los avisos que tenga cada uno (una hora antes
+//   si no se ha elegido otra cosa), salvo que el evento tenga sinAviso o el
+//   usuario haya apagado el tipo "eventos". Ver eventos.ts.
 // - El domingo a las 20:00, la semana que viene (tipo "semana"): eventos,
 //   exámenes, entregas, cumpleaños y cargos. Abre la app en /?semana.
 //
@@ -21,10 +22,11 @@
 // ("forzar" lanza el resumen del día aunque no sean las 9:00).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+import { eventosDelDia } from '../_shared/repeticion.ts';
+import { avisosEventos, ZONA } from './eventos.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const sb = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const ZONA = 'Europe/Madrid';
 const MAX_DIA = 3;
 const BETA_ABIERTA = true;
 const HORA = 9;
@@ -41,16 +43,7 @@ function hoyMadrid() {
 function horaMadrid() {
     return Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(new Date()));
 }
-// Minutos desde ahora hasta una fecha y hora de Madrid. Las dos se tratan
-// como horas "de pared" de Madrid, así no hace falta conocer su desfase.
-function minutosHasta(fecha: string, hora: string) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
-    const ahora = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute);
-    const [h, m] = hora.split(':').map(Number);
-    const [y, mo, d] = fecha.split('-').map(Number);
-    return Math.round((Date.UTC(y, mo - 1, d, h, m) - ahora) / 60000);
-}
-const ANTELACION = 60;
+
 // Los del 29 de febrero, el 28 los años que no lo tienen (como en la app).
 const mdCumple = (birthDate: unknown, dia: string) => { const md = String(birthDate).slice(5, 10), y = Number(dia.slice(0, 4)); return md === '02-29' && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? '02-28' : md; };
 function sumarDias(iso: string, n: number) {
@@ -136,7 +129,7 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
 }
 
 function avisoResumenDia(data: any, hoy: string): Aviso {
-    const eventos = (data.entries || []).filter((e: any) => e?.type === 'event' && e.date === hoy && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
+    const eventos = eventosDelDia(data.entries || [], hoy).filter((e: any) => !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
     const tareas = (data.dayPlanner?.days?.[hoy] || []).filter((t: any) => t && !t.done);
     const conHora = [...eventos.map((e: any) => ({ h: e.time, t: e.title })), ...tareas.map((t: any) => ({ h: t.time, t: t.title }))]
         .filter(x => /^\d{1,2}:\d{2}$/.test(x.h || '')).sort((a, b) => a.h.padStart(5, '0').localeCompare(b.h.padStart(5, '0')));
@@ -144,19 +137,6 @@ function avisoResumenDia(data: any, hoy: string): Aviso {
     const texto = !partes.length ? 'Hoy está despejado. Si se te ocurre algo, apúntalo.'
         : `${partes.join(' y ')}.${conHora[0] ? ` Lo primero: ${conHora[0].t} a las ${conHora[0].h}.` : ''}`;
     return { clave: `dia:${hoy}`, tipo: 'resumen', prioridad: -1, titulo: 'hoy.', texto, url: '/' };
-}
-
-// Eventos que empiezan dentro de la próxima hora. Con pasadas cada 5
-// minutos, el aviso llega entre 55 y 60 minutos antes; la clave lleva la
-// fecha y la hora, así si el evento se mueve se vuelve a avisar.
-function avisosEventos(data: any): Aviso[] {
-    return (data.entries || []).filter((e: any) => e?.type === 'event' && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || '') && !e.sinAviso && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && /^\d{1,2}:\d{2}$/.test(e.time || ''))
-        .map((e: any) => ({ e, m: minutosHasta(e.date, e.time) }))
-        .filter(({ m }: any) => m > 0 && m <= ANTELACION)
-        .map(({ e, m }: any) => ({
-            clave: `evento:${e.id}:${e.date}T${e.time}`, tipo: 'eventos', prioridad: 0, titulo: titulo(e.title),
-            texto: `Empieza ${m >= 55 ? 'en una hora' : `en ${m} minutos`}, a las ${e.time}${e.place ? `, ${e.place}` : ''}.`, url: '/',
-        }));
 }
 
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -167,7 +147,7 @@ function avisoSemana(data: any, hoy: string): Aviso | null {
     const desde = sumarDias(hoy, 1), hasta = sumarDias(hoy, 7);
     const dentro = (f: string) => f >= desde && f <= hasta;
     const entries = (data.entries || []).filter(Boolean);
-    const eventos = entries.filter((e: any) => e.type === 'event' && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || '') && dentro(String(e.date || '')));
+    const eventos = [1, 2, 3, 4, 5, 6, 7].flatMap(k => eventosDelDia(entries, sumarDias(hoy, k))).filter((e: any) => !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
     const examenes: string[] = [], entregas: string[] = [];
     (data.studies?.subjects || []).forEach((sub: any) => {
         (sub.exams || []).forEach((x: any) => { if (x?.date && dentro(x.date)) examenes.push(`examen de ${minus(sub.name)} el ${diaSemana(x.date)}`); });
@@ -232,7 +212,7 @@ async function avisoVolver(userId: string, data: any, hoy: string): Promise<Avis
     const semana = sumarDias(hoy, -((new Date(hoy + 'T12:00:00Z').getUTCDay() + 6) % 7));
     const manana = sumarDias(hoy, 1);
     const propio = (x: any) => !(x?.ejemplo === true || String(x?.id || '').includes('ejemplo_'));
-    const deManana = (data.entries || []).filter((e: any) => propio(e) && e.type === 'event' && e.date === manana && !e.calendarLog);
+    const deManana = eventosDelDia(data.entries || [], manana).filter((e: any) => propio(e) && !e.calendarLog);
     let texto = '';
     if (deManana.length) texto = `Mañana tienes «${minus(deManana[0].title)}»${deManana.length > 1 ? ` y ${deManana.length - 1} ${deManana.length === 2 ? 'cosa' : 'cosas'} más` : ''}. Échale un ojo a tu día.`;
     else {
@@ -273,7 +253,7 @@ Deno.serve(async (req) => {
         const { data: fila } = await sb.from('bitacora').select('data').eq('user_id', userId).maybeSingle();
         const data = fila?.data || {};
         const prefs = data.preferenciasAvisos || {};
-        const eventos = prefs.eventos === false ? [] : avisosEventos(data);
+        const eventos = prefs.eventos === false ? [] : avisosEventos(data, titulo);
         const semanal = tocaSemana && prefs.semana !== false ? [avisoSemana(data, hoy)].filter(Boolean) as Aviso[] : [];
         // El resumen del día va una sola vez: su propia clave marca que ya
         // se hizo, aunque la hora de las 9 tenga varias pasadas.
