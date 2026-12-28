@@ -21,12 +21,12 @@
     .finance-dashboard #finance-tab-cuerpo > * { min-width: 0; }
     .finance-dashboard #finance-tab-cuerpo > * + * { margin-top: 16px; }
     @media (min-width: 1280px) {
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) {
+        .finance-dashboard #finance-tab-cuerpo.con-grafica {
             display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px 20px; align-items: start;
         }
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > * { margin-top: 0; grid-column: 1 / -1; }
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-grafica { grid-column: 1; }
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-patrimonio { grid-column: 2; margin-top: 0; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > * { margin-top: 0; grid-column: 1 / -1; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-grafica { grid-column: 1; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-patrimonio { grid-column: 2; margin-top: 0; }
     }
 
     /* Gráfica de patrimonio: una línea azul, sin relleno ni sombra */
@@ -239,9 +239,9 @@
    - el pie de la gráfica en una línea y el aviso de presupuestos como una tarjeta más. */
 @media (min-width: 769px) {
     @media (min-width: 1280px) {
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) { grid-template-rows: auto 1fr; }
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .fin-patrimonio { grid-row: 1 / span 2; }
-        .finance-dashboard #finance-tab-cuerpo:has(> .fin-grafica) > .finance-networth-compact { grid-column: 1; grid-row: 2; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica { grid-template-rows: auto 1fr; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-patrimonio { grid-row: 1 / span 2; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .finance-networth-compact { grid-column: 1; grid-row: 2; }
     }
 
     .finance-dashboard .fin-patrimonio { gap: 0; }

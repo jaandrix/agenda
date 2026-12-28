@@ -74,6 +74,11 @@ const OCIO_TIPOS: Record<string, string> = { libro: 'book', pelicula: 'movie', s
 function hoyISO(): string {
     return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
+// El día de las rutinas y del planificador acaba a las 4:00, como en la app: a la 1:30 aún es ayer.
+function diaRutinas(): string {
+    const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(new Date())) % 24;
+    return hora < 4 ? sumarDias(hoyISO(), -1) : hoyISO();
+}
 // Hora de pared de Madrid ("lunes, 15:42"): Claude no sabe la hora por sí
 // mismo, y sin ella "dentro de un rato" o "lo de esta tarde" fallaban.
 function ahoraMadrid(): string {
@@ -623,7 +628,7 @@ function agenda(data: any, desde: string, hasta: string) {
         dias.push(dia);
     }
     const pendientes = (data.dayPlanner?.backlog || []).filter((t: any) => !t.done).map((t: any) => ({ id: t.id, titulo: t.title, notas: t.notes || undefined, fecha_limite: t.fechaLimite || undefined, hora_limite: t.horaLimite || undefined, sin_validar: t.sinValidar || undefined }));
-    return { hoy: hoyISO(), ahora: ahoraMadrid(), dias, tareas_pendientes_sin_fecha: pendientes };
+    return { hoy: hoyISO(), ahora: ahoraMadrid(), ...(diaRutinas() !== hoyISO() ? { dia_de_las_rutinas: `${diaRutinas()} (hasta las 4:00 cuenta el día anterior)` } : {}), dias, tareas_pendientes_sin_fecha: pendientes };
 }
 
 // La foto de lo que tiene el usuario (como la pestaña «cuentas.» de Finanzas), con los precios de mercado de ahora mismo.
@@ -2127,7 +2132,7 @@ async function llamar(userId: string, nombre: string, a: any, escribe = true) {
             return `Borrado propuesto: ${resumen}.${PENDIENTE}`;
         }
         case 'registrar_dia': {
-            const fecha = esFecha(a.fecha) ? a.fecha : hoy;
+            const fecha = esFecha(a.fecha) ? a.fecha : diaRutinas();
             const esfuerzo = Math.round(Number(a.esfuerzo));
             const si = habitosPorNombre(data, a.habitos_hechos);
             const no = habitosPorNombre(data, a.habitos_no_hechos);
@@ -3089,7 +3094,7 @@ const puedeAtajos = (cx: Conexion) => cx.permisos.includes('leer') && cx.permiso
 
 async function textoAtajo(userId: string, nombre: string) {
     const data = await cargarDatos(userId);
-    const hoy = hoyISO();
+    const hoy = nombre === 'check-in' ? diaRutinas() : hoyISO();
     const habitos = (data.habits || []).filter((h: any) => h.activo !== false);
     if (nombre === 'check-in') {
         const plan = (data.dayPlanner?.days?.[hoy] || []).map((t: any) => `- [${t.done ? 'x' : ' '}] ${t.time || ''} ${t.title} (id ${t.id})`).join('\n') || '(nada en el planificador)';
