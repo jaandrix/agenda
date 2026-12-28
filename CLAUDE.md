@@ -436,6 +436,7 @@ a menor resolución.
   buscador, `kind: 'respuesta'`) y `revisarCumplesRegalo` (tarea en `dayPlanner.backlog` una semana antes; `e.regaloAviso`
   guarda el año; aviso `regalos` en Ajustes).
 - **Guía para tu IA (`js/guia-ia.js`, 24-10):** «guía para tu ia.» en Ajustes y «para tu ia.» en la cabecera de la guía descargan un Markdown (`construirGuiaIA`) con instrucciones para la IA, conceptos, primeros pasos, cuenta y precios, cada apartado (sale solo de `GUIA`), recetas paso a paso (`GUIA_IA_RECETAS`), solución de problemas (`GUIA_IA_PROBLEMAS`), atajos y glosario. En el móvil se comparte con la hoja del sistema. **Al cambiar precios, la cuenta o algo que dé problemas, actualizar también esas listas.**
+- **Páginas públicas (28-12):** `/guia/` y `/novedades/` se generan de `GUIA` y `NOVEDADES`: **al tocar cualquiera de los dos, `node scripts/paginas.mjs`** (si no, falla `pruebas/paginas.mjs`). `/glosario/` y `/herramientas/` (nota necesaria, calendario escolar en .ics con `scripts/calendarios-ics.mjs`, y extracto, que lee el archivo con el importador de la app bajo una CSP sin conexiones: no añadirle contador ni nada de fuera) van a mano. Estilos comunes en `herramientas/paginas.css`; letras en `fuentes/`, sin preload (medido: retrasaba el primer pintado del móvil).
 - **Guía (`js/guia.js`):** modal completo con una sección por apartado (para qué sirve,
   pasos, cada botón, trucos), abierto desde Ajustes, el botón "?", el buscador y el
   menú móvil. **Al cambiar un apartado, actualizar su sección en `GUIA`.**
