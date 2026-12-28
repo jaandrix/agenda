@@ -50,3 +50,15 @@ test('ordenador ajeno: recargar sigue; una ventana reabierta más tarde se vací
     s.setItem('bitacora-ajeno', Date.now() - 600000);
     assert.equal(navegador(s).ctx.bitacoraAjeno.activo(), false); assert.equal(Object.keys(s).length, 0);
 });
+
+test('lo que tarda en abrirse: un tramo, una vez, y nada más', () => {
+    const cuerpo = leer('js/nucleo.js').match(/let arranqueNoCuenta[\s\S]*?enviarFallos\(\);\n {8}\}/)[0];
+    const abrir = ({ hidden = false, ms = 1500, noContar = null, acceso = false } = {}) => {
+        const ctx = vm.createContext({ document: { hidden, addEventListener() {} }, performance: { now: () => ms }, localStorage: { getItem: () => noContar }, devModeActive: false, mobileStandaloneActive: true, fallosPendientes: [], enviarFallos() {} });
+        vm.runInContext(cuerpo + `;${acceso ? 'arranqueNoCuenta = true;' : ''} contarArranque(); contarArranque();`, ctx);
+        return JSON.parse(JSON.stringify(ctx.fallosPendientes));
+    };
+    assert.deepEqual(abrir(), [{ path: 'arranque/movil/1-2s', title: 'tarda en abrirse', event: true }]);
+    assert.equal(abrir({ ms: 9000 })[0].path, 'arranque/movil/mas-de-8s');
+    for (const caso of [{ hidden: true }, { noContar: '1' }, { acceso: true }]) assert.equal(abrir(caso).length, 0);
+});

@@ -71,6 +71,19 @@
             if (!gc?.count) { if (fallosIntentos++ < 20) setTimeout(enviarFallos, 3000); return; }
             while (fallosPendientes.length) gc.count(fallosPendientes.shift());
         }
+        // Cuánto tarda en abrirse, por tramos y una vez por apertura (GoatCounter, como lo demás: sin cuenta ni datos). No
+        // cuenta si hubo que entrar o si la app estaba en segundo plano: ahí el tiempo no es de la app.
+        let arranqueNoCuenta = document.hidden;
+        document.addEventListener('visibilitychange', () => { if (document.hidden) arranqueNoCuenta = true; });
+        const tramoArranque = ms => ms < 1000 ? 'menos-de-1s' : ms < 2000 ? '1-2s' : ms < 4000 ? '2-4s' : ms < 8000 ? '4-8s' : 'mas-de-8s';
+        function contarArranque() {
+            if (arranqueNoCuenta || devModeActive) return;
+            arranqueNoCuenta = true;
+            try { if (localStorage.getItem('bitacora-uso-no-contar') === '1') return; } catch (e) { /* sin almacenamiento */ }
+            const tramo = tramoArranque(performance.now());
+            fallosPendientes.push({ path: `arranque/${mobileStandaloneActive ? 'movil' : 'escritorio'}/${tramo}`, title: 'tarda en abrirse', event: true });
+            enviarFallos();
+        }
         window.addEventListener('error', e => { if (e.message) contarFallo(e.error, e.filename, 'error', e.lineno); });
         window.addEventListener('unhandledrejection', e => contarFallo(e.reason, e.reason?.stack));
 
@@ -167,6 +180,7 @@
         // La tarjeta entra desde abajo y la "b." de la derecha se monta
         // pieza a pieza; se reinicia cada vez que se llega desde la landing.
         function entrarLogin() {
+            arranqueNoCuenta = true;
             cambiarSuperficieActiva('login');
             const el = document.getElementById('login-screen');
             el.style.display = 'flex';

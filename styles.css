@@ -10898,3 +10898,5 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 .login-ajeno input:checked ~ small { display:block; }
 body.pwa .login-ajeno, .app-pwa .login-ajeno, .app-ios-wrapper .login-ajeno { display:none !important; }
 .profe-enlace { padding:0; border:0; background:none; font:inherit; font-weight:600; color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+@media (max-width:700px) { .conector-fila-cab { flex-wrap:wrap; } .conector-fila-cab > div:first-child { flex:1 1 100%; } }
+.conector-pasos + b { display:block; margin-top:14px; }
