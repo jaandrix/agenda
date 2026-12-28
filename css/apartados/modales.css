@@ -207,7 +207,7 @@
     body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary:hover {
         background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary);
     }
-    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary[onclick^="deleteEntry"]:hover { color: var(--rojo-stoic); }
+    body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions .btn-secondary[onclick^="deleteEntry"]:hover { color: var(--rojo-texto); }
     body:not(.mobile-standalone) .entry-detail-card .entry-detail-actions > :not(.btn-modal-primary) { margin: 0 !important; width: auto !important; }
     body:not(.mobile-standalone) .entry-detail-card .entry-detail-external {
         border: 0; outline: 0; background: none; padding: 4px 8px; border-radius: 8px;

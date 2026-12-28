@@ -124,7 +124,7 @@
     .pl-punto { box-shadow: 0 0 0 4px var(--bg-card); }
     .pl-ed .planner-item-check { background: var(--bg-card); }
     .pl-ed .planner-item-check:checked::after { border-color: var(--bg-card); }
-    .pl-ed .planner-item-time { opacity: .6; }
+    .pl-ed .planner-item-time { opacity: .75; }
     .pl-ed .pl-granate .planner-item-time { opacity: 1; }
     .pl-ed .luz-dia { border-bottom: 0; }
     .pl-vacio { padding: 36px 0; text-align: center; }
@@ -185,9 +185,9 @@
    «hoy.» lleva además un fondo con un tinte del azul. El color sigue sin pintar tarjetas enteras de golpe. */
 @media (min-width: 769px) {
     .pano.pano-res .pano-card { --pc: var(--azul-stoic); --pc-t: var(--azul-texto); }
-    .pano.pano-res .pano-card:is(.tareas, .rutinas) { --pc: var(--verde-stoic); --pc-t: var(--verde-stoic); }
+    .pano.pano-res .pano-card:is(.tareas, .rutinas) { --pc: var(--verde-stoic); --pc-t: var(--verde-texto); }
     .pano.pano-res .pano-card:is(.entregas, .revision) { --pc: var(--granate); --pc-t: var(--granate); }
-    .pano.pano-res .pano-card:is(.prox, .viaje) { --pc: var(--ambar-stoic); --pc-t: color-mix(in srgb, var(--ambar-stoic) 78%, var(--text-primary)); }
+    .pano.pano-res .pano-card:is(.prox, .viaje) { --pc: var(--ambar-stoic); --pc-t: var(--ambar-texto); }
 
     .pano.pano-res .pano-card .pano-card-tit b { display: inline-flex; align-items: center; gap: 8px; }
     .pano.pano-res .pano-card .pano-card-tit b::before {
@@ -258,9 +258,9 @@
 }
 
 .pano-stat-fila.tono-azul, .pano-patron.tono-azul { --pc: var(--azul-stoic, #7A94C7); --pc-t: var(--azul-texto, #4A6496); }
-.pano-stat-fila.tono-verde, .pano-patron.tono-verde { --pc: var(--verde-stoic, #4E8A68); --pc-t: var(--verde-stoic, #4E8A68); }
+.pano-stat-fila.tono-verde, .pano-patron.tono-verde { --pc: var(--verde-stoic, #4E8A68); --pc-t: var(--verde-texto); }
 .pano-stat-fila.tono-granate, .pano-patron.tono-granate { --pc: var(--granate, var(--rojo-stoic, #B5483D)); --pc-t: var(--granate, var(--rojo-stoic, #B5483D)); }
-.pano-stat-fila.tono-ambar, .pano-patron.tono-ambar { --pc: var(--ambar-stoic, #BE8E3A); --pc-t: color-mix(in srgb, var(--ambar-stoic, #BE8E3A) 78%, var(--text-primary)); }
+.pano-stat-fila.tono-ambar, .pano-patron.tono-ambar { --pc: var(--ambar-stoic, #BE8E3A); --pc-t: var(--ambar-texto); }
 
 .pano-patrones-lista { display: flex; flex-direction: column; }
 .pano-patron {

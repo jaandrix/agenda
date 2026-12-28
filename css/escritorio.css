@@ -62,8 +62,8 @@
         --border: #E3E3E3;
         --border-strong: #D3D3D3;
         --text-primary: #161616;
-        --text-secondary: #6A6A6A;
-        --text-muted: #8C8C8C;
+        --text-secondary: #626262;
+        --text-muted: #6F6F6F;
         --accent: #161616;
         --accent-contrast: #FFFFFF;
         --badge-pending-bg: #EFEFEF;
@@ -94,6 +94,10 @@
     --verde-stoic: #4E8A68;
     --rojo-stoic: #B5483D;
     --ambar-stoic: #BE8E3A;
+    /* Los mismos tres tonos para letra: los de arriba, en texto, se quedaban entre 2,5 y 4 de contraste. */
+    --verde-texto: #3F7356;
+    --rojo-texto: #9E3B31;
+    --ambar-texto: #8A6829;
     --fs-cifra: 28px;
     --fs-titulo: 17px;
     --fs-cuerpo: 14px;
@@ -107,7 +111,13 @@ body:not(.papel) {
     --verde-stoic: #7CBF98;
     --rojo-stoic: #E58C80;
     --ambar-stoic: #DDB466;
+    --verde-texto: #8CCBA6;
+    --rojo-texto: #EDA398;
+    --ambar-texto: #DDB466;
 }
+/* En los temas claros de color el fondo es más oscuro que el blanco de papel. */
+body.acuarela, body.oliva { --azul-texto: #415B8B; --verde-texto: #366549; --ambar-texto: #7D5E24; }
+body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E332A; --ambar-texto: #6B501E; }
 
 @media (min-width: 769px) {
     /* ---------- Barra lateral ---------- */

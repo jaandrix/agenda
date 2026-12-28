@@ -281,7 +281,7 @@
     .finance-dashboard .fin-patrimonio .fin-cuenta-inv .fin-cuenta-nombre { overflow: hidden; }
     .finance-dashboard .fin-patrimonio button.fin-cuenta-inv { border-radius: 0; transition: background-color .12s ease; }
     .finance-dashboard .fin-patrimonio button.fin-cuenta-inv:hover { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
-    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .finance-negative { color: var(--rojo-stoic); }
+    .finance-dashboard .fin-patrimonio .fin-cuenta-inv .finance-negative { color: var(--rojo-texto); }
 
     .finance-dashboard .fin-graf-pie { flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
     .finance-dashboard .fin-graf-extras { gap: 6px 16px; }
@@ -301,8 +301,8 @@
         padding: 4px 9px; margin-bottom: 3px; border: 0; border-radius: 8px; font: inherit; font-size: var(--fs-sub); font-weight: 700; cursor: pointer;
         background: color-mix(in srgb, var(--text-primary) 6%, transparent) !important; color: var(--text-secondary);
     }
-    .finance-dashboard .finance-networth-pct-btn.positive { background: color-mix(in srgb, var(--verde-stoic) 14%, transparent) !important; color: var(--verde-stoic); }
-    .finance-dashboard .finance-networth-pct-btn.negative { background: color-mix(in srgb, var(--rojo-stoic) 12%, transparent) !important; color: var(--rojo-stoic); }
+    .finance-dashboard .finance-networth-pct-btn.positive { background: color-mix(in srgb, var(--verde-stoic) 14%, transparent) !important; color: var(--verde-texto); }
+    .finance-dashboard .finance-networth-pct-btn.negative { background: color-mix(in srgb, var(--rojo-stoic) 12%, transparent) !important; color: var(--rojo-texto); }
     .finance-dashboard .finance-networth-compact-foot { display: flex; align-items: center; gap: 2px; }
 
     .finance-dashboard .asist-presupuesto {
@@ -392,8 +392,8 @@
     padding: 0;
     background: none;
 }
-.fin-res-activo .fin-res-var.sube { color: var(--verde-stoic, #4E8A68); }
-.fin-res-activo .fin-res-var.baja { color: var(--rojo-stoic, #B5483D); }
+.fin-res-activo .fin-res-var.sube { color: var(--verde-texto); }
+.fin-res-activo .fin-res-var.baja { color: var(--rojo-texto); }
 .fin-res-activo .fin-res-var small {
     font-size: var(--fs-mini, 11px);
     font-weight: 500;
@@ -426,8 +426,8 @@
 }
 
 /* Colores de cifras en Resumen ("este mes." y "mes anterior."): verde del tema y mismo granate de movimientos. */
-.fin-res-cifra.finance-positive { color: var(--verde-stoic, #4E8A68); }
-.fin-res-cifra.finance-negative { color: var(--rojo-stoic, #B5483D); }
+.fin-res-cifra.finance-positive { color: var(--verde-texto); }
+.fin-res-cifra.finance-negative { color: var(--rojo-texto); }
 
 /* Fondo circular pastel en flechas de inversión, ahorro y traspaso (mismo código visual que categorías de movimientos). */
 .finance-dashboard .finance-pro-tx-icon.fin-ico-inversion,
@@ -439,7 +439,7 @@
 .finance-dashboard .finance-pro-tx-icon.fin-ico-ahorro,
 .finance-pro-tx-icon.fin-ico-ahorro {
     background: color-mix(in srgb, var(--verde-stoic, #4E8A68) 18%, transparent);
-    color: var(--verde-stoic, #4E8A68);
+    color: var(--verde-texto);
     border-radius: 50%;
 }
 .finance-dashboard .finance-pro-tx-icon.fin-ico-traspaso,
