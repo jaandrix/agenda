@@ -59,6 +59,17 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
+      # Nada sube a Apple sin pasar antes las mismas pruebas que ios-nativa.yml, y antes de sacar el certificado.
+      - name: Contrato con la web y tests unitarios
+        run: |
+          set -o pipefail
+          ( cd ../.. && node --test pruebas/contrato-ios.mjs pruebas/apuntar-p0.mjs pruebas/importar-ios-web.mjs pruebas/concurrencia-ios.mjs pruebas/finanzas-ios.mjs )
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project BitacoraApp.xcodeproj -scheme BitacoraNative -destination "id=$UDID" \
+            -derivedDataPath build-tests -only-testing:BitacoraNativeTests CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee tests.log | grep -E "(error:|Executed|TEST (SUCCEEDED|FAILED))" || true
+          grep -q "TEST SUCCEEDED" tests.log
+
       # Llavero temporal con el certificado y el perfil; se borra al acabar (último paso).
       - name: Certificado y perfil
         env:
