@@ -809,6 +809,17 @@
         //  parecían seguidas.
         // ============================================================
         const STUDIES_DAY_KEYS_BY_JS_DAY = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+        // Las clases de un día, del horario de Estudios y del de Profesorado. En festivo, ninguna. Con la carrera por
+        // cuatrimestres, un día de fuera del actual usa el horario del suyo (o ninguno, si cae entre dos).
+        function diaClases(fecha) {
+            if (festivoDe(fecha)) return [];
+            const jsDia = new Date(fecha + 'T12:00:00').getDay(), res = [], q = cuatriActual();
+            const vale = !q?.inicio || !q.fin || q.fin < todayISO() || (fecha >= q.inicio && fecha <= q.fin);
+            const horario = vale ? studies.schedule : cuatrisOrdenados().find(c => c.inicio && c.fin && fecha >= c.inicio && fecha <= c.fin)?.horario;
+            if (apartadoVisible('studies')) (horario?.[STUDIES_DAY_KEYS_BY_JS_DAY[jsDia]] || []).forEach(b => res.push({ titulo: b.subject || 'clase', ini: b.time, fin: b.endTime }));
+            if (apartadoVisible('profesorado') && !(profesorado?.festivos || []).includes(fecha)) (profesorado?.clases || []).forEach(c => (c.horario || []).filter(h => Number(h.dia) === jsDia).forEach(h => res.push({ titulo: c.nombre || 'clase', ini: h.inicio, fin: h.fin, doy: true })));
+            return res;
+        }
         function todayScheduleKey() { return STUDIES_DAY_KEYS_BY_JS_DAY[new Date().getDay()]; }
         let horarioEditando = false;
 

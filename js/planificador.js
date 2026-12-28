@@ -134,7 +134,7 @@
             const hoy = currentPlannerDayKey();
             if (dayPlanner.minimos?.hasta >= hoy) return dayPlanner.minimos;
             const marcas = [...Object.values(dayPlanner.days || {}).flat(), ...(dayPlanner.backlog || [])].map(t => !t.done && t.apartada)
-                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy);
+                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy && !m.viaje);
             return marcas.sort((a, b) => b.hasta.localeCompare(a.hasta))[0] || null;
         }
         function renderMinimosAviso() {

@@ -231,6 +231,7 @@ aplicarPortadaPerfil();
 //  grande, se apunta aquí arriba del todo.
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'antes de irte', para: 'quien se va de viaje.', texto: 'En la ficha del viaje, todo lo que ya tenías apuntado para esas fechas: clases, turnos, exámenes, tareas, cobros, platos y paquetes. No mueve nada; lo decides tú.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'avisos dentro de la app', para: 'todos.', texto: 'La campana junta lo de hoy, lo pendiente y lo de tus amigos, dice cuántos no has visto y deja quitarlos. Y cuando un evento está a punto de empezar, sale una tarjeta arriba.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'medias estrellas y valorar sin abrir', para: 'quien apunta libros, series, películas o juegos.', texto: 'Pasa el ratón por una tarjeta de Ocio y ponle nota ahí mismo, de medio en medio punto.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'eventos que se repiten y con varios avisos', para: 'quien tiene clases, turnos o citas fijas.', texto: 'Un evento puede repetirse cada día, semana, mes o año, con hora de fin. Al cambiarlo eliges si es solo ese día o toda la serie. Los avisos se eligen por evento, de «a la hora» a una semana antes, y al guardar te dice si se pisa con otro.' },

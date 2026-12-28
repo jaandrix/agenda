@@ -493,6 +493,7 @@ const GUIA = [
             [guiaBoton('buscar.'), 'Busca entre tus viajes por destino, lugares, notas o acompañantes.'],
             [guiaBoton('··· (en cada viaje)'), 'Abrir, editar los datos, duplicar la planificación (lugares, itinerario y listas, sin fechas, reservas ni documentos) o eliminar.'],
             [guiaBoton('Resumen'), 'Acompañantes, notas, gasto total y cifras del viaje.'],
+            [guiaBoton('antes de irte.'), 'En el resumen de un viaje que aún no ha acabado (y en su menú «···»): lo que ya tienes apuntado para esas fechas, junto. Preparativos sin marcar, documentos que caducan, exámenes y entregas, eventos, clases, trabajo, tareas, rutinas, cobros, platos y envíos. Cada línea abre lo suyo. Nada se mueve solo: tú decides si pasas una tarea a la víspera o a la vuelta, paras una rutina esos días o quitas un plato, y se puede deshacer.'],
             [guiaBoton('Reservas'), 'Transportes (vuelos, trenes...: compañía, número, horarios, localizador, asiento) y alojamientos (dirección, entrada, salida, reserva).'],
             [guiaBoton('Lugares, Itinerario, Mapa'), 'Sitios que ver, el plan día a día y su mapa.'],
             [guiaBoton('Documentos, Listas'), 'Billetes y reservas en PDF, y listas de preparativos (maleta...).'],

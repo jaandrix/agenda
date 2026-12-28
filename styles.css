@@ -9859,3 +9859,19 @@ body:has(.hoja-una-cosa) #toast { z-index:1200; }
 .cierre-ops input:checked + span { border-color:var(--accent); background:var(--accent); color:var(--accent-contrast); }
 .cierre-ops input:focus-visible + span { outline:2px solid var(--text-primary); outline-offset:2px; }
 .est-repartir { display:block; min-height:32px; margin:4px 0 6px; }
+
+/* ===== Antes de irte (28-12): js/bajo-demanda/viaje-antes.js ===== */
+.irte-abrir { margin:0 0 16px; }
+.irte-nada { margin:26px 0 10px; font-size:16px; }
+.irte-grupo { margin-top:22px; }
+.irte-grupo h3 { margin:0; padding-bottom:6px; border-bottom:1px solid var(--border-strong); font-size:14px; font-weight:700; color:var(--text-primary); }
+.irte-grupo h3 span { font-weight:500; color:var(--text-secondary); }
+.irte-fila { padding:2px 0 8px; border-bottom:1px solid var(--border); }
+.irte-linea { display:block; width:100%; min-height:44px; padding:8px 0 4px; border:0; background:none; font:inherit; text-align:left; color:var(--text-primary); cursor:pointer; }
+.irte-linea b { display:block; font-size:15px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+.irte-linea small { display:block; margin-top:2px; font-size:13px; line-height:1.45; color:var(--text-secondary); }
+.irte-linea:hover b { text-decoration:underline; text-underline-offset:3px; }
+.irte-linea:focus-visible, .irte-grupo .pl-enlace:focus-visible { outline:2px solid var(--text-primary); outline-offset:2px; border-radius:6px; }
+.irte-acciones { display:flex; flex-wrap:wrap; gap:0 18px; }
+.irte-grupo .pl-enlace { min-height:36px; margin:0; padding:4px 0; font-size:13.5px; text-align:left; }
+.irte-nota { margin:8px 0 0; font-size:12.5px; line-height:1.5; color:var(--text-secondary); }
