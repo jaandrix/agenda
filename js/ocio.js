@@ -241,7 +241,7 @@
             const { data: { user } } = await sb.auth.getUser();
             if (!user) return;
             const items = entries.filter(e => (list.entryIds || []).includes(e.id))
-                .map(e => ({ title: e.title, type: e.type, rating: e.rating || null }));
+                .map(e => ({ title: e.title, type: e.type, rating: notaOcio(e) || null }));
             if (!items.length) { showToast('Esta lista está vacía', true); return; }
             try {
                 const { error } = await sb.from('listas_ocio_compartidas').insert({
@@ -277,7 +277,7 @@
             const nuevaLista = { id: 'clist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name: lista.name || 'Lista compartida', entryIds: [] };
             (lista.items || []).forEach(item => {
                 const entryId = 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-                entries.push({ id: entryId, type: item.type, title: item.title, rating: item.rating || 0, createdAt: new Date().toISOString() });
+                entries.push({ id: entryId, type: item.type, title: item.title, ...camposNota(item.rating), createdAt: new Date().toISOString() });
                 nuevaLista.entryIds.push(entryId);
             });
             cultureLists.push(nuevaLista);
@@ -396,12 +396,106 @@
         // Las que ya se vieron una vez se pintan sin lazy.
         const portadasVistas = new Set();
 
+        // ============================================================
+        //  VALORACIÓN
+        //  De medio en medio punto. Se guarda como en el iPhone: `rating` lleva la parte entera y `ratingMedia`, la nota
+        //  con su medio, que solo vale mientras coincida con `rating` (si algo antiguo cambia la nota, manda `rating`).
+        // ============================================================
+        function notaOcio(e) {
+            const r = Number(e?.rating) || 0, m = Number(e?.ratingMedia) || 0;
+            return m && Math.floor(m) === Math.floor(r) ? m : r;
+        }
+
+        function camposNota(n) {
+            const nota = Math.min(5, Math.max(0, Math.round((Number(n) || 0) * 2) / 2));
+            return { rating: Math.floor(nota), ratingMedia: nota % 1 ? nota : undefined };
+        }
+
+        const notaTexto = n => n ? `${String(n).replace('.', ',')} de 5` : 'sin valorar';
+
+        // destino: `data-nota="id"` guarda al momento; `data-nota-campo` escribe en el campo oculto del formulario.
+        function estrellasHtml(nota, destino, titulo) {
+            return `<div class="estrellas" ${destino} role="slider" tabindex="0" aria-label="${escapeHtml(titulo ? `Valoración de ${titulo}` : 'Valoración')}" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${nota}" aria-valuetext="${notaTexto(nota)}" title="${notaTexto(nota)}" style="--nota:${nota}"></div>`;
+        }
+
+        function estrellasCampo(entry) {
+            return `<div class="estrellas-campo"><input type="hidden" id="modal-rating" value="${notaOcio(entry)}">${estrellasHtml(notaOcio(entry), 'data-nota-campo')}<span class="estrellas-cifra">${notaTexto(notaOcio(entry))}</span></div>`;
+        }
+
+        function estrellasPintar(el, nota) {
+            el.style.setProperty('--nota', nota);
+            el.setAttribute('aria-valuenow', nota);
+            el.setAttribute('aria-valuetext', notaTexto(nota));
+            el.title = notaTexto(nota);
+            const cifra = el.parentElement?.querySelector('.estrellas-cifra');
+            if (cifra) cifra.textContent = notaTexto(nota);
+        }
+
+        const estrellasNotaEn = (el, x) => {
+            const r = el.getBoundingClientRect();
+            return Math.min(5, Math.max(.5, Math.ceil((x - r.left) / r.width * 10) / 2));
+        };
+
+        async function ponerNota(el, nota) {
+            if (el.hasAttribute('data-nota-campo')) {
+                const campo = el.parentElement.querySelector('input');
+                campo.value = nota;
+                estrellasPintar(el, nota);
+                campo.dispatchEvent(new Event('input', { bubbles: true }));
+                return;
+            }
+            const e = entries.find(x => x.id === el.dataset.nota);
+            if (!e) return;
+            Object.assign(e, camposNota(nota));
+            if (!e.ratingMedia) delete e.ratingMedia;
+            if (e.type === 'movie' && nota > 0) completarTareaValorarPelicula(e.id);
+            // Se retoca lo que hay en pantalla: repintar la rejilla entera quitaría el foco y movería la página.
+            document.querySelectorAll('.estrellas[data-nota]').forEach(x => {
+                if (x.dataset.nota !== e.id) return;
+                estrellasPintar(x, nota);
+                const tarjeta = x.closest('.media-card');
+                if (!tarjeta) return;
+                x.parentElement.classList.toggle('con-nota', nota > 0);
+                tarjeta.classList.toggle('media-card-gold', nota === 5);
+                tarjeta.querySelector('.media-chapa')?.remove();
+                if (nota === 5) tarjeta.insertAdjacentHTML('afterbegin', MEDIA_CHAPA);
+            });
+            try { await saveData(); } catch (err) { console.error(err); showToast('No se pudo guardar en la nube', true); }
+        }
+
+        document.addEventListener('pointermove', e => {
+            if (e.pointerType !== 'mouse') return;
+            const el = e.target.closest?.('.estrellas');
+            if (el) el.style.setProperty('--nota', estrellasNotaEn(el, e.clientX));
+        }, { passive: true });
+        document.addEventListener('pointerout', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (el) el.style.setProperty('--nota', el.getAttribute('aria-valuenow'));
+        });
+        // En captura: la tarjeta de debajo abre su ficha con cualquier clic.
+        document.addEventListener('click', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (!el) return;
+            e.stopPropagation();
+            const nota = estrellasNotaEn(el, e.clientX);
+            ponerNota(el, nota === Number(el.getAttribute('aria-valuenow')) ? 0 : nota);
+        }, true);
+        document.addEventListener('keydown', e => {
+            const el = e.target.closest?.('.estrellas');
+            if (!el || e.ctrlKey || e.metaKey || e.altKey) return;
+            const ahora = Number(el.getAttribute('aria-valuenow'));
+            const nota = { ArrowRight: ahora + .5, ArrowUp: ahora + .5, ArrowLeft: ahora - .5, ArrowDown: ahora - .5, Home: 0, End: 5, Delete: 0, Backspace: 0 }[e.key] ?? (/^[0-5]$/.test(e.key) ? Number(e.key) : null);
+            if (nota === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            ponerNota(el, Math.min(5, Math.max(0, nota)));
+        }, true);
+
+        const MEDIA_CHAPA = '<span class="media-chapa" title="5 estrellas"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 39l32-3z"/></svg></span>';
+
         function renderMediaCard(entry, metaLine, badge) {
-            const gold = Number(entry.rating) === 5;
-            const stars = entry.rating ? '★'.repeat(entry.rating) : '';
-            const statusContent = stars
-                ? `<div class="media-card-stars">${stars}</div>`
-                : (badge ? `<div class="media-card-badge">${escapeHtml(badge)}</div>` : '');
+            const nota = notaOcio(entry), gold = nota === 5;
+            const statusContent = estrellasHtml(nota, `data-nota="${escapeHtml(entry.id)}"`, entry.title) + (badge ? `<div class="media-card-badge">${escapeHtml(badge)}</div>` : '');
             // Todas las tarjetas tienen la forma de una portada (2:3) y el título
             // debajo, haya portada o no, para que la rejilla vaya a juego.
             const caja = entry.portada
@@ -409,11 +503,11 @@
                 : `<div class="media-portada sin-portada"><div class="media-card-icon">${mediaCardIcon(entry.type)}</div>${entry.portadaPendiente ? `<button class="media-card-elegir" onclick="event.stopPropagation();openElegirPortada('${entry.id}')">elegir portada.</button>` : ''}</div>`;
             return `
                 <div class="media-card media-card-portada media-card-type-${entry.type} ${gold ? 'media-card-gold' : ''}" data-open-entry="${entry.id}">
-                    ${gold ? '<span class="media-chapa" title="5 estrellas"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 39l32-3z"/></svg></span>' : ''}
+                    ${gold ? MEDIA_CHAPA : ''}
                     ${caja}
                     <div class="media-card-title">${escapeHtml(entry.title)}</div>
                     <div class="media-card-meta">${metaLine ? escapeHtml(metaLine) : ''}</div>
-                    <div class="media-card-status-slot">${statusContent}</div>
+                    <div class="media-card-status-slot ${nota ? 'con-nota' : ''}">${statusContent}</div>
                 </div>`;
         }
 
@@ -783,7 +877,7 @@
                         const rawDate = (iWatchedDate !== -1 && row[iWatchedDate]) ? row[iWatchedDate] : (iDate !== -1 ? row[iDate] : '');
                         const date = normalizeImportDate(rawDate);
                         const ratingRaw = iRating !== -1 ? parseFloat(row[iRating]) : NaN;
-                        const rating = isNaN(ratingRaw) ? 0 : Math.max(0, Math.min(5, Math.round(ratingRaw)));
+                        const nota = camposNota(ratingRaw);
                         const year = iYear !== -1 ? (row[iYear] || '').trim() : '';
                         const uri = iUri !== -1 ? (row[iUri] || '').trim() : '';
 
@@ -800,7 +894,7 @@
                             tituloOriginal: title,
                             year: /^\d{4}$/.test(year) ? year : undefined,
                             date,
-                            rating,
+                            ...nota,
                             notes: [listName ? `Lista Letterboxd: ${listName}` : '', year ? `Año: ${year}` : '', uri].filter(Boolean).join(', ')
                         });
                         added++;
@@ -876,7 +970,7 @@
                         const status = endDate ? 'Completada' : 'Viendo';
                         const ratingRaw = iRating !== -1 ? parseInt(row[iRating], 10) : NaN;
                         // Escala de IMDb (1-10) a la de Bitácora (0-5).
-                        const rating = isNaN(ratingRaw) ? 0 : Math.max(0, Math.min(5, Math.round(ratingRaw / 2)));
+                        const nota = camposNota(ratingRaw / 2);
 
                         const normTitle = stripAccents(title.toLowerCase());
                         const isDup = entries.some(en => en.type === 'series' &&
@@ -891,7 +985,7 @@
                             endDate,
                             date: startDate,
                             status,
-                            rating
+                            ...nota
                         });
                         added++;
                     }
@@ -987,164 +1081,6 @@
             }
         }
 
-        // ------------------------------------------------------------
-        //  NOTIFICACIONES (solicitudes de amistad + recomendaciones pendientes)
-        // ------------------------------------------------------------
-        const NOTIF_ICON_FRIEND = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M16 8v6M19 11h-6"/></svg>';
-        const NOTIF_ICON_REC = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
-        const NOTIF_ICON_TRIP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20"/><path d="M12 2c2.5 2.7 4 6.3 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.3-4-10s1.5-7.3 4-10z"/></svg>';
-        const NOTIF_ICON_EVENT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>';
-        const CULTURE_TYPE_TO_TAB = { book: 'books', series: 'series', movie: 'movies', game: 'games' };
-        const CULTURE_TYPE_LABEL = { book: 'un libro', series: 'una serie', movie: 'una película', game: 'un videojuego' };
-
-        // La entrega de un trabajo (evento "Entrega: ...") sigue viva en el
-        // calendario aunque ya la hayas hecho — solo el aviso de la parte
-        // superior necesita saber que está completada, para dejar de
-        // avisar de algo que ya no está pendiente.
-        function isLinkedAssignmentDone(itemId) {
-            if (!dayPlanner || !dayPlanner.days) return false;
-            return Object.values(dayPlanner.days).some(list => (list || []).some(p => p.linkedAssignmentId === itemId && p.done));
-        }
-
-        function computeNotifItems() {
-            const items = [];
-            // Eventos de hoy — mismos datos que el popup de bienvenida
-            // (getTodayAlerts), pero también avisados aquí por si el
-            // usuario cerró el popup sin fijarse o entra más tarde. Los
-            // trabajos ya marcados como hechos en el Planificador no
-            // aparecen aquí (sí siguen en el calendario y en el popup).
-            const today = todayISO();
-            getTodayAlerts().events
-                .filter(e => !(e.linkedKind === 'assignments' && isLinkedAssignmentDone(e.linkedItemId)))
-                .forEach(e => {
-                items.push({
-                    icon: NOTIF_ICON_EVENT,
-                    iconClass: 'icon-event',
-                    title: e.title,
-                    sub: e.time ? `Hoy, ${e.time}` : 'Hoy',
-                    date: today + 'T' + (e.time || '00:00'),
-                    onClick: () => { closeNotifPanel(); navigateToEntry(e.id); }
-                });
-            });
-            (typeof solicitudesRecibidas !== 'undefined' ? solicitudesRecibidas : []).forEach(s => {
-                items.push({
-                    icon: NOTIF_ICON_FRIEND,
-                    iconClass: 'icon-friend',
-                    title: `${s.nombre || 'Alguien'} quiere ser tu amigo`,
-                    sub: 'Solicitud de amistad pendiente',
-                    date: s.creado_en || '',
-                    onClick: () => { closeNotifPanel(); switchView('friends'); }
-                });
-            });
-            const sinDar = apartadoVisible('profesorado') && typeof profePendientes === 'function' ? profePendientes().length : 0;
-            if (sinDar) items.push({
-                icon: NOTIF_ICON_EVENT,
-                iconClass: 'icon-event',
-                title: sinDar === 1 ? 'Una tarea de clase sin dar' : `${sinDar} tareas de clase sin dar`,
-                sub: 'Profesorado: ponlas en otro día o descártalas',
-                date: today + 'T00:00',
-                onClick: () => { closeNotifPanel(); switchView('profesorado'); }
-            });
-            (typeof eventosCompartidosRecibidos !== 'undefined' ? eventosCompartidosRecibidos : []).forEach(e => {
-                items.push({
-                    icon: NOTIF_ICON_EVENT,
-                    iconClass: 'icon-event',
-                    title: `${e.nombre || 'Un amigo'} te comparte «${e.evento?.title || 'un evento'}»`,
-                    sub: 'Evento compartido',
-                    date: e.creado_en || '',
-                    onClick: () => { closeNotifPanel(); switchView('friends'); setSocialTab('eventos'); }
-                });
-            });
-            (typeof recomendaciones !== 'undefined' ? recomendaciones : []).forEach(r => {
-                items.push({
-                    icon: NOTIF_ICON_REC,
-                    iconClass: 'icon-rec',
-                    title: `${r.remitente_nombre || 'Un amigo'} te recomendó ${CULTURE_TYPE_LABEL[r.tipo] || 'algo'}`,
-                    sub: (r.entrada && r.entrada.title) || '',
-                    date: r.creado_en || '',
-                    onClick: () => {
-                        closeNotifPanel();
-                        cultureTab = CULTURE_TYPE_TO_TAB[r.tipo] || 'books';
-                        cultureSharedMode = true;
-                        switchView('culture');
-                    }
-                });
-            });
-            (typeof viajesCompartidos !== 'undefined' ? viajesCompartidos : []).forEach(v => {
-                items.push({
-                    icon: NOTIF_ICON_TRIP,
-                    iconClass: 'icon-trip',
-                    title: `${v.remitente_nombre || 'Un amigo'} te compartió un viaje`,
-                    sub: (v.viaje && v.viaje.title) || '',
-                    date: v.creado_en || '',
-                    onClick: () => { closeNotifPanel(); switchView('travels'); }
-                });
-            });
-            (typeof listasOcioCompartidas !== 'undefined' ? listasOcioCompartidas : []).forEach(l => {
-                items.push({
-                    icon: NOTIF_ICON_TRIP,
-                    iconClass: 'icon-trip',
-                    title: `${l.remitente_nombre || 'Un amigo'} te compartió una lista`,
-                    sub: (l.lista && l.lista.name) || '',
-                    date: l.creado_en || '',
-                    onClick: () => { closeNotifPanel(); cultureTab = 'lists'; window._selectedCultureList = null; switchView('culture'); }
-                });
-            });
-            items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-            return items;
-        }
-
-        function renderNotifPanelHtml() {
-            const items = computeNotifItems();
-            window._notifItems = items;
-            if (!items.length) {
-                return `
-                    <div class="notif-empty">
-                        <svg class="notif-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                        Sin notificaciones nuevas
-                    </div>`;
-            }
-            return `
-                <div class="notif-panel-title">Notificaciones</div>
-                ${items.map((it, i) => `
-                    <div class="notif-item" onclick="window._notifItems[${i}].onClick()">
-                        <div class="notif-item-icon ${it.iconClass || ''}">${it.icon}</div>
-                        <div class="notif-item-body">
-                            <div class="notif-item-title">${escapeHtml(it.title)}</div>
-                            ${it.sub ? `<div class="notif-item-sub">${escapeHtml(it.sub)}</div>` : ''}
-                        </div>
-                    </div>
-                `).join('')}
-            `;
-        }
-
-        function updateNotifBadge() {
-            const badge = document.getElementById('notif-badge');
-            const bellBtn = document.getElementById('notif-bell-btn');
-            if (!badge) return;
-            const count = computeNotifItems().length;
-            badge.hidden = count === 0;
-            if (bellBtn) bellBtn.classList.toggle('has-unread', count > 0);
-            const panel = document.getElementById('notif-panel');
-            if (panel && panel.classList.contains('open')) {
-                panel.innerHTML = renderNotifPanelHtml();
-            }
-        }
-
-        async function refreshNotifData() {
-            try {
-                await Promise.all([cargarSolicitudesAmistad(), cargarRecomendaciones(), cargarViajesCompartidos(), cargarListasOcioCompartidas(), cargarEventosCompartidos()]);
-                updateNotifBadge();
-            } catch (e) {
-                console.error('Error actualizando notificaciones:', e);
-            }
-        }
-
-        function closeNotifPanel() {
-            const panel = document.getElementById('notif-panel');
-            if (panel) panel.classList.remove('open');
-        }
-
         // Explicaciones del panel de ayuda — se apoyan en NAV_SECTIONS (la
         // misma fuente que usan la barra lateral y el buscador) para no
         // mantener dos listas de apartados por separado. Cada una explica
@@ -1209,36 +1145,6 @@
                 <div class="help-section-label" style="color:var(--m-acento);margin-top:22px">Apartados</div>
                 ${secciones}
             `);
-        }
-
-        function toggleNotifPanel() {
-            const panel = document.getElementById('notif-panel');
-            if (!panel) return;
-            const willOpen = !panel.classList.contains('open');
-            panel.classList.toggle('open', willOpen);
-            if (willOpen) {
-                panel.innerHTML = renderNotifPanelHtml();
-                escalonarDespliegue(panel, ':scope > *');
-                panel.style.right = '0';
-                // En pantallas estrechas el botón de la campana no queda
-                // pegado al borde derecho (el reloj va después), así que
-                // anclar el panel a "right:0" de su propio contenedor puede
-                // sacarlo por la izquierda de la pantalla. Se corrige
-                // desplazándolo lo justo para que no se salga. getBoundingClientRect
-                // fuerza el reflow, así que no hace falta esperar a un frame.
-                const r = panel.getBoundingClientRect();
-                const overflow = 8 - r.left;
-                if (overflow > 0) panel.style.right = (-overflow) + 'px';
-                setTimeout(() => {
-                    document.addEventListener('click', function closeNotifOnOutsideClick(e) {
-                        const wrap = document.querySelector('.notif-bell-wrap');
-                        if (wrap && !wrap.contains(e.target)) {
-                            panel.classList.remove('open');
-                            document.removeEventListener('click', closeNotifOnOutsideClick);
-                        }
-                    });
-                }, 0);
-            }
         }
 
         // Abre el selector de amigo + nota, desde el botón "Recomendar" de la

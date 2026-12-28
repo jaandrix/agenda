@@ -6,6 +6,7 @@
         // ============================================================
         function openNewEntry(type) {
             editId = null;
+            editSerie = null;
             editType = type;
             ponerModal(renderEntryModal(type, null));
             modoCapa('editor');
@@ -30,11 +31,11 @@
         }
         function detailField(label,value){if(value===undefined||value===null||value==='')return '';return `<div class="entry-detail-field"><div class="entry-detail-label">${label}</div><div class="entry-detail-value">${value}</div></div>`;}
         async function toggleAvisoEvento(id) {
-            const e = entries.find(x => x.id === id);
+            const vista = entradaPorId(id), e = vista?._serie ? entries.find(x => x.id === vista._serie) : vista;
             if (!e) return;
             e.sinAviso = e.sinAviso ? undefined : true;
             openEntryDetail(id);
-            showToast(e.sinAviso ? 'Este evento no avisará' : 'Avisará una hora antes');
+            showToast(e.sinAviso ? 'Este evento no avisará' : `Avisará ${avisosTexto(avisosDeEvento(e))}`);
             try { await saveData(); } catch (err) { console.error(err); showToast('No se pudo guardar en la nube', true); }
         }
 
@@ -101,7 +102,7 @@
                 if(modalidadLabel)fields+=detailField('Modalidad',modalidadLabel);
                 fields+=detailField('Fechas',escapeHtml((entry.startDate||'')+(entry.endDate?' → '+entry.endDate:' → Actual')));
                 if(entry.schedule)fields+=detailField('Horario',escapeHtml(entry.schedule));
-                if(entry.salary)fields+=detailField('Salario',entry.salary+'€/mes');
+                if(entry.salary)fields+=detailField('Salario',entry.salary+'\u00a0€/mes');
                 if(entry.logros)fields+=detailField('Logros / aprendizajes',linkifyText(entry.logros));
                 if(entry.endDate&&entry.motivoSalida)fields+=detailField('Motivo de salida',escapeHtml(entry.motivoSalida));
                 if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
@@ -113,16 +114,19 @@
                 </div>`;
             }else if(entry.type==='event'){
                 fields+=detailField('Fecha',escapeHtml(fechaLegible(entry.date||'')));
-                if(entry.time)fields+=detailField('Hora',escapeHtml(entry.time));
-                if(entry.time)fields+=detailField('Aviso',`<span class="evento-aviso-fila">${entry.sinAviso?'sin aviso.':(preferenciasAvisos.eventos===false?'apagado en ajustes.':'una hora antes.')}<button class="evento-aviso-btn" onclick="toggleAvisoEvento('${entry.id}')">${entry.sinAviso?'avisarme.':'silenciar.'}</button></span>`);
+                if(entry.time)fields+=detailField('Hora',escapeHtml(entry.endTime?`de ${entry.time} a ${entry.endTime}`:entry.time));
+                if(entry.repite)fields+=detailField('Se repite',escapeHtml(repiteTexto(entry)+'.'));
+                if(entry.time)fields+=detailField('Aviso',`<span class="evento-aviso-fila">${entry.sinAviso?'sin aviso.':(preferenciasAvisos.eventos===false?'apagado en ajustes.':escapeHtml(avisosTexto(avisosDeEvento(entry)))+'.')}<button class="evento-aviso-btn" onclick="toggleAvisoEvento('${entry.id}')">${entry.sinAviso?'avisarme.':'silenciar.'}</button></span>`);
                 if(entry.place)fields+=detailField('Lugar',escapeHtml(entry.place));
+                if(entry.coste||financePro.transactions?.length)fields+=planCampoFicha(entry);
                 if(entry.entradas?.length)fields+=`<button class="entrada-abrir-btn" onclick="abrirEntradas('${entry.id}')">${ENTRADA_ICONO}<span>${entry.entradas.length > 1 ? `ver entradas. (${entry.entradas.length})` : 'ver entrada.'}</span></button>`;
                 const evTypeLabel=EVENT_TYPE_LABELS[entry.eventType]||'';
                 if(evTypeLabel)fields+=detailField('Tipo',evTypeLabel);
                 if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
                 if(entry.tags?.length)fields+=detailField('Etiquetas',entry.tags.map(t=>escapeHtml(t)).join(', '));
-                fields+=renderEntryDocsSection('events',entry.id,'Documentos');
+                fields+=renderEntryDocsSection('events',entry._serie||entry.id,'Documentos');
             }else{
+                if(PORTADA_TIPOS.includes(entry.type))fields+=detailField('Valoración',`<div class="estrellas-campo">${estrellasHtml(notaOcio(entry),`data-nota="${escapeHtml(entry.id)}"`,entry.title)}<span class="estrellas-cifra">${notaTexto(notaOcio(entry))}</span></div>`);
                 fields+=detailField('Fecha',escapeHtml(fechaLegible(entry.date||entry.startDate||''))); fields+=detailField('Estado',escapeHtml(entry.status||''));
                 fields+=detailField('Lugar',escapeHtml(entry.place||entry.destination||'')); fields+=detailField('Notas',entry.notes?linkifyText(entry.notes):'');
                 if(entry.tags?.length)fields+=detailField('Etiquetas',entry.tags.map(t=>escapeHtml(t)).join(', '));
@@ -144,9 +148,9 @@
             const recomendarBtn = recomendable
                 ? `<button class="btn-secondary" style="width:auto;margin-left:auto" onclick="abrirRecomendarModal('${entry.id}')">recomendar.</button>`
                 : '';
-            return `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-sheet entry-detail-card">${detailExternalBtn}<div class="modal-title modal-title-contenido${detailExternalUrl ? ' entry-detail-title-with-external' : ''}">${escapeHtml(entry.title||label)}</div><div style="font-size:11px;color:var(--text-secondary)">${label}</div><div class="entry-detail-grid">${fields||detailField('Información','Sin información adicional')}</div>${renderBacklinksBlock(entry.id, entry.type==='goal' ? ['project'] : null)}${entry.portada ? `<div class="entry-detail-portada"><img src="${escapeHtml(entry.portada)}" alt=""></div>` : ''}<div class="entry-detail-actions"><button class="btn-modal-primary" onclick="openEditEntry('${entry.id}')">editar.</button>${['book', 'movie', 'series', 'game'].includes(entry.type) ? `<button class="btn-secondary" style="width:auto" onclick="openElegirPortada('${entry.id}')">portada.</button>` : ''}<button class="btn-secondary" style="width:auto" onclick="deleteEntry('${entry.id}')">eliminar.</button><button class="btn-secondary" style="width:auto" onclick="closeModal()">cerrar.</button>${recomendarBtn}${entry.type==='event' && entry.date >= todayISO() && amigos.length ? `<button class="btn-secondary" style="width:auto" onclick="openCompartirEvento('${entry.id}')">compartir.</button>` : ''}</div></div></div>`;
+            return `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-sheet entry-detail-card">${detailExternalBtn}<div class="modal-title modal-title-contenido${detailExternalUrl ? ' entry-detail-title-with-external' : ''}">${escapeHtml(entry.title||label)}</div><div style="font-size:11px;color:var(--text-secondary)">${label}</div><div class="entry-detail-grid">${fields||detailField('Información','Sin información adicional')}</div>${renderBacklinksBlock(entry.id, entry.type==='goal' ? ['project'] : null)}${entry.portada ? `<div class="entry-detail-portada"><img src="${escapeHtml(entry.portada)}" alt=""></div>` : ''}<div class="entry-detail-actions"><button class="btn-modal-primary" onclick="openEditEntry('${entry.id}')">editar.</button>${['book', 'movie', 'series', 'game'].includes(entry.type) ? `<button class="btn-secondary" style="width:auto" onclick="openElegirPortada('${entry.id}')">portada.</button>` : ''}<button class="btn-secondary" style="width:auto" onclick="deleteEntry('${entry.id}')">eliminar.</button><button class="btn-secondary" style="width:auto" onclick="closeModal()">cerrar.</button>${recomendarBtn}${entry.type==='event' && !entry.repite && entry.date >= todayISO() && amigos.length ? `<button class="btn-secondary" style="width:auto" onclick="openCompartirEvento('${entry.id}')">compartir.</button>` : ''}</div></div></div>`;
         }
-        function openEntryDetail(id){if(String(id).startsWith('lab_')){openCitaLaboral(id);return;}if(String(id).startsWith('srv_')){openServicioDetalle(id);return;}const entry=entries.find(e=>e.id===id);if(!entry)return;if(entry.type==='travel'){closeModal();switchView('travels');openTripManager(id);return;}openSheet({content:renderEntryDetailModal(entry),propia:true,mode:'detalle'});if(entry.type==='work')loadWorkDocuments(entry.id);if(['project','goal','event'].includes(entry.type))loadEntryDocs(entry.type==='project'?'projects':entry.type==='goal'?'goals':'events',entry.id);}
+        function openEntryDetail(id){if(String(id).startsWith('lab_')){openCitaLaboral(id);return;}if(String(id).startsWith('srv_')){openServicioDetalle(id);return;}if(String(id).startsWith('sus_')){openSuscritoDetalle(id);return;}const entry=entradaPorId(id);if(!entry)return;if(entry.type==='travel'){closeModal();switchView('travels');openTripManager(id);return;}openSheet({content:renderEntryDetailModal(entry),propia:true,mode:'detalle'});if(entry.type==='work')loadWorkDocuments(entry.id);if(['project','goal','event'].includes(entry.type))loadEntryDocs(entry.type==='project'?'projects':entry.type==='goal'?'goals':'events',entry._serie||entry.id);}
         async function toggleProjectTask(projectId,taskIndex){
             const project=entries.find(e=>e.id===projectId); if(!project||!Array.isArray(project.tasks)||!project.tasks[taskIndex])return;
             project.tasks[taskIndex].done=!project.tasks[taskIndex].done;
@@ -162,13 +166,124 @@
         // ============================================================
         //  OPEN EDIT ENTRY
         // ============================================================
-        function openEditEntry(id){
-            const entry = entries.find(e => e.id === id);
+        // Un evento que se repite pregunta antes si es solo ese día o toda la serie. «Solo este día» lo saca de la serie y
+        // lo guarda como un evento suelto (serieId): así también lo ven las apps que no conocen las repeticiones.
+        let editSerie = null;
+        function openEditEntry(id, alcance){
+            const entry = entradaPorId(id);
             if (!entry) return;
-            editId = id;
+            if (entry.repite && !alcance) { openSerieElegir('editar', id); return; }
+            const soloDia = alcance === 'dia';
+            const mostrada = soloDia ? { ...entry, repite: undefined, _soloDia: true } : entry._serie ? entries.find(e => e.id === entry._serie) : entry;
+            editSerie = soloDia ? { id: entry._serie || entry.id, fecha: entry.date } : null;
+            editId = soloDia ? null : mostrada.id;
             editType = entry.type;
-            ponerModal(renderEntryModal(entry.type, entry));
+            ponerModal(renderEntryModal(entry.type, mostrada));
             modoCapa('editor');
+        }
+
+        function openSerieElegir(accion, id) {
+            const e = entradaPorId(id);
+            if (!e) return;
+            const f = accion === 'editar' ? alcance => `openEditEntry('${jsAttr(id)}','${alcance}')` : alcance => `borrarDeSerie('${jsAttr(id)}','${alcance}')`;
+            showModal(`
+                <div class="modal-title">${accion}.<button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
+                <p class="finance-modal-note" style="margin-top:0">«${escapeHtml(e.title || '')}» se repite ${escapeHtml(repiteTexto(e))}. ${accion === 'editar' ? '¿Qué quieres cambiar?' : '¿Qué quieres eliminar?'}</p>
+                <button class="btn-modal-primary" onclick="${f('dia')}">solo el ${escapeHtml(fechaEs(e.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''))}.</button>
+                <button class="btn-secondary" style="width:100%;margin-top:8px" onclick="${f('serie')}">toda la serie${accion === 'eliminar' ? ', también lo pasado' : ''}.</button>
+            `);
+            modoCapa('compacta');
+        }
+
+        // Quita un día de su serie. Si es el primero, la serie pasa a empezar en el siguiente; si no queda ninguno, se va.
+        function serieSoltarDia(serieId, fecha) {
+            const e = entries.find(x => x.id === serieId);
+            if (!e?.repite) return;
+            if (fecha !== e.date) { e.repite = { ...e.repite, salvo: [...new Set([...(e.repite.salvo || []), fecha])] }; return; }
+            const otro = repiteEntre(e, servMasDias(fecha, 1), '', 1)[0];
+            if (!otro) { entries = entries.filter(x => x.id !== serieId); return; }
+            if (['mes', 'anio'].includes(e.repite.cada)) e.repite = { ...e.repite, ancla: e.repite.ancla || e.date };
+            else if (e.repite.cada === 'semana' && !e.repite.dias?.length) e.repite = { ...e.repite, dias: [new Date(e.date + 'T12:00:00').getDay()] };
+            e.date = otro.date;
+        }
+
+        async function borrarDeSerie(id, alcance) {
+            const e = entradaPorId(id);
+            if (!e) return;
+            const serieId = e._serie || e.id;
+            if (alcance === 'dia') serieSoltarDia(serieId, e.date);
+            else entries = entries.filter(x => x.id !== serieId && x.serieId !== serieId);
+            filteredEntries = [...entries];
+            closeModal();
+            render();
+            try {
+                await saveData();
+                showToast(alcance === 'dia' ? 'Quitado solo ese día' : 'Serie eliminada');
+            } catch (err) {
+                console.error('Error eliminando de la serie:', err);
+                showToast('No se pudo eliminar en la nube. Revisa tu conexión.', true);
+            }
+        }
+
+        // «Se repite» del formulario de evento.
+        function renderRepiteCampos(entry) {
+            const r = entry?.repite || {};
+            const dias = r.dias?.length ? r.dias : [];
+            return `
+                    <div class="modal-label">Se repite</div>
+                    <select id="modal-repite" class="modal-input" onchange="repiteCambiar(this.value)">
+                        ${[['', 'No se repite'], ['dia', 'Cada día'], ['semana', 'Cada semana'], ['mes', 'Cada mes'], ['anio', 'Cada año']].map(([k, t]) => `<option value="${k}" ${(r.cada || '') === k ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
+                    <div id="modal-repite-semana" ${r.cada === 'semana' ? '' : 'hidden'}>
+                        <div class="modal-label">Qué días</div>
+                        <div class="profe-dias-elegir ev-dias" role="group" aria-label="Días de la semana">${[[1, 'L', 'lunes'], [2, 'M', 'martes'], [3, 'X', 'miércoles'], [4, 'J', 'jueves'], [5, 'V', 'viernes'], [6, 'S', 'sábado'], [0, 'D', 'domingo']].map(([n, l, nombre]) => `<button type="button" class="profe-chip ${dias.includes(n) ? 'activa' : ''}" data-dia="${n}" aria-label="${nombre}" aria-pressed="${dias.includes(n)}" onclick="chipAlternar(this)">${l}</button>`).join('')}</div>
+                    </div>
+                    <div id="modal-repite-hasta-wrap" ${r.cada ? '' : 'hidden'}>
+                        <div class="modal-label">Hasta (vacío, sin fin)</div>
+                        <input type="date" id="modal-repite-hasta" class="modal-input" value="${escapeHtml(r.hasta || '')}">
+                        <p class="ev-nota" id="modal-repite-nota" ${['mes', 'anio'].includes(r.cada) ? '' : 'hidden'}>Si un mes no tiene ese día, cae en el último.</p>
+                    </div>`;
+        }
+        function chipAlternar(b) {
+            b.setAttribute('aria-pressed', String(b.classList.toggle('activa')));
+        }
+        function repiteCambiar(cada) {
+            const ver = (id, si) => { const el = document.getElementById(id); if (el) el.hidden = !si; };
+            ver('modal-repite-semana', cada === 'semana');
+            ver('modal-repite-hasta-wrap', !!cada);
+            ver('modal-repite-nota', cada === 'mes' || cada === 'anio');
+            const fecha = document.getElementById('modal-date')?.value;
+            // Al elegir «cada semana» sale marcado el día de la fecha.
+            if (cada === 'semana' && fecha && !document.querySelector('.ev-dias .activa')) {
+                const b = document.querySelector(`.ev-dias [data-dia="${new Date(fecha + 'T12:00:00').getDay()}"]`);
+                if (b) chipAlternar(b);
+            }
+        }
+        // Lee la repetición del formulario sobre `entry` (con su fecha ya puesta). Devuelve el motivo si no vale.
+        function repiteLeer(entry, previo) {
+            const cada = document.getElementById('modal-repite')?.value || '';
+            entry.repite = undefined;
+            if (!cada) return '';
+            if (!entry.date) return 'Pon la fecha del primer día';
+            const r = { cada }, hasta = document.getElementById('modal-repite-hasta')?.value || '';
+            const elegida = entry.date;
+            if (cada === 'semana') {
+                const dia = f => new Date(f + 'T12:00:00').getDay();
+                r.dias = [...document.querySelectorAll('.ev-dias .activa')].map(b => Number(b.dataset.dia)).sort((a, b) => a - b);
+                if (!r.dias.length) r.dias = [dia(entry.date)];
+                // La serie empieza en su primer día de verdad: si la fecha cae en un día que no toca, en el siguiente que sí.
+                while (!r.dias.includes(dia(entry.date))) entry.date = servMasDias(entry.date, 1);
+            }
+            if (hasta) {
+                if (hasta < entry.date) return 'La repetición acaba antes de empezar';
+                r.hasta = hasta;
+            }
+            const antes = previo?.repite;
+            if (antes?.ancla && antes.cada === cada && previo.date === elegida) r.ancla = antes.ancla;
+            const salvo = (antes?.salvo || []).filter(f => f > entry.date);
+            if (salvo.length) r.salvo = salvo;
+            entry.repite = r;
+            return '';
         }
 
         // ============================================================
@@ -188,6 +303,7 @@
 
         function closeModal() {
             editId = null;
+            editSerie = null;
             editType = null;
             const container = document.getElementById('modal-container');
             const overlay = container.querySelector('.modal-overlay');
@@ -292,10 +408,8 @@
                     ${isEdit ? `
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -306,10 +420,8 @@
                     <div class="modal-label">Fecha</div>
                     <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
                     ${isEdit ? `
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                         <div class="modal-label">Notas</div>
                         <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                     ` : ''}
@@ -331,10 +443,8 @@
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -352,10 +462,8 @@
                         </select>
                         <div class="modal-label">Fecha de finalización</div>
                         <input type="date" id="modal-end" class="modal-input" value="${escapeHtml(entry.endDate || '')}">
-                        <div class="modal-label">Valoración (1-5)</div>
-                        <select id="modal-rating" class="modal-input">
-                            ${[0,1,2,3,4,5].map(r => `<option value="${r}" ${isEdit && entry.rating === r ? 'selected' : ''}>${r === 0 ? 'Sin valorar' : '⭐'.repeat(r)}</option>`).join('')}
-                        </select>
+                        <div class="modal-label">Valoración</div>
+                        ${estrellasCampo(entry)}
                     ` : ''}
                 `;
             }
@@ -377,7 +485,7 @@
                         ${expenses.map((exp, i) => renderExpenseRow(exp, i)).join('')}
                     </div>
                     <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ Añadir gasto</button>
-                    <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}€</div>
+                    <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}\u00a0€</div>
                     <div class="modal-label">Notas</div>
                     <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
@@ -464,7 +572,7 @@
                     ${isEdit && Array.isArray(entry.tareas) ? '' : `<div class="modal-label">Tareas (una por línea; luego se gestionan dentro del proyecto)</div>
                     <textarea id="modal-tasks" class="modal-input" rows="3">${isEdit ? escapeHtml((entry.tasks || []).map(t => t.text + (t.done ? ' ✓' : '')).join('\n')) : ''}</textarea>`}
                     <div class="modal-label">Características (una por línea, formato Etiqueta: Valor)</div>
-                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500€&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? escapeHtml((entry.features || []).map(f => f.label + ': ' + f.value).join('\n')) : ''}</textarea>
+                    <textarea id="modal-features" class="modal-input" rows="2" placeholder="Presupuesto: 500 €&#10;Cliente: Ada&#10;Stack: React + Supabase">${isEdit ? escapeHtml((entry.features || []).map(f => f.label + ': ' + f.value).join('\n')) : ''}</textarea>
                     <div class="modal-label">Notas</div>
                     <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
                 `;
@@ -486,15 +594,16 @@
                         </select>
                     </div>`;
                 extraFields = edSec('cuándo.', `
-                    <div class="ed-fila">
-                        <div><div class="modal-label">Fecha</div><input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}"></div>
+                    <div class="modal-label">Fecha</div>
+                    <input type="date" id="modal-date" class="modal-input" value="${isEdit ? escapeHtml(entry.date || '') : today}">
+                    <div class="ed-fila ev-horas">
                         <div><div class="modal-label">Hora</div><input type="time" id="modal-time" class="modal-input" value="${isEdit ? escapeHtml(entry.time || '') : ''}"></div>
+                        <div><div class="modal-label">Hasta, si quieres</div><input type="time" id="modal-end-time" class="modal-input" value="${isEdit ? escapeHtml(entry.endTime || '') : ''}"></div>
                     </div>
-                    <div class="modal-label">Aviso</div>
-                    <select id="modal-event-aviso" class="modal-input">
-                        <option value="si" ${isEdit && entry.sinAviso ? '' : 'selected'}>Una hora antes</option>
-                        <option value="no" ${isEdit && entry.sinAviso ? 'selected' : ''}>Sin aviso</option>
-                    </select>`) + edSec('dónde.', `
+                    ${entry?._soloDia ? '' : renderRepiteCampos(entry)}
+                    <div class="modal-label">Avisos</div>
+                    <div class="profe-dias-elegir ev-avisos" role="group" aria-label="Avisos">${AVISOS_EVENTO.map(([n, t]) => { const on = avisosDeEvento(entry).includes(n); return `<button type="button" class="profe-chip ${on ? 'activa' : ''}" data-aviso="${n}" aria-pressed="${on}" onclick="chipAlternar(this)">${t}.</button>`; }).join('')}</div>
+                    <p class="ev-nota">Puedes elegir varios. Sin ninguno, no avisa. Hace falta una hora.</p>`) + edSec('dónde.', `
                     <div class="modal-label">Lugar</div>
                     <input id="modal-place" class="modal-input" value="${isEdit ? escapeHtml(entry.place || '') : ''}" placeholder="Ej: Wembley Stadium">
                     <div class="modal-label">Notas</div>
@@ -573,12 +682,9 @@
             // ===== SUBSCRIPTION / FIXED_EXPENSE =====
             else if (type === 'subscription' || type === 'fixed_expense') {
                 extraFields = `
-                    <div class="modal-label">Importe mensual (€)</div>
-                    <input type="number" id="modal-recurring-amount" class="modal-input" step="0.01" value="${isEdit ? escapeHtml(entry.amount || '') : ''}" placeholder="0.00">
+                    ${cobroCampos(isEdit ? entry : null)}
                     <div class="modal-label">Web, para el logo (opcional)</div>
                     <div class="sub-logo-campo">${isEdit ? logoSuscripcionHtml(entry, 'subs-logo') : ''}<input type="text" id="modal-recurring-web" class="modal-input" value="${isEdit ? escapeHtml(entry.logoDominio || '') : ''}" placeholder="netflix.com" autocomplete="off" inputmode="url"></div>
-                    <div class="modal-label">Día de cargo (1-31)</div>
-                    <input type="number" id="modal-recurring-day" class="modal-input" min="1" max="31" value="${isEdit ? escapeHtml(entry.renewalDay || '') : ''}" placeholder="1">
                     <div class="modal-label">Estado</div>
                     <select id="modal-recurring-active" class="modal-input">
                         <option value="true" ${!isEdit || entry.active !== false ? 'selected' : ''}>Activo</option>
@@ -590,11 +696,9 @@
                         ${type === 'subscription' ? '' : '<option value="">No registrar como movimiento PRO</option>'}
                         ${financeProCuentasVisibles().map(k => `<option value="${escapeHtml(k)}" ${(isEdit ? entry.proAccount || (type === 'subscription' ? 'bancos' : '') : (type === 'subscription' ? 'bancos' : '')) === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                     </select>
-                    <div class="finance-modal-note">${type === 'subscription'
-                        ? 'Se registra sola como gasto el día de cargo de cada mes. Si luego importas el extracto del banco, el cargo real sustituye a este en vez de duplicarse.'
-                        : 'Si eliges una cuenta, este cargo se registrará solo como movimiento PRO el día indicado de cada mes.'}</div>` : ''}
+                    <div class="finance-modal-note">No cuenta como gasto hasta que llega su cargo, del extracto o apuntado a mano. Mientras, sale como cargo previsto.</div>` : ''}
                     <label class="recurrente-vigilar">
-                        <input type="checkbox" id="modal-recurring-vigilar" ${isEdit && entry.vigilar ? 'checked' : ''}>
+                        <input type="checkbox" id="modal-recurring-vigilar" ${isEdit && cobroDe(entry).vigilar ? 'checked' : ''}>
                         <span>avisarme si no aparece en el banco.<small>Tres días después del día de cargo, si el extracto importado no lo confirma, te lo recuerdo en el inicio.</small></span>
                     </label>
                 `;
@@ -647,6 +751,7 @@
         // ============================================================
         async function saveEntry() {
             const title = document.getElementById('modal-title').value.trim();
+            let mensaje = 'Guardado';
 
             const type = editType;
             const entry = {
@@ -665,7 +770,7 @@
                 entry.date = entry.startDate;
                 if (editId) {
                     entry.endDate = document.getElementById('modal-end')?.value || '';
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.endDate = '';
                     entry.rating = 0;
@@ -678,9 +783,9 @@
             } else if (type === 'movie') {
                 entry.date = document.getElementById('modal-date')?.value || '';
                 if (editId) {
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                     entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
-                    if (entry.rating > 0) completarTareaValorarPelicula(entry.id);
+                    if (notaOcio(entry) > 0) completarTareaValorarPelicula(entry.id);
                 } else {
                     entry.rating = 0;
                     entry.notes = '';
@@ -699,7 +804,7 @@
                     // valor por defecto "Viendo", se asume completada automáticamente.
                     if (entry.endDate && status === 'Viendo') status = 'Completada';
                     entry.status = status;
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.status = 'Viendo';
                     entry.endDate = '';
@@ -713,7 +818,7 @@
                     let status = document.getElementById('modal-status')?.value || 'Jugando';
                     if (entry.endDate && status === 'Jugando') status = 'Completado';
                     entry.status = status;
-                    entry.rating = parseInt(document.getElementById('modal-rating')?.value) || 0;
+                    Object.assign(entry, camposNota(document.getElementById('modal-rating')?.value));
                 } else {
                     entry.status = 'Jugando';
                     entry.endDate = '';
@@ -771,7 +876,13 @@
                 if (entry.eventType === 'deportes') entry.eventType = document.getElementById('modal-event-deporte')?.value || 'deportes';
                 entry.date = document.getElementById('modal-date')?.value || '';
                 entry.time = document.getElementById('modal-time')?.value || '';
-                entry.sinAviso = document.getElementById('modal-event-aviso')?.value === 'no' ? true : undefined;
+                const termina = document.getElementById('modal-end-time')?.value || '';
+                if (termina && !entry.time) { showToast('Pon también la hora a la que empieza', true); return; }
+                if (termina && calFin(entry.time, termina) === null) { showToast('La hora de fin tiene que ser después de la de inicio', true); return; }
+                entry.endTime = termina || undefined;
+                const avisos = [...document.querySelectorAll('.ev-avisos .activa')].map(b => Number(b.dataset.aviso));
+                entry.sinAviso = avisos.length ? undefined : true;
+                entry.avisos = avisos.length && String(avisos) !== '60' ? avisos : undefined;
                 entry.place = document.getElementById('modal-place')?.value?.trim() || '';
                 entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
                 const entradas = (window._entradasDraft || []).filter(x => x && (x.qrB64 || x.qr));
@@ -783,6 +894,10 @@
                 // a convertir y duplicaría la película.
                 const previo = editId ? entries.find(e => e.id === editId) : null;
                 if (previo?.peliculaId) entry.peliculaId = previo.peliculaId;
+                const noVale = repiteLeer(entry, previo);
+                if (noVale) { showToast(noVale, true); return; }
+                if (editSerie) { entry.serieId = editSerie.id; serieSoltarDia(editSerie.id, editSerie.fecha); }
+                if (!previo || ['date', 'time', 'endTime', 'repite'].some(k => !mismoValor(previo[k] || undefined, entry[k] || undefined))) mensaje = avisoSePisa(entry) || mensaje;
             } else if (type === 'place') {
                 entry.date = document.getElementById('modal-date')?.value || '';
                 entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
@@ -808,11 +923,10 @@
                 entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
                 entry.date = entry.date || todayISO();
             } else if (type === 'subscription' || type === 'fixed_expense') {
-                entry.amount = parseFloat(document.getElementById('modal-recurring-amount')?.value) || 0;
-                entry.renewalDay = parseInt(document.getElementById('modal-recurring-day')?.value) || 1;
+                const falta = cobroLeerFormulario(entry, editId ? entries.find(e => e.id === editId) : null);
+                if (falta) { showToast(falta, true); return; }
                 entry.active = document.getElementById('modal-recurring-active')?.value !== 'false';
                 if (financePro.enabled) entry.proAccount = document.getElementById('modal-recurring-account')?.value || '';
-                entry.vigilar = !!document.getElementById('modal-recurring-vigilar')?.checked;
                 entry.date = entry.date || todayISO();
                 const web = (document.getElementById('modal-recurring-web')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
                 const previa = editId ? entries.find(e => e.id === editId) : null;
@@ -856,7 +970,7 @@
             render();
             try {
                 await saveData();
-                showToast('Guardado');
+                showToast(mensaje, false, mensaje === 'Guardado' ? undefined : 5000);
                 portadaTrasGuardar(editId || entry.id);
             } catch (err) {
                 console.error('Error guardando la entrada en Supabase:', err);
@@ -892,6 +1006,7 @@
         async function deleteEntry(id) {
             if (String(id).startsWith('lab_')) { borrarCitaLaboral(id); return; }
             if (String(id).startsWith('srv_')) { servicioOcultar(id); return; }
+            if (entradaPorId(id)?.repite) { openSerieElegir('eliminar', id); return; }
             if (!confirm('¿Eliminar esta entrada?')) return;
             entries = entries.filter(e => e.id !== id);
             filteredEntries = [...entries];
@@ -951,7 +1066,7 @@
             const totalEl = document.getElementById('expenses-total');
             if (!totalEl) return;
             const total = window._expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-            totalEl.textContent = 'Total: ' + total.toLocaleString('es-ES') + '€';
+            totalEl.textContent = 'Total: ' + total.toLocaleString('es-ES') + '\u00a0€';
         }
 
         // ============================================================

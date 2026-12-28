@@ -166,10 +166,10 @@
             return `
                 <div class="inv-proy-cab">
                     <p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes (tu media de los últimos meses, o el plan de tus posiciones) desde los <b>${financeMoney(P)}</b> de hoy, con un <label class="inv-tasa"><input type="number" step="0.5" min="-20" max="30" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> anual.</p>
-                    <div class="inv-leyenda"><span><i class="base"></i>si mantienes el ritmo.</span><span><i class="mas"></i>con ${INV_EXTRA} € más al mes.</span><span><i class="puesto"></i>lo que pones tú.</span></div>
+                    <div class="inv-leyenda"><span><i class="base"></i>si mantienes el ritmo.</span><span><i class="mas"></i>con ${INV_EXTRA}\u00a0€ más al mes.</span><span><i class="puesto"></i>lo que pones tú.</span></div>
                 </div>
                 <div class="inv-graf">
-                    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Proyección a 25 años: ${financeMoney(filas[4].base)} manteniendo el ritmo, ${financeMoney(filas[4].mas)} con ${INV_EXTRA} € más al mes.">
+                    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Proyección a 25 años: ${financeMoney(filas[4].base)} manteniendo el ritmo, ${financeMoney(filas[4].mas)} con ${INV_EXTRA}\u00a0€ más al mes.">
                         <path class="area" d="${camino('mas')} L${W},${H} L0,${H} Z"/>
                         <path class="puesto" d="${camino('puesto')}"/>
                         <path class="base" d="${camino('base')}"/>
@@ -179,7 +179,7 @@
                     ${INV_HORIZONTES.map(a => `<span class="inv-graf-anio" style="left:${(x(a * 12) / W * 100).toFixed(1)}%">${a} años</span>`).join('')}
                 </div>
                 <table class="inv-tabla inv-tabla-proy">
-                    <thead><tr><th>dentro de.</th><th>pones tú.</th><th>si mantienes el ritmo.</th><th>con ${INV_EXTRA} € más.</th><th>diferencia.</th></tr></thead>
+                    <thead><tr><th>dentro de.</th><th>pones tú.</th><th>si mantienes el ritmo.</th><th>con ${INV_EXTRA}\u00a0€ más.</th><th>diferencia.</th></tr></thead>
                     <tbody>${filas.map(f => `<tr><td>${f.a} años</td><td>${financeMoney(f.puesto)}</td><td><b>${financeMoney(f.base)}</b></td><td><b>${financeMoney(f.mas)}</b></td><td class="inv-dif">+${financeMoney(f.mas - f.base)}</td></tr>`).join('')}</tbody>
                 </table>`;
         }

@@ -4,8 +4,9 @@
 // La lanza pg_cron cada 5 minutos (ver supabase/sql/avisos_diarios.sql):
 // - El resumen del día, a las 9:00 de Madrid (así sigue el cambio de
 //   horario sola), una sola vez al día aunque haya varias pasadas en esa hora.
-// - Los eventos con hora, una hora antes de que empiecen (salvo que el
-//   evento tenga sinAviso o el usuario haya apagado el tipo "eventos").
+// - Los eventos con hora, con los avisos que tenga cada uno (una hora antes
+//   si no se ha elegido otra cosa), salvo que el evento tenga sinAviso o el
+//   usuario haya apagado el tipo "eventos". Ver eventos.ts.
 // - El domingo a las 20:00, la semana que viene (tipo "semana"): eventos,
 //   exámenes, entregas, cumpleaños y cargos. Abre la app en /?semana.
 //
@@ -21,10 +22,11 @@
 // ("forzar" lanza el resumen del día aunque no sean las 9:00).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+import { eventosDelDia } from '../_shared/repeticion.ts';
+import { avisosEventos, ZONA } from './eventos.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const sb = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const ZONA = 'Europe/Madrid';
 const MAX_DIA = 3;
 const BETA_ABIERTA = true;
 const HORA = 9;
@@ -33,7 +35,7 @@ const HORA_TARDE = 19;
 const CORTE_PAGO = '2026-09-15T00:00:00Z';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const euros = (n: number) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0€';
 
 function hoyMadrid() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -41,16 +43,7 @@ function hoyMadrid() {
 function horaMadrid() {
     return Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hour12: false }).format(new Date()));
 }
-// Minutos desde ahora hasta una fecha y hora de Madrid. Las dos se tratan
-// como horas "de pared" de Madrid, así no hace falta conocer su desfase.
-function minutosHasta(fecha: string, hora: string) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
-    const ahora = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute);
-    const [h, m] = hora.split(':').map(Number);
-    const [y, mo, d] = fecha.split('-').map(Number);
-    return Math.round((Date.UTC(y, mo - 1, d, h, m) - ahora) / 60000);
-}
-const ANTELACION = 60;
+
 // Los del 29 de febrero, el 28 los años que no lo tienen (como en la app).
 const mdCumple = (birthDate: unknown, dia: string) => { const md = String(birthDate).slice(5, 10), y = Number(dia.slice(0, 4)); return md === '02-29' && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? '02-28' : md; };
 function sumarDias(iso: string, n: number) {
@@ -76,6 +69,31 @@ interface Aviso { clave: string; tipo: string; prioridad: number; titulo: string
 const esAuto = (t: any) => !!((t.recurringEntryId || t.programadoId) && !t.conciliado);
 const cicloMes = (t: any) => t.cicloMes || String(t.date || '').slice(0, 7);
 
+// Suscripciones y gastos fijos que se cobran cada varios meses: el dato va en «cobro» y amount y renewalDay van a cero
+// (cobroDe, js/suscripciones.js). El mismo bloque está en avisos-diarios y en bitacora-mcp.
+function cobroDe(e: any) {
+    const c = e?.cobro, cada = Math.round(Number(c?.cada));
+    if (cada > 1 && cada <= 120 && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mes || '')) return { cada, importe: Math.abs(Number(c.importe)) || 0, dia: Math.min(31, Math.max(1, Math.round(Number(c.dia)) || 1)), mes: String(c.mes), vigilar: !!c.vigilar };
+    return { cada: 1, importe: Number(e?.amount) || 0, dia: Number(e?.renewalDay) || 0, mes: '', vigilar: !!e?.vigilar };
+}
+const cobroIndice = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+const cobroToca = (e: any, iso: string) => { const c = cobroDe(e); return c.cada === 1 || (cobroIndice(iso) - cobroIndice(c.mes)) % c.cada === 0; };
+function cobroFecha(e: any, mes: string) {
+    const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+    return `${mes.slice(0, 7)}-${String(Math.min(cobroDe(e).dia || 1, ultimo)).padStart(2, '0')}`;
+}
+function cobroVigente(e: any, f: string) {
+    return !(e.altaDesde && f < e.altaDesde) && !(e.bajas || []).some((b: any) => b?.desde && f >= b.desde && (!b.hasta || f < b.hasta));
+}
+const cobroCada = (n: number) => ({ 1: 'cada mes', 3: 'cada trimestre', 12: 'cada año' } as any)[n] || `cada ${n} meses`;
+function cobroProximo(e: any, desde: string) {
+    for (let i = cobroIndice(desde), fin = i + cobroDe(e).cada * 2; i <= fin; i++) {
+        const mes = `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, f = cobroFecha(e, mes);
+        if (f >= desde && cobroToca(e, mes) && cobroVigente(e, f)) return f;
+    }
+    return '';
+}
+
 function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Aviso[] {
     const avisos: Aviso[] = [];
     const entries = (data.entries || []).filter(Boolean);
@@ -84,13 +102,21 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
     const diaHoy = Number(hoy.slice(8));
     const manana = sumarDias(hoy, 1);
 
-    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.vigilar && e.active !== false).forEach((e: any) => {
-        const [y, m] = mes.split('-').map(Number);
-        const dia = Math.min(Number(e.renewalDay) || 1, new Date(Date.UTC(y, m, 0)).getUTCDate());
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && cobroDe(e).vigilar && e.active !== false).forEach((e: any) => {
+        const fecha = cobroFecha(e, mes), dia = Number(fecha.slice(8));
+        if (cobroDe(e).cada > 1 && (!cobroToca(e, mes) || !cobroVigente(e, fecha))) return;
         if (diaHoy < dia + 3) return;
         const llegado = txs.some((t: any) => t.recurringEntryId === e.id && cicloMes(t) === mes && !esAuto(t));
         if (llegado) return;
-        avisos.push({ clave: `aportacion:${e.id}:${mes}`, tipo: 'aportaciones', prioridad: 1, titulo: titulo(e.title), texto: `El cargo de ${euros(Number(e.amount) || 0)} del día ${dia} todavía no aparece en el banco. Importa el extracto para confirmarlo.`, url: '/' });
+        avisos.push({ clave: `aportacion:${e.id}:${mes}`, tipo: 'aportaciones', prioridad: 1, titulo: titulo(e.title), texto: `El cargo de ${euros(cobroDe(e).importe)} del día ${dia} todavía no aparece en el banco. Importa el extracto para confirmarlo.`, url: '/' });
+    });
+
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && Number.isInteger(e.avisoCobro) && e.active !== false && cobroDe(e).importe > 0).forEach((e: any) => {
+        const fecha = cobroProximo(e, hoy);
+        if (!fecha || diasEntre(hoy, fecha) > e.avisoCobro) return;
+        if (txs.some((t: any) => t.recurringEntryId === e.id && cicloMes(t) === fecha.slice(0, 7) && !esAuto(t))) return;
+        const d = diasEntre(hoy, fecha);
+        avisos.push({ clave: `cobro:${e.id}:${fecha}`, tipo: 'cobros', prioridad: 2, titulo: titulo(e.title), texto: `Se cobra ${d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días, el ${fechaCorta(fecha)}`}: ${euros(cobroDe(e).importe)}.`, url: '/' });
     });
 
     entries.filter((e: any) => e.type === 'document' && e.date).forEach((e: any) => {
@@ -136,27 +162,15 @@ function calcularAvisos(data: any, hoy: string, pendientesBandeja: number): Avis
 }
 
 function avisoResumenDia(data: any, hoy: string): Aviso {
-    const eventos = (data.entries || []).filter((e: any) => e?.type === 'event' && e.date === hoy && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
-    const tareas = (data.dayPlanner?.days?.[hoy] || []).filter((t: any) => t && !t.done);
+    const eventos = eventosDelDia(data.entries || [], hoy).filter((e: any) => !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
+    // Lo apartado en una semana de mínimos no cuenta: esos días la app tampoco lo enseña.
+    const tareas = (data.dayPlanner?.days?.[hoy] || []).filter((t: any) => t && !t.done && !(t.apartada && hoy >= t.apartada.desde && hoy <= t.apartada.hasta));
     const conHora = [...eventos.map((e: any) => ({ h: e.time, t: e.title })), ...tareas.map((t: any) => ({ h: t.time, t: t.title }))]
         .filter(x => /^\d{1,2}:\d{2}$/.test(x.h || '')).sort((a, b) => a.h.padStart(5, '0').localeCompare(b.h.padStart(5, '0')));
     const partes = [eventos.length && `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'}`, tareas.length && `${tareas.length} ${tareas.length === 1 ? 'tarea' : 'tareas'}`].filter(Boolean);
     const texto = !partes.length ? 'Hoy está despejado. Si se te ocurre algo, apúntalo.'
         : `${partes.join(' y ')}.${conHora[0] ? ` Lo primero: ${conHora[0].t} a las ${conHora[0].h}.` : ''}`;
     return { clave: `dia:${hoy}`, tipo: 'resumen', prioridad: -1, titulo: 'hoy.', texto, url: '/' };
-}
-
-// Eventos que empiezan dentro de la próxima hora. Con pasadas cada 5
-// minutos, el aviso llega entre 55 y 60 minutos antes; la clave lleva la
-// fecha y la hora, así si el evento se mueve se vuelve a avisar.
-function avisosEventos(data: any): Aviso[] {
-    return (data.entries || []).filter((e: any) => e?.type === 'event' && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || '') && !e.sinAviso && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && /^\d{1,2}:\d{2}$/.test(e.time || ''))
-        .map((e: any) => ({ e, m: minutosHasta(e.date, e.time) }))
-        .filter(({ m }: any) => m > 0 && m <= ANTELACION)
-        .map(({ e, m }: any) => ({
-            clave: `evento:${e.id}:${e.date}T${e.time}`, tipo: 'eventos', prioridad: 0, titulo: titulo(e.title),
-            texto: `Empieza ${m >= 55 ? 'en una hora' : `en ${m} minutos`}, a las ${e.time}${e.place ? `, ${e.place}` : ''}.`, url: '/',
-        }));
 }
 
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -167,7 +181,7 @@ function avisoSemana(data: any, hoy: string): Aviso | null {
     const desde = sumarDias(hoy, 1), hasta = sumarDias(hoy, 7);
     const dentro = (f: string) => f >= desde && f <= hasta;
     const entries = (data.entries || []).filter(Boolean);
-    const eventos = entries.filter((e: any) => e.type === 'event' && !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || '') && dentro(String(e.date || '')));
+    const eventos = [1, 2, 3, 4, 5, 6, 7].flatMap(k => eventosDelDia(entries, sumarDias(hoy, k))).filter((e: any) => !e.calendarLog && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || ''));
     const examenes: string[] = [], entregas: string[] = [];
     (data.studies?.subjects || []).forEach((sub: any) => {
         (sub.exams || []).forEach((x: any) => { if (x?.date && dentro(x.date)) examenes.push(`examen de ${minus(sub.name)} el ${diaSemana(x.date)}`); });
@@ -178,12 +192,10 @@ function avisoSemana(data: any, hoy: string): Aviso | null {
         for (let k = 1; k <= 7; k++) { const f = sumarDias(hoy, k); if (f.slice(5) === mdCumple(e.birthDate, f)) cumples.push(`cumple de ${e.title} el ${diaSemana(f)}`); }
     });
     let cargos = 0, totalCargos = 0;
-    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0).forEach((e: any) => {
+    entries.filter((e: any) => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && cobroDe(e).importe > 0).forEach((e: any) => {
         for (let k = 1; k <= 7; k++) {
             const f = sumarDias(hoy, k);
-            const [y, m] = f.split('-').map(Number);
-            const dia = Math.min(Number(e.renewalDay) || 1, new Date(Date.UTC(y, m, 0)).getUTCDate());
-            if (Number(f.slice(8)) === dia) { cargos++; totalCargos += Number(e.amount); }
+            if (f === cobroFecha(e, f) && cobroToca(e, f) && cobroVigente(e, f)) { cargos++; totalCargos += cobroDe(e).importe; }
         }
     });
     const partes = [
@@ -232,7 +244,7 @@ async function avisoVolver(userId: string, data: any, hoy: string): Promise<Avis
     const semana = sumarDias(hoy, -((new Date(hoy + 'T12:00:00Z').getUTCDay() + 6) % 7));
     const manana = sumarDias(hoy, 1);
     const propio = (x: any) => !(x?.ejemplo === true || String(x?.id || '').includes('ejemplo_'));
-    const deManana = (data.entries || []).filter((e: any) => propio(e) && e.type === 'event' && e.date === manana && !e.calendarLog);
+    const deManana = eventosDelDia(data.entries || [], manana).filter((e: any) => propio(e) && !e.calendarLog);
     let texto = '';
     if (deManana.length) texto = `Mañana tienes «${minus(deManana[0].title)}»${deManana.length > 1 ? ` y ${deManana.length - 1} ${deManana.length === 2 ? 'cosa' : 'cosas'} más` : ''}. Échale un ojo a tu día.`;
     else {
@@ -273,7 +285,7 @@ Deno.serve(async (req) => {
         const { data: fila } = await sb.from('bitacora').select('data').eq('user_id', userId).maybeSingle();
         const data = fila?.data || {};
         const prefs = data.preferenciasAvisos || {};
-        const eventos = prefs.eventos === false ? [] : avisosEventos(data);
+        const eventos = prefs.eventos === false ? [] : avisosEventos(data, titulo);
         const semanal = tocaSemana && prefs.semana !== false ? [avisoSemana(data, hoy)].filter(Boolean) as Aviso[] : [];
         // El resumen del día va una sola vez: su propia clave marca que ya
         // se hizo, aunque la hora de las 9 tenga varias pasadas.

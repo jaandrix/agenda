@@ -515,23 +515,27 @@
                 if ((op.entryType === 'subscription' || op.entryType === 'fixed_expense') && !datos.altaDesde) datos.altaDesde = todayISO();
                 entries.push({ id: ref, type: op.entryType, categoryId: getCategoryIdForType(op.entryType), tags: [], ...datos });
                 filteredEntries = [...entries];
+                const cobro = cobroDe(datos);
                 if (op.entryType === 'travel') geocodificarItinerarioViaje(entries[entries.length - 1]);
-                return linea(ENTRADA_TIPO_REGISTRO[op.entryType] || 'entrada', `${ENTRADA_NOMBRE[op.entryType] || 'entrada'} «${corto(datos.title)}»${op.entryType === 'travel' && datos.date ? ', ' + datos.date : ''}${op.entryType === 'document' && datos.date ? ', caduca ' + datos.date : ''}${op.entryType === 'birthday' && datos.date ? ', ' + datos.date.slice(8) + '/' + datos.date.slice(5, 7) : ''}${op.entryType === 'subscription' || op.entryType === 'fixed_expense' ? `, ${financeMoney(datos.amount)} el día ${datos.renewalDay}` : ''}.`, { accion: 'quitar', coleccion: 'evento', id: ref });
+                return linea(ENTRADA_TIPO_REGISTRO[op.entryType] || 'entrada', `${ENTRADA_NOMBRE[op.entryType] || 'entrada'} «${corto(datos.title)}»${op.entryType === 'travel' && datos.date ? ', ' + datos.date : ''}${op.entryType === 'document' && datos.date ? ', caduca ' + datos.date : ''}${op.entryType === 'birthday' && datos.date ? ', ' + datos.date.slice(8) + '/' + datos.date.slice(5, 7) : ''}${op.entryType === 'subscription' || op.entryType === 'fixed_expense' ? `, ${financeMoney(cobro.importe)} ${cobro.cada === 1 ? `el día ${cobro.dia}` : cobroCuando(datos, true)}` : ''}.`, { accion: 'quitar', coleccion: 'evento', id: ref });
             }
             if (op.tipo === 'entrada_editar') {
                 const e = entries.find(x => x.id === op.id);
                 if (!e) return null;
                 const antes = {};
-                Object.keys(op.datos || {}).forEach(k => { antes[k] = e[k]; });
-                const cambiaEstado = (e.type === 'subscription' || e.type === 'fixed_expense') && 'active' in (op.datos || {}) && (e.active !== false) !== (op.datos.active !== false);
+                const datosOp = cobroEsRecurrente(e) ? cobroAdaptarCambio(e, op.datos) : op.datos || {};
+                Object.keys(datosOp).forEach(k => { antes[k] = e[k]; });
+                // Lo que no tenía se guarda como null: un undefined se pierde al guardar y deshacer no lo quitaría.
+                ['cobro', 'avisoCobro'].forEach(k => { if (k in antes) antes[k] = antes[k] ?? null; });
+                const cambiaEstado = cobroEsRecurrente(e) && 'active' in datosOp && (e.active !== false) !== (datosOp.active !== false);
                 if (cambiaEstado) antes.bajas = e.bajas;
-                const { active: nuevoEstado, ...restoDatos } = op.datos || {};
-                Object.assign(e, cambiaEstado ? restoDatos : op.datos || {});
+                const { active: nuevoEstado, ...restoDatos } = datosOp;
+                Object.assign(e, cambiaEstado ? restoDatos : datosOp);
                 if (cambiaEstado) suscripcionCambiarEstado(e, nuevoEstado !== false);
                 filteredEntries = [...entries];
                 if (op.entryType === 'travel') geocodificarItinerarioViaje(e);
                 const d = op.datos || {};
-                const que = [d.active === false ? 'baja' : d.active === true ? 'reactivada' : '', d.amount ? financeMoney(d.amount) : '', d.renewalDay ? 'día ' + d.renewalDay : '', d.currentValue !== undefined ? `${d.currentValue}${e.targetValue ? ' de ' + e.targetValue : ''} ${e.unit || ''}`.trim() : '', d.status || '', d.startDate || d.endDate ? [d.startDate, d.endDate].filter(Boolean).join(' → ') : '', d.expenses ? 'gastos actualizados' : '', ...reservasTexto(d, antes)].filter(Boolean).join(', ');
+                const que = [d.active === false ? 'baja' : d.active === true ? 'reactivada' : '', datosOp.cobro ? `${financeMoney(cobroDe(e).importe)} ${cobroCuando(e, true)}` : '', !datosOp.cobro && d.amount ? financeMoney(d.amount) : '', !datosOp.cobro && d.renewalDay ? 'día ' + d.renewalDay : '', d.currentValue !== undefined ? `${d.currentValue}${e.targetValue ? ' de ' + e.targetValue : ''} ${e.unit || ''}`.trim() : '', d.status || '', d.startDate || d.endDate ? [d.startDate, d.endDate].filter(Boolean).join(' → ') : '', d.expenses ? 'gastos actualizados' : '', ...reservasTexto(d, antes)].filter(Boolean).join(', ');
                 return linea(ENTRADA_TIPO_REGISTRO[op.entryType] || 'cambio', `${ENTRADA_NOMBRE[op.entryType] || 'entrada'} «${corto(e.title)}»: ${que || 'cambiado'}.`, { accion: 'restaurar', id: e.id, antes });
             }
             if (op.tipo === 'deseo') {
@@ -624,9 +628,9 @@
                     const antes = {};
                     Object.keys(op.datos || {}).forEach(k => { antes[k] = e[k]; });
                     Object.assign(e, op.datos || {});
-                    if (e.type === 'movie' && op.datos?.rating > 0) completarTareaValorarPelicula(e.id);
+                    if (e.type === 'movie' && notaOcio(op.datos) > 0) completarTareaValorarPelicula(e.id);
                     filteredEntries = [...entries];
-                    const que = [op.datos?.endDate ? 'terminado' : '', op.datos?.rating ? `${op.datos.rating}/5` : '', op.datos?.status && !op.datos?.endDate ? op.datos.status.toLowerCase() : ''].filter(Boolean).join(', ');
+                    const que = [op.datos?.endDate ? 'terminado' : '', notaOcio(op.datos) ? notaTexto(notaOcio(op.datos)) : '', op.datos?.status && !op.datos?.endDate ? op.datos.status.toLowerCase() : ''].filter(Boolean).join(', ');
                     return linea('ocio', `${nombre} «${corto(e.title)}»${que ? ': ' + que : ' actualizado'}.`, { accion: 'restaurar', id: e.id, antes });
                 }
                 if (entries.some(e => e.id === ref)) return null;
@@ -1499,7 +1503,7 @@
                     const d = op.datos || {};
                     const nombre = ENTRADA_NOMBRE[op.entryType] || 'entrada';
                     const meta = op.entryType === 'travel' ? [d.startDate && fecha(d.startDate), d.endDate && '→ ' + fecha(d.endDate), d.companions && 'con ' + d.companions, d.expenses?.length ? `${d.expenses.length} gasto${d.expenses.length === 1 ? '' : 's'}` : '', ...reservasTexto(d)].filter(Boolean).join(', ')
-                        : op.entryType === 'subscription' || op.entryType === 'fixed_expense' ? `${financeMoney(d.amount)}, día ${d.renewalDay} de cada mes${d.proAccount ? ', ' + (financePro.accounts[d.proAccount]?.name || d.proAccount) : ''}${d.vigilar ? ', avisar si no llega' : ''}`
+                        : op.entryType === 'subscription' || op.entryType === 'fixed_expense' ? `${financeMoney(cobroDe(d).importe)}, ${cobroDe(d).cada === 1 ? `día ${d.renewalDay} de cada mes` : cobroCuando(d, true)}${d.proAccount ? ', ' + (financePro.accounts[d.proAccount]?.name || d.proAccount) : ''}${d.vigilar ? ', avisar si no llega' : ''}`
                         : op.entryType === 'goal' ? [d.goalType === 'numeric' ? `${d.currentValue ?? 0} de ${d.targetValue ?? '?'} ${d.unit || ''}`.trim() : '', { short: 'corto plazo', medium: 'medio plazo', long: 'largo plazo' }[d.term] || '', d.milestones?.length ? `${d.milestones.length} hitos` : ''].filter(Boolean).join(', ')
                         : op.entryType === 'birthday' ? fecha(d.birthDate)
                         : op.entryType === 'document' ? [d.docTipo, d.date ? 'caduca ' + fecha(d.date) : 'sin fecha', d.url ? 'con enlace' : ''].filter(Boolean).join(', ') : '';
@@ -1508,7 +1512,7 @@
                 case 'entrada_editar': {
                     const d = op.datos || {};
                     const nombre = ENTRADA_NOMBRE[op.entryType] || 'entrada';
-                    return { tipo: d.active === false ? `baja de ${nombre}` : d.active === true ? `reactivar ${nombre}` : `cambio de ${nombre}`, texto: `«${op.resumen}»`, meta: [d.amount ? financeMoney(d.amount) : '', d.renewalDay ? 'día ' + d.renewalDay : '', d.currentValue !== undefined ? `progreso ${d.currentValue}${d.targetValue !== undefined ? ' de ' + d.targetValue : ''}` : '', d.status || '', d.startDate ? fecha(d.startDate) : '', d.endDate ? '→ ' + fecha(d.endDate) : '', d.expenses ? 'gastos' : '', d.notes !== undefined ? 'notas' : '', ...(op.entryType === 'travel' ? reservasTexto(d, entries.find(x => x.id === op.id) || {}) : [])].filter(Boolean).join(', '), detalle: op.entryType === 'travel' ? detalleReservas(d, entries.find(x => x.id === op.id) || {}) : '' };
+                    return { tipo: d.active === false ? `baja de ${nombre}` : d.active === true ? `reactivar ${nombre}` : `cambio de ${nombre}`, texto: `«${op.resumen}»`, meta: [d.cobro ? `${financeMoney(cobroDe(d).importe)} ${cobroCuando(d, true)}` : '', d.amount ? financeMoney(d.amount) : '', d.renewalDay ? 'día ' + d.renewalDay : '', d.currentValue !== undefined ? `progreso ${d.currentValue}${d.targetValue !== undefined ? ' de ' + d.targetValue : ''}` : '', d.status || '', d.startDate ? fecha(d.startDate) : '', d.endDate ? '→ ' + fecha(d.endDate) : '', d.expenses ? 'gastos' : '', d.notes !== undefined ? 'notas' : '', ...(op.entryType === 'travel' ? reservasTexto(d, entries.find(x => x.id === op.id) || {}) : [])].filter(Boolean).join(', '), detalle: op.entryType === 'travel' ? detalleReservas(d, entries.find(x => x.id === op.id) || {}) : '' };
                 }
                 case 'deseo': return { tipo: op.accion === 'quitar' ? 'quitar deseo' : 'nuevo deseo', texto: `«${op.titulo}»`, meta: op.precio ? financeMoney(op.precio) : '' };
                 case 'habito': return { tipo: op.accion === 'crear' ? 'nueva rutina' : op.activo ? 'reactivar rutina' : 'pausar rutina', texto: `«${op.texto}»`, meta: '' };
@@ -1603,6 +1607,7 @@
                     : { veredicto: 'todavía no hay meses suficientes para saber qué es normal en él', llevas: financeMoney(r.llevas) },
                 patrones: hallazgos.map(h => limpio(h.frase)),
                 avisos: avisosProximos(hallazgos).map(a => limpio(a.frase)),
+                comprometido: (c => ({ mes: financeMonthKey(), total: financeMoney(c.total), detalle: [...c.cobros.map(x => ['cobro previsto', x]), ...c.programados.map(x => ['gasto programado', x]), ...c.planes.map(x => ['plan con precio', x])].map(([que, x]) => ({ que, nombre: x.texto, fecha: x.fecha, importe: financeMoney(x.importe) })) }))(mesComprometido()),
             };
         }
 

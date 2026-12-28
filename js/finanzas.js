@@ -11,7 +11,7 @@
         const FMT_MES_ANIO = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 
         function financeMoney(value) {
-            return FMT_EUROS.format(Number(value || 0)) + '€';
+            return FMT_EUROS.format(Number(value || 0)) + '\u00a0€';
         }
 
         function financeMonthKey(date = new Date()) {
@@ -64,8 +64,7 @@
         }
 
         function financeRecurringTotal() {
-            return entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false)
-                .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            return entries.filter(e => cobroEsRecurrente(e) && e.active !== false).reduce((s, e) => s + cobroAlMes(e), 0);
         }
 
         // Todas las cuentas con saldo: las 4 fijas de siempre + las que el
@@ -740,9 +739,16 @@
         // conciliados con el extracto.
         const BUDGET_CASILLAS_AUTO = { subscription: 'suscripciones', fixed_expense: 'gastos fijos' };
 
-        function budgetAutoResumen(tipo) {
-            const activos = entries.filter(e => e.type === tipo && e.active !== false);
-            return { total: Math.round(activos.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100, n: activos.length };
+        // Lo que se cobra ese mes: un seguro anual pesa entero en su mes y nada en los otros once. «apartar» es lo que
+        // saldría al mes guardando poco a poco para los que no son mensuales.
+        function budgetAutoCargos(tipo, month) {
+            return entries.filter(e => e.type === tipo && e.active !== false && (cobroDe(e).cada === 1 || (cobroToca(e, month) && suscripcionVigente(e, cobroFecha(e, month)))));
+        }
+
+        function budgetAutoResumen(tipo, month = financeMonthKey()) {
+            const cargos = budgetAutoCargos(tipo, month);
+            const apartar = entries.filter(e => e.type === tipo && e.active !== false && cobroDe(e).cada > 1).reduce((s, e) => s + cobroAlMes(e), 0);
+            return { total: Math.round(cargos.reduce((s, e) => s + cobroDe(e).importe, 0) * 100) / 100, n: cargos.length, apartar: Math.round(apartar * 100) / 100 };
         }
 
         function budgetAutoGastado(tipo, month) {
@@ -755,11 +761,13 @@
         // banco: el extracto ya lo confirma · anotado: cargo automático que
         // el extracto todavía no ha confirmado · falta: pasó el día de cargo
         // (con 3 de margen) y no hay nada · pronto: aún no toca.
+        // «no»: ese mes no se cobra (los que no son mensuales).
         function recurrenteEstadoMes(e, month) {
             const txs = (financePro.transactions || []).filter(t => t.recurringEntryId === e.id && financeProCicloMes(t) === month);
             if (txs.some(t => !financeProEsAuto(t))) return 'banco';
             const [y, m] = month.split('-').map(Number);
-            const dia = Math.min(Number(e.renewalDay) || 1, new Date(y, m, 0).getDate());
+            if (!cobroToca(e, month) || (cobroDe(e).cada > 1 && !suscripcionVigente(e, cobroFecha(e, month)))) return 'no';
+            const dia = Number(cobroFecha(e, month).slice(8, 10));
             const limite = new Date(y, m - 1, dia + 3);
             if (txs.length) return new Date() >= limite ? 'falta' : 'anotado';
             return new Date() >= limite ? 'falta' : 'pronto';
@@ -769,11 +777,11 @@
         function asegurarCasillasAutomaticas(plan, month) {
             Object.keys(BUDGET_CASILLAS_AUTO).forEach(tipo => {
                 if (plan.autoQuitadas?.[tipo] || plan.allocations.some(a => a.auto === tipo)) return;
-                const r = budgetAutoResumen(tipo);
+                const r = budgetAutoResumen(tipo, month);
                 if (!r.n) return;
                 plan.allocations.push({ id: 'ba_auto_' + tipo + '_' + (month || Date.now()), label: BUDGET_CASILLAS_AUTO[tipo], amount: r.total, categoryId: '', auto: tipo });
             });
-            plan.allocations.forEach(a => { if (a.auto && !a.limiteManual) a.amount = budgetAutoResumen(a.auto).total; });
+            plan.allocations.forEach(a => { if (a.auto && !a.limiteManual) a.amount = budgetAutoResumen(a.auto, month).total; });
         }
 
         // Mes que se está viendo/editando en el popup — vuelve al actual
@@ -917,8 +925,11 @@
                 <input class="modal-input wishlist-price" type="number" min="0" step="0.01" value="${item.price || ''}" placeholder="0.00" oninput="updateWishlistItem('${item.id}','price',this.value,false)" onchange="updateWishlistItem('${item.id}','price',this.value,true)">
                 <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" title="${affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento'}">${affordable ? '✓' : '✕'}</span>
                 <button class="doc-action-delete-btn" title="Eliminar" onclick="removeWishlistItem('${item.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                <small id="wishlist-horas-${item.id}" class="wishlist-horas">${wishlistHoras(price)}</small>
             </div>`;
         }
+
+        const wishlistHoras = precio => { const h = horasTrabajo(precio); return h && `${h} de tu trabajo.`; };
 
         function refreshWishlistBadge(id) {
             const badge = document.getElementById('wishlist-badge-' + id);
@@ -930,6 +941,8 @@
             badge.className = 'wishlist-badge ' + (affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no');
             badge.title = affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento';
             badge.textContent = affordable ? '✓' : '✕';
+            const horas = document.getElementById('wishlist-horas-' + id);
+            if (horas) horas.textContent = wishlistHoras(price);
         }
 
         function renderWishlistList() {
@@ -1024,7 +1037,7 @@
         function renderBudgetAllocationRow(a, cats) {
             const month = longtermViewMonth || financeMonthKey();
             if (a.auto) {
-                const r = budgetAutoResumen(a.auto);
+                const r = budgetAutoResumen(a.auto, month);
                 const gastado = budgetAutoGastado(a.auto, month);
                 const nombre = a.auto === 'subscription' ? (r.n === 1 ? 'suscripción' : 'suscripciones') : (r.n === 1 ? 'gasto fijo' : 'gastos fijos');
                 return `
@@ -1334,6 +1347,7 @@
             if (financeProValidarMovimientos()) cambio = true;
             if (!Array.isArray(financeProfile.investmentAccounts) || !financeProfile.budgetPlans || !Array.isArray(financeProfile.budgetHistory) || !Array.isArray(financeProfile.wishlist)) { ensureLongTermData(); cambio = true; }
             if (typeof invSincronizarMovimientos === 'function' && invSincronizarMovimientos()) { syncInvestedTotal(); cambio = true; }
+            if (cobrosNormalizar()) cambio = true;
             if (ensureRecurringProCharges()) cambio = true;
             if (ensureCurrentMonthHistory()) cambio = true;
             if (actualizarHistorialPresupuestos()) cambio = true;

@@ -21,7 +21,7 @@ function apartadoVisible(v) { return !__ocultos[v]; }
 function asignaturasEnCurso() { return studies.subjects; }
 function escapeHtml(s) { return String(s ?? ''); }
 const FMT_EUROS = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function financeMoney(value) { return FMT_EUROS.format(Number(value || 0)) + '€'; }
+function financeMoney(value) { return FMT_EUROS.format(Number(value || 0)) + '\u00a0€'; }
 
 // Solo para las pruebas: un «ahora» fijo en hora local.
 function __fijarAhora(a, m, d, h) {

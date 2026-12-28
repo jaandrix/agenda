@@ -7,7 +7,7 @@ const PAGINA_APP = './app/';
 const SHELL_URLS = ['./', PAGINA_APP, './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
 
 // Lo que se carga al abrirlo también se guarda al instalar, para que funcione sin conexión aunque no se haya abierto nunca.
-const BAJO_DEMANDA = ['guia', 'guia-ia', 'tumes', 'cv', 'profesorado', 'profesorado-aula', 'estudiar', 'test', 'coleccionables', 'classroom', 'actualizaciones', 'conexiones', 'metodo', 'transporte', 'pdf-estudio', 'dos-pasos'];
+const BAJO_DEMANDA = ['guia', 'guia-ia', 'tumes', 'cv', 'profesorado', 'profesorado-aula', 'estudiar', 'test', 'coleccionables', 'classroom', 'actualizaciones', 'conexiones', 'metodo', 'transporte', 'pdf-estudio', 'calendarios', 'coste-plan', 'ensayo-mes', 'dia', 'papel', 'carta', 'dos-pasos'];
 async function guardarEnCola(cache, urls, aLaVez = 5) {
     let i = 0;
     await Promise.all(Array.from({ length: aLaVez }, async () => { while (i < urls.length) await cache.add(urls[i++]).catch(() => {}); }));
@@ -120,7 +120,7 @@ self.addEventListener('fetch', (event) => {
     // antes se esperaban hasta 4 s a la red con la copia ya en el dispositivo.
     const navegacion = event.request.mode === 'navigate';
     // Solo /app/ es la app. La portada va a la red y, sin ella, a su copia (la app instalada entra por ahí y la portada la
-    // manda a /app/). Cualquier otra página del sitio (presentaciones en /p/, /c/, legal.html...) va directa a
+    // manda a /app/). Cualquier otra página del sitio (/c/, legal.html...) va directa a
     // la red: antes se guardaba como la página de la app y al volver a Bitácora salía esa página.
     const esApp = url.pathname === '/app/' || url.pathname === '/app/index.html';
     if (navegacion && propio && (url.pathname === '/' || url.pathname === '/index.html')) {

@@ -29,17 +29,19 @@
         // Adapta datos guardados con el formato antiguo (un único { dayKey, items })
         // al nuevo formato multi-día { days: { AAAA-MM-DD: items[] } }.
         function migratePlannerData(saved) {
+            // `minimos` (la semana de mínimos en curso) tiene que sobrevivir a leer los datos.
+            const extra = saved && typeof saved === 'object' && saved.minimos ? { minimos: saved.minimos } : {};
             const backlog = (saved && typeof saved === 'object' && Array.isArray(saved.backlog)) ? saved.backlog : [];
             if (saved && typeof saved === 'object' && saved.days && typeof saved.days === 'object') {
                 const days = {};
                 Object.keys(saved.days).forEach(k => { days[k] = Array.isArray(saved.days[k]) ? saved.days[k] : []; });
-                return { days, backlog };
+                return { days, backlog, ...extra };
             }
             if (saved && typeof saved === 'object' && Array.isArray(saved.items) && saved.items.length) {
                 const key = saved.dayKey || currentPlannerDayKey();
                 return { days: { [key]: saved.items }, backlog };
             }
-            return { days: {}, backlog };
+            return { days: {}, backlog, ...extra };
         }
 
         function resetDayPlannerIfNeeded() {
@@ -57,18 +59,23 @@
             if (!Array.isArray(p.backlog)) p.backlog = [];
             const todayKey = currentPlannerDayKey();
             if (!Array.isArray(p.days[todayKey])) p.days[todayKey] = [];
+            const caducar = it => { if (it.apartada && it.apartada.hasta < todayKey) delete it.apartada; };
             Object.keys(p.days).forEach(k => {
                 if (k >= todayKey) return;
                 (p.days[k] || []).forEach(it => {
                     if (!it.done) {
                         // Para la puntualidad de Panorama: el día previsto sobrevive al arrastre (no a moverla a mano).
-                        if (!it.arrastrado && !it.fechaPrevista) it.fechaPrevista = k;
-                        it.arrastrado = true;
+                        // Lo que estaba apartado esos días (semana de mínimos) vuelve sin la marca de atrasado.
+                        const enMinimos = it.apartada && k >= it.apartada.desde && k <= it.apartada.hasta;
+                        if (!enMinimos && !it.arrastrado && !it.fechaPrevista) it.fechaPrevista = k;
+                        if (!enMinimos) it.arrastrado = true;
                         p.days[todayKey].push(it);
                     }
                 });
                 delete p.days[k];
             });
+            Object.values(p.days).forEach(l => (l || []).forEach(caducar));
+            p.backlog.forEach(caducar);
             return p;
         }
 
@@ -105,10 +112,47 @@
             openAddPlannerItem(id);
         }
 
+        // Las herramientas del día (js/bajo-demanda/dia.js y papel.js) no tienen botón propio en la pantalla: viven en este menú.
+        function plannerMenu(boton) {
+            abrirMenuAcciones(boton, [
+                ['lo que cabe.', () => openLoQueCabe()],
+                ['modo una cosa.', () => openUnaCosa()],
+                ['cierre tranquilo.', () => openCierreTranquilo()],
+                ['semana de mínimos.', () => openMinimos()],
+                ['hoy en papel.', () => openPapel()],
+            ]);
+        }
+
+        // Semana de mínimos (28-12, se pone en js/bajo-demanda/dia.js). Cada tarea apartada lleva `apartada: {desde, hasta}`
+        // y cada rutina o recurrente parada, `pausas: [{id, desde, hasta}]`: caducan solas por la fecha, así que nada se
+        // pierde si la app no se abre o si `dayPlanner.minimos` (solo el aviso) no llega a otro dispositivo.
+        function tareaApartada(it, dia = currentPlannerDayKey()) {
+            return !!it.apartada && !it.done && dia >= it.apartada.desde && dia <= it.apartada.hasta;
+        }
+        function enPausa(x, iso) { return (x.pausas || []).some(p => iso >= p.desde && iso <= p.hasta); }
+        function minimosPeriodo() {
+            const hoy = currentPlannerDayKey();
+            if (dayPlanner.minimos?.hasta >= hoy) return dayPlanner.minimos;
+            const marcas = [...Object.values(dayPlanner.days || {}).flat(), ...(dayPlanner.backlog || [])].map(t => !t.done && t.apartada)
+                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy);
+            return marcas.sort((a, b) => b.hasta.localeCompare(a.hasta))[0] || null;
+        }
+        function renderMinimosAviso() {
+            const p = minimosPeriodo(), hoy = currentPlannerDayKey();
+            if (!p || p.desde > hoy) return '';
+            return `<div class="minimos-aviso"><span>mínimos hasta el ${escapeHtml(fechaEs(p.hasta, { weekday: 'long', day: 'numeric' }))}. el resto está apartado y vuelve solo.</span> <button class="pl-enlace" onclick="openMinimos()">ver.</button></div>`;
+        }
+
+        // Lo que se enseña de un día del planificador: sin lo apartado.
+        function plannerVisibles(offset) {
+            const dia = currentPlannerDayKey(new Date(), offset);
+            return plannerItemsForOffset(offset).filter(it => !tareaApartada(it, dia));
+        }
+
         function renderPlanner() {
             resetDayPlannerIfNeeded();
             const offset = plannerDayOffset;
-            const todos = plannerItemsForOffset(offset);
+            const todos = plannerVisibles(offset);
             const eventosDia = plannerEventosDia(offset, todos);
             const items = [...todos.filter(i => i.time), ...eventosDia.filter(e => e.time)].sort((a, b) => String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')));
             const sinHora = [...eventosDia.filter(e => !e.time), ...todos.filter(i => !i.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3))];
@@ -131,6 +175,7 @@
                         ${prog.total ? `<span>${prog.hechas} de ${prog.total} hechas.</span>` : ''}
                     </div>
                 </header>
+                ${renderMinimosAviso()}
                 <div class="pl-cuerpo">
                     <section class="pl-agenda">
                         <div class="pl-control">
@@ -140,6 +185,7 @@
                             <div class="pl-acciones">
                                 <button class="pl-btn pl-btn-primario" onclick="openAddPlannerItem()">+ tarea.</button>
                                 <button class="pl-btn" onclick="openManageRecurringTasks()">recurrentes.</button>
+                                <button class="pl-btn pl-btn-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu" title="más opciones"><i class="ico ico-puntos" aria-hidden="true"></i></button>
                             </div>
                         </div>
                         <div class="planner-timeline pl-linea vt-interior">
@@ -163,7 +209,7 @@
                                     <i class="pl-punto" aria-hidden="true"></i>
                                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="togglePlannerItemDone('${it.id}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
                                     <div class="planner-item-body">
-                                        <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}${plazoChip(it)}</div>
+                                        <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}${duracionChip(it)}${plazoChip(it)}</div>
                                         ${it.notes ? `<div class="planner-item-notes">${escapeHtml(it.notes)}</div>` : ''}
                                         ${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}
                                         ${renderPlannerSubtasks(it, offset)}
@@ -212,7 +258,7 @@
             return !!it.done && typeof it.hechaEn === 'number' && isoLocal(new Date(it.hechaEn - 4 * 3600e3)) === currentPlannerDayKey();
         }
         function backlogVisibles() {
-            return dayPlanner.backlog.filter(it => !it.done || (backlogVerHechas && backlogHechaHoy(it)));
+            return dayPlanner.backlog.filter(it => !tareaApartada(it) && (!it.done || (backlogVerHechas && backlogHechaHoy(it))));
         }
 
         function backlogBotonHechas(clase) {
@@ -237,7 +283,7 @@
                     <div class="planner-backlog-title">pendientes sin día.</div>
                     <button class="planner-backlog-add" onclick="openAddBacklogTask()">+ añadir.</button>
                 </div>
-                ${items.length ? items.map(it => renderBacklogRow(it)).join('') : `<div class="pl-vacio-linea">${quedan ? 'todo hecho por aquí.' : 'apunta aquí lo que quieras hacer sin ponerle día todavía.'}</div>`}
+                ${items.length ? items.map(it => renderBacklogRow(it)).join('') : `<div class="pl-vacio-linea">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : quedan ? 'todo hecho por aquí.' : 'apunta aquí lo que quieras hacer sin ponerle día todavía.'}</div>`}
                 ${backlogBotonHechas('planner-backlog-hechas')}
             </div>`;
         }
@@ -264,7 +310,7 @@
                 <div class="planner-backlog-row ${it.done ? 'done' : ''}">
                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="toggleBacklogTaskDone('${it.id}')" aria-label="${escapeHtml(it.title)}: hecha">
                     <div class="planner-backlog-row-body">
-                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}${plazoChip(it)}</div>
+                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}${duracionChip(it)}${plazoChip(it)}</div>
                         ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(it.notes)}</div>` : ''}
                     </div>
                     ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>`}
@@ -279,6 +325,7 @@
                 <input id="backlog-task-title" class="modal-input" type="text" placeholder="¿Qué tienes pendiente?">
                 <div class="modal-label">Notas (opcional)</div>
                 <textarea id="backlog-task-notes" class="modal-input" rows="2" placeholder="Detalles adicionales..."></textarea>
+                ${duracionCampo(null)}
                 ${plazoCampos(null)}
                 <button class="btn-modal-primary" onclick="saveBacklogTask()">añadir a pendientes.</button>
             `);
@@ -291,7 +338,7 @@
             if (!title) { showToast('Indica un título', true); return; }
             resetDayPlannerIfNeeded();
             const plazo = plazoLeer();
-            dayPlanner.backlog.unshift(plazoPoner({ id: 'backlog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), title, notes, done: false }, plazo.fecha, plazo.hora));
+            dayPlanner.backlog.unshift(plazoPoner(duracionPoner({ id: 'backlog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), title, notes, done: false }, duracionLeer()), plazo.fecha, plazo.hora));
             closeModal();
             if (currentView === 'planner') render();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -303,6 +350,10 @@
             if (!item) return;
             item.done = !item.done;
             if (item.done) item.hechaEn = Date.now(); else delete item.hechaEn;
+            // Una tarea de un proyecto o de una lista puede acabar aquí (cierre tranquilo): se marca también en su sitio.
+            if (item.proyectoTareaId && typeof proyectoTareaDesdePlanner === 'function') proyectoTareaDesdePlanner(item.proyectoId, item.proyectoTareaId, item.done);
+            if (item.listaTareaId && typeof listaTareaDesdePlanner === 'function') listaTareaDesdePlanner(item.listaId, item.listaTareaId, item.done);
+            plannerTemaHecho(item);
             if (currentView === 'planner') renderConFoco();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
@@ -321,7 +372,8 @@
             const item = dayPlanner.backlog.find(it => it.id === id);
             if (!item) return;
             const time = plannerHoraRedonda();
-            plannerItemsForOffset(0).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, title: item.title, notes: item.notes || '', done: false }, item.fechaLimite, item.horaLimite));
+            const { apartada, ...resto } = item;
+            plannerItemsForOffset(0).push({ ...resto, id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, notes: item.notes || '', done: false });
             dayPlanner.backlog = dayPlanner.backlog.filter(it => it.id !== id);
             if (currentView === 'planner') render();
             try { await saveData(); showToast('Añadida a la timeline de hoy'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -461,6 +513,31 @@
             });
             return r.sort((a, b) => (a.it.fechaLimite + (a.it.horaLimite || '99')).localeCompare(b.it.fechaLimite + (b.it.horaLimite || '99')));
         }
+        // Duración opcional (28-12): `duracion`, en minutos, dentro de cada tarea; sin ella no se guarda la clave. La usa
+        // «lo que cabe» (js/bajo-demanda/dia.js), que solo resta lo que de verdad dice cuánto ocupa.
+        const DURACIONES_TAREA = [5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240];
+        function duracionDe(it) { const n = Math.round(Number(it?.duracion)); return n > 0 && n <= 1440 ? n : 0; }
+        function duracionTexto(min) {
+            const h = Math.floor(min / 60), m = min % 60;
+            return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+        }
+        function duracionPoner(it, min) {
+            const n = duracionDe({ duracion: min });
+            if (n) it.duracion = n; else delete it.duracion;
+            return it;
+        }
+        function duracionChip(it) {
+            const n = duracionDe(it);
+            return n && !it.done ? ` <span class="plazo-chip" title="lo que dura">${duracionTexto(n)}</span>` : '';
+        }
+        function duracionCampo(it) {
+            const n = duracionDe(it);
+            const lista = n && !DURACIONES_TAREA.includes(n) ? [...DURACIONES_TAREA, n].sort((a, b) => a - b) : DURACIONES_TAREA;
+            return `<div class="modal-label">Cuánto dura (opcional)</div>
+                <select id="planner-duracion" class="modal-input" aria-label="cuánto dura"><option value="">sin decirlo.</option>${lista.map(m => `<option value="${m}" ${m === n ? 'selected' : ''}>${duracionTexto(m)}</option>`).join('')}</select>`;
+        }
+        function duracionLeer() { return document.getElementById('planner-duracion')?.value || ''; }
+
         function plazoPlanificada(offset) {
             if (offset === 1) return 'planificada mañana.';
             if (offset === 2) return 'planificada pasado mañana.';
@@ -497,6 +574,7 @@
                     <input id="planner-item-time" class="modal-input" type="time" value="${it?.time || defaultTime}" ${b.sinHora ? 'disabled' : ''}>
                     <button type="button" class="profe-chip ${b.sinHora ? 'activa' : ''}" onclick="plannerSinHora(this)">sin hora.</button>
                 </div>
+                ${duracionCampo(it)}
                 ${it?.linkedAssignmentId ? '' : plazoCampos(it)}`)}
                 ${edSec('notas.', `
                 <div class="modal-label">Notas (opcional)</div>
@@ -524,12 +602,12 @@
             if (!title) { showToast('Escribe la tarea', true); return; }
             const datos = { time, title, notes, prioridad: b.prioridad || undefined };
             const existente = id && plannerItemsForOffset(offset).find(x => x.id === id);
-            const plazo = plazoLeer();
+            const plazo = plazoLeer(), duracion = duracionLeer();
             if (existente) {
-                Object.assign(existente, datos);
+                duracionPoner(Object.assign(existente, datos), duracion);
                 // El plazo de un trabajo de Estudios es su entrega: se cambia allí (el modal no lleva los campos).
                 if (!existente.linkedAssignmentId) plazoPoner(existente, plazo.fecha, plazo.hora);
-            } else plannerItemsForOffset(offset).push(plazoPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), ...datos, done: false }, plazo.fecha, plazo.hora));
+            } else plannerItemsForOffset(offset).push(plazoPoner(duracionPoner({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), ...datos, done: false }, duracion), plazo.fecha, plazo.hora));
             closeModal();
             if (currentView === 'planner') render(); else renderMobileShell();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -584,6 +662,12 @@
             return { taskId: item.id, plannedDate: prevista, completedDate: currentPlannerDayKey(), automaticCarry: !!(item.fechaPrevista || item.arrastrado), source: 'pwa', completionSchema: 1 };
         }
 
+        // Las tareas que salen de repartir el temario (Repaso) marcan también su tema.
+        function plannerTemaHecho(item) {
+            const tema = item.temaId && (estudiar?.temas || []).find(t => t.id === item.temaId);
+            if (tema) tema.hecho = item.done;
+        }
+
         async function togglePlannerItemDone(id, offset = plannerDayOffset) {
             const item = plannerItemsForOffset(offset).find(it => it.id === id);
             if (!item) return;
@@ -601,6 +685,7 @@
             }
             if (item.proyectoTareaId && typeof proyectoTareaDesdePlanner === 'function') proyectoTareaDesdePlanner(item.proyectoId, item.proyectoTareaId, item.done);
             if (item.listaTareaId && typeof listaTareaDesdePlanner === 'function') listaTareaDesdePlanner(item.listaId, item.listaTareaId, item.done);
+            plannerTemaHecho(item);
 
             // Al completarla, queda constancia como evento en el calendario
             // (con la fecha real en que se completó); al desmarcarla, se retira.
@@ -640,6 +725,7 @@
         // «Hoy» es el día del planificador (de 4:00 a 4:00): a la 1:10 aún se ve ayer, y lo que se marca es de ayer.
         function isRecurringTaskDueToday(task, dateStr = currentPlannerDayKey()) {
             if (!task.activo) return false;
+            if (enPausa(task, dateStr)) return !!task.completadas?.[dateStr];
             const desdeHecha = task.desdeCompletada && task.frecuencia === 'intervalo' && task.intervaloDias > 0;
             if (task.completadas?.[dateStr] && (desdeHecha || task.sinAmontonar)) return true;
             if (desdeHecha) return dateStr >= recurrenteSiguiente(task, dateStr);
@@ -933,13 +1019,18 @@
             if (n >= rutinaObjetivo(h)) h.completadas[iso] = true; else delete h.completadas[iso];
         }
 
-        function rutinaTextoCuenta(h, iso = todayISO()) {
+        // El día de las rutinas acaba a las 4:00, como el del planificador: marcar una a la 1 de la madrugada cuenta para el
+        // día que aún no se ha cerrado (28-12; antes acababa a medianoche y rompía rachas).
+        function rutinaHoy() { return currentPlannerDayKey(); }
+
+        function rutinaTextoCuenta(h, iso = rutinaHoy()) {
             return `${rutinaCuenta(h, iso)} de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}.`;
         }
 
         function rutinaFrecuencia(h) { return h.frecuencia && h.frecuencia.tipo ? h.frecuencia : { tipo: 'diaria' }; }
 
         function rutinaToca(h, iso) {
+            if (enPausa(h, iso)) return false;
             const f = rutinaFrecuencia(h);
             if (f.tipo !== 'dias' || !(f.dias || []).length) return true;
             return f.dias.includes(new Date(iso + 'T12:00:00').getDay());
@@ -951,16 +1042,22 @@
             return isoLocal(d);
         }
 
-        function rutinaHechasSemana(h, iso = todayISO()) {
+        function rutinaHechasSemana(h, iso = rutinaHoy()) {
             const d = new Date(rutinaLunes(iso) + 'T12:00:00');
             let n = 0;
             for (let i = 0; i < 7; i++) { if (h.completadas?.[isoLocal(d)]) n++; d.setDate(d.getDate() + 1); }
             return n;
         }
 
+        // Una semana con días en pausa que no llega ni suma ni rompe.
+        function rutinaSemanaEnPausa(h, lunes) {
+            for (let i = 0; i < 7; i++) if (enPausa(h, servMasDias(lunes, i))) return true;
+            return false;
+        }
+
         // Los días que no tocan no rompen la racha; en las de "x veces por
         // semana" la racha se cuenta en semanas cumplidas.
-        function habitStreak(habit, dateStr = todayISO()) {
+        function habitStreak(habit, dateStr = rutinaHoy()) {
             const f = rutinaFrecuencia(habit);
             if (f.tipo === 'semana') {
                 const veces = Number(f.veces) || 1;
@@ -968,7 +1065,7 @@
                 const d = new Date(rutinaLunes(dateStr) + 'T12:00:00');
                 if (rutinaHechasSemana(habit, dateStr) < veces) d.setDate(d.getDate() - 7);
                 for (let i = 0; i < 300; i++) {
-                    if (rutinaHechasSemana(habit, isoLocal(d)) >= veces) { semanas++; d.setDate(d.getDate() - 7); } else break;
+                    if (rutinaHechasSemana(habit, isoLocal(d)) >= veces) { semanas++; d.setDate(d.getDate() - 7); } else if (rutinaSemanaEnPausa(habit, isoLocal(d))) d.setDate(d.getDate() - 7); else break;
                 }
                 return semanas;
             }
@@ -987,7 +1084,7 @@
         }
 
         // Mejor racha histórica (respeta días que no tocan y semanas en frecuencia «semana»).
-        function habitMejorRacha(habit, dateStr = todayISO()) {
+        function habitMejorRacha(habit, dateStr = rutinaHoy()) {
             const hechas = Object.keys(habit.completadas || {}).filter(k => habit.completadas[k] && /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
             if (!hechas.length) return 0;
             const f = rutinaFrecuencia(habit);
@@ -1000,7 +1097,8 @@
                 for (const l of lunes) {
                     if (prev) {
                         const diff = Math.round((new Date(l + 'T12:00:00') - new Date(prev + 'T12:00:00')) / 86400000);
-                        cur = diff === 7 ? cur + 1 : 1;
+                        const entre = Array.from({ length: Math.min(60, diff / 7 - 1) }, (_, i) => servMasDias(prev, 7 * (i + 1)));
+                        cur = entre.every(s => rutinaSemanaEnPausa(habit, s)) ? cur + 1 : 1;
                     } else cur = 1;
                     if (cur > mejor) mejor = cur;
                     prev = l;
@@ -1023,7 +1121,7 @@
         }
 
         // Porcentaje de cumplimiento en lo que va de mes (sobre los días en los que toca).
-        function habitPorcentajeMes(habit, dateStr = todayISO()) {
+        function habitPorcentajeMes(habit, dateStr = rutinaHoy()) {
             const [y, m, dia] = dateStr.split('-').map(Number);
             if (!y || !m || !dia) return null;
             const f = rutinaFrecuencia(habit);
@@ -1040,14 +1138,16 @@
             }
             if (f.tipo === 'semana') {
                 const veces = Number(f.veces) || 1;
-                const esperado = Math.max(1, Math.round((dia / 7) * veces));
+                const pausados = Array.from({ length: dia }, (_, i) => `${dateStr.slice(0, 8)}${String(i + 1).padStart(2, '0')}`).filter(iso => enPausa(habit, iso)).length;
+                if (pausados === dia && !hechas) return null;
+                const esperado = Math.max(1, Math.round(((dia - pausados) / 7) * veces));
                 return Math.min(100, Math.round((hechas / esperado) * 100));
             }
             if (!tocan) return null;
             return Math.min(100, Math.round((hechas / tocan) * 100));
         }
 
-        function rutinaResumenMetricas(h, hoy = todayISO()) {
+        function rutinaResumenMetricas(h, hoy = rutinaHoy()) {
             const racha = habitStreak(h, hoy);
             const mejor = habitMejorRacha(h, hoy);
             const pct = habitPorcentajeMes(h, hoy);
@@ -1065,12 +1165,12 @@
             return 'todos los días.';
         }
 
-        function rutinaPasosHoy(h, iso = todayISO()) {
+        function rutinaPasosHoy(h, iso = rutinaHoy()) {
             return new Set((h.pasosHechos?.[iso] || []).filter(i => i < (h.pasos || []).length));
         }
 
         function renderRutina(h, movil = false) {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const on = !!h.completadas?.[hoy];
             const pasos = h.pasos || [];
             const hechos = rutinaPasosHoy(h);
@@ -1079,7 +1179,7 @@
             const objetivo = rutinaObjetivo(h);
             const parcial = on ? 0 : objetivo ? Math.min(1, rutinaCuenta(h, hoy) / objetivo) : pasos.length && hechos.size ? hechos.size / pasos.length : 0;
             const semana = Array.from({ length: 7 }, (_, i) => {
-                const d = new Date(); d.setDate(d.getDate() - 6 + i);
+                const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() - 6 + i);
                 const iso = isoLocal(d);
                 const toca = rutinaToca(h, iso);
                 return `<button class="rutina-dia ${h.completadas?.[iso] ? 'on' : ''} ${toca ? '' : 'libre'} ${iso === hoy ? 'hoy' : ''}" onclick="rutinaMarcarDia('${h.id}','${iso}')" aria-label="${iso}"><i>${RUTINA_LETRAS[d.getDay()]}</i><span></span></button>`;
@@ -1099,23 +1199,26 @@
         // El cuerpo es el mismo en escritorio y en el móvil: lo de hoy por
         // momentos del día, lo que hoy no toca y lo que está en pausa.
         function renderRutinasCuerpo(movil = false) {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const activas = habits.filter(h => h.activo !== false);
             const deHoy = activas.filter(h => rutinaToca(h, hoy));
-            const otras = activas.filter(h => !rutinaToca(h, hoy));
+            const enMinimos = activas.filter(h => enPausa(h, hoy));
+            const otras = activas.filter(h => !rutinaToca(h, hoy) && !enPausa(h, hoy));
             const pausadas = habits.filter(h => h.activo === false);
             const ideas = RUTINAS_IDEAS.filter(i => !habits.some(h => h.texto.toLowerCase() === i.texto.toLowerCase()));
             const grupos = RUTINA_MOMENTOS.map(([k, t]) => [t, deHoy.filter(h => (h.momento || '') === k)]).filter(([, l]) => l.length);
             return `
+                ${renderMinimosAviso()}
                 ${!activas.length ? `<div class="rutinas-vacio"><b>empieza por una.</b>Una rutina pequeña que hagas casi sin pensar vale más que diez que te agobien. Elige una idea o escribe la tuya; cuando la tengas, añade otra.</div>` : ''}
                 ${grupos.map(([t, l]) => `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">${t}</div>${l.map(h => renderRutina(h, movil)).join('')}</div>`).join('')}
                 ${otras.length ? `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">hoy no toca.</div>${otras.map(h => renderRutina(h, movil)).join('')}</div>` : ''}
+                ${enMinimos.length ? `<div class="rutinas-grupo"><div class="rutinas-grupo-titulo">paradas estos días.</div>${enMinimos.map(h => renderRutina(h, movil)).join('')}</div>` : ''}
                 ${activas.length < 4 && ideas.length ? `<div class="rutinas-ideas"><div class="rutinas-grupo-titulo">ideas para empezar.</div><div class="rutinas-ideas-lista">${ideas.map((i, n) => `<button class="rutinas-idea" onclick="rutinaDesdeIdea(${RUTINAS_IDEAS.indexOf(i)})">+ ${escapeHtml(i.texto.toLowerCase())}.${i.pasos ? `<small>${i.pasos.length} pasos</small>` : ''}</button>`).join('')}</div></div>` : ''}
                 ${pausadas.length ? `<details class="rutinas-pausa"><summary>en pausa. ${pausadas.length}</summary>${pausadas.map(h => `<button class="rutinas-pausada" onclick="openHabitMenu('${h.id}')">${escapeHtml(h.texto)}</button>`).join('')}</details>` : ''}`;
         }
 
         function rutinasResumenHoy() {
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             const deHoy = habits.filter(h => h.activo !== false && rutinaToca(h, hoy));
             return { total: deHoy.length, hechas: deHoy.filter(h => h.completadas?.[hoy]).length };
         }
@@ -1153,7 +1256,7 @@
         async function toggleHabitToday(id) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            const today = todayISO();
+            const today = rutinaHoy();
             if (rutinaObjetivo(h)) {
                 rutinaPonerCuenta(h, today, rutinaCuenta(h, today) + 1);
                 haptico(h.completadas[today] ? 'exito' : 'suave');
@@ -1176,7 +1279,7 @@
         function rutinaMarcarPaso(id, i) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            const hoy = todayISO();
+            const hoy = rutinaHoy();
             h.pasosHechos = h.pasosHechos || {};
             const hechos = rutinaPasosHoy(h);
             if (h.completadas?.[hoy]) h.pasos.forEach((_, n) => hechos.add(n));
@@ -1193,7 +1296,7 @@
         function rutinaMarcarDia(id, iso) {
             const h = habits.find(x => x.id === id);
             if (!h) return;
-            if (iso === todayISO() && !rutinaObjetivo(h)) { toggleHabitToday(id); return; }
+            if (iso === rutinaHoy() && !rutinaObjetivo(h)) { toggleHabitToday(id); return; }
             h.completadas = h.completadas || {};
             if (rutinaObjetivo(h)) rutinaPonerCuenta(h, iso, h.completadas[iso] ? 0 : rutinaObjetivo(h));
             else if (h.completadas[iso]) delete h.completadas[iso]; else h.completadas[iso] = true;
@@ -1214,12 +1317,12 @@
             toggleHabitToday(id);
         }
 
-        function openRutinaCuenta(id, iso = todayISO()) {
+        function openRutinaCuenta(id, iso = rutinaHoy()) {
             const h = habits.find(x => x.id === id);
             if (!h || !rutinaObjetivo(h)) return;
             openSheet({ mode: 'compacta', content: `
                 <div class="modal-title">${escapeHtml(h.texto.toLowerCase())}.</div>
-                <div class="modal-label">${iso === todayISO() ? 'hoy' : escapeHtml(iso)}, de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}</div>
+                <div class="modal-label">${iso === rutinaHoy() ? 'hoy' : escapeHtml(iso)}, de ${rutinaObjetivo(h)}${h.unidad ? ' ' + escapeHtml(h.unidad) : ''}</div>
                 <div class="rutina-valor">
                     <button type="button" class="btn-secondary" onclick="rutinaValorPaso(-1)" aria-label="Uno menos">−</button>
                     <input id="rutina-valor-n" class="modal-input" type="number" min="0" inputmode="numeric" value="${rutinaCuenta(h, iso)}">

@@ -19,7 +19,7 @@
         function renderTodayWidget() {
             resetDayPlannerIfNeeded();
             const today = currentPlannerDayKey();
-            const plannerToday = [...plannerItemsForOffset(0)].sort((a, b) => String(a.time).localeCompare(String(b.time)));
+            const plannerToday = [...plannerVisibles(0)].sort((a, b) => String(a.time).localeCompare(String(b.time)));
             const dueToday = recurringTasksDueToday();
             const weekly = getCurrentWeeklyTasks();
 
@@ -151,7 +151,7 @@
             const esEvento = e => e.type === 'event' || e.type === 'birthday' || e.type === 'travel';
             const hora = e => e.time || e.startTime || '';
             const eventos = getDayAllEntries(hoy).filter(esEvento).sort((a, b) => (hora(a) || '99').localeCompare(hora(b) || '99'));
-            const tareas = plannerItemsForOffset(0);
+            const tareas = plannerVisibles(0);
             const pendientes = tareas.filter(t => !t.done);
             const conHora = [...eventos.filter(hora).map(e => ({ hora: hora(e), titulo: e.type === 'birthday' ? 'cumpleaños de ' + e.title : e.title })), ...pendientes.filter(t => t.time).map(t => ({ hora: t.time, titulo: t.title || t.text || '' }))]
                 // Un evento puede estar también en el planificador del día: se enseña una vez.
@@ -174,7 +174,7 @@
                 ? `<span class="pano-dia">${filas.map(x => `<span class="pano-dia-fila"><span class="pano-hora">${escapeHtml(x.hora)}</span><i class="ev" aria-hidden="true"></i><span class="pano-linea-txt">${escapeHtml(x.titulo)}</span></span>`).join('')}</span>`
                 : `<span class="pano-vacio">No tienes nada con hora.</span>`;
             const pendiente = d.sinHora.length ? `<span class="pano-vacio">Te ${d.sinHora.length === 1 ? 'queda' : 'quedan'} ${d.sinHora.length} tarea${d.sinHora.length === 1 ? '' : 's'} sin hora.</span>` : '';
-            const tareasManana = plannerItemsForOffset(1).filter(t => !t.done);
+            const tareasManana = plannerVisibles(1).filter(t => !t.done);
             const deManana = [...plannerEventosDia(1, tareasManana), ...tareasManana]
                 .sort((x, y) => String(x.time || '99').padStart(5, '0').localeCompare(String(y.time || '99').padStart(5, '0')));
             const manana = `<span class="pano-manana"><b>mañana.</b>${deManana.length
@@ -200,7 +200,7 @@
             const esEvento = e => e.type === 'event' || e.type === 'birthday' || e.type === 'travel';
             const hora = e => e.time || e.startTime || '';
             const eventosHoy = getDayAllEntries(hoy).filter(esEvento).sort((a, b) => (hora(a) || '99').localeCompare(hora(b) || '99'));
-            const tareasHoy = plannerItemsForOffset(0);
+            const tareasHoy = plannerVisibles(0);
             const pendHoy = tareasHoy.filter(t => !t.done);
             const rut = typeof rutinasResumenHoy === 'function' ? rutinasResumenHoy() : { total: 0, hechas: 0 };
             const cifra = (n, etq, alerta) => `<span class="pano-cifra ${alerta ? 'alerta' : ''}"><b>${n}</b><small>${etq}</small></span>`;
@@ -213,7 +213,7 @@
                 <span class="pano-cifras">${cifra(eventosHoy.length, eventosHoy.length === 1 ? 'evento' : 'eventos')}${cifra(pendHoy.length, pendHoy.length === 1 ? 'tarea' : 'tareas')}${rut.total ? cifra(rut.total - rut.hechas, rut.total - rut.hechas === 1 ? 'rutina' : 'rutinas') : ''}</span>`;
 
             // tareas.
-            const sinDia = (dayPlanner.backlog || []).filter(t => !t.done);
+            const sinDia = (dayPlanner.backlog || []).filter(t => !t.done && !tareaApartada(t));
             const arrastradas = pendHoy.filter(t => t.arrastrado);
             const pendientes = [...pendHoy, ...sinDia];
             const prio = k => pendientes.filter(t => t.prioridad === k).length;
@@ -254,7 +254,7 @@
             for (let k = 1; k <= 30 && prox.length < 3; k++) {
                 const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + k);
                 const iso = isoLocal(d);
-                getDayAllEntries(iso, indice).filter(esEvento).filter(e => !e.linkedKind && !(viajeConRango(e) && e.startDate <= hoy) && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => x.e.id === e.id)) prox.push({ iso, e }); });
+                getDayAllEntries(iso, indice).filter(esEvento).filter(e => !e.linkedKind && !(viajeConRango(e) && e.startDate <= hoy) && !/^(examen|trabajo|entrega)\b/i.test(e.title || '')).forEach(e => { if (prox.length < 3 && !prox.some(x => (x.e._serie || x.e.id) === (e._serie || e.id))) prox.push({ iso, e }); });
             }
             const cProx = prox.length ? prox.map(({ iso, e }) => {
                 const d = new Date(iso + 'T12:00:00');
@@ -290,10 +290,11 @@
             const cDinero = () => {
                 if (!(financePro.transactions || []).length) return vacio('Aún no hay movimientos.');
                 const mes = financeProMonthTotals(hoy.slice(0, 7));
-                const dinero = n => `${Math.round(n).toLocaleString('es-ES')}€`;
+                const dinero = n => `${Math.round(n).toLocaleString('es-ES')}\u00a0€`;
                 return `<span class="pano-cifras">${cifra(dinero(mes.expense), 'gastado este mes')}${cifra(dinero(mes.income), 'ingresado')}${cifra(dinero(saldoLiquido()), 'en tus cuentas')}</span>`;
             };
             const cRutinas = () => {
+                const hoy = rutinaHoy();
                 const deHoy = habits.filter(h => h.activo !== false && rutinaToca(h, hoy));
                 if (!deHoy.length) return vacio('Hoy no toca ninguna rutina.');
                 return `<span class="pano-tareas">${deHoy.slice(0, 4).map(h => `<span class="pano-tarea ${h.completadas?.[hoy] ? 'hecha' : ''}"><i class="pano-prio" aria-hidden="true"></i><span class="pano-linea-txt">${escapeHtml(h.texto)}</span></span>`).join('')}</span>
@@ -437,7 +438,7 @@
         function openHomeUpcomingModal() {
             const rangeBirthdays = getBirthdaysInRange('month');
             const today = todayISO();
-            const upcoming = entries.filter(e => {
+            const upcoming = entries.map(eventoEnLista).filter(e => {
                 if (e.type === 'travel' && e.startDate && e.startDate > today) return true;
                 if (e.type === 'project' && e.endDate && e.endDate > today) return true;
                 if (e.type === 'work' && e.endDate && e.endDate > today) return true;
@@ -510,8 +511,8 @@
         }
 
         function openHomeStatsModal() {
-            const subsTotal = entries.filter(e => e.type === 'subscription' && e.active !== false).reduce((s, e) => s + (e.amount || 0), 0);
-            const fixedTotal = entries.filter(e => e.type === 'fixed_expense' && e.active !== false).reduce((s, e) => s + (e.amount || 0), 0);
+            const subsTotal = entries.filter(e => e.type === 'subscription' && e.active !== false).reduce((s, e) => s + cobroAlMes(e), 0);
+            const fixedTotal = entries.filter(e => e.type === 'fixed_expense' && e.active !== false).reduce((s, e) => s + cobroAlMes(e), 0);
             const activeProjects = entries.filter(e => e.type === 'project' && e.status !== 'Completado');
             const workDays = diasCotizados();
 
@@ -630,7 +631,7 @@
             return { con: ma, sin: mb, n: a.length + b.length, t };
         }
 
-        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + '€'; }
+        function patronesEuros(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: x < 10 ? 2 : 0 }) + '\u00a0€'; }
         function patronesPct(x) { return Math.round(x * 100) + ' %'; }
         function patronesNum(x) { return x.toLocaleString('es-ES', { maximumFractionDigits: 1 }); }
         function patronesVeces(con, sin) {
@@ -876,12 +877,16 @@
             }
 
             const mesActual = financeMonthKey();
-            entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.vigilar && e.active !== false)
+            entries.filter(e => cobroEsRecurrente(e) && cobroDe(e).vigilar && e.active !== false)
                 .filter(e => recurrenteEstadoMes(e, mesActual) === 'falta')
                 .forEach(e => avisos.push({
                     accion: "switchView('finances')",
-                    frase: `<b>${escapeHtml(e.title || 'Un gasto fijo')}</b> (${financeMoney(Number(e.amount) || 0)}, día ${Number(e.renewalDay) || 1}) todavía no aparece en el banco este mes. Importa el extracto para confirmarlo.`
+                    frase: `<b>${escapeHtml(e.title || 'Un gasto fijo')}</b> (${financeMoney(cobroDe(e).importe)}, día ${cobroDe(e).dia}) todavía no aparece en el banco este mes. Importa el extracto para confirmarlo.`
                 }));
+            cobrosPorAvisar().forEach(x => avisos.push({
+                accion: "switchView('finances')",
+                frase: `<b>${escapeHtml(x.e.title || 'Un cargo')}</b> se cobra ${cobroFaltanTexto(x.faltan)}: ${financeMoney(x.importe)}.`
+            }));
 
             entries.filter(e => e.type === 'document' && e.date).map(e => ({ e, d: diasHasta(e.date) }))
                 .filter(x => x.d >= -3 && x.d <= 30).sort((a, b) => a.d - b.d).slice(0, 1)
@@ -914,7 +919,7 @@
                 }
             }
 
-            const planesHoy = entries.filter(e => e && e.type === 'event' && e.date === hoy && !isCalendarLogEntry(e) && !e.linkedKind);
+            const planesHoy = [...entries, ...repetidosDelDia(hoy)].filter(e => e && e.type === 'event' && e.date === hoy && !isCalendarLogEntry(e) && !e.linkedKind);
             const hp = porClave('gasto-planes');
             if (planesHoy.length && hp && hp.con > hp.sin) {
                 avisos.push({

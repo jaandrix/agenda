@@ -168,10 +168,10 @@ function renderKaizen(g) {
                 </div>
             </section>`;
     }
-    const on = !!h.completadas?.[hoy];
+    const on = !!h.completadas?.[rutinaHoy()];
     const racha = habitStreak(h);
     const dias = Array.from({ length: 21 }, (_, k) => {
-        const d = new Date(); d.setDate(d.getDate() - 20 + k);
+        const d = new Date(rutinaHoy() + 'T12:00:00'); d.setDate(d.getDate() - 20 + k);
         return `<span class="${h.completadas?.[isoLocal(d)] ? 'on' : ''}"></span>`;
     }).join('');
     return `
