@@ -555,7 +555,15 @@
 <script>
     function vtReducido() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
     function goToLogin() { location.href = '/app/'; }
-    function goToSignup() { location.href = '/app/?alta'; }
+    // El origen (la portada de cada público y el ?ref= del vídeo o del cartel) sigue hasta el alta, donde se perdía.
+    // Solo valores cortos sin nada personal; el correo del cierre va aparte, nunca en la dirección.
+    function goToSignup() {
+        const q = new URLSearchParams(location.search), origen = new URLSearchParams();
+        const perfil = q.get('perfil') || '', ref = q.get('ref') || q.get('utm_source') || '';
+        if (/^(estudiantes|profes|finanzas|trabajo)$/.test(perfil)) origen.set('perfil', perfil);
+        if (/^[\w-]{1,40}$/.test(ref)) origen.set('ref', ref);
+        location.href = '/app/?alta' + (String(origen) && '&' + origen);
+    }
 </script>
 <script src="js/landing.js?v=20261225-lp18"></script>
 <script src="js/invitar.js?v=20261225-lp18"></script>

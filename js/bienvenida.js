@@ -9,6 +9,15 @@ const BIENVENIDA_PASOS = ['hola', 'perfil', 'apartados', 'primero', 'contigo', '
 let bienvenidaPaso = 0;
 let bienvenidaBorrador = null;
 
+// Quien crea la cuenta desde la portada de un público (/estudiantes/, /trabajo/...) encuentra ese perfil ya marcado.
+// Se guarda porque al confirmar el correo la app se abre con otra dirección. /finanzas/ no dice si estudia o trabaja.
+const PERFIL_DE_PORTADA = { estudiantes: 'estudiante', profes: 'trabajador', trabajo: 'trabajador' };
+(function guardarPerfilDelAlta() {
+    const q = new URLSearchParams(location.search);
+    const perfil = q.has('alta') && PERFIL_DE_PORTADA[q.get('perfil')];
+    if (perfil) { try { localStorage.setItem('bitacora-alta-perfil', perfil); } catch (e) { /* sin almacenamiento */ } }
+})();
+
 function comprobarBienvenida() {
     if (bienvenida || !cuentaActual || cuentaActual.estado === 'legado' || modoSinConexion || cuentaActual.sinRed) return;
     openBienvenida();
@@ -16,6 +25,9 @@ function comprobarBienvenida() {
 
 function openBienvenida() {
     const cfg = configApartados();
+    let delAlta = null;
+    try { delAlta = localStorage.getItem('bitacora-alta-perfil'); } catch (e) { /* sin almacenamiento */ }
+    if (delAlta && !apartadosConfig?.perfil) cfg.perfil = delAlta;
     bienvenidaBorrador = { nombre: (nombrePublico || userName || '').trim(), perfil: cfg.perfil, opcionales: { ...cfg.opcionales }, tarea: '', ejemplo: false };
     bienvenidaPaso = 0;
     showModal(`<div class="bienvenida" id="bienvenida">${renderBienvenidaPaso()}</div>`);
@@ -151,6 +163,7 @@ async function terminarBienvenida(abrirGuia) {
     }
     if (b.ejemplo && !hayEjemplo()) cargarEjemplo(b.perfil);
     bienvenida = new Date().toISOString();
+    try { localStorage.removeItem('bitacora-alta-perfil'); } catch (e) { /* sin almacenamiento */ }
     closeModal();
     renderAllNavs();
     render();
