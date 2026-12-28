@@ -228,7 +228,8 @@ aplicarPortadaPerfil();
 // ------------------------------------------------------------
 //  ACTUALIZACIONES (landing): lo nuevo de Bitácora, apartado a
 //  apartado, con su rama y para quién es. Al añadir un apartado o algo
-//  grande, se apunta aquí arriba del todo.
+//  grande, se apunta aquí arriba del todo y se rehace /novedades/ con
+//  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
     { fecha: '2026-12-28', rama: 'school', nombre: 'qué nota necesito y calendario escolar', para: 'quien estudia, da clase o tiene hijos en el cole.', texto: 'Dos páginas abiertas, sin cuenta: una calcula la nota que te hace falta en lo que queda, con pesos y mínimos; la otra te da el calendario escolar de Zaragoza para el móvil. Están al pie de la portada.' },
@@ -316,35 +317,6 @@ const NOVEDADES = [
 ];
 
 // Se pintan las primeras y el resto al pedirlas: pintar todo el histórico de una vez hacía lenta la apertura.
-function novedadesFilas(desde, hasta) {
-    const mes = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-    let ultimoMes = desde ? mes(NOVEDADES[desde - 1].fecha) : '';
-    return NOVEDADES.slice(desde, hasta).map(n => {
-        const m = mes(n.fecha);
-        const cab = m !== ultimoMes ? `<div class="novedades-mes">${m}.</div>` : '';
-        ultimoMes = m;
-        return `${cab}<article class="novedad">
-            <div class="novedad-cab"><span class="novedad-nuevo">nuevo en bitácora.</span><span class="novedad-rama">bitácora<b>#${n.rama}</b></span></div>
-            <h3>${n.nombre}.</h3>
-            <p>${n.texto}</p>
-            <div class="novedad-para">para ${n.para}</div>
-        </article>`;
-    }).join('');
-}
-// Novedades es una sección de la portada: se pintan las seis últimas al cargar y el resto con «ver anteriores.».
-function pintarNovedades() {
-    const lista = document.getElementById('l3-nov-lista');
-    if (!lista || lista.children.length) return;
-    lista.innerHTML = novedadesFilas(0, 6);
-    if (NOVEDADES.length <= 6) lista.nextElementSibling?.remove();
-}
-function novedadesMas(btn) {
-    const caja = btn.previousElementSibling;
-    const n = caja.querySelectorAll('.novedad').length;
-    caja.insertAdjacentHTML('beforeend', novedadesFilas(n, n + 20));
-    if (n + 20 >= NOVEDADES.length) btn.remove();
-}
-
 // ============================================================
 //  PORTADA v3: el cuaderno con separadores. La frase del separador
 //  abierto pasa por el intérprete real de «apuntar.» (js/apuntar.js, que
@@ -639,7 +611,6 @@ function novedadesMas(btn) {
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
     // La barra de arriba (y «novedades.» del pie) bajan deslizando hasta su sección.
-    pintarNovedades();
     document.querySelectorAll('.l3-top-nav a[href^="#"], .l3-pie a[href^="#"]').forEach(a => a.addEventListener('click', e => {
         const destino = document.querySelector(a.getAttribute('href'));
         if (!destino) return;
@@ -779,7 +750,7 @@ function novedadesMas(btn) {
         const alto = iaCaja.offsetHeight;
         iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
         iaPista.classList.toggle('fija', iaFija);
-        iaPista.style.height = iaFija ? (alto + innerHeight * 1.8) + 'px' : '';
+        iaPista.style.height = iaFija ? (alto + innerHeight) + 'px' : '';
         iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
     }
     function iaScroll() {
