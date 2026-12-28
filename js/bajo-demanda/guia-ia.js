@@ -44,7 +44,7 @@ Ideas clave para entenderla:
 const GUIA_IA_CUENTA = `## Cuenta y beta abierta
 
 - **Crear cuenta:** en appbitacora.es, con correo y contraseña (mínimo 8 caracteres; Bitácora rechaza contraseñas que han aparecido en filtraciones conocidas).
-- **Beta abierta:** Bitácora es gratis y con todas las funciones, sin tarjeta. Los beta testers (quien ya tenía cuenta al abrir la beta, el 27 de octubre de 2026, y quien pone su código de beta tester en Ajustes → «tu cuenta.») la tendrán gratis y completa mientras la app exista. No hay nada que pagar ni ninguna pantalla de pago.
+- **Beta abierta:** Bitácora es gratis y con todas las funciones, sin tarjeta. Los beta testers (quien ya tenía cuenta al abrir la beta, el 27 de octubre de 2026) la tendrán gratis y completa mientras la app exista. No hay nada que pagar ni ninguna pantalla de pago.
 - **Verificación en dos pasos (opcional):** Ajustes → cuenta → «verificación en dos pasos.». Hace falta una app de códigos (Contraseñas del iPhone, Google Authenticator, Authy...). Al activarla se cierra la sesión en los demás dispositivos y se enseña una clave que hay que guardar fuera del móvil: con ella se recupera el código en otro móvil. Sin móvil y sin clave, se quita desde otro dispositivo que siga abierto o se escribe a soporte@appbitacora.es.
 - **En un ordenador que no es tuyo:** marca «este no es mi ordenador.» al entrar; al cerrar la ventana no queda nada.
 - **Llevarse los datos:** Ajustes → «tus datos.» → «exportar.» (un archivo JSON con todo). Finanzas tiene además su propio «exportar.» en texto, pensado para pegárselo a una IA.
