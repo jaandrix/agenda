@@ -702,6 +702,20 @@
             </header>`;
         }
 
+        // Lo que se elige en el «···» del calendario: `servicios.calendario` (sincronizado). Todo apagado si no se toca.
+        const calPref = () => servicios.calendario || {};
+        function calPrefPoner(cambios) {
+            servicios.calendario = { ...calPref(), ...cambios };
+            render();
+            return servGuardarDatos();
+        }
+        function abrirMenuCalendario(boton) {
+            abrirMenuAcciones(boton, [
+                ...(calViewMode === 'month' && matchMedia('(min-width: 1100px)').matches ? [[calPref().titulos ? 'ver solo puntos en el mes.' : 'ver títulos en el mes.', () => calPrefPoner({ titulos: !calPref().titulos })]] : []),
+                ['importar calendario.', () => openEventsImportModal()],
+            ]);
+        }
+
         function renderCalendar() {
             calSeguirHoy();
             let html = `<div class="cal-home">${renderPortadaSaludo()}`;
@@ -715,6 +729,7 @@
                 <button class="year-cal-btn" onclick="abrirCalendarioAnual()" title="Esfuerzo" aria-label="Esfuerzo">
                     <svg width="16" height="16" viewBox="0 0 100 100" fill="currentColor"><circle cx="20" cy="20" r="11"/><circle cx="50" cy="20" r="11"/><circle cx="80" cy="20" r="11"/><circle cx="20" cy="50" r="11"/><circle cx="50" cy="50" r="11"/><circle cx="80" cy="50" r="11"/><circle cx="20" cy="80" r="11"/><circle cx="50" cy="80" r="11"/><circle cx="80" cy="80" r="11"/></svg>
                 </button>
+                <button class="year-cal-btn" onclick="abrirMenuCalendario(this)" title="Opciones del calendario" aria-label="Opciones del calendario" aria-haspopup="menu" aria-expanded="false"><i class='ico ico-puntos' aria-hidden=true></i></button>
             </div>`;
 
             const body = calViewMode === 'month' ? renderCalMonth() : calViewMode === 'week' ? renderCalWeek() : renderCalDay();
@@ -769,7 +784,7 @@
                 <button class="cal-nav-arrow" onclick="changeMonth(1)" aria-label="Mes siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
             ${renderLineaFestivos('cal-linea', true)}
-            <div class="vt-interior" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">`;
+            <div class="vt-interior ${calPref().titulos ? 'cal-con-titulos' : ''}" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">`;
 
             dayNames.forEach(d => {
                 html +=
@@ -807,7 +822,8 @@
                 <div class="cal-month-cell ${isToday ? 'is-today' : ''} ${festivo ? 'es-festivo' : ''}" data-cal-date="${dateStr}" role="button" tabindex="${dateStr === conFoco ? 0 : -1}" aria-label="${calEtiquetaDia(dateStr, dayEntries.length)}" ${isToday ? 'aria-current="date"' : ''} onclick="showDayEntries('${dateStr}')" onkeydown="calTeclaDia(event)" ${festivo ? `title="${escapeHtml(festivo.nombre)}"` : ''}>
                     <span class="cal-num" style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;color:var(--text-primary)">${d}</span>
                     ${festivo ? `<span class="cal-festivo">${escapeHtml(festivo.nombre)}</span>` : ''}
-                    <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;align-items:center;justify-content:center">${festivoPunto}${barsHtml}${extra}</div>
+                    <div class="cal-puntos" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;align-items:center;justify-content:center">${festivoPunto}${barsHtml}${extra}</div>
+                    ${calPref().titulos ? renderCalTitulos(dayEntries) : ''}
                 </div>`;
             }
 
@@ -821,6 +837,14 @@
             html += `</div>`;
 
             return html;
+        }
+
+        // Los títulos del mes van siempre junto a los puntos: en ancho se ven unos y en estrecho otros (styles.css).
+        function renderCalTitulos(lista) {
+            const hora = e => e.time || e.startTime || '';
+            const orden = [...lista].sort((a, b) => hora(a).localeCompare(hora(b)));
+            const caben = orden.length > 3 ? 2 : 3;
+            return `<div class="cal-titulos" aria-hidden="true">${orden.slice(0, caben).map(e => `<span style="--c:${escapeHtml(calPuntoColor(e, 'var(--text-muted)'))}"><i></i><b>${escapeHtml(e.type === 'work' ? e.company || 'trabajo' : e.title || '')}</b></span>`).join('')}${orden.length > caben ? `<small>${orden.length - caben} más</small>` : ''}</div>`;
         }
 
         function calEtiquetaDia(fecha, cuantas) {

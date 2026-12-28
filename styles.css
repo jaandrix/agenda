@@ -10881,3 +10881,15 @@ body.portada .lp-captura img { transform: translateY(-4px); box-shadow: 0 2px 4p
 .ev-dias .profe-chip { flex:1 1 0; min-width:36px; padding-inline:0; text-align:center; }
 .ev-avisos .profe-chip { min-width:0; }
 .ev-repite { width:10px; height:10px; margin-left:6px; flex:none; color:var(--text-secondary); }
+/* Títulos en el mes (28-12), si se eligen en el «···» del calendario y solo en pantallas anchas: en estrecho, los puntos. */
+.cal-titulos { display:none; }
+@media (min-width: 1100px) {
+    .cal-con-titulos .cal-puntos { display:none !important; }
+    .cal-con-titulos .cal-month-cell { padding-inline:6px; min-height:88px; overflow:hidden; }
+    .cal-titulos { display:flex; flex-direction:column; gap:2px; text-align:left; }
+    .cal-titulos span { display:flex; align-items:center; gap:5px; min-width:0; font-size:11px; line-height:1.45; color:var(--text-primary); }
+    .cal-titulos i { width:5px; height:5px; flex:none; border-radius:50%; background:var(--c); }
+    .cal-titulos b { min-width:0; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cal-titulos small { padding-left:10px; font-size:10.5px; color:var(--text-secondary); }
+}
+.year-cal-btn .ico-puntos { width:16px; height:16px; }
