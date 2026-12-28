@@ -1201,8 +1201,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (view === 'bandeja') return bandejaPendiente.length;
             if (view === 'actualizaciones') return pedidos.filter(p => p.estado !== 'entregado').length;
             if (view === 'planner') {
-                const hoy = todayISO();
-                return plannerItemsForOffset(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[hoy]).length;
+                return plannerItemsForOffset(0).filter(i => !i.done).length + recurringTasksDueToday().filter(t => !t.completadas?.[currentPlannerDayKey()]).length;
             }
             if (view === 'habits') {
                 const hoy = todayISO();
@@ -1274,8 +1273,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // Lo que "ocupa" un día: eventos, cumpleaños, viajes, exámenes y
         // tareas del planificador. El trabajo diario y los cargos fijos se
         // quedan fuera del color: pintarían casi todos los días.
-        function mobileOcupacionDia(date) {
-            const entradas = getDayAllEntries(date).filter(e => e.type !== 'work' && !e._recurringPayment);
+        function mobileOcupacionDia(date, indice) {
+            const entradas = getDayAllEntries(date, indice).filter(e => e.type !== 'work' && !e._recurringPayment);
             return entradas.length + mobileDiaPlanner(date).length;
         }
 
@@ -1420,11 +1419,12 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const primero = new Date(y, m, 1);
             const huecos = (primero.getDay() + 6) % 7;
             const diasMes = new Date(y, m + 1, 0).getDate();
+            const indice = indiceEntradas();
             const celdas = [];
             for (let i = 0; i < huecos; i++) celdas.push('<span class="m-punto m-punto-fuera"></span>');
             for (let dia = 1; dia <= diasMes; dia++) {
                 const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
-                const ocupado = mobileOcupacionDia(iso) > 0;
+                const ocupado = mobileOcupacionDia(iso, indice) > 0;
                 const clases = ['m-punto', iso < hoy ? 'pasado' : 'futuro', ocupado ? 'ocupado' : '', iso === hoy ? 'hoy' : '', iso === sel ? 'sel' : '', festivoDe(iso) ? (festivosDiscretos() ? 'festivo-punto' : 'festivo') : ''].filter(Boolean).join(' ');
                 celdas.push(`<button class="${clases}" style="--o:${huecos + dia}" onclick="mobileElegirDia('${iso}')" aria-label="${dia} de ${MOBILE_MESES[m]}${ocupado ? ', con cosas' : ''}"><span>${dia}</span></button>`);
             }
@@ -1439,7 +1439,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // carrusel que encaja por semanas: al arrastrar se ve llegar la de al lado.
             const tiraDe = k => Array.from({ length: 7 }, (_, i) => { const x = new Date(lunes); x.setDate(x.getDate() + k * 7 + i); return x; }).map((x, i) => {
                 const iso = isoLocal(x);
-                const ocupado = mobileOcupacionDia(iso) > 0;
+                const ocupado = mobileOcupacionDia(iso, indice) > 0;
                 return `<button class="m-dia-pill ${iso === sel ? 'sel' : ''} ${iso === hoy ? 'hoy' : ''} ${iso < hoy ? 'pasado' : ''} ${festivoDe(iso) ? (festivosDiscretos() ? 'festivo-punto' : 'festivo') : ''}" onclick="mobileElegirDia('${iso}')" aria-label="${MOBILE_DIAS_LARGOS[x.getDay()]} ${x.getDate()}${ocupado ? ', con cosas' : ''}" ${k ? 'tabindex="-1"' : ''}>
                     <small>${['L', 'M', 'X', 'J', 'V', 'S', 'D'][i]}</small><b>${x.getDate()}</b><i class="${ocupado ? 'on' : ''}"></i></button>`;
             }).join('');
@@ -1568,9 +1568,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 filas.push({ hora: it.time || '', nombre: it.title, hecha: !!it.done, html: renderMobileFilaTarea(it, offset) });
             });
             if (sel === hoy) {
+                const diaRec = currentPlannerDayKey();
                 recurringTasksDueToday().forEach(t => {
-                    const hecha = !!t.completadas?.[hoy];
-                    if (!sigue(hecha, t.hechaEn?.dia === hoy ? t.hechaEn.cuando : 0)) return;
+                    const hecha = !!t.completadas?.[diaRec];
+                    if (!sigue(hecha, t.hechaEn?.dia === diaRec ? t.hechaEn.cuando : 0)) return;
                     filas.push({ hora: '', hecha, html: `<div class="m-fila ${hecha ? 'hecha' : ''}"><span class="m-fila-hora"><i class='ico ico-repetir' aria-hidden=true></i></span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(t.texto)}</div></div><button class="m-check ${hecha ? 'on' : ''}" onclick="mobileMarcarRecurrente('${t.id}', this)" aria-label="Marcar hecha"></button></div>` });
                 });
             }
@@ -1743,7 +1744,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const hoy = todayISO();
             const tareas = plannerItemsForOffset(0), rec = recurringTasksDueToday();
             const total = tareas.length + rec.length;
-            const hechas = tareas.filter(i => i.done).length + rec.filter(t => t.completadas?.[hoy]).length;
+            const hechas = tareas.filter(i => i.done).length + rec.filter(t => t.completadas?.[currentPlannerDayKey()]).length;
             const activos = habits.filter(h => h.activo !== false);
             const habHechos = activos.filter(h => h.completadas?.[hoy]).length;
             const { expense } = financeProMonthTotals(financeMonthKey());
@@ -1760,7 +1761,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const lineas = [
                 renglon('planner', 'tareas de hoy', total ? `${hechas} de ${total}` : 'ninguna'),
                 renglon('habits', 'rutinas', activos.length ? `${habHechos} de ${activos.length}` : 'ninguna hoy'),
-                renglon('finances', `gastado en ${MOBILE_MESES[new Date().getMonth()]}`, `${Math.round(expense).toLocaleString('es-ES')} €`),
+                renglon('finances', `gastado en ${MOBILE_MESES[new Date().getMonth()]}`, `${Math.round(expense).toLocaleString('es-ES')}€`),
                 !apartadoVisible('studies') || !examen ? '' : renglon('studies', escapeHtml(examen.title || 'el examen').toLowerCase(), diasExamen === 0 ? 'hoy' : diasExamen === 1 ? 'mañana' : `en ${diasExamen} días`),
             ].filter(Boolean);
             // Cuatro como mucho, para que el inicio respire: las tres de siempre
@@ -1832,7 +1833,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const off = plannerDayOffset;
             const tareasDia = plannerItemsForOffset(off);
             const items = [...tareasDia, ...plannerEventosDia(off, tareasDia)].sort((a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')) || (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3));
-            const hoy = todayISO();
+            const hoy = currentPlannerDayKey();
             const rec = off === 0 ? recurringTasksDueToday() : [];
             const total = items.filter(i => !i.esEvento).length + rec.length;
             const hechas = items.filter(i => i.done).length + rec.filter(t => t.completadas?.[hoy]).length;
@@ -2735,13 +2736,24 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // creía que aún era ayer.
         function todayISO() { return isoLocal(new Date()); }
 
+        // toLocaleDateString con opciones crea un formateador en cada llamada (con 500 notas, casi todo lo que tardaba
+        // la lista): se guarda uno por juego de opciones. Mismo texto. Admite un Date o una fecha AAAA-MM-DD.
+        const FMT_FECHAS = new Map();
+        function fechaEs(fecha, opciones) {
+            const d = fecha instanceof Date ? fecha : new Date(fecha + 'T12:00:00');
+            if (isNaN(d)) return 'Invalid Date';
+            const clave = JSON.stringify(opciones);
+            let f = FMT_FECHAS.get(clave);
+            if (!f) FMT_FECHAS.set(clave, f = new Intl.DateTimeFormat('es-ES', opciones));
+            return f.format(d);
+        }
+
         // Fechas de Notas a la manera del resto de la app: "sáb 3 oct 2026"
         // en las tarjetas y "sábado 3 de octubre de 2026." dentro, en vez
         // del "#03/10/2026" de antes.
         function formatNoteFecha(dateISO, larga) {
-            const d = new Date(dateISO + 'T12:00:00');
-            if (larga) return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '').toLowerCase() + '.';
-            return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/[.,]/g, '').toLowerCase();
+            if (larga) return fechaEs(dateISO, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '').toLowerCase() + '.';
+            return fechaEs(dateISO, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/[.,]/g, '').toLowerCase();
         }
 
         function extractoNota(content) {

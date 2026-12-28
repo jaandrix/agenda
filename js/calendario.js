@@ -118,13 +118,29 @@
         ];
         const CAL_DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 
-        function getRecurringCalendarEntries(dateStr) {
+        // Los del 29 de febrero se celebran el 28 los años que no lo tienen (como los cargos del día 31 en un mes corto).
+        function cumpleEnAnio(birthDate, anio) {
+            const md = String(birthDate).slice(5, 10), y = Number(anio);
+            return `${anio}-${md === '02-29' && new Date(y, 1, 29).getMonth() !== 1 ? '02-28' : md}`;
+        }
+
+        // Los años que cumple el día que se está mirando, no los de hoy: en diciembre, enero ya es el año que viene.
+        function aniosQueCumple(e, date) {
+            const n = e.birthDate && !e.sinAnio ? Number(String(date).slice(0, 4)) - parseInt(e.birthDate.split('-')[0]) : null;
+            return n >= 0 ? n : null;
+        }
+
+        function viajeConRango(e) {
+            return e.type === 'travel' && !!e.startDate && e.endDate > e.startDate;
+        }
+
+        function getRecurringCalendarEntries(dateStr, cobros = entries) {
             const day = Number(String(dateStr).slice(8, 10));
             if (!day) return [];
             const year = Number(String(dateStr).slice(0, 4));
             const month = Number(String(dateStr).slice(5, 7));
             const daysInMonth = new Date(year, month, 0).getDate();
-            return entries.filter(e => {
+            return cobros.filter(e => {
                 if (!(e.type === 'subscription' || e.type === 'fixed_expense') || !suscripcionVigente(e, dateStr)) return false;
                 const renewalDay = Number(e.renewalDay);
                 if (!renewalDay) return false;
@@ -132,22 +148,25 @@
             }).map(e => ({ ...e, date: dateStr, _recurringPayment: true })).concat(citasLaboralesCalendario(dateStr), serviciosCalendario(dateStr));
         }
 
-        function buildEntriesByDate(year) {
+        // Con dos años (una semana a caballo de Nochevieja), los cumpleaños salen en el suyo.
+        function buildEntriesByDate(year, yearFin = year) {
             const entriesByDate = {};
+            const poner = (fecha, e) => (entriesByDate[fecha] = entriesByDate[fecha] || []).push(e);
             entries.forEach(e => {
                 if (NON_CALENDAR_TYPES.includes(e.type)) return;
                 if (isCalendarLogEntry(e)) return;
                 if (e.type === 'birthday' && e.birthDate) {
-                    const [, m, d] = e.birthDate.split('-');
-                    const projectedDate = `${year}-${m}-${d}`;
-                    if (!entriesByDate[projectedDate]) entriesByDate[projectedDate] = [];
-                    entriesByDate[projectedDate].push(e);
+                    for (let y = year; y <= yearFin; y++) poner(cumpleEnAnio(e.birthDate, y), e);
+                    return;
+                }
+                if (viajeConRango(e)) {
+                    const fin = e.endDate < `${yearFin}-12-31` ? e.endDate : `${yearFin}-12-31`;
+                    const d = new Date((e.startDate > `${year}-01-01` ? e.startDate : `${year}-01-01`) + 'T12:00:00');
+                    for (let iso = isoLocal(d); iso <= fin; d.setDate(d.getDate() + 1), iso = isoLocal(d)) poner(iso, e);
                     return;
                 }
                 const date = e.date || e.startDate || '';
-                if (!date) return;
-                if (!entriesByDate[date]) entriesByDate[date] = [];
-                entriesByDate[date].push(e);
+                if (date) poner(date, e);
             });
             return entriesByDate;
         }
@@ -171,15 +190,18 @@
             conTransicion(tipo, () => { calViewMode = mode; render(); });
         }
 
-        function jumpToToday() {
-            const t = new Date();
-            const hoy = isoLocal(t);
-            conTransicion(hoy > calSelectedDate ? 'adelante' : hoy < calSelectedDate ? 'atras' : 'fundido', () => {
-                calYear = t.getFullYear();
-                calMonth = t.getMonth();
-                calSelectedDate = hoy;
-                render();
-            });
+        // Si cambia el día con la app abierta y se estaba mirando el mes de hoy, se pasa al nuevo: el 1 de enero la
+        // cabecera decía «1 de enero» sobre la cuadrícula de diciembre. Si se miraba otro mes, no se mueve.
+        let calUltimoHoy = todayISO();
+        function calSeguirHoy() {
+            const hoy = todayISO();
+            if (hoy === calUltimoHoy) return;
+            if (`${calYear}-${String(calMonth + 1).padStart(2, '0')}` === calUltimoHoy.slice(0, 7)) {
+                calYear = Number(hoy.slice(0, 4));
+                calMonth = Number(hoy.slice(5, 7)) - 1;
+                if (calSelectedDate === calUltimoHoy) calSelectedDate = hoy;
+            }
+            calUltimoHoy = hoy;
         }
 
         function selectCalDate(dateStr) {
@@ -330,22 +352,6 @@
             const media = document.querySelector(`#anual-flotante .esf-media-mes[data-mes="${Number(dateStr.slice(5, 7)) - 1}"]`);
             if (media && dateStr.startsWith(String(yearCalYear))) media.textContent = esfuerzoMedia(Object.entries(dailyEffort).filter(([k]) => k.startsWith(dateStr.slice(0, 7))).map(([, v]) => v));
             try { await saveData(); } catch (e) { console.error('Error guardando el esfuerzo diario:', e); showToast('No se pudo guardar en la nube', true); }
-        }
-
-        // Punto 2 del rediseño: día trabajado = dentro del rango de un
-        // contrato ("Trabajo", startDate–endDate, sin fecha fin = sigue
-        // vigente) y que no sea fin de semana — los fines de semana nunca se
-        // marcan como trabajados aquí, aunque el contrato siga activo.
-        function esDiaTrabajado(dateStr) {
-            const dow = new Date(dateStr + 'T12:00:00').getDay();
-            if (dow === 0 || dow === 6) return false;
-            return entries.some(e => e.type === 'work' && e.startDate &&
-                dateStr >= e.startDate && dateStr <= (e.endDate || '9999-12-31'));
-        }
-
-        function esDiaDeViaje(dateStr) {
-            return entries.some(e => e.type === 'travel' && e.startDate && e.endDate &&
-                dateStr >= e.startDate && dateStr <= e.endDate);
         }
 
         // ============================================================
@@ -520,7 +526,7 @@
             if (!tiempoActual) return '<div class="finance-modal-note">Cargando la previsión…</div>';
             const tipo = tiempoTipo(tiempoActual.code, tiempoActual.esDia);
             const hoy = tiempoActual.dias?.[0];
-            const nombreDia = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+            const nombreDia = f => fechaEs(f, { weekday: 'short' }).replace('.', '');
             return `
                 <div class="tiempo-ahora">
                     ${tiempoIcono(tipo, 56)}
@@ -596,6 +602,7 @@
         }
 
         function renderCalendar() {
+            calSeguirHoy();
             let html = `<div class="cal-home">${renderPortadaSaludo()}`;
             html += renderCalendarioHoy().replace(/<\/section>$/, `${renderTiempoWidget()}</section>`);
             html += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
@@ -642,6 +649,9 @@
             }
 
             const today = todayISO();
+            // Un solo día entra en el orden del tabulador (el elegido, hoy o el 1); entre días se va con las flechas.
+            const mesVisto = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+            const conFoco = [calSelectedDate, today].find(x => x.startsWith(mesVisto)) || `${mesVisto}-01`;
             const dayNames = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
             const firstDay = new Date(calYear, calMonth, 1).getDay();
@@ -693,7 +703,7 @@
                 const festivo = festivoDe(dateStr) && !festivosDiscretos() ? festivoDe(dateStr) : null;
                 const festivoPunto = festivosDiscretos() && festivoDe(dateStr) ? `<span class="cal-punto-festivo" title="${escapeHtml(festivoDe(dateStr).nombre)}"></span>` : '';
                 html += `
-                <div class="cal-month-cell ${isToday ? 'is-today' : ''} ${festivo ? 'es-festivo' : ''}" data-cal-date="${dateStr}" onclick="showDayEntries('${dateStr}')" ${festivo ? `title="${escapeHtml(festivo.nombre)}"` : ''}>
+                <div class="cal-month-cell ${isToday ? 'is-today' : ''} ${festivo ? 'es-festivo' : ''}" data-cal-date="${dateStr}" role="button" tabindex="${dateStr === conFoco ? 0 : -1}" aria-label="${calEtiquetaDia(dateStr, dayEntries.length)}" ${isToday ? 'aria-current="date"' : ''} onclick="showDayEntries('${dateStr}')" onkeydown="calTeclaDia(event)" ${festivo ? `title="${escapeHtml(festivo.nombre)}"` : ''}>
                     <span class="cal-num" style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;color:var(--text-primary)">${d}</span>
                     ${festivo ? `<span class="cal-festivo">${escapeHtml(festivo.nombre)}</span>` : ''}
                     <div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;align-items:center;justify-content:center">${festivoPunto}${barsHtml}${extra}</div>
@@ -710,6 +720,27 @@
             html += `</div>`;
 
             return html;
+        }
+
+        function calEtiquetaDia(fecha, cuantas) {
+            const festivo = festivoDe(fecha);
+            return escapeHtml([fechaEs(fecha, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), festivo ? `festivo, ${festivo.nombre}` : '', cuantas ? `${cuantas} ${cuantas === 1 ? 'cosa' : 'cosas'}` : 'nada apuntado'].filter(Boolean).join(', '));
+        }
+
+        // preventDefault también frena los atajos globales: fuera de un campo, espacio e intro abren el buscador.
+        function calTeclaDia(ev) {
+            const celda = ev.currentTarget;
+            if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); showDayEntries(celda.dataset.calDate); return; }
+            const paso = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[ev.key];
+            if (!paso) return;
+            ev.preventDefault();
+            const dias = [...document.querySelectorAll('.cal-month-cell[data-cal-date]')];
+            const otra = dias[dias.indexOf(celda) + paso];
+            if (!otra) return;
+            celda.tabIndex = -1;
+            otra.tabIndex = 0;
+            otra.focus();
         }
 
         function changeWeek(delta) {
@@ -751,7 +782,8 @@
         }
         function renderCalSemanaHoras(monday) {
             const today = todayISO();
-            const entriesByDate = buildEntriesByDate(monday.getFullYear());
+            const domingo = new Date(monday); domingo.setDate(monday.getDate() + 6);
+            const entriesByDate = buildEntriesByDate(monday.getFullYear(), domingo.getFullYear());
             const dias = [];
             let primera = 8 * 60, ultima = 21 * 60;
             for (let i = 0; i < 7; i++) {
@@ -840,13 +872,14 @@
             const monday = new Date(base);
             monday.setDate(base.getDate() - ((dow + 6) % 7));
             const today = todayISO();
-            const entriesByDate = buildEntriesByDate(monday.getFullYear());
+            const domingo = new Date(monday); domingo.setDate(monday.getDate() + 6);
+            const entriesByDate = buildEntriesByDate(monday.getFullYear(), domingo.getFullYear());
 
             let html = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                <button class="cal-nav-arrow" onclick="changeWeek(-1)"><i class='ico ico-izq' aria-hidden=true></i></button>
+                <button class="cal-nav-arrow" onclick="changeWeek(-1)" aria-label="Semana anterior"><i class='ico ico-izq' aria-hidden=true></i></button>
                 <span style="font-size:15px;font-weight:600;color:var(--text-primary)">Semana del ${monday.getDate()} de ${CAL_MONTH_NAMES[monday.getMonth()]}</span>
-                <button class="cal-nav-arrow" onclick="changeWeek(1)"><i class='ico ico-der' aria-hidden=true></i></button>
+                <button class="cal-nav-arrow" onclick="changeWeek(1)" aria-label="Semana siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
             <div class="cal-week-grid vt-interior">`;
 
@@ -897,9 +930,9 @@
 
             return `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                <button class="cal-nav-arrow" onclick="changeDay(-1)"><i class='ico ico-izq' aria-hidden=true></i></button>
+                <button class="cal-nav-arrow" onclick="changeDay(-1)" aria-label="Día anterior"><i class='ico ico-izq' aria-hidden=true></i></button>
                 <span class="cal-day-title" style="font-size:15px;font-weight:600;color:var(--text-primary);text-transform:capitalize">${dateLabel}</span>
-                <button class="cal-nav-arrow" onclick="changeDay(1)"><i class='ico ico-der' aria-hidden=true></i></button>
+                <button class="cal-nav-arrow" onclick="changeDay(1)" aria-label="Día siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
             <div class="vt-interior">${body || '<div class="empty-state"><div class="empty-title">nada por aquí todavía.</div><div class="empty-sub">No hay nada registrado este día.</div></div>'}</div>`;
         }
@@ -913,8 +946,7 @@
         function showDayEntries(date) {
             window._selectedDate = date;
             calSelectedDate = date;
-            const dateObj = new Date(date + 'T12:00:00');
-            const fechaLarga = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+            const fechaLarga = fechaEs(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
             const all = getDayAllEntries(date);
 
             showModalDesde(`.cal-month-cell[data-cal-date="${date}"]`, `
@@ -923,7 +955,7 @@
                     <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>
                 ${festivoDe(date) ? `<div class="day-modal-festivo">festivo, ${escapeHtml(festivoDe(date).nombre)}.</div>` : ''}
-                ${all.length ? renderDayEntryRows(all) : '<p class="dia-vacio">nada este día.</p>'}
+                ${all.length ? renderDayEntryRows(all, date) : '<p class="dia-vacio">nada este día.</p>'}
                 ${renderEntradaTuDia(date)}
                 <button class="dia-anadir" onclick="openNewEntryForDay('${date}')">+ añadir.</button>
             `);
@@ -941,38 +973,47 @@
             openApuntar(date);
         }
 
-        function isBirthdayOnDate(entry, dateStr) {
-            if (entry.type !== 'birthday' || !entry.birthDate) return false;
-            const [, m1, d1] = entry.birthDate.split('-');
-            const [, m2, d2] = dateStr.split('-');
-            return m1 === m2 && d1 === d2;
+        // Las entradas repartidas por día en una pasada. Quien pinta muchos días seguidos lo hace una vez y se lo pasa a
+        // getDayAllEntries. No se guarda entre pintados: `entries` se cambia desde decenas de sitios y se quedaría viejo.
+        function indiceEntradas() {
+            const ix = { dia: {}, cumples: [], viajes: [], trabajos: [], cobros: [] };
+            const poner = (fecha, i) => (ix.dia[fecha] = ix.dia[fecha] || []).push(i);
+            entries.forEach((e, i) => {
+                if (e.type === 'work') ix.trabajos.push(e);
+                if (e.type === 'subscription' || e.type === 'fixed_expense') ix.cobros.push(e);
+                if (NON_CALENDAR_TYPES.includes(e.type) || isCalendarLogEntry(e)) return;
+                if (e.type === 'birthday' && e.birthDate) ix.cumples.push(i);
+                if (viajeConRango(e)) { ix.viajes.push(i); return; }
+                if (e.date) poner(e.date, i);
+                if (e.startDate && e.startDate !== e.date) poner(e.startDate, i);
+            });
+            return ix;
         }
 
-        function getDayAllEntries(date) {
-            const dayEntries = entries.filter(e => {
-                if (NON_CALENDAR_TYPES.includes(e.type)) return false;
-                if (isCalendarLogEntry(e)) return false;
-                if (isBirthdayOnDate(e, date)) return true;
-                return e.date === date || e.startDate === date;
-            });
+        function getDayAllEntries(date, ix = indiceEntradas()) {
+            const anio = date.slice(0, 4);
+            const dayEntries = [...new Set([
+                ...(ix.dia[date] || []),
+                ...ix.cumples.filter(i => cumpleEnAnio(entries[i].birthDate, anio) === date),
+                ...ix.viajes.filter(i => entries[i].startDate <= date && date <= entries[i].endDate),
+            ])].sort((a, b) => a - b).map(i => entries[i]);
             const workDate=new Date(date+'T12:00:00');
             const weekend=workDate.getDay()===0||workDate.getDay()===6;
             // Con horario laboral (Empleo → agenda laboral), se trabaja los
             // días que marca y a sus horas; sin él, de lunes a viernes.
             const horario = horarioLaboralDefinido() ? horarioLaboralDia(date) : null;
             const trabaja = laboralEnPrincipal() && (horarioLaboralDefinido() ? !!horario : !weekend);
-            const activeJobs=!trabaja?[]:entries.filter(e =>
-                e.type === 'work' &&
+            const activeJobs=!trabaja?[]:ix.trabajos.filter(e =>
                 e.startDate && e.startDate <= date &&
                 (!e.endDate || e.endDate >= date)
             ).map(e => horario ? { ...e, startTime: horario.ini, endTime: horario.fin } : e);
-            const recurringEntries = getRecurringCalendarEntries(date);
+            const recurringEntries = getRecurringCalendarEntries(date, ix.cobros);
             return [...dayEntries, ...activeJobs, ...recurringEntries];
         }
 
         // El modal de un día, como la página de una agenda: lo que hay ese día en orden, con la hora delante y solo los datos
         // que dicen algo (lugar, importe); el «Sin categoría» o «Evento» de cada fila no aportaba nada.
-        function renderDayEntryRows(all) {
+        function renderDayEntryRows(all, date) {
             const horaDe = e => e.time || e.startTime || '';
             const orden = [...all].sort((a, b) => horaDe(a).localeCompare(horaDe(b)));
             const conHoras = orden.some(horaDe);
@@ -987,7 +1028,7 @@
                     titulo = `Trabajando en ${escapeHtml(e.company || 'empresa sin nombre')}`;
                     meta = [e.endTime ? `hasta las ${escapeHtml(e.endTime)}` : '', escapeHtml(e.position || '')].filter(Boolean).join(', ');
                 } else if (e.type === 'birthday') {
-                    const anios = e.birthDate && !e.sinAnio ? new Date().getFullYear() - parseInt(e.birthDate.split('-')[0]) : null;
+                    const anios = aniosQueCumple(e, date);
                     titulo = `cumpleaños de ${escapeHtml(e.title)}${anios === null ? '' : ` (${anios} años)`}`;
                 } else {
                     titulo = escapeHtml(e.title);
@@ -1005,13 +1046,13 @@
         function renderDayEntries(date) {
             const all = getDayAllEntries(date);
             if (!all.length) return '';
-            return `<div class="day-entry-list">${renderDayEntryCards(all)}</div>`;
+            return `<div class="day-entry-list">${renderDayEntryCards(all, date)}</div>`;
         }
 
         // Tarjetas de la vista Día de Home. Distintas de renderDayEntryRows
         // (que sigue usando el popup del calendario mensual/semanal) para
         // poder darles un aspecto propio sin tocar el popup.
-        function renderDayEntryCards(all) {
+        function renderDayEntryCards(all, date) {
             return all.map(e => {
                 const cat = categories.find(c => c.id === e.categoryId);
                 const color = tintaCategoria(cat?.color) || 'var(--text-secondary)';
@@ -1028,8 +1069,8 @@
                     titleHtml = `Trabajando en ${escapeHtml(e.company || 'empresa sin nombre')}${escapeHtml(scheduleText)}`;
                     metaHtml = escapeHtml(e.position || catName);
                 } else if (e.type === 'birthday') {
-                    const years = e.birthDate && !e.sinAnio ? new Date().getFullYear() - parseInt(e.birthDate.split('-')[0]) : '?';
-                    titleHtml = `cumpleaños de ${escapeHtml(e.title)}${years === '?' ? '' : ` (${years} años)`}`;
+                    const years = aniosQueCumple(e, date);
+                    titleHtml = `cumpleaños de ${escapeHtml(e.title)}${years === null ? '' : ` (${years} años)`}`;
                     metaHtml = 'Cumpleaños';
                 } else {
                     titleHtml = escapeHtml(e.title);
@@ -1060,9 +1101,7 @@
         // ============================================================
         function getTodayAlerts() {
             const today = todayISO();
-            const todayMonth = today.slice(5, 7), todayDay = today.slice(8, 10);
-            const birthdays = entries.filter(e => e.type === 'birthday' && e.birthDate &&
-                e.birthDate.slice(5, 7) === todayMonth && e.birthDate.slice(8, 10) === todayDay);
+            const birthdays = entries.filter(e => e.type === 'birthday' && e.birthDate && cumpleEnAnio(e.birthDate, today.slice(0, 4)) === today);
             const exams = [];
             (studies.subjects || []).forEach(s => (s.exams || []).forEach(ex => {
                 if (ex.date === today) exams.push({ subjectId: s.id, subject: s.name, title: ex.title });

@@ -216,16 +216,6 @@
             try { await saveData(); showToast('Categoría eliminada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        function openLinkPopup(event, el) {
-            event.preventDefault();
-            event.stopPropagation();
-            const url = el.dataset.extUrl;
-            if (!url) return;
-            const w = 1000, h = 520;
-            const left = Math.round((screen.width - w) / 2), top = Math.round((screen.height - h) / 2);
-            window.open(url, '_blank', `noopener,width=${w},height=${h},left=${left},top=${top}`);
-        }
-
         function openAddLink(categoria) {
             showModal(`
                 <div class="modal-title">nuevo enlace.</div>
@@ -430,7 +420,6 @@
         }
 
         const STUDIES_ICON_EXAM = '<svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M9 9h6M9 13h6M9 17h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-        const STUDIES_ICON_WORK = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 20l1-5 11-11 4 4-11 11-5 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M14 5l4 4" stroke="currentColor" stroke-width="1.8"/></svg>';
 
         // Ficha de asignatura (rediseño 24-10): cabecera con sus cifras y «añadir.», y a dos columnas: próximas
         // entregas y trabajos a la izquierda; exámenes y progreso a la derecha (una sola columna en el móvil).
@@ -490,7 +479,7 @@
             return `<div class="asig-panel-cab"><b>próximas entregas.</b></div>
                 ${futuras.length ? `<div class="asig-proximas">${futuras.map(({ x, tipo }) => {
                     const cd = studiesItemCountdown(x.date);
-                    return `<div class="asig-prox"><span class="asig-prox-cuando ${cd.due ? 'pronto' : ''}">${escapeHtml(cd.text)}.</span><span class="asig-prox-txt"><b>${escapeHtml(x.title || (tipo === 'examen' ? 'examen sin título' : 'trabajo sin título'))}</b><small>${tipo}, ${new Date(x.date + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}${x.time ? ', ' + escapeHtml(x.time) : ''}</small></span></div>`;
+                    return `<div class="asig-prox"><span class="asig-prox-cuando ${cd.due ? 'pronto' : ''}">${escapeHtml(cd.text)}.</span><span class="asig-prox-txt"><b>${escapeHtml(x.title || (tipo === 'examen' ? 'examen sin título' : 'trabajo sin título'))}</b><small>${tipo}, ${fechaEs(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}${x.time ? ', ' + escapeHtml(x.time) : ''}</small></span></div>`;
                 }).join('')}</div>` : `<p class="asig-vacio">Nada con fecha por delante. <button class="asig-enlace" onclick="addSubjectItem('${s.id}','assignments')">añadir trabajo.</button></p>`}`;
         }
 
@@ -696,9 +685,11 @@
                 entries[existingIdx].title = title;
                 entries[existingIdx].date = item.date;
                 entries[existingIdx].time = item.time || '';
+                // Los de antes, y los que crea el iPhone, venían como «otro».
+                if (entries[existingIdx].eventType === 'otro') entries[existingIdx].eventType = 'estudios';
             } else {
                 entries.push({
-                    id: 'evt_' + item.id, type: 'event', eventType: 'otro', title, date: item.date, time: item.time || '', notes: '',
+                    id: 'evt_' + item.id, type: 'event', eventType: 'estudios', title, date: item.date, time: item.time || '', notes: '',
                     linkedItemId: item.id, linkedSubjectId: subject.id, linkedKind: listKey
                 });
             }
@@ -1055,7 +1046,7 @@
                     <div class="line-row" onclick="abrirProyecto('${p.id}')" style="cursor:pointer">
                         <div class="line-row-date">
                             <div class="line-row-date-day ${overdue ? 'line-row-date-overdue' : ''}">${dateObj ? String(dateObj.getDate()).padStart(2, '0') : '–'}</div>
-                            ${dateObj ? `<div class="line-row-date-month">${dateObj.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}</div>` : ''}
+                            ${dateObj ? `<div class="line-row-date-month">${fechaEs(dateObj, { month: 'short' }).replace('.', '')}</div>` : ''}
                         </div>
                         <div class="line-row-icon">${PROJECT_ICON_FLAG}</div>
                         <div class="line-row-body">

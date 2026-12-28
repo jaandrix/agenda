@@ -87,16 +87,6 @@
 
         // ---------- 1. clasificación ----------
 
-        function saludClase(t) {
-            if (!t) return '';
-            if (t.type === 'transfer') return 'traspaso';
-            if (financeProEsAjuste(t)) return 'ajuste';
-            if (saludEsReembolso(t)) return 'reembolso';
-            if (t.ahorro) return 'ahorro';
-            if (financeProEsInversion(t)) return 'inversion';
-            return t.type === 'income' ? 'ingreso' : t.type === 'expense' ? 'gasto' : '';
-        }
-
         function saludLibre(t) {
             return t && (t.type === 'income' || t.type === 'expense') && !financeProNeutro(t) && !t.recurringEntryId && !t.programadoId && !t.revisado && t.date;
         }
@@ -108,7 +98,7 @@
         }
 
         function saludDias(a, b) {
-            return Math.abs((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 86400000);
+            return Math.abs(Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 86400000));
         }
 
         // Lo que repiten los conceptos del banco sin decir qué se compró («Bizum payment to», «Transfer from»...): compartir

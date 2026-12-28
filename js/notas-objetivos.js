@@ -28,8 +28,7 @@
                 .sort((a, b) => b.date.localeCompare(a.date));
             let mesActual = '';
             const tarjetas = lista.map(n => {
-                const d = new Date(n.date + 'T12:00:00');
-                const mes = d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+                const mes = fechaEs(n.date, { month: 'long', year: 'numeric' }).replace(' de ', ' ');
                 const cab = mes !== mesActual ? `<div class="notas-mes">${mes}.</div>` : '';
                 mesActual = mes;
                 const extracto = extractoNota(n.content);

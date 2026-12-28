@@ -8,8 +8,7 @@
         let cuentasConjuntasDisponible = true;
 
         function conjuntaMiembroActual(c) {
-            const uid = typeof currentUser !== 'undefined' ? currentUser?.id : null;
-            return (c?.miembros || []).find(m => m.user_id && m.user_id === uid) || null;
+            return (c?.miembros || []).find(m => m.user_id && m.user_id === copiaUid) || null;
         }
 
         function conjuntaSaldo(c) {
@@ -36,7 +35,7 @@
         }
 
         async function cargarCuentasConjuntas(forzar) {
-            if (typeof sb === 'undefined' || !sb || typeof currentUser === 'undefined' || !currentUser || (typeof modoSinConexion !== 'undefined' && modoSinConexion)) return;
+            if (typeof sb === 'undefined' || !sb || !copiaUid || (typeof modoSinConexion !== 'undefined' && modoSinConexion)) return;
             if (cuentasConjuntasCargadas && !forzar) return;
             cuentasConjuntasCargadas = true;
             try {
@@ -69,15 +68,8 @@
         }
 
         async function openNuevaCuentaConjunta() {
-            if (!sb || !currentUser) { showToast('Inicia sesión para crear una cuenta conjunta', true); return; }
-            let amigos = [];
-            try {
-                if (typeof friendsList !== 'undefined' && Array.isArray(friendsList) && friendsList.length) amigos = friendsList;
-                else {
-                    const { data } = await sb.from('amistades').select('friend_id, friend_email, friend_name').eq('user_id', currentUser.id);
-                    amigos = (data || []).map(a => ({ id: a.friend_id, name: a.friend_name || a.friend_email || 'amigo' }));
-                }
-            } catch (_) { /* sin amigos cargados */ }
+            if (!sb || !copiaUid) { showToast('Inicia sesión para crear una cuenta conjunta', true); return; }
+            if (!amigos.length) await cargarAmigos();
             const avisoSql = !cuentasConjuntasDisponible && document.body.classList.contains('dev-mode')
                 ? '<div class="inv-aviso" style="margin-bottom:10px">Falta ejecutar el archivo SQL de cuentas conjuntas en Supabase para activar esta función.</div>'
                 : '';
@@ -90,7 +82,7 @@
                 <div class="modal-label">saldo inicial (€).</div>
                 <input class="modal-input" id="conj-saldo0" type="number" step="0.01" value="0">
                 <div class="modal-label">Amigo con quien compartirla</div>
-                ${amigos.length ? `<select class="modal-input" id="conj-amigo">${amigos.map(a => `<option value="${escapeHtml(a.id || a.friend_id || '')}">${escapeHtml(a.name || a.email || 'amigo')}</option>`).join('')}</select>`
+                ${amigos.length ? `<select class="modal-input" id="conj-amigo">${amigos.map(a => `<option value="${escapeHtml(a.friend_id || '')}">${escapeHtml(a.nombre_visible || a.friend_nombre || 'amigo')}</option>`).join('')}</select>`
                     : '<div class="finance-modal-note">Aún no tienes amigos añadidos en Social. Puedes crearla ahora y añadir amigos después.</div>'}
                 <div class="modal-label">Cómo cuenta en tu patrimonio</div>
                 <select class="modal-input" id="conj-modo">
@@ -112,10 +104,10 @@
             const modo_saldo = document.getElementById('conj-modo')?.value || 'total';
             if (boton) boton.disabled = true;
             try {
-                const { data: cuenta, error } = await sb.from('cuentas_conjuntas').insert({ nombre, saldo_inicial, creador_id: currentUser.id }).select().single();
+                const { data: cuenta, error } = await sb.from('cuentas_conjuntas').insert({ nombre, saldo_inicial, creador_id: copiaUid }).select().single();
                 if (error) throw error;
-                const miNombre = currentUser.user_metadata?.name || currentUser.email?.split('@')[0] || 'yo';
-                const filasM = [{ cuenta_id: cuenta.id, user_id: currentUser.id, nombre: miNombre, modo_saldo, porcentaje: modo_saldo === 'mitad' ? 50 : modo_saldo === 'oculto' ? 0 : 100 }];
+                const miNombre = (userName || '').trim() || 'yo';
+                const filasM = [{ cuenta_id: cuenta.id, user_id: copiaUid, nombre: miNombre, modo_saldo, porcentaje: modo_saldo === 'mitad' ? 50 : modo_saldo === 'oculto' ? 0 : 100 }];
                 if (amigoId) filasM.push({ cuenta_id: cuenta.id, user_id: amigoId, nombre: amigoNombre, modo_saldo: 'total', porcentaje: 100 });
                 const { error: errM } = await sb.from('cuentas_conjuntas_miembros').insert(filasM);
                 if (errM) throw errM;
@@ -218,7 +210,7 @@
             if (!(importe > 0) || !concepto) { showToast('Pon importe y concepto', true); return; }
             if (boton) boton.disabled = true;
             try {
-                const { error } = await sb.from('cuentas_conjuntas_movimientos').insert({ cuenta_id: cuentaId, tipo, importe, concepto, fecha, creado_por: currentUser.id });
+                const { error } = await sb.from('cuentas_conjuntas_movimientos').insert({ cuenta_id: cuentaId, tipo, importe, concepto, fecha, creado_por: copiaUid });
                 if (error) throw error;
                 await cargarCuentasConjuntas(true);
                 openCuentaConjunta(cuentaId);

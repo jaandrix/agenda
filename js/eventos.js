@@ -1,8 +1,6 @@
         // ============================================================
         //  RENDER: EVENTS
         // ============================================================
-        const EVENT_ICONS = { social: '◈', teatro: '◊', cine: '▸', concierto: '♪', deporte: '◉', otro: '◈' };
-
         function nextUpcomingEvent(events) {
             const today = todayISO();
             const upcoming = events.filter(e => e.date && e.date >= today)
@@ -64,11 +62,15 @@ Calendario:
                 return lines;
             }, []);
             const events = [];
-            let cur = null;
+            let cur = null, dentro = 0;
             unfolded.forEach(line => {
-                if (line.trim() === 'BEGIN:VEVENT') { cur = { exdates: [] }; return; }
+                if (line.trim() === 'BEGIN:VEVENT') { cur = { exdates: [] }; dentro = 0; return; }
                 if (line.trim() === 'END:VEVENT') { if (cur) events.push(cur); cur = null; return; }
                 if (!cur) return;
+                // Lo que va dentro del evento (VALARM) trae su propia descripción, que pisaba la del evento.
+                if (/^BEGIN:/i.test(line)) { dentro++; return; }
+                if (/^END:/i.test(line)) { dentro--; return; }
+                if (dentro > 0) return;
                 const idx = line.indexOf(':');
                 if (idx === -1) return;
                 const [key, ...params] = line.slice(0, idx).split(';').map(s => s.trim());
@@ -118,43 +120,73 @@ Calendario:
             } catch (_) { return null; }
         }
 
-        // Repeticiones (RRULE) de los próximos 12 meses: diaria, semanal (con
-        // sus días), mensual y anual, con INTERVAL, COUNT, UNTIL y EXDATE.
+        // Repeticiones (RRULE) hasta dentro de 12 meses: diaria, semanal, mensual y anual, con INTERVAL, COUNT, UNTIL,
+        // EXDATE, BYDAY (también «el segundo martes»), BYMONTHDAY, BYMONTH y BYSETPOS.
         function icsFechasDe(ev) {
             const base = ev.dtstart.date;
             if (!ev.rrule) return [base];
             const r = Object.fromEntries(ev.rrule.split(';').map(p => p.split('=')).map(([k, v]) => [k.toUpperCase(), v]));
             const intervalo = Math.max(1, +r.INTERVAL || 1);
-            const limite = Math.min(+r.COUNT || 400, 400);
+            const cuantas = +r.COUNT || Infinity;
             const hasta = r.UNTIL ? (icsFecha(r.UNTIL)?.date || '9999-12-31') : '9999-12-31';
             const tope = isoLocal(new Date(Date.now() + 365 * 864e5));
             const DIAS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-            const porDia = r.FREQ === 'WEEKLY' && r.BYDAY ? r.BYDAY.split(',').map(x => DIAS.indexOf(x.slice(-2))).filter(i => i >= 0) : null;
-            const fechas = [];
+            const numeros = v => (v || '').split(',').map(Number).filter(Boolean);
+            const meses = numeros(r.BYMONTH), diasMes = numeros(r.BYMONTHDAY), posiciones = numeros(r.BYSETPOS);
+            const porDia = (r.BYDAY || '').split(',').map(x => ({ dia: DIAS.indexOf(x.slice(-2)), ord: parseInt(x) || 0 })).filter(x => x.dia >= 0);
             const d0 = new Date(base + 'T12:00:00');
-            let n = 0;
-            for (let i = 0; fechas.length < limite && i < 2000; i++) {
-                let candidatas;
-                if (r.FREQ === 'DAILY') { const d = new Date(d0); d.setDate(d.getDate() + i * intervalo); candidatas = [d]; }
-                else if (r.FREQ === 'WEEKLY') {
-                    const lunes = new Date(d0); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7) + i * 7 * intervalo);
-                    candidatas = (porDia || [d0.getDay()]).map(dia => { const d = new Date(lunes); d.setDate(d.getDate() + ((dia + 6) % 7)); return d; }).sort((a, b) => a - b);
+            const cumple = d => {
+                const dia = d.getDate(), total = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                return (!meses.length || meses.includes(d.getMonth() + 1))
+                    && (!diasMes.length || diasMes.some(x => (x > 0 ? x : total + 1 + x) === dia))
+                    && (!porDia.length || porDia.some(x => x.dia === d.getDay() && (!x.ord || x.ord === (x.ord > 0 ? Math.ceil(dia / 7) : -Math.ceil((total - dia + 1) / 7)))));
+            };
+            const delMes = (anio, mes) => {
+                const uno = new Date(anio, mes, 1, 12), dias = [];
+                for (const d = new Date(uno); d.getMonth() === uno.getMonth(); d.setDate(d.getDate() + 1)) {
+                    if (cumple(d) && (porDia.length || diasMes.length || d.getDate() === d0.getDate())) dias.push(new Date(d));
                 }
-                else if (r.FREQ === 'MONTHLY') { const d = new Date(d0); d.setMonth(d.getMonth() + i * intervalo); candidatas = d.getDate() === d0.getDate() ? [d] : []; }
-                else if (r.FREQ === 'YEARLY') { const d = new Date(d0); d.setFullYear(d.getFullYear() + i * intervalo); candidatas = [d]; }
+                return posiciones.length ? posiciones.map(p => dias[p > 0 ? p - 1 : dias.length + p]).filter(Boolean).sort((a, b) => a - b) : dias;
+            };
+            const fechas = [];
+            let n = 0;
+            for (let i = 0; i < 40000; i++) {
+                const periodo = new Date(d0);
+                let candidatas;
+                if (r.FREQ === 'DAILY') { periodo.setDate(periodo.getDate() + i * intervalo); candidatas = [periodo].filter(cumple); }
+                else if (r.FREQ === 'WEEKLY') {
+                    periodo.setDate(periodo.getDate() - ((periodo.getDay() + 6) % 7) + i * 7 * intervalo);
+                    candidatas = (porDia.length ? porDia.map(x => x.dia) : [d0.getDay()]).map(dia => { const d = new Date(periodo); d.setDate(d.getDate() + ((dia + 6) % 7)); return d; }).filter(d => !meses.length || meses.includes(d.getMonth() + 1)).sort((a, b) => a - b);
+                }
+                else if (r.FREQ === 'MONTHLY') { periodo.setDate(1); periodo.setMonth(periodo.getMonth() + i * intervalo); candidatas = delMes(periodo.getFullYear(), periodo.getMonth()); }
+                else if (r.FREQ === 'YEARLY') {
+                    periodo.setMonth(0, 1);
+                    periodo.setFullYear(periodo.getFullYear() + i * intervalo);
+                    candidatas = (meses.length ? [...meses].sort((a, b) => a - b).map(m => m - 1) : [d0.getMonth()]).flatMap(m => delMes(periodo.getFullYear(), m));
+                }
                 else return [base];
-                let fuera = false;
+                let fuera = isoLocal(periodo) > tope || isoLocal(periodo) > hasta;
                 for (const d of candidatas) {
                     const iso = isoLocal(d);
                     if (iso < base) continue;
-                    if (iso > hasta || iso > tope) { fuera = true; break; }
-                    n++;
-                    if (n > limite) { fuera = true; break; }
+                    if (iso > hasta || iso > tope || ++n > cuantas) { fuera = true; break; }
                     if (!ev.exdates.includes(iso)) fechas.push(iso);
                 }
                 if (fuera) break;
             }
-            return fechas;
+            // De una repetición que viene de lejos se queda lo más reciente: lo que falta por venir va al final.
+            return fechas.slice(-400);
+        }
+
+        // Cuántos días ocupa. El final de un evento de día entero no cuenta; con horas, solo si dura un día o más (una
+        // noche de 22:00 a 6:00 es del día en que empieza).
+        function icsDiasQueOcupa(ev) {
+            if (!ev.dtend) return 1;
+            const minutos = f => Date.UTC(+f.date.slice(0, 4), +f.date.slice(5, 7) - 1, +f.date.slice(8, 10)) / 60000 + (f.time ? +f.time.slice(0, 2) * 60 + +f.time.slice(3, 5) : 0);
+            const dura = minutos(ev.dtend) - minutos(ev.dtstart);
+            if (!(dura >= 1440)) return 1;
+            const empieza = ev.dtstart.time ? minutos(ev.dtstart) - minutos({ date: ev.dtstart.date }) : 0;
+            return Math.ceil((empieza + dura) / 1440);
         }
 
         // Pasa los VEVENT a eventos de Bitácora. Una instancia modificada
@@ -167,11 +199,18 @@ Calendario:
                 const title = icsUnescape(ev.summary).trim();
                 if (!title) return;
                 const fechas = ev.recurrenceId ? [ev.dtstart.date] : icsFechasDe(ev).filter(f => !cambiadas.has(`${ev.uid}|${f}`));
-                fechas.forEach(date => salida.push({
-                    title, date, time: ev.dtstart.time, endTime: ev.dtend?.time || '',
-                    place: icsUnescape(ev.location).trim(), notes: icsUnescape(ev.description).trim().slice(0, 1000),
-                    icsId: ev.uid ? `${ev.uid}|${date}` : '',
-                }));
+                const dias = icsDiasQueOcupa(ev);
+                fechas.forEach(empieza => {
+                    const dia = k => { const d = new Date(empieza + 'T12:00:00'); d.setDate(d.getDate() + k); return isoLocal(d); };
+                    let notes = icsUnescape(ev.description).trim().slice(0, 1000);
+                    if (dias > 1) notes = [`Hasta el ${icsFechaTexto(dia(dias - 1))}${ev.dtend.time && ev.dtend.time !== '00:00' ? ` a las ${ev.dtend.time}` : ''}.`, notes].filter(Boolean).join('\n');
+                    // Más de un mes seguido llenaría el calendario: se apunta el primer día, con la fecha de fin en las notas.
+                    for (let k = 0; k < (dias > 31 ? 1 : dias); k++) salida.push({
+                        title, date: dia(k), time: k ? '' : ev.dtstart.time, endTime: dias > 1 ? '' : ev.dtend?.time || '',
+                        place: icsUnescape(ev.location).trim(), notes,
+                        icsId: ev.uid ? `${ev.uid}|${dia(k)}` : '',
+                    });
+                });
             });
             return salida;
         }
@@ -203,7 +242,7 @@ Calendario:
         }
 
         function icsFechaTexto(iso) {
-            return new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+            return fechaEs(iso, { day: 'numeric', month: 'short', year: 'numeric' });
         }
 
         function previsualizarIcs(texto) {
@@ -233,7 +272,7 @@ Calendario:
             const yaIcs = new Set(entries.filter(e => e.icsId).map(e => e.icsId));
             let added = 0, duplicates = 0;
             lista.forEach((ev, i) => {
-                if ((ev.icsId && yaIcs.has(ev.icsId)) || entries.some(en => en.type === 'event' && en.title === ev.title && en.date === ev.date)) { duplicates++; return; }
+                if ((ev.icsId && yaIcs.has(ev.icsId)) || entries.some(en => en.type === 'event' && en.title === ev.title && en.date === ev.date && (en.time === ev.time || !en.time || !ev.time))) { duplicates++; return; }
                 entries.push({ id: 'evt_ics_' + Date.now() + '_' + i, type: 'event', categoryId: getCategoryIdForType('event'), tags: [], eventType: 'otro', ...ev });
                 added++;
             });
@@ -341,7 +380,7 @@ Calendario:
                             <div class="event-hero-body">
                                 <div class="event-hero-kicker">${kicker}</div>
                                 <div class="event-hero-title">${escapeHtml(next.title)}</div>
-                                <div class="event-hero-meta">${nextType ? escapeHtml(nextType) + ', ' : ''}${escapeHtml(next.date)}${next.time ? ', ' + escapeHtml(next.time) : ''}${next.place ? ', ' + escapeHtml(next.place) : ''}</div>
+                                <div class="event-hero-meta">${nextType ? escapeHtml(nextType) + ', ' : ''}${escapeHtml(fechaEs(next.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''))}${next.time ? ', ' + escapeHtml(next.time) : ''}${next.place ? ', ' + escapeHtml(next.place) : ''}</div>
                             </div>
                             ${next.entradas?.length ? `<button class="event-hero-entrada" onclick="event.stopPropagation();abrirEntradas('${next.id}')">${ENTRADA_ICONO}<span>entrada.</span></button>` : `<div class="event-hero-icon">${EVENT_HERO_ICON_ALERT}</div>`}
                         </div>`;
@@ -408,7 +447,7 @@ Calendario:
             const monthLabel = key => {
                 if (key === 'sin-fecha') return 'sin fecha';
                 const [y, m] = key.split('-').map(Number);
-                return new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
+                return fechaEs(new Date(y, m - 1, 1), { month: 'long' });
             };
             return groups.map(g => `
                 <div class="events-month-section">
@@ -676,9 +715,9 @@ Calendario:
                     ${entrada.etiqueta ? `<div class="entrada-ticket-etiqueta">${escapeHtml(entrada.etiqueta)}</div>` : ''}
                     ${lista.length > 1 ? `
                         <div class="entrada-ticket-nav">
-                            <button class="btn-secondary" onclick="abrirEntradas('${ev.id}', ${i - 1})"><i class='ico ico-izq' aria-hidden=true></i></button>
+                            <button class="btn-secondary" aria-label="Entrada anterior" onclick="abrirEntradas('${ev.id}', ${i - 1})"><i class='ico ico-izq' aria-hidden=true></i></button>
                             <span>${i + 1} de ${lista.length}</span>
-                            <button class="btn-secondary" onclick="abrirEntradas('${ev.id}', ${i + 1})"><i class='ico ico-der' aria-hidden=true></i></button>
+                            <button class="btn-secondary" aria-label="Entrada siguiente" onclick="abrirEntradas('${ev.id}', ${i + 1})"><i class='ico ico-der' aria-hidden=true></i></button>
                         </div>` : ''}
                     <div class="entrada-ticket-nota">Sube el brillo de la pantalla para que lo lean a la primera.</div>
                 </div>
