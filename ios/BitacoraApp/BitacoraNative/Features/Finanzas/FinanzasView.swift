@@ -357,9 +357,19 @@ struct FinanzasView: View {
 
 // La copia de lo último que enseñó cada pestaña, por usuario, en Caches (se puede borrar: el motor la rehace).
 enum CopiaFinanzas {
+    static var caches: URL? { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first }
+    private static let prefijo = "finanzas-"
+
+    static func borrarTodo(en caches: URL) {
+        let fm = FileManager.default
+        for u in (try? fm.contentsOfDirectory(at: caches, includingPropertiesForKeys: nil)) ?? [] where u.lastPathComponent.hasPrefix(prefijo) {
+            try? fm.removeItem(at: u)
+        }
+    }
+
     private static func carpeta(_ uid: String) -> URL? {
-        guard !uid.isEmpty, let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        let u = base.appendingPathComponent("finanzas-\(uid)", isDirectory: true)
+        guard !uid.isEmpty, let base = caches else { return nil }
+        let u = base.appendingPathComponent(prefijo + uid, isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
@@ -1324,4 +1334,6 @@ enum VigenciaFinanzas {
     static func marcarPreparado(_ doc: DocumentoBitacora, uid: String?) { UserDefaults.standard.set(huella(doc), forKey: clave("preparado", uid)) }
     static func extrasVigentes(_ doc: DocumentoBitacora, uid: String?) -> Bool { UserDefaults.standard.string(forKey: clave("extras", uid)) == huella(doc) }
     static func marcarExtras(_ doc: DocumentoBitacora, uid: String?) { UserDefaults.standard.set(huella(doc), forKey: clave("extras", uid)) }
+    // Al salir se borra la copia que estas huellas daban por buena.
+    static func olvidar(_ uid: String) { for q in ["preparado", "extras"] { UserDefaults.standard.removeObject(forKey: clave(q, uid)) } }
 }

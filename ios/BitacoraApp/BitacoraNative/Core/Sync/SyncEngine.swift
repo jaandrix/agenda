@@ -48,6 +48,7 @@ struct InformeSync: Sendable, Equatable {
     var actualizadoNube: String?
     var resumen: ResumenDocumento?
     var pendientes = 0
+    var apartadas = 0
     var revision = 0
     var sesionRevocada = false
     var escrituraProtegida: Bool?
@@ -55,7 +56,6 @@ struct InformeSync: Sendable, Equatable {
 
 enum ErrorSync: Error, Equatable {
     case sinCuenta
-    case colaIlegible
     case conflicto
 }
 
@@ -74,6 +74,8 @@ actor SyncEngine {
     private var generacion = 0
     private var uid: String?
     private var otraVuelta = false
+    // Mientras se busca qué cambio rechaza la nube, cuántos van en cada lote (nil: todos).
+    private var tope: Int?
     private let continuacion: AsyncStream<InformeSync>.Continuation
     nonisolated let informes: AsyncStream<InformeSync>
     private var esperaBase: Double = 2
@@ -102,8 +104,12 @@ actor SyncEngine {
         enCalculo = nil
         aplicado = nil
         intentos = 0
+        tope = nil
         informe = InformeSync()
         let e = try? await almacen.estado(uid: uid)
+        // Vuelve la cuenta que dejó cambios sin subir: su cola sigue donde estaba y sale con el primer ciclo.
+        if e?.sinSesionDesde != nil { try? await almacen.actualizarEstado(uid: uid) { $0.sinSesionDesde = nil } }
+        informe.apartadas = ((try? await almacen.apartadas(uid: uid)) ?? []).count
         informe.ultimaSincronizacion = e?.ultimaSincronizacion
         informe.actualizadoNube = e?.actualizadoNube
         informe.pendientes = e?.pendientes.count ?? 0
@@ -119,6 +125,23 @@ actor SyncEngine {
     // false si la copia local no se pudo borrar del todo.
     @discardableResult
     func detener(borrandoUsuario borrar: String?) async -> Bool {
+        await soltarCuenta()
+        var ok = true
+        if let borrar { ok = await almacen.borrarUsuario(borrar) }
+        informe = InformeSync()
+        publicar()
+        return ok
+    }
+
+    // La sesión dejó de valer: lo que no ha subido se queda para cuando esa cuenta vuelva a entrar.
+    func detenerConservandoCola(de cuenta: String) async {
+        await soltarCuenta()
+        _ = await almacen.conservarCola(cuenta)
+        informe = InformeSync()
+        publicar()
+    }
+
+    private func soltarCuenta() async {
         generacion += 1
         uid = nil
         await detenerCiclos()
@@ -126,11 +149,7 @@ actor SyncEngine {
         visible = nil
         enCalculo = nil
         aplicado = nil
-        var ok = true
-        if let borrar { ok = await almacen.borrarUsuario(borrar) }
-        informe = InformeSync()
-        publicar()
-        return ok
+        tope = nil
     }
 
     private func detenerCiclos() async {
@@ -160,6 +179,78 @@ actor SyncEngine {
             otraVuelta = false
             await sincronizar()
         }
+    }
+
+    // Sincroniza hasta que no quede cola o la nube falle. `sincronizar` puede volver con el ciclo que ya estaba en marcha,
+    // que no llevaba lo último.
+    func subirPendientes() async {
+        for _ in 0..<3 {
+            await sincronizar()
+            switch informe.estado {
+            case .error, .sinConexion: return
+            case .reposo, .trayendo: break
+            }
+            guard let uid, let e = try? await almacen.estado(uid: uid), !e.pendientes.isEmpty else { return }
+        }
+    }
+
+    // Lo que se perdería al borrar la copia de este iPhone.
+    func cambiosSinSubir() async -> Int {
+        guard let uid else { return 0 }
+        let cola = (try? await almacen.estado(uid: uid))?.pendientes.count ?? informe.pendientes
+        return cola + ((try? await almacen.apartadas(uid: uid)) ?? []).count
+    }
+
+    // MARK: cambios apartados
+
+    func apartadas() async -> [CambioApartado] {
+        guard let uid else { return [] }
+        return (try? await almacen.apartadas(uid: uid)) ?? []
+    }
+
+    func reintentarApartadas() async throws {
+        guard let uid else { throw ErrorSync.sinCuenta }
+        try await almacen.reintentarApartadas(uid: uid)
+        await contarCola(uid)
+        Task { await self.sincronizar() }
+    }
+
+    func descartarApartada(_ id: String) async throws {
+        guard let uid else { throw ErrorSync.sinCuenta }
+        try await almacen.descartarApartada(id, uid: uid)
+        await contarCola(uid)
+    }
+
+    private func contarCola(_ uid: String) async {
+        let cola = (try? await almacen.estado(uid: uid))?.pendientes.count ?? 0
+        let fuera = ((try? await almacen.apartadas(uid: uid)) ?? []).count
+        guard self.uid == uid else { return }
+        informe.pendientes = cola
+        informe.apartadas = fuera
+        informe.revision += 1
+        publicar()
+    }
+
+    // MARK: bandeja del conector
+
+    // Las propuestas que ya llevan una operación en la cola o apartada: ni se vuelven a aplicar ni se borran del servidor.
+    func bandejaSinConfirmar() async -> Set<String> {
+        guard let uid else { return [] }
+        let cola = ((try? await almacen.estado(uid: uid))?.pendientes ?? []).compactMap(\.operacion.refBandeja)
+        let fuera = ((try? await almacen.apartadas(uid: uid)) ?? []).compactMap(\.refBandeja)
+        return Set(cola + fuera)
+    }
+
+    // Las que la nube ya confirmó y siguen en el servidor.
+    func bandejaPorBorrar() async -> [String] {
+        guard let uid else { return [] }
+        return (try? await almacen.estado(uid: uid))?.bandejaPorBorrar ?? []
+    }
+
+    func bandejaBorrada(_ refs: [String]) async {
+        guard let uid else { return }
+        let hechas = Set(refs)
+        try? await almacen.actualizarEstado(uid: uid) { e in e.bandejaPorBorrar?.removeAll { hechas.contains($0) } }
     }
 
     // La cola se guarda en disco antes de devolver: la interfaz solo da el cambio por hecho después.
@@ -269,12 +360,14 @@ actor SyncEngine {
         } catch {
             guard vigente(gen) else { return }
             switch error {
-            case is CancellationError, ErrorAuth.sinSesion, ErrorSync.sinCuenta:
+            case is CancellationError, ErrorSync.sinCuenta:
                 return
+            case ErrorAuth.sinSesion:
+                // Otra petición (la bandeja, el perfil) descubrió antes que la sesión ya no vale y la quitó del llavero.
+                guard await auth.sesionGuardada() == nil, vigente(gen) else { return }
+                avisarSesionRevocada()
             case ErrorAuth.sesionRevocada:
-                informe.sesionRevocada = true
-                informe.estado = .error(ErrorAuth.sesionRevocada.mensaje)
-                publicar()
+                avisarSesionRevocada()
             case ErrorRed.sinConexion:
                 informe.estado = .sinConexion
                 publicar()
@@ -287,6 +380,12 @@ actor SyncEngine {
                 if SyncEngine.reintentable(error) { programarReintento(gen) }
             }
         }
+    }
+
+    private func avisarSesionRevocada() {
+        informe.sesionRevocada = true
+        informe.estado = .error(ErrorAuth.sesionRevocada.mensaje)
+        publicar()
     }
 
     // Ante un 401/403 se renueva el token una sola vez y se repite. Si la renovación también se rechaza, Auth lanza
@@ -320,7 +419,8 @@ actor SyncEngine {
             // 0.22: lo que no cambió en la nube ya estaba analizado en el documento visible; se aprovecha.
             // Solo de la misma cuenta.
             nube.heredarAnalizados(de: visible?.uid == uid ? visible?.doc : aplicado?.uid == uid ? aplicado?.doc : nil)
-            lote = try await almacen.estado(uid: uid).pendientes
+            let cola = try await almacen.estado(uid: uid).pendientes
+            lote = tope.map { Array(cola.prefix($0)) } ?? cola
             base = nube
             guard !lote.isEmpty else { break }
             let (resultado, parche) = AplicarOperaciones.sobre(nube, lote.map(\.operacion))
@@ -328,12 +428,25 @@ actor SyncEngine {
             guard !parche.isEmpty else { break }
             guard vigente(gen) else { throw CancellationError() }
             let respuesta: ResultadoMezcla
-            if let huellas = fila.huellas {
-                respuesta = try await remoto.mezclar(parche: parche, huellas: huellas, sesion: sesion)
-            } else {
-                var esperado: [String: JSONValue?] = [:]
-                for k in parche.keys { esperado[k] = .some((try? nube.valor(de: k)) ?? nil) }
-                respuesta = try await remoto.mezclar(parche: parche, esperado: esperado, sesion: sesion)
+            do {
+                if let huellas = fila.huellas {
+                    respuesta = try await remoto.mezclar(parche: parche, huellas: huellas, sesion: sesion)
+                } else {
+                    var esperado: [String: JSONValue?] = [:]
+                    for k in parche.keys { esperado[k] = .some((try? nube.valor(de: k)) ?? nil) }
+                    respuesta = try await remoto.mezclar(parche: parche, esperado: esperado, sesion: sesion)
+                }
+            } catch ErrorServidor.rechazado(_) {
+                // La nube no admite los datos de algún cambio y repetirlo daría lo mismo: el lote se parte por la mitad
+                // hasta dar con él, ese se aparta y los demás siguen.
+                guard vigente(gen) else { throw CancellationError() }
+                if lote.count > 1 {
+                    tope = lote.count / 2
+                } else {
+                    try await apartarRechazado(lote[0], cola: cola, nube: nube, uid: uid)
+                    tope = nil
+                }
+                continue
             }
             switch respuesta {
             case .aplicada(let protegida):
@@ -368,6 +481,7 @@ actor SyncEngine {
         // encoló durante el ciclo, en vez de volver a leer y analizar base.json.
         aplicado = (uid, await almacen.versionBase, [], base)
         let hechas = Set(lote.map(\.id))
+        let propuestas = lote.compactMap(\.operacion.refBandeja)
         var quedan = 0
         try await almacen.actualizarEstado(uid: uid) {
             $0.pendientes.removeAll { hechas.contains($0.id) }
@@ -375,11 +489,14 @@ actor SyncEngine {
             // 0.23 (auditoría): tras subir, la hora de la fila leída es la de antes de la escritura; se espera a la
             // siguiente lectura en vez de enseñar una hora atrasada.
             if lote.isEmpty { $0.actualizadoNube = fila.actualizado }
+            if !propuestas.isEmpty { $0.bandejaPorBorrar = Array((($0.bandejaPorBorrar ?? []) + propuestas).suffix(400)) }
             $0.ultimaSincronizacion = ahora
             $0.ultimoError = nil
             quedan = $0.pendientes.count
         }
         guard vigente(gen) else { return }
+        // El lote iba partido: el resto sale en la vuelta siguiente.
+        if tope != nil { if quedan > 0 { otraVuelta = true } else { tope = nil } }
         informe.ultimaSincronizacion = ahora
         if lote.isEmpty { informe.actualizadoNube = fila.actualizado }
         informe.pendientes = quedan
@@ -391,6 +508,23 @@ actor SyncEngine {
         let guardada = base
         let resumen = await Task.detached(priority: .utility) { ResumenDocumento(guardada) }.value
         if vigente(gen) { informe.resumen = resumen }
+    }
+
+    // Aparta el cambio rechazado y los que solo tenían efecto gracias a él: sin él, la nube los daría por hechos sin
+    // haber cambiado nada y se perderían callados.
+    private func apartarRechazado(_ malo: OperacionPendiente, cola: [OperacionPendiente], nube: DocumentoBitacora, uid: String) async throws {
+        var fuera: [(OperacionPendiente, CambioApartado.Motivo)] = [(malo, .rechazado)]
+        var con = AplicarOperaciones.sobre(nube, [malo.operacion]).0
+        var sin = nube
+        for p in cola where p.id != malo.id {
+            let (docCon, parcheCon) = AplicarOperaciones.sobre(con, [p.operacion])
+            let (docSin, parcheSin) = AplicarOperaciones.sobre(sin, [p.operacion])
+            if !parcheCon.isEmpty, parcheSin.isEmpty { fuera.append((p, .dependiente)) } else { sin = docSin }
+            con = docCon
+        }
+        Registro.sync.error("La nube rechazó un cambio: se aparta (\(fuera.count, privacy: .public)).")
+        try await almacen.apartar(fuera, uid: uid)
+        await contarCola(uid)
     }
 
     private func programarReintento(_ gen: Int) {

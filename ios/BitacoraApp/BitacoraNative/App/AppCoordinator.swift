@@ -81,6 +81,7 @@ final class AppCoordinator {
     private(set) var revision = 0
     private(set) var estadoSync: EstadoSync = .reposo
     private(set) var pendientes = 0
+    private(set) var apartadas = 0
     // Solo para «estado.»: lo lee todo.
     private(set) var detalleSync = InformeSync()
     var informe: InformeSync { detalleSync }
@@ -89,6 +90,11 @@ final class AppCoordinator {
         if i.revision != revision { revision = i.revision }
         if i.estado != estadoSync { estadoSync = i.estado }
         if i.pendientes != pendientes { pendientes = i.pendientes }
+        if i.apartadas != apartadas {
+            // Nunca callado: el cambio ya no se ve en las pantallas.
+            if i.apartadas > apartadas { avisar("hay cambios que no se han podido subir: están en «estado.».") }
+            apartadas = i.apartadas
+        }
         if i != detalleSync { detalleSync = i }
     }
     var avisoCola: String?
@@ -191,6 +197,9 @@ final class AppCoordinator {
             Task { await entorno.sync.sincronizar() }
             precalentarFinanzas()
         } else {
+            // También lo que dejó una versión anterior o una sesión que caducó con la app cerrada.
+            await LimpiezaLocal.alSalir(nil)
+            cambiosConservados = await entorno.almacen.cambiosConservados()
             fase = .sinSesion(aviso: nil)
         }
         atenderIntenciones()
@@ -222,31 +231,92 @@ final class AppCoordinator {
         atenderIntenciones()
     }
 
+    // Los cambios sin subir que se perderían al cerrar sesión: mientras no sea nil, se pregunta (ver RaizView).
+    var cambiosAlSalir: Int?
+    private(set) var saliendo = false
+    // Los de cuentas cuya sesión caducó: esperan en este iPhone a que vuelvan a entrar (ver LoginView).
+    private(set) var cambiosConservados = 0
+
+    // «cerrar sesión.»: antes de borrar la copia se intenta subir lo pendiente, unos segundos como mucho. Si queda algo,
+    // decide el usuario.
+    func pedirSalida(espera: Double = 8) async {
+        guard !saliendo else { return }
+        saliendo = true
+        defer { saliendo = false }
+        let sync = entorno.sync
+        if await sync.cambiosSinSubir() > 0 {
+            avisar("subiendo lo que falta antes de salir.")
+            await conLimite(espera) { await sync.subirPendientes() }
+            let quedan = await sync.cambiosSinSubir()
+            if quedan > 0 {
+                cambiosAlSalir = quedan
+                return
+            }
+        }
+        await salir()
+    }
+
+    // Sale ya y borra la copia de este iPhone, con lo que no haya subido.
     func salir() async {
         let uid = sesion?.userId
         let limpio = await entorno.sync.detener(borrandoUsuario: uid)
         await entorno.auth.salir()
-        await AvisosLocales.quitarTodos()
-        Self.borrarRestosLocales(uid)
-        sesion = nil
-        bloqueada = false
-        modal = nil
+        await soltarCuenta(uid)
         fase = .sinSesion(aviso: limpio ? nil : "no se pudo borrar del todo la copia de este iphone: entra y vuelve a salir.")
     }
 
-    // 0.23 (auditoría): lo que no está en el almacén principal también se va al salir: el borrador de apuntar, las fotos
-    // para deshacer importaciones y las exportaciones o documentos temporales.
-    static func borrarRestosLocales(_ uid: String?) {
-        if let uid {
-            BorradorApuntar.quitar(uid)
-            FotosImportacion.borrar(uid)
+    // La nube ya no acepta la sesión (contraseña cambiada, cerrada desde otro dispositivo): se borra la copia, pero lo que
+    // no ha subido espera a que la misma cuenta vuelva a entrar.
+    private func sesionCaducada() async {
+        guard let uid = sesion?.userId else { return }
+        sesion = nil
+        await entorno.sync.detenerConservandoCola(de: uid)
+        await soltarCuenta(uid, conservarBorrador: true)
+        fase = .sinSesion(aviso: ErrorAuth.sesionRevocada.mensaje)
+    }
+
+    private func soltarCuenta(_ uid: String?, conservarBorrador: Bool = false) async {
+        sesion = nil
+        // Las reprogramaciones en espera pondrían otra vez los avisos que se quitan ahora.
+        for t in [tareaAvisos, tareaRecordatorios] {
+            t?.cancel()
+            await t?.value
         }
-        ArchivosTemporales.limpiarTodo()
+        await LimpiezaLocal.alSalir(uid, conservarBorrador: conservarBorrador)
+        bloqueada = false
+        cambiosAlSalir = nil
+        modal = nil
+        web = nil
+        rutaMas = []
+        cambiosConservados = await entorno.almacen.cambiosConservados()
+    }
+
+    func borrarCambiosConservados() async {
+        await entorno.almacen.borrarConservadas()
+        cambiosConservados = await entorno.almacen.cambiosConservados()
+    }
+
+    func cambiosApartados() async -> [CambioApartado] { await entorno.sync.apartadas() }
+    func reintentarApartados() async {
+        do { try await entorno.sync.reintentarApartadas() } catch { avisar("no se pudo guardar en este iphone.") }
+    }
+    func descartarApartado(_ a: CambioApartado) async {
+        do { try await entorno.sync.descartarApartada(a.id) } catch { avisar("no se pudo guardar en este iphone.") }
     }
 
     func sincronizar() async { await entorno.sync.sincronizar() }
 
-    func encolar(_ op: OperacionBitacora) async throws { try await entorno.sync.encolar([op]) }
+    // Sube la cola aunque la app pase a segundo plano mientras tanto.
+    private func subirConTiempoExtra() {
+        let sync = entorno.sync
+        let extra = TiempoExtra("subir cambios")
+        Task {
+            await sync.subirPendientes()
+            extra.terminar()
+        }
+    }
+
+    func encolar(_ op: OperacionBitacora) async throws { try await encolar([op]) }
     // 0.23 (auditoría): guardar sin callar el error. Avisa (también encima de las hojas, ver hojaBitacora) y dice si
     // quedó en la cola: los editores solo se cierran y los campos solo se vacían con true.
     @discardableResult
@@ -255,7 +325,10 @@ final class AppCoordinator {
     func guardar(_ ops: [OperacionBitacora], fallo: String = "no se pudo guardar en este iPhone.") async -> Bool {
         do { try await encolar(ops); return true } catch { avisar(fallo); return false }
     }
-    func encolar(_ ops: [OperacionBitacora]) async throws { try await entorno.sync.encolar(ops) }
+    func encolar(_ ops: [OperacionBitacora]) async throws {
+        try await entorno.sync.encolar(ops)
+        subirConTiempoExtra()
+    }
 
     // 0.23 (auditoría): los toques seguidos de un ajuste se guardan en el orden en que se hicieron (una cadena) y, si uno
     // falla, solo se vuelve atrás si fue el último toque de esa clave: un fallo viejo ya no deshace uno nuevo bueno.
@@ -316,13 +389,7 @@ final class AppCoordinator {
                 if !i.sesionRevocada, i.estado == .reposo { Task { await ValorarOcio.revisar(self) } }
                 if i.revision != revisionAntes, AvisosLocales.activos { self.reconciliarAvisos() }
                 if i.revision != revisionAntes { self.reconciliarRecordatorios() }
-                if i.sesionRevocada, self.sesion != nil {
-                    let uid = self.sesion?.userId
-                    self.sesion = nil
-                    await self.entorno.sync.detener(borrandoUsuario: uid)
-                    Self.borrarRestosLocales(uid)
-                    self.fase = .sinSesion(aviso: ErrorAuth.sesionRevocada.mensaje)
-                }
+                if i.sesionRevocada { await self.sesionCaducada() }
             }
         }
     }
@@ -356,6 +423,7 @@ final class AppCoordinator {
         case .background:
             velo = true
             if bloqueoActivo, sesion != nil { bloqueada = true }
+            if sesion != nil, pendientes > 0 { subirConTiempoExtra() }
         @unknown default:
             break
         }
