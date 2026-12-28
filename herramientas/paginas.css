@@ -59,3 +59,53 @@ footer nav { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; 
 footer a { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 560px) { .cab nav a:nth-child(n+2) { display: none; } }
+
+/* La guía: índice a la izquierda (plegado en el móvil) y el apartado a la derecha */
+.guia { display: grid; gap: 32px; }
+.guia article { min-width: 0; max-width: 760px; }
+.guia article h2 { margin: 48px 0 14px; }
+.guia .entrada b { color: var(--ink); font-weight: 600; }
+.guia li, .guia dd { color: var(--muted); }
+.guia li b, .guia dd b { color: var(--ink); font-weight: 600; }
+.guia-pasos, .guia-trucos { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.guia-botones { margin: 0; }
+.guia-botones > div { display: grid; gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.guia-botones dt { font-weight: 600; }
+.guia-botones dd { margin: 0; }
+.guia-boton { display: inline-block; padding: 3px 10px; border-radius: 8px; background: var(--papel-2); color: var(--ink); font-size: 14px; font-weight: 600; }
+.guia-lado { background: var(--papel-2); border-radius: 12px; padding: 0 16px; align-self: start; }
+.guia-lado summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.guia-lado h3 { margin: 16px 0 2px; font-size: 14px; }
+.guia-lado ul { list-style: none; margin: 0; padding: 0 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 14px; }
+.guia-lado a { display: flex; align-items: center; min-height: 40px; font-size: 14px; color: var(--muted); text-decoration: none; }
+.guia-lado a:hover { color: var(--ink); text-decoration: underline; }
+.guia-lado a[aria-current] { color: var(--accent); font-weight: 600; }
+.guia-pasa { display: flex; justify-content: space-between; gap: 20px; margin-top: 56px; }
+.guia-pasa a { display: grid; min-height: 48px; font-weight: 600; text-decoration: none; }
+.guia-pasa a:hover { text-decoration: underline; }
+.guia-pasa a:last-child:not(:first-child) { text-align: right; }
+.guia-pasa a span { font-size: 13px; font-weight: 500; color: var(--muted); }
+.guia-grupo { margin-top: 56px; }
+.guia-grupo ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 0 40px; }
+.guia-grupo a { display: grid; gap: 2px; padding: 14px 0; height: 100%; border-top: 1px solid var(--linea); text-decoration: none; }
+.guia-grupo a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.guia-grupo b { font-weight: 600; }
+.guia-grupo span { font-size: 15px; color: var(--muted); }
+.nov-mes { margin-top: 56px; }
+.nov-mes > div { display: grid; gap: 14px; margin-top: 16px; }
+.nov-mes article { display: grid; gap: 8px; align-content: start; box-shadow: none; }
+.nov-mes article p:not(.nota-pie) { font-size: 15px; color: #3E4C60; }
+.glosario { margin: 24px 0 0; display: grid; gap: 24px 48px; }
+.glosario dt { font-weight: 600; }
+.glosario dd { margin: 4px 0 0; color: var(--muted); max-width: 44ch; }
+@media (min-width: 700px) { .guia-grupo ul, .nov-mes > div, .glosario { grid-template-columns: repeat(2, minmax(0, 1fr)); } .guia-botones > div { grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); } }
+@media (min-width: 1000px) {
+    .guia { grid-template-columns: 200px minmax(0, 1fr); gap: 72px; }
+    .guia-lado { background: none; padding: 0; }
+    .guia-lado ul { grid-template-columns: 1fr; }
+    .guia-lado a { min-height: 32px; }
+    @supports selector(::details-content) {
+        .guia-lado summary { display: none; }
+        .guia-lado::details-content { content-visibility: visible; height: auto; }
+    }
+}
