@@ -39,8 +39,9 @@ struct BloqueoView: View {
                 }
                 .buttonStyle(.capsula(.oscuro, ancho: true))
                 // Si Face ID deja de funcionar y no hay código, se sale y se vuelve a entrar con la contraseña.
-                Button("cerrar sesión.") { Task { await c.salir() } }
+                Button(c.saliendo ? "cerrando sesión." : "cerrar sesión.") { Task { await c.pedirSalida() } }
                     .buttonStyle(.capsula(.blanco, ancho: true))
+                    .disabled(c.saliendo)
             }
             .entradaEscalonada(2)
         }

@@ -21,6 +21,16 @@ final class EstadoBandeja {
     var error: String?
     @ObservationIgnored var ultima = Date.distantPast
     @ObservationIgnored var revisando = false
+    @ObservationIgnored var borradoFallido = Date.distantPast
+
+    // Es de la cuenta que sale: la siguiente no ve sus propuestas.
+    func vaciar() {
+        pendientes = []
+        enLaWeb = 0
+        error = nil
+        ultima = .distantPast
+        borradoFallido = .distantPast
+    }
 }
 
 @MainActor
@@ -48,11 +58,19 @@ enum BandejaConector {
         }
     }
 
-    static func borrar(_ ids: [String], _ c: AppCoordinator) async {
-        guard !ids.isEmpty, let s = try? await c.entorno.auth.sesionValida() else { return }
+    // Una propuesta se borra del servidor solo cuando la nube ya tiene su cambio: hasta entonces, si este iPhone pierde la
+    // cola, la propuesta sigue ahí. Aplicarla dos veces no puede pasar: su operación mira antes `registroConector`.
+    private static func borrarConfirmadas(_ c: AppCoordinator, uid: String) async {
+        let e = EstadoBandeja.shared
+        guard Date().timeIntervalSince(e.borradoFallido) > 30 else { return }
+        let refs = Array(await c.entorno.sync.bandejaPorBorrar().prefix(100))
+        guard !refs.isEmpty, let s = try? await c.entorno.auth.sesionValida(), s.userId == uid else { return }
+        let ids = refs.map { $0.hasPrefix("ia_") ? String($0.dropFirst(3)) : $0 }
         let cl = c.entorno.cliente
-        _ = try? await cl.enviar(cl.peticion("rest/v1/conector_bandeja", consulta: [URLQueryItem(name: "id", value: "in.(\(ids.joined(separator: ",")))")],
-                                             metodo: "DELETE", token: s.accessToken))
+        let r = try? await cl.enviar(cl.peticion("rest/v1/conector_bandeja", consulta: [URLQueryItem(name: "id", value: "in.(\(ids.joined(separator: ",")))")],
+                                                 metodo: "DELETE", token: s.accessToken))
+        guard let r, (200..<300).contains(r.1) else { e.borradoFallido = Date(); return }
+        await c.entorno.sync.bandejaBorrada(refs)
     }
 
     static func opConector(_ f: FilaBandeja, origen: String) -> OperacionBitacora {
@@ -64,11 +82,16 @@ enum BandejaConector {
     // aplicarBandejaConector: como mucho cada 30 s, al sincronizar y al volver a la app.
     static func revisar(_ c: AppCoordinator, forzar: Bool = false) async {
         let e = EstadoBandeja.shared
-        guard c.sesion != nil, !e.revisando, forzar || Date().timeIntervalSince(e.ultima) > 30 else { return }
+        guard let uid = c.sesion?.userId, !e.revisando else { return }
         e.revisando = true
         defer { e.revisando = false }
-        guard let filas = try? await leer(c) else { return }
+        await borrarConfirmadas(c, uid: uid)
+        guard forzar || Date().timeIntervalSince(e.ultima) > 30, let leidas = try? await leer(c), c.sesion?.userId == uid else { return }
         e.ultima = Date()
+        // Lo que ya va en la cola, está apartado o la nube confirmó no se vuelve a aplicar ni a proponer.
+        let enCola = await c.entorno.sync.bandejaSinConfirmar()
+        let atendidas = enCola.union(await c.entorno.sync.bandejaPorBorrar())
+        let filas = leidas.filter { !atendidas.contains("ia_" + $0.id) }
         let doc = await c.documentoVisible()
         let eventos = Set((((try? doc?.valor(de: "entries")) ?? nil)?.lista ?? []).compactMap { $0["id"]?.comoId })
         var nuevos = Set<String>()
@@ -80,9 +103,9 @@ enum BandejaConector {
             aplicar.append(f)
         }
         if !aplicar.isEmpty, await c.guardar(aplicar.map { opConector($0, origen: "auto") }) {
-            await borrar(aplicar.map(\.id), c)
             c.avisar(resumen(aplicar))
         }
+        guard c.sesion?.userId == uid else { return }
         let hechas = Set(aplicar.map(\.id))
         e.pendientes = filas.filter { !automaticas.contains($0.tipo) }
         e.enLaWeb = filas.filter { automaticas.contains($0.tipo) && !hechas.contains($0.id) }.count
@@ -321,7 +344,6 @@ struct BandejaView: View {
             defer { trabajando = false }
             do {
                 try await c.encolar(sabe.map { BandejaConector.opConector($0, origen: "validado") })
-                await BandejaConector.borrar(sabe.map(\.id), c)
                 Haptica.exito()
                 withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) {
                     estado.pendientes.removeAll { f in sabe.contains { $0.id == f.id } }
@@ -343,7 +365,6 @@ struct BandejaView: View {
             }
             do {
                 try await c.encolar(ops)
-                await BandejaConector.borrar(filas.map(\.id), c)
                 Haptica.media()
                 withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) {
                     estado.pendientes.removeAll { f in filas.contains { $0.id == f.id } }

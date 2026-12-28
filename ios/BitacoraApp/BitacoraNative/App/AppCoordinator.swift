@@ -280,7 +280,7 @@ final class AppCoordinator {
         // Las reprogramaciones en espera pondrían otra vez los avisos que se quitan ahora.
         for t in [tareaAvisos, tareaRecordatorios] {
             t?.cancel()
-            await t?.value
+            _ = await t?.value
         }
         await LimpiezaLocal.alSalir(uid, conservarBorrador: conservarBorrador)
         bloqueada = false

@@ -84,6 +84,18 @@ struct RaizView: View {
     @Environment(AppCoordinator.self) private var c
 
     var body: some View {
+        // Fuera del ZStack: se puede cerrar sesión desde Ajustes y desde el bloqueo, y la pregunta es la misma.
+        contenido.alert("¿salir sin subir tus cambios?", isPresented: Binding(get: { c.cambiosAlSalir != nil }, set: { if !$0 { c.cambiosAlSalir = nil } }),
+                        presenting: c.cambiosAlSalir) { _ in
+            Button("seguir con la sesión.", role: .cancel) {}
+            Button("salir y perderlos.", role: .destructive) { Task { await c.salir() } }
+        } message: { n in
+            Text(n == 1 ? "hay 1 cambio que no ha llegado a la nube. si sales ahora, se pierde."
+                 : "hay \(n) cambios que no han llegado a la nube. si sales ahora, se pierden.")
+        }
+    }
+
+    private var contenido: some View {
         ZStack {
             Paleta.fondo.ignoresSafeArea()
             switch c.fase {
