@@ -73,7 +73,7 @@ struct SemanaFlotante: View {
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { visible = lunesDeHoy }
                 } label: {
                     // 3.2: 44 de toque sin cambiar el alto de la cabecera (28).
-                    Chip(texto: "hoy", tono: .naranja).padding(10).contentShape(Rectangle())
+                    Chip(texto: "hoy.", tono: .naranja).padding(10).contentShape(Rectangle())
                 }
                 .buttonStyle(.pulsable(0.9))
                 .padding(-10)
@@ -154,6 +154,6 @@ struct SemanaFlotante: View {
     private func tituloMes(_ l: LocalDay) -> String {
         let j = l.sumando(dias: 3)
         let mes = Self.meses[j.month - 1]
-        return j.year == hoy.year ? mes : "\(mes) \(j.year)"
+        return j.year == hoy.year ? mes + "." : "\(mes) \(j.year)."
     }
 }

@@ -116,13 +116,18 @@ struct SegmentoCapsula<Valor: Hashable>: View {
     var sobreBlanco = true
 
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    @Environment(\.dynamicTypeSize) private var letra
 
     // 3.2 (lag de la píldora, visto en el iPhone): una sola píldora que se mueve con `offset` en vez de
     // matchedGeometryEffect. El offset no cambia el diseño de nada, así que animarlo no recoloca la página entera
     // (Finanzas, Plan) en cada fotograma; con matchedGeometryEffect sí, y daba tirones aunque el contenido esperase.
     var body: some View {
         let indice = opciones.firstIndex { $0.valor == elegido } ?? 0
-        HStack(spacing: 2) {
+        // Con la letra de accesibilidad los títulos no caben en fila y salían cortados: uno debajo de otro.
+        let apilado = letra.isAccessibilitySize
+        let forma = apilado ? AnyShape(RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous)) : AnyShape(Capsule())
+        let disposicion = apilado ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+        disposicion {
             ForEach(opciones) { o in
                 let on = o.valor == elegido
                 Button {
@@ -132,11 +137,12 @@ struct SegmentoCapsula<Valor: Hashable>: View {
                 } label: {
                     HStack(spacing: 5) {
                         if let i = o.icono { Image(systemName: i).font(.system(size: 11, weight: .bold)) }
-                        Text(o.titulo).font(Letra.pestana).lineLimit(1)
+                        Text(o.titulo).font(Letra.pestana).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(on ? Lienzo.sobreOscuro : Lienzo.tintaSecundaria)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .contentShape(Capsule())
+                    // Misma altura en todas las opciones apiladas: la píldora se coloca repartiendo el alto.
+                    .frame(maxWidth: .infinity, minHeight: apilado ? 56 : 36, maxHeight: apilado ? 56 : nil)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(Pulsable(escala: 0.94, haptica: false))
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -145,14 +151,15 @@ struct SegmentoCapsula<Valor: Hashable>: View {
         .background(alignment: .leading) {
             GeometryReader { g in
                 let n = CGFloat(max(opciones.count, 1))
-                let ancho = (g.size.width - 2 * (n - 1)) / n
-                Capsule().fill(Lienzo.oscuro)
-                    .frame(width: ancho, height: g.size.height)
-                    .offset(x: CGFloat(indice) * (ancho + 2))
+                let ancho = apilado ? g.size.width : (g.size.width - 2 * (n - 1)) / n
+                let alto = apilado ? (g.size.height - 2 * (n - 1)) / n : g.size.height
+                forma.fill(Lienzo.oscuro)
+                    .frame(width: ancho, height: alto)
+                    .offset(x: apilado ? 0 : CGFloat(indice) * (ancho + 2), y: apilado ? CGFloat(indice) * (alto + 2) : 0)
             }
         }
         .padding(4)
-        .background(sobreBlanco ? Lienzo.sutil : Lienzo.tarjeta, in: Capsule())
+        .background(sobreBlanco ? Lienzo.sutil : Lienzo.tarjeta, in: forma)
     }
 }
 

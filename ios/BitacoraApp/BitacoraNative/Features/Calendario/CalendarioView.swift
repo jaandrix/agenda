@@ -662,14 +662,20 @@ struct BolitasMes: View {
     let cambiarMes: (YearMonth) -> Void
     let ir: (LocalDay) -> Void
 
-    private static let iniciales = ["D", "L", "M", "X", "J", "V", "S"]
-    private static let utc: Calendar = { var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!; return cal }()
+    private static let iniciales = ["L", "M", "X", "J", "V", "S", "D"]
 
-    private var dias: [LocalDay] {
-        guard var d = LocalDay(year: mes.year, month: mes.month, day: 1) else { return [] }
+    // Semanas enteras de lunes a domingo, como en Inicio: los días que no son del mes quedan en blanco.
+    static func dias(_ mes: YearMonth) -> [LocalDay] {
+        guard let primero = LocalDay(year: mes.year, month: mes.month, day: 1) else { return [] }
+        var d = primero.inicioSemanaLunes
         var r: [LocalDay] = []
-        while d.yearMonth == mes { r.append(d); d = d.sumando(dias: 1) }
+        while d < primero || d.yearMonth == mes || d.indiceSemanaLunes != 0 { r.append(d); d = d.sumando(dias: 1) }
         return r
+    }
+
+    private func colocar(_ proxy: ScrollViewProxy, _ m: YearMonth) {
+        guard let d = hoy.yearMonth == m ? hoy.inicioSemanaLunes : Self.dias(m).first else { return }
+        proxy.scrollTo(d, anchor: .leading)
     }
 
     private func mover(_ n: Int) {
@@ -697,8 +703,11 @@ struct BolitasMes: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 4) {
-                        ForEach(dias, id: \.self) { d in
-                            bolita(d).id(d).containerRelativeFrame(.horizontal, count: 7, spacing: 4)
+                        ForEach(Self.dias(mes), id: \.self) { d in
+                            Group {
+                                if d.yearMonth == mes { bolita(d) } else { Color.clear.frame(height: 1).accessibilityHidden(true) }
+                            }
+                            .id(d).containerRelativeFrame(.horizontal, count: 7, spacing: 4)
                         }
                     }
                     .scrollTargetLayout()
@@ -707,8 +716,8 @@ struct BolitasMes: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
                 .clipShape(Rectangle())
-                .onAppear { if hoy.yearMonth == mes { proxy.scrollTo(hoy, anchor: .center) } }
-                .onChange(of: mes) { _, m in if hoy.yearMonth == m { proxy.scrollTo(hoy, anchor: .center) } else if let p = dias.first { proxy.scrollTo(p, anchor: .leading) } }
+                .onAppear { colocar(proxy, mes) }
+                .onChange(of: mes) { _, m in colocar(proxy, m) }
             }
         }
         .padding(.vertical, Medida.xs)
@@ -716,12 +725,11 @@ struct BolitasMes: View {
     }
 
     private func bolita(_ d: LocalDay) -> some View {
-        let semana = Self.utc.component(.weekday, from: Self.utc.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12))!) - 1
         let colores = puntos(d)
         let esHoy = d == hoy
         return Button { ir(d) } label: {
             VStack(spacing: 3) {
-                Text(Self.iniciales[semana]).font(Letra.etiqueta).foregroundStyle(Lienzo.tintaTerciaria)
+                Text(Self.iniciales[d.indiceSemanaLunes]).font(Letra.etiqueta).foregroundStyle(Lienzo.tintaTerciaria)
                 Text("\(d.day)")
                     .font(Letra.numero)
                     .foregroundStyle(esHoy ? Lienzo.sobreOscuro : (d < hoy ? Lienzo.tintaSecundaria : Lienzo.tinta))

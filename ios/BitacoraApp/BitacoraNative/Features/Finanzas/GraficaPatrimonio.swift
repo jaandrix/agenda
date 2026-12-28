@@ -43,9 +43,11 @@ struct GraficaPatrimonio: View {
     var body: some View {
         let i = indice
         let valor = i.map { g.serie[$0].valor } ?? g.total
+        // «tus cuentas.» llega con su punto, como en la web; seguido de coma, sobra.
+        let nombre = g.titulo.hasSuffix(".") ? String(g.titulo.dropLast()) : g.titulo
         VStack(spacing: Medida.s) {
         VStack(spacing: Medida.xs) {
-            Text(i.map { "\(g.titulo), \(fechaCorta(g.serie[$0].fecha))." } ?? "\(g.titulo), \(g.sub)")
+            Text(i.map { "\(nombre), \(fechaCorta(g.serie[$0].fecha))." } ?? "\(nombre), \(g.sub)")
                 .font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Text(oculto ? "•••••" : FormatoFin.dinero(valor))
