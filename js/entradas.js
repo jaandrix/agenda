@@ -573,12 +573,9 @@
             // ===== SUBSCRIPTION / FIXED_EXPENSE =====
             else if (type === 'subscription' || type === 'fixed_expense') {
                 extraFields = `
-                    <div class="modal-label">Importe mensual (€)</div>
-                    <input type="number" id="modal-recurring-amount" class="modal-input" step="0.01" value="${isEdit ? escapeHtml(entry.amount || '') : ''}" placeholder="0.00">
+                    ${cobroCampos(isEdit ? entry : null)}
                     <div class="modal-label">Web, para el logo (opcional)</div>
                     <div class="sub-logo-campo">${isEdit ? logoSuscripcionHtml(entry, 'subs-logo') : ''}<input type="text" id="modal-recurring-web" class="modal-input" value="${isEdit ? escapeHtml(entry.logoDominio || '') : ''}" placeholder="netflix.com" autocomplete="off" inputmode="url"></div>
-                    <div class="modal-label">Día de cargo (1-31)</div>
-                    <input type="number" id="modal-recurring-day" class="modal-input" min="1" max="31" value="${isEdit ? escapeHtml(entry.renewalDay || '') : ''}" placeholder="1">
                     <div class="modal-label">Estado</div>
                     <select id="modal-recurring-active" class="modal-input">
                         <option value="true" ${!isEdit || entry.active !== false ? 'selected' : ''}>Activo</option>
@@ -590,11 +587,9 @@
                         ${type === 'subscription' ? '' : '<option value="">No registrar como movimiento PRO</option>'}
                         ${financeProCuentasVisibles().map(k => `<option value="${escapeHtml(k)}" ${(isEdit ? entry.proAccount || (type === 'subscription' ? 'bancos' : '') : (type === 'subscription' ? 'bancos' : '')) === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
                     </select>
-                    <div class="finance-modal-note">${type === 'subscription'
-                        ? 'Se registra sola como gasto el día de cargo de cada mes. Si luego importas el extracto del banco, el cargo real sustituye a este en vez de duplicarse.'
-                        : 'Si eliges una cuenta, este cargo se registrará solo como movimiento PRO el día indicado de cada mes.'}</div>` : ''}
+                    <div class="finance-modal-note">No cuenta como gasto hasta que llega su cargo, del extracto o apuntado a mano. Mientras, sale como cargo previsto.</div>` : ''}
                     <label class="recurrente-vigilar">
-                        <input type="checkbox" id="modal-recurring-vigilar" ${isEdit && entry.vigilar ? 'checked' : ''}>
+                        <input type="checkbox" id="modal-recurring-vigilar" ${isEdit && cobroDe(entry).vigilar ? 'checked' : ''}>
                         <span>avisarme si no aparece en el banco.<small>Tres días después del día de cargo, si el extracto importado no lo confirma, te lo recuerdo en el inicio.</small></span>
                     </label>
                 `;
@@ -808,11 +803,10 @@
                 entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
                 entry.date = entry.date || todayISO();
             } else if (type === 'subscription' || type === 'fixed_expense') {
-                entry.amount = parseFloat(document.getElementById('modal-recurring-amount')?.value) || 0;
-                entry.renewalDay = parseInt(document.getElementById('modal-recurring-day')?.value) || 1;
+                const falta = cobroLeerFormulario(entry, editId ? entries.find(e => e.id === editId) : null);
+                if (falta) { showToast(falta, true); return; }
                 entry.active = document.getElementById('modal-recurring-active')?.value !== 'false';
                 if (financePro.enabled) entry.proAccount = document.getElementById('modal-recurring-account')?.value || '';
-                entry.vigilar = !!document.getElementById('modal-recurring-vigilar')?.checked;
                 entry.date = entry.date || todayISO();
                 const web = (document.getElementById('modal-recurring-web')?.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
                 const previa = editId ? entries.find(e => e.id === editId) : null;

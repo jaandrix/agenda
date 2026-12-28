@@ -510,8 +510,8 @@
         }
 
         function openHomeStatsModal() {
-            const subsTotal = entries.filter(e => e.type === 'subscription' && e.active !== false).reduce((s, e) => s + (e.amount || 0), 0);
-            const fixedTotal = entries.filter(e => e.type === 'fixed_expense' && e.active !== false).reduce((s, e) => s + (e.amount || 0), 0);
+            const subsTotal = entries.filter(e => e.type === 'subscription' && e.active !== false).reduce((s, e) => s + cobroAlMes(e), 0);
+            const fixedTotal = entries.filter(e => e.type === 'fixed_expense' && e.active !== false).reduce((s, e) => s + cobroAlMes(e), 0);
             const activeProjects = entries.filter(e => e.type === 'project' && e.status !== 'Completado');
             const workDays = diasCotizados();
 
@@ -876,12 +876,16 @@
             }
 
             const mesActual = financeMonthKey();
-            entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.vigilar && e.active !== false)
+            entries.filter(e => cobroEsRecurrente(e) && cobroDe(e).vigilar && e.active !== false)
                 .filter(e => recurrenteEstadoMes(e, mesActual) === 'falta')
                 .forEach(e => avisos.push({
                     accion: "switchView('finances')",
-                    frase: `<b>${escapeHtml(e.title || 'Un gasto fijo')}</b> (${financeMoney(Number(e.amount) || 0)}, día ${Number(e.renewalDay) || 1}) todavía no aparece en el banco este mes. Importa el extracto para confirmarlo.`
+                    frase: `<b>${escapeHtml(e.title || 'Un gasto fijo')}</b> (${financeMoney(cobroDe(e).importe)}, día ${cobroDe(e).dia}) todavía no aparece en el banco este mes. Importa el extracto para confirmarlo.`
                 }));
+            cobrosPorAvisar().forEach(x => avisos.push({
+                accion: "switchView('finances')",
+                frase: `<b>${escapeHtml(x.e.title || 'Un cargo')}</b> se cobra ${cobroFaltanTexto(x.faltan)}: ${financeMoney(x.importe)}.`
+            }));
 
             entries.filter(e => e.type === 'document' && e.date).map(e => ({ e, d: diasHasta(e.date) }))
                 .filter(x => x.d >= -3 && x.d <= 30).sort((a, b) => a.d - b.d).slice(0, 1)

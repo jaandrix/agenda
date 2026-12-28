@@ -63,9 +63,9 @@ function financeBudgetUnifiedModel(month, plan, recorded) {
     const unlinkedAllocations = normales.filter(a => !a.categoryId);
     const commitments = autos.map(a => {
         const tipo = a.auto;
-        const lista = entries.filter(e => e.type === tipo && e.active !== false);
+        const lista = budgetAutoCargos(tipo, month);
         const confirmados = lista.filter(e => recurrenteEstadoMes(e, month) === 'banco').length;
-        return { allocation: a, tipo, nombre: a.label || BUDGET_CASILLAS_AUTO[tipo], planned: presRedondo(a.amount), charged: presRedondo(budgetAutoGastado(tipo, month)), n: lista.length, confirmados, manual: !!a.limiteManual };
+        return { allocation: a, tipo, nombre: a.label || BUDGET_CASILLAS_AUTO[tipo], planned: presRedondo(a.amount), charged: presRedondo(budgetAutoGastado(tipo, month)), n: lista.length, confirmados, manual: !!a.limiteManual, apartar: budgetAutoResumen(tipo, month).apartar };
     });
     return { month, salary, contributions, contributionsPlanned, contributionsReal, income, manualAssigned, commitmentsAssigned, totalAssigned, remaining: presRedondo(income - totalAssigned), categories, unlinkedAllocations, commitments, recorded: !!recorded };
 }
@@ -162,7 +162,7 @@ function renderFinanceBudgetCommitments(m) {
     return `<div class="pres-compromisos">
         ${m.commitments.map(c => `<div class="pres-compromiso ${c.planned > 0 && c.charged > c.planned ? 'superado' : ''}">
             <span class="pres-compromiso-icono" aria-hidden="true">${icono(c.tipo)}</span>
-            <span><small>${escapeHtml(c.nombre)}.</small><b>${financeMoney(c.planned)}</b><small>${c.n} ${c.n === 1 ? 'cargo previsto' : 'cargos previstos'}, ${financeMoney(c.charged)} cargados, ${c.confirmados} confirmados por el banco.</small></span>
+            <span><small>${escapeHtml(c.nombre)}.</small><b>${financeMoney(c.planned)}</b><small>${c.n} ${c.n === 1 ? 'cargo previsto' : 'cargos previstos'}, ${financeMoney(c.charged)} cargados, ${c.confirmados} confirmados por el banco.${c.apartar ? ` Para los que no son mensuales, ${financeMoney(c.apartar)} al mes si lo apartas poco a poco.` : ''}</small></span>
         </div>`).join('')}
         <button class="asig-enlace" onclick="openRecurringExpensesModal()">ver compromisos.</button>
     </div>`;
@@ -192,7 +192,7 @@ function renderFinanceBudgetEditor(m) {
     ${m.commitments.length ? `<div class="pres-bloque">
         <div class="pres-bloque-tit">compromisos.</div>
         ${m.commitments.map(c => `<div class="pres-casilla" data-id="${c.allocation.id}">
-            <span class="pres-campo pres-campo-nombre"><span>${escapeHtml(c.nombre)}.</span><small>${c.n} activos, ${financeMoney(budgetAutoResumen(c.tipo).total)} al mes, ${financeMoney(c.charged)} cargados</small></span>
+            <span class="pres-campo pres-campo-nombre"><span>${escapeHtml(c.nombre)}.</span><small>${c.n} este mes, ${financeMoney(budgetAutoResumen(c.tipo, m.month).total)}, ${financeMoney(c.charged)} cargados</small></span>
             <label class="pres-campo"><span>límite.</span><input type="number" inputmode="decimal" min="0" step="0.01" value="${c.planned || ''}" placeholder="0,00" oninput="updateFinanceBudgetDraft('amount', this.value, '${c.allocation.id}')"></label>
             <button class="vista-icono-btn" onclick="presupuestoQuitarCasilla('${c.allocation.id}')" aria-label="quitar ${escapeHtml(c.nombre)} de este mes"><i class='ico ico-x' aria-hidden=true></i></button>
         </div>`).join('')}

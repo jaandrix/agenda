@@ -1904,8 +1904,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const cargos = suscripcionesPrevistas(14);
             if (!cargos.length) return '';
             return `
-                <div class="m-bloque-cab"><div class="m-etiqueta">próximos cargos.</div>${conTotal ? `<span class="m-fila-meta">${financeMoney(cargos.reduce((t, x) => t + Number(x.e.amount), 0))} en 14 días.</span>` : ''}</div>
-                <div class="m-lista">${cargos.slice(0, max).map(x => `<div class="m-fila"><span class="m-fila-hora">${x.faltan < 0 ? 'por cobrar' : x.faltan === 0 ? 'hoy' : x.faltan === 1 ? 'mañana' : `${x.fecha.getDate()} ${MOBILE_MESES[x.fecha.getMonth()].slice(0, 3)}`}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(x.e.title || '')}</div></div><span class="m-fila-cifra">${financeMoney(Number(x.e.amount))}</span></div>`).join('')}</div>`;
+                <div class="m-bloque-cab"><div class="m-etiqueta">próximos cargos.</div>${conTotal ? `<span class="m-fila-meta">${financeMoney(cargos.reduce((t, x) => t + x.importe, 0))} en 14 días.</span>` : ''}</div>
+                <div class="m-lista">${cargos.slice(0, max).map(x => `<div class="m-fila"><span class="m-fila-hora">${x.faltan < 0 ? 'por cobrar' : x.faltan === 0 ? 'hoy' : x.faltan === 1 ? 'mañana' : `${x.fecha.getDate()} ${MOBILE_MESES[x.fecha.getMonth()].slice(0, 3)}`}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(x.e.title || '')}</div></div><span class="m-fila-cifra">${financeMoney(x.importe)}</span></div>`).join('')}</div>`;
         }
 
         function mobileFinPorAjustar() {

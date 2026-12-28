@@ -523,6 +523,41 @@ function esDiaDelMes(iso: string, dia: any): boolean {
     const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
     return Number(dia) > 0 && d === Math.min(Number(dia), ultimo);
 }
+// Suscripciones y gastos fijos que se cobran cada varios meses: el dato va en «cobro» y amount y renewalDay van a cero
+// (cobroDe, js/suscripciones.js). El mismo bloque está en avisos-diarios y en bitacora-mcp.
+function cobroDe(e: any) {
+    const c = e?.cobro, cada = Math.round(Number(c?.cada));
+    if (cada > 1 && cada <= 120 && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mes || '')) return { cada, importe: Math.abs(Number(c.importe)) || 0, dia: Math.min(31, Math.max(1, Math.round(Number(c.dia)) || 1)), mes: String(c.mes), vigilar: !!c.vigilar };
+    return { cada: 1, importe: Number(e?.amount) || 0, dia: Number(e?.renewalDay) || 0, mes: '', vigilar: !!e?.vigilar };
+}
+const cobroIndice = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+const cobroToca = (e: any, iso: string) => { const c = cobroDe(e); return c.cada === 1 || (cobroIndice(iso) - cobroIndice(c.mes)) % c.cada === 0; };
+function cobroFecha(e: any, mes: string) {
+    const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+    return `${mes.slice(0, 7)}-${String(Math.min(cobroDe(e).dia || 1, ultimo)).padStart(2, '0')}`;
+}
+function cobroVigente(e: any, f: string) {
+    return !(e.altaDesde && f < e.altaDesde) && !(e.bajas || []).some((b: any) => b?.desde && f >= b.desde && (!b.hasta || f < b.hasta));
+}
+const cobroCada = (n: number) => ({ 1: 'cada mes', 3: 'cada trimestre', 12: 'cada año' } as any)[n] || `cada ${n} meses`;
+function cobroProximo(e: any, desde: string) {
+    for (let i = cobroIndice(desde), fin = i + cobroDe(e).cada * 2; i <= fin; i++) {
+        const mes = `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, f = cobroFecha(e, mes);
+        if (f >= desde && cobroToca(e, mes) && cobroVigente(e, f)) return f;
+    }
+    return '';
+}
+// Lo que pide la herramienta: null si no toca la periodicidad, { cada: 0 } si la quiere mensual.
+function cobroPedido(a: any, antes = 1) {
+    if (a.cada_meses === undefined && !(antes > 1 && a.proximo_cobro)) return null;
+    const cada = a.cada_meses === undefined ? antes : Math.round(Number(a.cada_meses));
+    if (cada === 1) return { cada: 0, mes: '', dia: 0 };
+    if (!(cada >= 2 && cada <= 120)) throw new Error('cada_meses va de 1 (mensual) a 120');
+    const f = String(a.proximo_cobro || '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(f)) throw new Error('Falta proximo_cobro (AAAA-MM-DD): hace falta para saber en qué meses se cobra');
+    return { cada, mes: f.slice(0, 7), dia: Number(f.slice(8)) };
+}
+const cobroAnual = (p: { cada: number; mes: string; dia: number }, importe: number, vigilar: boolean) => ({ amount: 0, renewalDay: 0, vigilar: false, cobro: { cada: p.cada, importe, dia: p.dia, mes: p.mes, ...(vigilar ? { vigilar: true } : {}) } });
 // Los del 29 de febrero se celebran el 28 los años que no lo tienen.
 function esCumple(birthDate: any, iso: string): boolean {
     const md = String(birthDate || '').slice(5), hoy = iso.slice(5);
@@ -571,8 +606,8 @@ function agenda(data: any, desde: string, hasta: string) {
         if (estudios.length) dia.estudios = estudios;
         const cumple = entries.filter((e: any) => e?.type === 'birthday' && esCumple(e.birthDate, f)).map((e: any) => e.title);
         if (cumple.length) dia.cumpleanos = cumple;
-        const cargos = entries.filter((e: any) => (e?.type === 'subscription' || e?.type === 'fixed_expense') && e.active !== false && esDiaDelMes(f, e.renewalDay))
-            .map((e: any) => `${e.title} (${euros(Number(e.amount) || 0)})`);
+        const cargos = entries.filter((e: any) => (e?.type === 'subscription' || e?.type === 'fixed_expense') && e.active !== false && esDiaDelMes(f, cobroDe(e).dia) && cobroToca(e, f) && (cobroDe(e).cada === 1 || cobroVigente(e, f)))
+            .map((e: any) => `${e.title} (${euros(cobroDe(e).importe)})`);
         if (cargos.length) dia.cargos = cargos;
         if (data.dailyEffort?.[f]) dia.esfuerzo = data.dailyEffort[f];
         const habitos = (data.habits || []).filter((h: any) => h.activo !== false).map((h: any) => ({ habito: h.texto, hecho: !!h.completadas?.[f], cuenta: Number(h.objetivoDia) >= 2 ? `${Number(h.cuentas?.[f]) || (h.completadas?.[f] ? Number(h.objetivoDia) : 0)} de ${h.objetivoDia}${h.unidad ? ' ' + h.unidad : ''}` : undefined }));
@@ -748,7 +783,7 @@ function finanzas(data: any, mes: string) {
     const historial = Object.entries(fp.historialPresupuestos || {}).filter(([m]) => m < mes).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6)
         .map(([m, h]: any) => ({ mes: m, pasado: euros(Object.values(h.categorias || {}).reduce((s: number, c: any) => s + Math.max(0, (Number(c.gastado) || 0) - (Number(c.limite) || 0)), 0)) }));
     const recurrentes = (data.entries || []).filter((e: any) => (e?.type === 'subscription' || e?.type === 'fixed_expense') && e.active !== false)
-        .map((e: any) => ({ nombre: e.title, tipo: e.type === 'subscription' ? 'suscripción' : 'gasto fijo', importe: euros(Number(e.amount) || 0), dia: e.renewalDay }));
+        .map((e: any) => ({ nombre: e.title, tipo: e.type === 'subscription' ? 'suscripción' : 'gasto fijo', importe: euros(cobroDe(e).importe), dia: cobroDe(e).dia, ...(cobroDe(e).cada > 1 ? { se_cobra: cobroCada(cobroDe(e).cada), proximo_cobro: cobroProximo(e, hoyISO()) || undefined, equivale_al_mes: euros(cobroDe(e).importe / cobroDe(e).cada) } : {}) }));
     return {
         mes,
         saldos: saldos(data),
@@ -1014,7 +1049,7 @@ const APARTADOS: Record<string, (d: any) => unknown> = {
     empleos: d => (d.entries || []).filter((e: any) => e?.type === 'work'),
     proyectos_entradas: d => (d.entries || []).filter((e: any) => e?.type === 'project').map((e: any) => ({ id: e.id, titulo: e.title, estado: e.status, fecha: e.date, fin: e.endDate, notas: e.notes })),
     envios: d => (d.pedidos || []).map((p: any) => ({ id: p.id, titulo: p.titulo, tienda: p.tienda, estado: p.estado, seguimiento: p.seguimiento, pedido: p.fechaPedido, estimada: p.fechaEstimada, ultimo: (p.historial || []).slice(-1)[0] })),
-    suscripciones: d => (d.entries || []).filter((e: any) => e?.type === 'subscription' || e?.type === 'fixed_expense').map((e: any) => ({ id: e.id, nombre: e.title, tipo: e.type === 'subscription' ? 'suscripcion' : 'gasto fijo', importe: e.amount, dia: e.renewalDay, cuenta: e.proAccount, activa: e.active !== false, alta_desde: e.altaDesde, bajas: e.bajas })),
+    suscripciones: d => (d.entries || []).filter((e: any) => e?.type === 'subscription' || e?.type === 'fixed_expense').map((e: any) => ({ id: e.id, nombre: e.title, tipo: e.type === 'subscription' ? 'suscripcion' : 'gasto fijo', importe: cobroDe(e).importe, dia: cobroDe(e).dia, se_cobra: cobroCada(cobroDe(e).cada), proximo_cobro: e.active === false ? undefined : cobroProximo(e, hoyISO()) || undefined, avisar_dias_antes: e.avisoCobro ?? undefined, cuenta: e.proAccount, activa: e.active !== false, alta_desde: e.altaDesde, bajas: e.bajas })),
     deseos: d => (d.financeProfile?.wishlist || []).map((w: any) => ({ id: w.id, deseo: w.title, precio: w.price })),
     comidas: d => {
         const plan = d.listaCompra?.plan || {};
@@ -1336,12 +1371,14 @@ const HERRAMIENTAS = [
     },
     {
         name: 'suscripcion',
-        description: 'Da de alta, cambia o da de baja una suscripción o un gasto fijo mensual (Netflix, alquiler, la aportación al fondo...). Se aplica solo y se puede deshacer desde la bandeja.',
+        description: 'Da de alta, cambia o da de baja una suscripción o un gasto fijo (Netflix, alquiler, un seguro anual, la aportación al fondo...). Sin cada_meses es mensual. Se aplica solo y se puede deshacer desde la bandeja.',
         inputSchema: {
             type: 'object',
             properties: {
                 accion: { type: 'string', enum: ['alta', 'cambiar', 'baja', 'reactivar'] }, tipo: { type: 'string', enum: ['suscripcion', 'gasto_fijo'] },
-                nombre: { type: 'string', description: 'Nombre, o el actual si es cambiar/baja' }, importe: { type: 'number' }, dia: { type: 'number', description: 'Día del mes en que se cobra' },
+                nombre: { type: 'string', description: 'Nombre, o el actual si es cambiar/baja' }, importe: { type: 'number', description: 'Lo que se cobra cada vez (en uno anual, el año entero)' }, dia: { type: 'number', description: 'Día del mes en que se cobra (los mensuales)' },
+                cada_meses: { type: 'number', description: 'Cada cuántos meses se cobra: 1 mensual, 3 trimestral, 12 anual' }, proximo_cobro: { type: 'string', description: 'AAAA-MM-DD del próximo cobro. Obligatorio si no es mensual' },
+                avisar_dias_antes: { type: 'number', description: 'Avisar tantos días antes de cada cobro (0, el mismo día; -1 para dejar de avisar)' },
                 cuenta: { type: 'string', enum: CUENTAS }, avisar_si_no_llega: { type: 'boolean', description: 'Avisar si no aparece en el banco' },
             },
             required: ['accion', 'nombre'],
@@ -2193,13 +2230,16 @@ async function llamar(userId: string, nombre: string, a: any) {
             const t = a.tipo === 'gasto_fijo' ? 'fixed_expense' : 'subscription';
             if (a.accion === 'alta') {
                 const importe = Math.abs(Number(a.importe));
-                if (!(importe > 0)) throw new Error('Falta el importe mensual');
+                if (!(importe > 0)) throw new Error('Falta el importe');
+                const per = cobroPedido(a);
                 const dia = Math.min(31, Math.max(1, Math.round(Number(a.dia)) || 1));
                 const ya = entradaPorTitulo(data, ['subscription', 'fixed_expense'], a.nombre);
-                if (ya && ya.active !== false) return `Ya existe «${ya.title}» (${euros(Number(ya.amount) || 0)}, día ${ya.renewalDay}). Si quieres cambiarla, usa accion "cambiar".`;
+                if (ya && ya.active !== false) return `Ya existe «${ya.title}» (${euros(cobroDe(ya).importe)}, ${cobroCada(cobroDe(ya).cada)}, día ${cobroDe(ya).dia}). Si quieres cambiarla, usa accion "cambiar".`;
                 const datos: any = { title: String(a.nombre), amount: importe, renewalDay: dia, active: true, proAccount: CUENTAS.includes(a.cuenta) ? a.cuenta : (t === 'subscription' ? 'bancos' : ''), vigilar: !!a.avisar_si_no_llega, date: hoy };
+                if (per?.cada) Object.assign(datos, cobroAnual(per, importe, !!a.avisar_si_no_llega));
+                if (Number(a.avisar_dias_antes) >= 0) datos.avisoCobro = Math.min(60, Math.round(Number(a.avisar_dias_antes)));
                 await encolar(userId, { tipo: 'entrada_crear', entryType: t, datos });
-                return `Alta: ${t === 'subscription' ? 'suscripción' : 'gasto fijo'} «${a.nombre}», ${euros(importe)} el día ${dia} de cada mes.${SOLO}`;
+                return `Alta: ${t === 'subscription' ? 'suscripción' : 'gasto fijo'} «${a.nombre}», ${euros(importe)} ${per?.cada ? `${cobroCada(per.cada)}, el próximo el ${a.proximo_cobro}` : `el día ${dia} de cada mes`}.${SOLO}`;
             }
             const e = entradaPorTitulo(data, ['subscription', 'fixed_expense'], a.nombre);
             if (!e) throw new Error(`No encuentro «${a.nombre}» entre sus suscripciones y gastos fijos`);
@@ -2207,10 +2247,21 @@ async function llamar(userId: string, nombre: string, a: any) {
             if (a.accion === 'baja') datos.active = false;
             if (a.accion === 'reactivar') datos.active = true;
             if (a.accion === 'cambiar') {
-                if (Number(a.importe) > 0) datos.amount = Math.abs(Number(a.importe));
-                if (Number(a.dia) >= 1) datos.renewalDay = Math.min(31, Math.round(Number(a.dia)));
+                const c = cobroDe(e);
+                const per = cobroPedido(a, c.cada);
+                const importe = Number(a.importe) > 0 ? Math.abs(Number(a.importe)) : c.importe;
+                const vigilar = typeof a.avisar_si_no_llega === 'boolean' ? a.avisar_si_no_llega : c.vigilar;
+                if (per?.cada) Object.assign(datos, cobroAnual(per, importe, vigilar));
+                else if (c.cada > 1 && !per) {
+                    if (Number(a.importe) > 0 || Number(a.dia) >= 1 || typeof a.avisar_si_no_llega === 'boolean') Object.assign(datos, cobroAnual({ cada: c.cada, mes: c.mes, dia: Number(a.dia) >= 1 ? Math.min(31, Math.round(Number(a.dia))) : c.dia }, importe, vigilar));
+                } else {
+                    if (Number(a.importe) > 0 || c.cada > 1) datos.amount = importe;
+                    if (Number(a.dia) >= 1 || c.cada > 1) datos.renewalDay = Number(a.dia) >= 1 ? Math.min(31, Math.round(Number(a.dia))) : c.dia;
+                    if (typeof a.avisar_si_no_llega === 'boolean' || c.cada > 1) datos.vigilar = vigilar;
+                    if (c.cada > 1) datos.cobro = null;
+                }
                 if (CUENTAS.includes(a.cuenta)) datos.proAccount = a.cuenta;
-                if (typeof a.avisar_si_no_llega === 'boolean') datos.vigilar = a.avisar_si_no_llega;
+                if (Number.isFinite(Number(a.avisar_dias_antes ?? NaN))) datos.avisoCobro = Number(a.avisar_dias_antes) < 0 ? null : Math.min(60, Math.round(Number(a.avisar_dias_antes)));
             }
             if (!Object.keys(datos).length) throw new Error('No hay nada que cambiar');
             await encolar(userId, { tipo: 'entrada_editar', entryType: e.type, id: e.id, datos, resumen: e.title });
@@ -2251,6 +2302,7 @@ async function llamar(userId: string, nombre: string, a: any) {
                 cabe_en_el_colchon: precio <= disponible,
                 criterio: 'colchón = sueldo sin asignar acumulado en los meses ya grabados de su planificación (el mismo semáforo de su wishlist)',
                 ritmo_del_mes: ritmo ? { veredicto: ritmo.veredicto, llevas: ritmo.llevas, lo_normal_hoy: ritmo.normalHoy, a_fin_de_mes: ritmo.proyeccion } : 'sin calcular (abre Bitácora para actualizarlo)',
+                ya_comprometido_este_mes: data.analisisIA?.comprometido?.mes === hoyISO().slice(0, 7) ? { total: data.analisisIA.comprometido.total, de_que_sale: data.analisisIA.comprometido.detalle } : 'sin calcular (abre Bitácora para actualizarlo)',
                 saldos: saldos(data),
                 lista_de_deseos: (data.financeProfile?.wishlist || []).map((w: any) => ({ deseo: w.title, precio: euros(Number(w.price) || 0), ya_cabe: (Number(w.price) || 0) > 0 && (Number(w.price) || 0) <= disponible })),
             };

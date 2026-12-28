@@ -362,24 +362,22 @@
         }
 
         function finResPanelSuscripciones() {
-            const hoy = new Date(), dia = hoy.getDate();
-            const lista = entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0
-                && (e.type !== 'subscription' || typeof suscripcionVigente !== 'function' || suscripcionVigente(e, todayISO())))
-                .map(e => {
-                    const d = Number(e.renewalDay) || 1;
-                    return { e, d, faltan: d >= dia ? d - dia : d + new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - dia };
-                })
-                .sort((a, b) => a.faltan - b.faltan);
-            const mes = lista.reduce((s, x) => s + Number(x.e.amount), 0);
+            const hoy = todayISO();
+            const lista = cobrosActivos().filter(e => e.type !== 'subscription' || suscripcionVigente(e, hoy)).map(e => {
+                const f = cobroProximo(e, hoy);
+                return { e, faltan: f ? cobroDias(hoy, f) : Infinity };
+            }).sort((a, b) => a.faltan - b.faltan);
+            const mes = lista.reduce((s, x) => s + cobroAlMes(x.e), 0);
+            const conPeriodo = lista.some(x => cobroDe(x.e).cada > 1);
             if (lista.length) suscripcionesPedirLogos();
             return `<section class="finance-panel fin-res-panel fin-res-ancho">
-                <div class="fin-res-cab"><h3>suscripciones y fijos.</h3><span class="fin-res-sub">${financeMoney(mes)} al mes, ${financeMoney(mes * 12)} al año.</span></div>
+                <div class="fin-res-cab"><h3>suscripciones y fijos.</h3><span class="fin-res-sub">${financeMoney(mes)} al mes${conPeriodo ? ' de media' : ''}, ${financeMoney(mes * 12)} al año.</span></div>
                 ${lista.length ? `<div class="fin-res-subs">${lista.map(x => `
                     <div class="fin-res-sub-tesela ${x.faltan <= 3 ? 'pronto' : ''}" role="button" tabindex="0" title="Gestionar ${escapeHtml(x.e.title || '')}" onclick="openGestorSuscripciones()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
                         ${logoSuscripcionHtml(x.e, 'fin-res-inicial')}
                         <span class="fin-res-sub-nombre">${escapeHtml(x.e.title || 'sin nombre')}</span>
-                        <b>${financeMoney(Number(x.e.amount))}</b>
-                        <span class="fin-res-sub-dia">${x.faltan === 0 ? 'hoy.' : x.faltan === 1 ? 'mañana.' : `día ${x.d}, en ${x.faltan} días.`}</span>
+                        <b>${financeMoney(cobroDe(x.e).importe)}</b>
+                        <span class="fin-res-sub-dia">${cobroDe(x.e).cada > 1 || x.faltan > 1 ? cobroCuando(x.e) : cobroFaltanTexto(x.faltan)}.</span>
                     </div>`).join('')}</div>` : '<p class="fin-res-vacio">No tienes suscripciones ni gastos fijos activos.</p>'}
                 <div class="fin-res-pie"><button class="vista-btn" onclick="openGestorSuscripciones()">gestionar suscripciones.</button></div>
             </section>`;
