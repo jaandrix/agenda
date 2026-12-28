@@ -1,0 +1,25 @@
+# Lo que GitHub Pages no debe publicar. Sin esto, Jekyll convertía cada .md del repo en una página de la web.
+# «exclude» sustituye a la lista de serie de Jekyll, así que esa va también, al final. Un nombre sin barra final vale
+# como principio de ruta («trabajo» taparía también /trabajo/): las carpetas, siempre con barra.
+# Lo vigila pruebas/publicado.mjs. Al crear una carpeta interna nueva, añadirla aquí.
+exclude:
+  - "*.md"
+  - opencode.json
+  - android/
+  - docs/
+  - ios/
+  - marketing/
+  - pruebas/
+  - scripts/
+  - supabase/
+  - tienda/
+  - trabajo-api/
+  - trabajo-opencode/
+  - CNAME
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor/bundle/
+  - vendor/cache/
+  - vendor/gems/
+  - vendor/ruby/
