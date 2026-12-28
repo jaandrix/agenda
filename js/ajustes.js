@@ -424,7 +424,7 @@
         function renderPushSettingsBody(status) {
             if (appEntorno.modo === 'ios-wrapper') return `<div style="font-size:12.5px;color:var(--text-secondary)">Dentro de la app, los avisos se encienden en «app del iphone.», justo encima.</div>`;
             if (status === 'unsupported') {
-                const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !isMobileStandaloneMode();
+                const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !appInstalada();
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${iosSinInstalar ? 'En el iPhone, las notificaciones solo funcionan con Bitácora añadida a la pantalla de inicio: Compartir → «Añadir a pantalla de inicio», y ábrela desde ese icono.' : 'Este navegador no soporta notificaciones push.'}</div>`;
             }
             if (status === 'denied') {
@@ -753,6 +753,7 @@
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="openAboutBitacora()">qué es, a fondo.</button>
                                 <button class="btn-secondary" id="pwa-install-btn" style="width:auto;display:none" onclick="handlePwaInstallClick()">instalar bitácora.</button>
+                                ${appEntorno.telefono && !appInstalada() ? `<button class="btn-secondary" style="width:auto" onclick="elegirVersionMovil(${appEntorno.movil})">${appEntorno.movil ? 'usar la versión clásica.' : 'usar la versión móvil.'}</button>` : ''}
                             </div>
                             <div class="ajustes-legal">
                                 <a href="legal.html#privacidad" target="_blank" rel="noopener">privacidad.</a>

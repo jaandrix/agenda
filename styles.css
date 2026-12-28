@@ -4278,6 +4278,14 @@ body.mobile-standalone #mobile-shell {
     overflow-x:hidden; overscroll-behavior:none; touch-action:pan-x pan-y;
 }
 body.mobile-standalone { overflow:hidden; overscroll-behavior:none; }
+/* En el navegador del teléfono, lo mismo pero se puede ampliar con los dedos. Con el zoom permitido, Safari amplía solo al
+   tocar un campo con letra de menos de 16 px. */
+.app-navegador body.mobile-standalone :is(#mobile-shell, .modal-overlay, .modal-sheet) { touch-action:pan-x pan-y pinch-zoom; }
+.app-navegador body.mobile-standalone :is(#mobile-shell, #modal-container) :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { font-size:16px !important; }
+.app-navegador body.mobile-standalone #instalar-iphone { bottom:138px; }
+.app-navegador body.mobile-standalone .instalar-iphone-flecha { display:none; }
+/* La franja del ejemplo tapaba el final del menú. */
+body.m-menu-abierto #ejemplo-franja { display:none; }
 body.mobile-standalone.m-menu-abierto #mobile-shell { overflow:hidden; }
 
 .m-app { min-height:100dvh; padding:0 20px calc(150px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box; color:var(--text-primary); }

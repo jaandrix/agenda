@@ -442,7 +442,9 @@
                 else if (mobileMenuAbierto) toggleMenuMovil();
                 return;
             }
+            mobileAtrasDelSistema = e.hasUAVisualTransition === true;
             mobileVolverA(e.state);
+            mobileAtrasDelSistema = false;
         });
 
         // Lo que tarda un modal, solo en este dispositivo (window.metricasModal; no se envía a ningún sitio). «preparar»
@@ -502,7 +504,9 @@
                 if (frameTeclado) return;
                 frameTeclado = requestAnimationFrame(() => {
                     frameTeclado = 0;
-                    const tapa = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+                    // Ampliado con los dedos (en el navegador se puede), lo visible también encoge: eso no es el teclado.
+                    const zoom = visualViewport.scale || 1;
+                    const tapa = Math.max(0, innerHeight - visualViewport.height * zoom - (zoom > 1.01 ? 0 : visualViewport.offsetTop));
                     const px = tapa > 80 ? Math.round(tapa) : 0;
                     if (px === ultimoTeclado) return;
                     ultimoTeclado = px;

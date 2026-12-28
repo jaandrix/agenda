@@ -146,7 +146,7 @@
             cambiarSuperficieActiva('login');
             // Siempre con una página nueva: sin recargar, lo de esta cuenta seguía en memoria y pasaba a la siguiente que
             // entrara en el mismo aparato. En la app instalada se vuelve al acceso; en el navegador, a la portada.
-            if (isMobileStandaloneMode()) location.replace('/app/');
+            if (appInstalada()) location.replace('/app/');
             else showLandingScreen();
         }
 
@@ -831,14 +831,21 @@
             let instalada = false;
             try { instalada = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (_) { /* sin matchMedia */ }
             const modo = nativo ? 'ios-wrapper' : instalada ? 'pwa' : 'browser';
+            // En el navegador de un teléfono (dedo y pantalla pequeña; las tabletas pasan de 600 por su lado corto) sale la misma
+            // versión móvil que instalada, salvo que se haya pedido la clásica. app/index.html hace la misma cuenta antes de pintar.
+            let telefono = false, clasica = false;
+            try { telefono = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; } catch (_) { /* sin matchMedia */ }
+            try { clasica = localStorage.getItem('bitacora-version-clasica') === '1'; } catch (_) { /* sin almacenamiento */ }
+            const movil = modo !== 'browser' || (telefono && !clasica);
             const capacidades = new Set(nativo?.capabilities || []);
             if ('share' in navigator) capacidades.add('nativeShare');
             if ('serviceWorker' in navigator) capacidades.add('offlineShell');
             if ('PushManager' in window) capacidades.add('push');
             document.documentElement.classList.toggle('app-pwa', modo === 'pwa');
             document.documentElement.classList.toggle('app-ios-wrapper', modo === 'ios-wrapper');
-            document.documentElement.classList.toggle('app-mobile', modo !== 'browser');
-            return Object.freeze({ modo, plataforma: nativo?.platform || null, versionNativa: nativo?.version || null, puede: c => capacidades.has(c) });
+            document.documentElement.classList.toggle('app-mobile', movil);
+            document.documentElement.classList.toggle('app-navegador', movil && modo === 'browser');
+            return Object.freeze({ modo, movil, telefono, plataforma: nativo?.platform || null, versionNativa: nativo?.version || null, puede: c => capacidades.has(c) });
         })();
         // En el navegador se puede ampliar con los dedos. La app instalada sigue a tamaño fijo, como una app: su letra se
         // cambia en Ajustes. Se añade a lo que ya haya (viewport-fit).
@@ -873,7 +880,13 @@
             document.addEventListener('pointercancel', soltar, { capture: true, passive: true });
         })();
 
-        function isMobileStandaloneMode() { return appEntorno.modo !== 'browser'; }
+        // La versión móvil, instalada o en el navegador del teléfono; appInstalada, solo si se abre como app.
+        function isMobileStandaloneMode() { return appEntorno.movil; }
+        function appInstalada() { return appEntorno.modo !== 'browser'; }
+        function elegirVersionMovil(clasica) {
+            try { if (clasica) localStorage.setItem('bitacora-version-clasica', '1'); else localStorage.removeItem('bitacora-version-clasica'); } catch (_) { showToast('Este navegador no deja guardar la elección', true); return; }
+            location.reload();
+        }
         let mobileStandaloneActive = false;
         let mobileMenuAbierto = false;
         let mobileDiaSel = null;
@@ -927,6 +940,8 @@
         // debajo (visto en el iPhone el 05-11). Allí manda la pila en memoria (mobilePila) y el gesto propio del borde.
         // La pila también decide qué es raíz: las pestañas de la barra (y el inicio) la vacían; lo demás se apila.
         const mobileScrolls = {};
+        // El gesto de volver de Safari ya ha movido la página: animarla otra vez se vería doble.
+        let mobileAtrasDelSistema = false;
         let mobilePila = [];
         // Tampoco las capas (menú, modales): una entrada sobrante dejaba el gesto de «adelante» del borde derecho, que
         // llevaba a otra pantalla. Solo instalada: en Safari normal la flecha atrás sigue cerrando el modal.
@@ -982,8 +997,8 @@
             aplicarSwitchView(view);
             // Volver y cambiar de pestaña dejan la página donde la dejaste; entrar desde el menú empieza arriba.
             if (shell) shell.scrollTop = desdeHistorial || tipo === 'm-pestana' ? mobileScrolls[view] || 0 : 0;
-            const anim = desdeHistorial ? 'm-pag-atras' : tipo === 'm-pestana' ? 'm-pag-funde' : view === 'calendar' ? 'm-pag-atras' : 'm-pag-adelante';
-            document.querySelector('#mobile-shell .m-pagina')?.classList.add(anim);
+            const anim = desdeHistorial && mobileAtrasDelSistema ? '' : desdeHistorial ? 'm-pag-atras' : tipo === 'm-pestana' ? 'm-pag-funde' : view === 'calendar' ? 'm-pag-atras' : 'm-pag-adelante';
+            if (anim) document.querySelector('#mobile-shell .m-pagina')?.classList.add(anim);
             mobileContarVisita(view);
             if (typeof afterEnter === 'function') afterEnter();
         }
@@ -1247,6 +1262,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                             <div class="m-segmento m-segmento-letra">${TAMANOS_LETRA.map(([id, , z]) => `<button class="${id === tamanoLetraActual() ? 'activo' : ''}" onclick="setTamanoLetra('${id}')" aria-label="Letra ${id}" style="font-size:${Math.round(13 * z)}px">Aa</button>`).join('')}</div>
                         </div>
                         <button class="m-mfila" onclick="toggleMenuMovil();openGuia()"><i class="m-mfila-ico">?</i><span class="m-mfila-txt">guía de bitácora</span>${flecha}</button>
+                        ${appInstalada() ? '' : `<button class="m-mfila" onclick="elegirVersionMovil(true)"><i class="m-mfila-ico">w</i><span class="m-mfila-txt">usar la versión clásica</span>${flecha}</button>`}
                     </section>
                 </div>
             </div>`;

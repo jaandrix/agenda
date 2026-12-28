@@ -75,7 +75,7 @@
 
         // Al salir no queda nada de la cuenta en el dispositivo: ni la copia, ni la sesión, ni lo que recuerda el navegador,
         // salvo lo que es del aparato (tema, letra). La página se recarga después (resetToLoginScreen).
-        const RECUERDOS_DEL_APARATO = /^(bitacora_theme|bitacora_font|bitacora_tamano_letra|bitacora-borde-a-borde|bitacora-franja-estable|bitacora-instalar-visto|bitacora-uso-no-contar|bitacora-uso-dia|bitacora-apuntar-ayuda-vista|bitacora-amigo|bitacora-despensa-pendiente)$/;
+        const RECUERDOS_DEL_APARATO = /^(bitacora_theme|bitacora_font|bitacora_tamano_letra|bitacora-borde-a-borde|bitacora-franja-estable|bitacora-instalar-visto|bitacora-version-clasica|bitacora-uso-no-contar|bitacora-uso-dia|bitacora-apuntar-ayuda-vista|bitacora-amigo|bitacora-despensa-pendiente)$/;
         function dejarDeCopiar() {
             clearTimeout(copiaTemporizador);
             copiaUid = null;

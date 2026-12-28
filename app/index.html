@@ -106,7 +106,8 @@
             var guardado = localStorage.getItem('bitacora_theme');
             var tema = guardado === 'asfalto' || guardado === 'dark' ? [] : { papel: ['papel'], light: ['papel'], beige: ['papel'], acuarela: ['papel', 'acuarela'], pizarra: ['papel', 'pizarra'], oliva: ['papel', 'oliva'], fundador: ['fundador'] }[guardado] || ['papel'];
             tema.forEach(function (c) { document.body.classList.add(c); });
-            if (window.__BITACORA_NATIVE__ || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) document.body.classList.add('pwa');
+            if (window.__BITACORA_NATIVE__ || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
+                || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 && localStorage.getItem('bitacora-version-clasica') !== '1')) document.body.classList.add('pwa');
             if (localStorage.getItem('bitacora-borde-a-borde') === '1') {
                 var vp = document.querySelector('meta[name="viewport"]');
                 if (vp) vp.content += ', viewport-fit=cover';
@@ -275,7 +276,7 @@
     </div>
 
     <!-- ============================================================
-    VERSIÓN MÓVIL (PWA añadida a pantalla de inicio) — sustituye a #app
+    VERSIÓN MÓVIL (app instalada o navegador de un teléfono): sustituye a #app
     por completo cuando body.mobile-standalone está activo; ver
     isMobileStandaloneMode()/renderMobileShell() en js/nucleo.js.
     ============================================================ -->
