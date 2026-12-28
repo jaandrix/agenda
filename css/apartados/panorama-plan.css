@@ -106,7 +106,6 @@
     .pl-sub { margin-top: 0; font-size: var(--fs-sub); gap: 4px 18px; justify-content: center; }
     .pl-sub > span:first-child { opacity: 1; display: inline-block; }
     .pl-sub > span:first-child::first-letter { text-transform: uppercase; }
-    .pl-marcas { display: none; }
 
     .pl-cuerpo { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 440px); gap: 20px; }
     .pl-agenda { padding: 24px 32px 12px; border-radius: 16px; background: var(--bg-card); }

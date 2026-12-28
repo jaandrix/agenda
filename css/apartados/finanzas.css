@@ -116,7 +116,6 @@
     .finance-dashboard .pres-fila { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 12px 0; }
     .finance-dashboard .pres-fila:last-child { border-bottom: 0; }
     .finance-dashboard .pres-barra { height: 6px; background: var(--bg-input); }
-    .finance-dashboard .pres-grupo { border-top: 0; }
     .finance-dashboard .pres-guardar { border-top: 0; }
     .finance-dashboard .pres .pres-acciones .vista-btn { border: 0; background: var(--text-primary); color: var(--bg-card); box-shadow: none; }
     .finance-dashboard .pres .pres-acciones .vista-btn:hover { opacity: .85; }
@@ -157,8 +156,6 @@
         background: var(--bg-card); border-radius: 16px; padding: 8px 20px 12px; margin-bottom: 16px;
     }
     .finance-dashboard .finance-pro-tx-month-summary { padding: 16px 0 10px; }
-    .finance-dashboard .finance-pro-tx-month-bar { height: 4px; background: var(--bg-input); }
-    .finance-dashboard .finance-pro-tx-month-bar span { background: var(--azul-stoic); }
     .finance-dashboard .finance-pro-tx-row { padding: 11px 8px; margin: 0 -8px; }
     .finance-dashboard .finance-pro-tx-icon.finance-metric-icon { background: none; width: 30px; height: 30px; }
     .finance-dashboard .finance-pro-tx-title { font-size: var(--fs-cuerpo); font-weight: 500; }
@@ -289,7 +286,6 @@
     .finance-dashboard .fin-graf-extras .asig-enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
     .finance-dashboard .fin-graf-desde { gap: 8px; }
     .finance-dashboard .fin-graf-desde input { padding: 5px 9px; color: var(--text-primary); font: inherit; font-size: var(--fs-sub); }
-    .finance-dashboard .fin-graf-acciones { display: inline-flex; gap: 2px; margin-left: auto; }
     .finance-dashboard .fin-graf-pie .vista-btn { padding: 7px 12px; border-radius: 10px; font-size: var(--fs-sub); font-weight: 600; }
 
     .finance-dashboard .finance-networth-compact { grid-template-columns: minmax(0, 1fr) auto; padding: 22px 28px; }
