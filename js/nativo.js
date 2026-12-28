@@ -68,23 +68,23 @@ function nativoAvisosLista() {
     if (preferenciasAvisos?.eventos === false) return [];
     const ahora = Date.now(), limite = ahora + 7 * 864e5;
     const dos = n => String(n).padStart(2, '0');
-    return (entries || []).filter(e => e?.type === 'event' && !e.calendarLog && !e.sinAviso
+    const hoy = todayISO(), tope = isoLocal(new Date(limite + 7 * 864e5));
+    return (entries || []).flatMap(e => e?.repite && e.type === 'event' && e.date ? repiteEntre(e, hoy, tope) : [e]).filter(e => e?.type === 'event' && !e.calendarLog && !e.sinAviso
         && !/^(weekly_task_done_|planner_done_|recurring_done_)/.test(e.id || '')
         && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && /^\d{1,2}:\d{2}$/.test(e.time || ''))
-        .map(e => {
+        .flatMap(e => {
             const [h, m] = e.time.split(':').map(Number);
             const empieza = new Date(e.date + 'T12:00:00');
             empieza.setHours(h, m, 0, 0);
-            const aviso = new Date(empieza.getTime() - 3600e3);
-            return { e, empieza, aviso };
+            return avisosDeEvento(e).map(antes => ({ e, antes, aviso: new Date(empieza.getTime() - antes * 60e3) }));
         })
         .filter(x => x.aviso.getTime() > ahora && x.aviso.getTime() < limite)
         .sort((a, b) => a.aviso - b.aviso)
         .slice(0, 60)
-        .map(({ e, aviso }) => ({
-            id: `${e.id}-${e.date}-${e.time}`,
+        .map(({ e, antes, aviso }) => ({
+            id: `${e.id}-${e.date}-${e.time}${antes === 60 ? '' : '-' + antes}`,
             titulo: e.title || 'Evento',
-            texto: `Empieza en una hora, a las ${e.time}${e.place ? `, ${e.place}` : ''}.`,
+            texto: `${{ 0: 'Empieza ahora', 60: 'Empieza en una hora', 1440: 'Mañana', 2880: 'En dos días', 10080: 'En una semana' }[antes] || `Empieza en ${antes % 60 ? antes + ' minutos' : antes / 60 + ' horas'}`}, a las ${e.time}${e.place ? `, ${e.place}` : ''}.`,
             fecha: `${aviso.getFullYear()}-${dos(aviso.getMonth() + 1)}-${dos(aviso.getDate())}T${dos(aviso.getHours())}:${dos(aviso.getMinutes())}`,
         }));
 }
@@ -92,7 +92,7 @@ function nativoAvisosLista() {
 function nativoTareasPendientesHoy() {
     try {
         const hoy = currentPlannerDayKey();
-        const tareas = typeof plannerItemsForOffset === 'function' ? plannerItemsForOffset(0).filter(i => !i.done).length : 0;
+        const tareas = typeof plannerVisibles === 'function' ? plannerVisibles(0).filter(i => !i.done).length : 0;
         const recurrentes = typeof recurringTasksDueToday === 'function' ? recurringTasksDueToday().filter(t => !t.completadas?.[hoy]).length : 0;
         return tareas + recurrentes;
     } catch (_) { return 0; }

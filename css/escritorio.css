@@ -274,7 +274,7 @@ body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E3
     }
     /* El título va en su propia capa de la transición: si no, la foto de la
        página fundía el nombre viejo con el nuevo y se veían dos títulos. */
-    #main-header h1 { animation: tituloEntra .32s var(--ease-suave) both; view-transition-name: titulo; }
+    #main-header h1 { animation: tituloEntra .32s var(--ease-suave) both; }
     @keyframes tituloEntra { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } }
     #main-header { min-height: 76px; }
     #main-header .notif-bell-btn {
@@ -288,8 +288,8 @@ body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E3
     #main-header .header-left { min-height: 34px; }
 
     /* En la portada la cabecera flota: el saludo sube a la altura de la ayuda y la campana. */
-    body.en-portada #main-header { position: absolute; top: 0; left: 0; right: 0; z-index: 6; justify-content: flex-end; pointer-events: none; }
-    body.en-portada #main-header > * { pointer-events: auto; }
+    #main-header.en-portada { position: absolute; top: 0; left: 0; right: 0; z-index: 6; justify-content: flex-end; pointer-events: none; }
+    #main-header.en-portada > * { pointer-events: auto; }
 
     #content { padding: 8px 40px 48px; max-width: 1680px; }
 
@@ -330,31 +330,6 @@ body.pizarra { --azul-texto: #324B78; --verde-texto: #2C553F; --rojo-texto: #8E3
 
 @media (max-width: 768px) {
     .barra-flotante, #barra-ocultar { display: none; }
-}
-
-/* ---------- Cambiar de apartado ----------
-   Lo viejo se aleja un poco; lo nuevo sube. Sin desenfoque: filter sobre
-   la foto de toda la página costaba fotogramas en cada salto (11-12).
-   Sustituye al deslizamiento recto de antes solo en los saltos de la
-   barra lateral (abajo/arriba): meses y zoom del calendario siguen igual. */
-@keyframes vtSaleSuave { to { opacity: 0; transform: scale(.99); } }
-@keyframes vtEntraBajando { from { opacity: 0; transform: translateY(12px); } }
-@keyframes vtEntraSubiendo { from { opacity: 0; transform: translateY(-12px); } }
-@media (min-width: 769px) {
-    html[data-vt="abajo"]::view-transition-old(contenido),
-    html[data-vt="arriba"]::view-transition-old(contenido) { animation: vtSaleSuave .14s ease-out both; }
-    html[data-vt="abajo"]::view-transition-new(contenido) { animation: vtEntraBajando .3s var(--ease-suave) .04s both; }
-    html[data-vt="arriba"]::view-transition-new(contenido) { animation: vtEntraSubiendo .3s var(--ease-suave) .04s both; }
-    ::view-transition-old(titulo) { animation: none; opacity: 0; }
-    ::view-transition-new(titulo) { animation: none; }
-    /* Día, semana y mes: solo se mueve el calendario; el saludo, la franja de hoy y las pestañas se quedan quietos. */
-    html[data-vt="acercar"] .cal-cuerpo, html[data-vt="alejar"] .cal-cuerpo { view-transition-name: calcuerpo; }
-    html:is([data-vt="acercar"], [data-vt="alejar"]):has(.cal-cuerpo)::view-transition-old(contenido) { animation: none; display: none; }
-    html:is([data-vt="acercar"], [data-vt="alejar"]):has(.cal-cuerpo)::view-transition-new(contenido) { animation: none; }
-    ::view-transition-group(calcuerpo) { animation: none; }
-    ::view-transition-old(calcuerpo) { animation: vtFundirSalida .12s ease-out both; }
-    html[data-vt="acercar"]::view-transition-new(calcuerpo) { animation: vtAcercarEntra .3s var(--ease-suave) .03s both; transform-origin: var(--vt-ox, 50%) var(--vt-oy, 30%); }
-    html[data-vt="alejar"]::view-transition-new(calcuerpo) { animation: vtAlejarEntra .3s var(--ease-suave) .03s both; }
 }
 
 @media (prefers-reduced-motion: reduce) {

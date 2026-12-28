@@ -985,10 +985,10 @@
 
         function bitacoraSnapshotPayload() {
             const today = todayISO();
-            const tasksToday = (typeof plannerItemsForOffset === 'function' ? plannerItemsForOffset(0) : [])
+            const tasksToday = (typeof plannerVisibles === 'function' ? plannerVisibles(0) : [])
                 .slice(0, 7)
                 .map(it => ({ done: !!it.done }));
-            const todaysEvents = (entries || [])
+            const todaysEvents = [...(entries || []), ...repetidosDelDia(today)]
                 .filter(e => e.type === 'event' && e.date === today && !isCalendarLogEntry(e))
                 .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
                 .slice(0, 3)
@@ -1059,7 +1059,8 @@
             const nameDisplay = hasName ? escapeHtml(userName.trim()) : 'tu nombre';
             const nameLink = `<a href="javascript:void(0)" class="username-link" onclick="editUserName()">${nameDisplay}</a><span class="title-period">.</span>`;
             // Rediseño del 11-12: el escritorio solo nombra el apartado; en la portada saluda el propio calendario.
-            document.body.classList.toggle('en-portada', currentView === 'calendar');
+            // En la cabecera y no en body: con «body.x ... > *» cada cambio de apartado rehacía los estilos de toda la página.
+            document.getElementById('main-header')?.classList.toggle('en-portada', currentView === 'calendar');
             if (!mobileStandaloneActive) {
                 const nombre = (NAV_VIEW_LABELS[currentView] || VIEW_LABELS[currentView] || '').toLowerCase();
                 const nuevo = (currentView === 'calendar' && window.matchMedia('(min-width: 769px)').matches) || !nombre ? '' : `${escapeHtml(nombre)}<span class="title-period">.</span>`;
@@ -1390,7 +1391,7 @@
         // ============================================================
         //  TOAST
         // ============================================================
-        function showToast(msg, isError = false) {
+        function showToast(msg, isError = false, ms = 2500) {
             if (isError) contarFallo(null, '', 'toast');
             const t = document.getElementById('toast');
             t.textContent = msg;
@@ -1399,7 +1400,7 @@
             t.className = isError ? 'error' : '';
             t.classList.add('show');
             clearTimeout(t._timer);
-            t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+            t._timer = setTimeout(() => t.classList.remove('show'), ms);
         }
 
         // Mensaje destacado en el centro de la pantalla, para avisos que

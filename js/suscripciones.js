@@ -2,6 +2,188 @@
 //   altaDesde: desde cuándo cuenta (solo lo nuevo: lo anterior al 30-10 no sabe cuándo empezó, cuenta desde siempre).
 //   bajas: [{ desde, hasta? }]: los periodos de baja; el abierto (sin hasta) es la baja actual.
 // Con esto, darla de baja no borra del calendario los meses que sí se pagaron, y reactivarla no apunta los que no.
+// ---- cada cuánto se cobra (28-12) ----
+//   Mensual: como siempre, amount y renewalDay. Cada varios meses: cobro = { cada, importe, dia, mes: 'AAAA-MM' (uno en
+//   el que toca), vigilar } y amount, renewalDay y vigilar a cero. A propósito: una app sin actualizar (web guardada,
+//   iPhone) cobra «amount» cada mes sin mirar nada más, y un seguro de 120 € al año le saldría doce veces. Con cero no
+//   genera cargos, ni previsiones, ni presupuesto: enseña 0,00 € hasta que se actualiza. Leer siempre con cobroDe().
+const cobroIndice = mes => Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1;
+const cobroMesDe = i => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
+const COBRO_CADA = { 1: 'cada mes', 2: 'cada dos meses', 3: 'cada trimestre', 4: 'cada cuatro meses', 6: 'cada seis meses', 12: 'cada año', 24: 'cada dos años' };
+const cobroCadaTexto = n => COBRO_CADA[n] || `cada ${n} meses`;
+const cobroEsRecurrente = e => e?.type === 'subscription' || e?.type === 'fixed_expense';
+
+function cobroDe(e) {
+    const c = e.cobro, cada = Math.round(Number(c?.cada));
+    if (cada > 1 && cada <= 120 && /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mes || '')) {
+        return { cada, importe: Math.abs(Number(c.importe)) || 0, dia: Math.min(31, Math.max(1, Math.round(Number(c.dia)) || 1)), mes: c.mes, vigilar: !!c.vigilar };
+    }
+    return { cada: 1, importe: Number(e.amount) || 0, dia: Number(e.renewalDay) || 1, mes: null, vigilar: !!e.vigilar };
+}
+
+function cobroToca(e, mes) {
+    const c = cobroDe(e);
+    return c.cada === 1 || (cobroIndice(mes) - cobroIndice(c.mes)) % c.cada === 0;
+}
+
+// El día del cargo en ese mes; en un mes corto, el último.
+function cobroFecha(e, mes) {
+    const ultimo = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
+    return `${mes}-${String(Math.min(cobroDe(e).dia, ultimo)).padStart(2, '0')}`;
+}
+
+const cobroAlMes = e => { const c = cobroDe(e); return c.importe / c.cada; };
+
+// Un gasto fijo mensual cuenta este mes aunque se diera de alta después de su día (como hasta ahora); lo demás, no.
+function cobroVale(e, fecha) {
+    return (e.type === 'fixed_expense' && cobroDe(e).cada === 1) || suscripcionVigente(e, fecha);
+}
+
+function cobroProximo(e, desde) {
+    const ini = cobroIndice(desde);
+    for (let i = ini; i <= ini + cobroDe(e).cada * 2; i++) {
+        const mes = cobroMesDe(i), f = cobroFecha(e, mes);
+        if (f >= desde && cobroToca(e, mes) && suscripcionVigente(e, f)) return f;
+    }
+    return null;
+}
+
+const cobroDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const cobrosActivos = () => entries.filter(e => cobroEsRecurrente(e) && e.active !== false && cobroDe(e).importe > 0);
+
+// Los cargos previstos entre dos fechas (las dos incluidas) que no han llegado todavía.
+function cobrosEntre(desde, hasta) {
+    const r = [];
+    cobrosActivos().forEach(e => {
+        for (let i = cobroIndice(desde); i <= cobroIndice(hasta); i++) {
+            const mes = cobroMesDe(i), fecha = cobroFecha(e, mes);
+            if (fecha < desde || fecha > hasta || !cobroToca(e, mes) || !suscripcionVigente(e, fecha) || suscripcionCargoDelCiclo(e, mes)) continue;
+            r.push({ e, fecha, importe: cobroDe(e).importe });
+        }
+    });
+    return r.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+// Los de este mes que el banco aún no ha cobrado, también los que ya deberían haber llegado.
+function cobrosPendientesMes() {
+    const mes = financeMonthKey();
+    return cobrosActivos().filter(e => cobroToca(e, mes)).map(e => ({ e, fecha: cobroFecha(e, mes), importe: cobroDe(e).importe }))
+        .filter(x => cobroVale(x.e, x.fecha) && !suscripcionCargoDelCiclo(x.e, mes)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+// «avisoCobro»: cuántos días antes avisar (0, el mismo día; sin él, no avisa).
+function cobrosPorAvisar() {
+    const hoy = todayISO();
+    return cobrosActivos().filter(e => Number.isInteger(e.avisoCobro)).map(e => {
+        const fecha = cobroProximo(e, hoy);
+        return fecha && { e, fecha, faltan: cobroDias(hoy, fecha), importe: cobroDe(e).importe };
+    }).filter(x => x && x.faltan <= x.e.avisoCobro && !suscripcionCargoDelCiclo(x.e, x.fecha.slice(0, 7))).sort((a, b) => a.faltan - b.faltan);
+}
+
+const cobroFaltanTexto = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
+
+// «día 5, en 3 días» o «cada año, el 15 mar 2027, 10,00 € al mes».
+function cobroCuando(e, sinEquivalente) {
+    const c = cobroDe(e), hoy = todayISO(), f = cobroProximo(e, hoy);
+    if (c.cada === 1) return `día ${c.dia}${f ? ', ' + cobroFaltanTexto(cobroDias(hoy, f)) : ''}`;
+    return `${cobroCadaTexto(c.cada)}${f ? `, el ${suscripcionFechaCorta(f)}${f.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + f.slice(0, 4) : ''}` : ''}${sinEquivalente ? '' : `, ${financeMoney(cobroAlMes(e))} al mes`}`;
+}
+
+// Deja en la entrada un cobro mensual o cada varios meses (cambiar de uno a otro no puede dejar restos del anterior).
+function cobroPoner(e, { cada, importe, dia, mes, vigilar }) {
+    if (cada > 1) Object.assign(e, { cobro: { cada, importe, dia, mes, ...(vigilar ? { vigilar: true } : {}) }, amount: 0, renewalDay: 0, vigilar: false });
+    else Object.assign(e, { cobro: undefined, amount: importe, renewalDay: dia, vigilar: !!vigilar });
+}
+
+// Editada desde una app antigua, una de cada varios meses vuelve con importe o día mensuales: se quitan (manda «cobro»).
+function cobrosNormalizar() {
+    let cambio = false;
+    entries.forEach(e => {
+        if (!cobroEsRecurrente(e) || cobroDe(e).cada === 1 || (!Number(e.amount) && !Number(e.renewalDay) && !e.vigilar)) return;
+        Object.assign(e, { amount: 0, renewalDay: 0, vigilar: false });
+        cambio = true;
+    });
+    return cambio;
+}
+
+// Un cambio del conector con los campos de siempre (importe, día) sobre una que se cobra cada varios meses.
+function cobroAdaptarCambio(e, datos) {
+    if (!datos || 'cobro' in datos || cobroDe(e).cada === 1 || !['amount', 'renewalDay', 'vigilar'].some(k => k in datos)) return datos || {};
+    const { amount, renewalDay, vigilar, ...resto } = datos;
+    return { ...resto, cobro: { ...e.cobro, ...(Number(amount) > 0 ? { importe: Number(amount) } : {}), ...(Number(renewalDay) >= 1 ? { dia: Number(renewalDay) } : {}), ...(vigilar === undefined ? {} : { vigilar: !!vigilar }) } };
+}
+
+// ---- formulario (renderEntryModal y saveEntry, entradas.js) ----
+function cobroCampos(entry) {
+    const c = entry ? cobroDe(entry) : { cada: 1, importe: '', dia: '', vigilar: false };
+    const opciones = [1, 2, 3, 4, 6, 12, 24], otro = !opciones.includes(c.cada);
+    const proximo = entry && c.cada > 1 ? cobroProximo(entry, todayISO()) || cobroFecha(entry, c.mes) : '';
+    const aviso = Number.isInteger(entry?.avisoCobro) ? entry.avisoCobro : '';
+    const avisos = [0, 1, 3, 7, 15, 30];
+    if (aviso !== '' && !avisos.includes(aviso)) avisos.push(aviso);
+    return `
+                    <label class="modal-label" for="modal-recurring-amount">Importe de cada cobro (€)</label>
+                    <input type="number" id="modal-recurring-amount" class="modal-input" step="0.01" min="0" value="${escapeHtml(c.importe || '')}" placeholder="0.00" oninput="cobroFormulario()">
+                    <label class="modal-label" for="modal-recurring-cada">Se cobra</label>
+                    <select id="modal-recurring-cada" class="modal-input" onchange="cobroFormulario()">
+                        ${opciones.map(n => `<option value="${n}" ${c.cada === n ? 'selected' : ''}>${cobroCadaTexto(n)}</option>`).join('')}
+                        <option value="otro" ${otro ? 'selected' : ''}>cada varios meses</option>
+                    </select>
+                    <div id="modal-recurring-otro" ${otro ? '' : 'hidden'}>
+                        <label class="modal-label" for="modal-recurring-meses">Cada cuántos meses</label>
+                        <input type="number" id="modal-recurring-meses" class="modal-input" min="2" max="120" step="1" value="${otro ? c.cada : ''}" placeholder="5" oninput="cobroFormulario()">
+                    </div>
+                    <div id="modal-recurring-mensual" ${c.cada === 1 ? '' : 'hidden'}>
+                        <label class="modal-label" for="modal-recurring-day">Día de cargo (1-31)</label>
+                        <input type="number" id="modal-recurring-day" class="modal-input" min="1" max="31" value="${c.cada === 1 ? escapeHtml(c.dia || '') : ''}" placeholder="1">
+                    </div>
+                    <div id="modal-recurring-periodo" ${c.cada === 1 ? 'hidden' : ''}>
+                        <label class="modal-label" for="modal-recurring-proximo">Próximo cobro</label>
+                        <input type="date" id="modal-recurring-proximo" class="modal-input" value="${proximo}">
+                        <div class="finance-modal-note" id="modal-recurring-equivale" aria-live="polite">${c.cada > 1 && c.importe ? `Son ${financeMoney(c.importe / c.cada)} al mes.` : ''}</div>
+                    </div>
+                    <label class="modal-label" for="modal-recurring-aviso">Avisarme antes del cobro</label>
+                    <select id="modal-recurring-aviso" class="modal-input">
+                        <option value="">no avisar</option>
+                        ${avisos.map(n => `<option value="${n}" ${aviso === n ? 'selected' : ''}>${n === 0 ? 'el mismo día' : n === 1 ? 'un día antes' : `${n} días antes`}</option>`).join('')}
+                    </select>`;
+}
+
+function cobroFormularioCada() {
+    const v = document.getElementById('modal-recurring-cada')?.value;
+    return v === 'otro' ? Math.round(Number(document.getElementById('modal-recurring-meses')?.value)) || 0 : Number(v) || 1;
+}
+
+function cobroFormulario() {
+    const cada = cobroFormularioCada(), mensual = document.getElementById('modal-recurring-cada').value === '1';
+    document.getElementById('modal-recurring-otro').hidden = document.getElementById('modal-recurring-cada').value !== 'otro';
+    document.getElementById('modal-recurring-mensual').hidden = !mensual;
+    document.getElementById('modal-recurring-periodo').hidden = mensual;
+    const importe = parseFloat(document.getElementById('modal-recurring-amount').value) || 0;
+    document.getElementById('modal-recurring-equivale').textContent = cada > 1 && importe > 0 ? `Son ${financeMoney(importe / cada)} al mes.` : '';
+}
+
+// Pasa el formulario a la entrada. Devuelve el texto del error si falta algo.
+function cobroLeerFormulario(entry, previa) {
+    const val = id => document.getElementById(id)?.value || '';
+    const importe = Math.round((parseFloat(val('modal-recurring-amount')) || 0) * 100) / 100;
+    const vigilar = !!document.getElementById('modal-recurring-vigilar')?.checked;
+    const aviso = val('modal-recurring-aviso');
+    return cobroDesdeFormulario(entry, previa, { importe, vigilar, cada: cobroFormularioCada(), dia: parseInt(val('modal-recurring-day')) || 1, proximo: val('modal-recurring-proximo'), aviso: aviso === '' ? undefined : Number(aviso) });
+}
+
+function cobroDesdeFormulario(entry, previa, { importe, vigilar, cada, dia, proximo, aviso }) {
+    entry.avisoCobro = aviso;
+    if (cada === 1) { cobroPoner(entry, { cada: 1, importe, dia, vigilar }); return ''; }
+    if (!(cada >= 2 && cada <= 120)) return 'Escribe cada cuántos meses se cobra (de 2 a 120)';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(proximo)) return 'Elige la fecha del próximo cobro';
+    const mes = proximo.slice(0, 7);
+    // El día 31 de un cobro que cae en abril se enseña como 30: guardar sin tocar la fecha no lo cambia.
+    const igual = previa && cobroDe(previa).cada > 1 && cobroFecha(previa, mes) === proximo;
+    cobroPoner(entry, { cada, importe, dia: igual ? cobroDe(previa).dia : Number(proximo.slice(8, 10)), mes, vigilar });
+    return '';
+}
+
 function suscripcionVigente(e, fecha) {
     if (e.altaDesde && fecha < e.altaDesde) return false;
     const bajas = e.bajas || [];
@@ -24,9 +206,8 @@ function suscripcionCargoDelCiclo(e, mes) {
     if (directo) return directo;
     // Un gasto fijo (p. ej. aportación mensual a un fondo) puede llegar del banco con otro concepto y marcado como inversión:
     // si ya hay una salida del mismo importe (±0,02 €) cerca de su día de cobro (±4 días) ese mes, ya está pagado.
-    if (e.type === 'fixed_expense' && Number(e.amount) > 0) {
-        const imp = Number(e.amount);
-        const diaObj = Number(e.renewalDay) || 1;
+    const { importe: imp, dia: diaObj } = cobroDe(e);
+    if (e.type === 'fixed_expense' && imp > 0) {
         return txs.find(t => t.type === 'expense'
             && (t.ahorro || (typeof financeProEsInversion === 'function' && financeProEsInversion(t)))
             && !t.recurringEntryId && !suscripcionEsProvisional(t)
@@ -40,21 +221,20 @@ function suscripcionCargoDelCiclo(e, mes) {
 // Los cargos previstos de los próximos `dias` días y, de este mes, los que el banco aún no ha cobrado (faltan < 0).
 // Lo que ya tiene su cargo este mes pasa al mes siguiente.
 function suscripcionesPrevistas(dias) {
-    const ahora = new Date(), mes = financeMonthKey();
-    const hoy0 = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
-    return entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0).map(e => {
-        const diaCobro = Number(e.renewalDay) || 1;
-        const enMes = m => { const f = new Date(ahora.getFullYear(), ahora.getMonth() + m, 1); f.setDate(Math.min(diaCobro, new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate())); return f; };
-        const fecha = suscripcionCargoDelCiclo(e, mes) ? enMes(1) : enMes(0);
-        return { e, fecha, faltan: Math.round((fecha - hoy0) / 864e5) };
-    }).filter(x => x.faltan <= dias && (x.e.type !== 'subscription' || suscripcionVigente(x.e, isoLocal(x.fecha)))).sort((a, b) => a.faltan - b.faltan);
+    const hoy = todayISO(), actual = cobroIndice(hoy);
+    return cobrosActivos().map(e => {
+        for (let i = actual; i <= actual + cobroDe(e).cada; i++) {
+            const mes = cobroMesDe(i), f = cobroFecha(e, mes);
+            if (!cobroToca(e, mes) || !cobroVale(e, f) || (i === actual && suscripcionCargoDelCiclo(e, mes))) continue;
+            return { e, importe: cobroDe(e).importe, fecha: new Date(f + 'T00:00:00'), faltan: cobroDias(hoy, f) };
+        }
+        return null;
+    }).filter(x => x && x.faltan <= dias).sort((a, b) => a.faltan - b.faltan);
 }
 
 // Lo que queda por cobrar este mes de suscripciones y gastos fijos vigentes (la previsión de fin de mes).
 function suscripcionesPorCobrarMes() {
-    const mes = financeMonthKey(), hoy = todayISO();
-    return entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0
-        && (e.type !== 'subscription' || suscripcionVigente(e, hoy)) && !suscripcionCargoDelCiclo(e, mes)).reduce((s, e) => s + Number(e.amount), 0);
+    return cobrosPendientesMes().reduce((s, x) => s + x.importe, 0);
 }
 
 function suscripcionBajaAbierta(e) {
@@ -86,7 +266,7 @@ function suscripcionCobrosTrasBaja(e) {
     const baja = suscripcionBajaAbierta(e);
     if (!baja) return [];
     const vistos = new Set(e.cobrosVistos || []);
-    const importe = Number(e.amount) || 0;
+    const { importe } = cobroDe(e);
     return (financePro.transactions || []).filter(t => {
         if (t.type !== 'expense' || !t.date || t.date < baja.desde || vistos.has(t.id) || financeProEsAuto(t) || financeProNeutro(t)) return false;
         if (Math.abs((Number(t.amount) || 0) - importe) > Math.max(1, importe * 0.15)) return false;
@@ -115,22 +295,19 @@ function renderGestorSuscripciones() {
     const subs = entries.filter(e => e.type === 'subscription');
     const activas = subs.filter(e => e.active !== false);
     const deBaja = subs.filter(e => e.active === false);
-    const total = activas.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const hoyDia = new Date().getDate();
-    const faltan = e => { const d = Number(e.renewalDay) || 1; return d >= hoyDia ? d - hoyDia : d + 31 - hoyDia; };
+    const total = activas.reduce((s, e) => s + cobroAlMes(e), 0);
+    const hoy = todayISO();
+    const proximo = e => cobroProximo(e, hoy) || '9999';
     suscripcionesPedirLogos();
     const fila = (e, cuerpo, botones) => `<div class="subs-fila">
         ${logoSuscripcionHtml(e, 'subs-logo')}
         <div class="subs-fila-texto" onclick="openEditEntry('${jsAttr(e.id)}')"><b>${escapeHtml(e.title)}</b><span>${cuerpo}</span></div>
-        <div class="subs-fila-importe">${financeMoney(Number(e.amount) || 0)}</div>
+        <div class="subs-fila-importe">${financeMoney(cobroDe(e).importe)}</div>
         <div class="subs-fila-botones">${botones}</div>
     </div>`;
     return `
-        <p class="subs-resumen">${activas.length ? `${activas.length} ${activas.length === 1 ? 'activa' : 'activas'}, ${financeMoney(total)} al mes, ${financeMoney(total * 12)} al año.` : 'Ninguna activa.'}</p>
-        ${[...activas].sort((a, b) => faltan(a) - faltan(b)).map(e => {
-            const f = faltan(e);
-            return fila(e, `día ${Number(e.renewalDay) || 1}, ${f === 0 ? 'hoy' : f === 1 ? 'mañana' : `en ${f} días`}`, `<button class="subs-btn" onclick="suscripcionDarDeBaja('${jsAttr(e.id)}')">dar de baja.</button>`);
-        }).join('')}
+        <p class="subs-resumen">${activas.length ? `${activas.length} ${activas.length === 1 ? 'activa' : 'activas'}, ${financeMoney(total)} al mes${activas.some(e => cobroDe(e).cada > 1) ? ' de media' : ''}, ${financeMoney(total * 12)} al año.` : 'Ninguna activa.'}</p>
+        ${[...activas].sort((a, b) => proximo(a).localeCompare(proximo(b))).map(e => fila(e, cobroCuando(e), `<button class="subs-btn" onclick="suscripcionDarDeBaja('${jsAttr(e.id)}')">dar de baja.</button>`)).join('')}
         <button class="subs-anadir" onclick="closeModal();openNewEntry('subscription')">+ añadir.</button>
         ${deBaja.length ? `<div class="subs-seccion">dadas de baja.</div>${deBaja.map(e => {
             const baja = suscripcionBajaAbierta(e), cobros = suscripcionCobrosTrasBaja(e);

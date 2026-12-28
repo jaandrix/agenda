@@ -458,7 +458,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,00€, Gasolina, transporte",
+       "texto": "gasto de 12,00 €, Gasolina, transporte",
        "falta": ""
       },
       "compra": {
@@ -556,7 +556,7 @@
        "falta": "falta qué es"
       },
       "gasto": {
-       "texto": "ingreso de 300,00€",
+       "texto": "ingreso de 300,00 €",
        "falta": ""
       },
       "compra": {
@@ -654,7 +654,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 20,00€, Cena, comida",
+       "texto": "gasto de 20,00 €, Cena, comida",
        "falta": ""
       },
       "compra": {
@@ -3506,7 +3506,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,00€, Gasolina, transporte",
+       "texto": "gasto de 12,00 €, Gasolina, transporte",
        "falta": ""
       },
       "compra": {
@@ -3604,7 +3604,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,50€, Cena, comida",
+       "texto": "gasto de 12,50 €, Cena, comida",
        "falta": ""
       },
       "compra": {
@@ -3702,7 +3702,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,00€, Gasolina, transporte",
+       "texto": "gasto de 12,00 €, Gasolina, transporte",
        "falta": ""
       },
       "compra": {
@@ -3800,7 +3800,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "ingreso de 20,00€, Compra",
+       "texto": "ingreso de 20,00 €, Compra",
        "falta": ""
       },
       "compra": {
@@ -3898,7 +3898,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "ingreso de 1650,00€, Nómina",
+       "texto": "ingreso de 1650,00 €, Nómina",
        "falta": ""
       },
       "compra": {
@@ -3996,7 +3996,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 42,50€, Clínica dental",
+       "texto": "gasto de 42,50 €, Clínica dental",
        "falta": ""
       },
       "compra": {
@@ -4094,7 +4094,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 63,20€, Mercado",
+       "texto": "gasto de 63,20 €, Mercado",
        "falta": ""
       },
       "compra": {
@@ -6558,7 +6558,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 15,00€, Cine, ocio",
+       "texto": "gasto de 15,00 €, Cine, ocio",
        "falta": ""
       },
       "compra": {
@@ -6651,7 +6651,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 20,00€, Cena, comida",
+       "texto": "gasto de 20,00 €, Cena, comida",
        "falta": ""
       },
       "compra": {
@@ -6749,7 +6749,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 45,00€, Pagar luz y agua 30",
+       "texto": "gasto de 45,00 €, Pagar luz y agua 30",
        "falta": ""
       },
       "compra": {
@@ -9114,7 +9114,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "ingreso de 500,00€, Venta",
+       "texto": "ingreso de 500,00 €, Venta",
        "falta": ""
       },
       "compra": {
@@ -9212,7 +9212,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 30,00€, Luz",
+       "texto": "gasto de 30,00 €, Luz",
        "falta": ""
       },
       "compra": {
@@ -9692,7 +9692,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 10,00€, Café, comida",
+       "texto": "gasto de 10,00 €, Café, comida",
        "falta": ""
       },
       "compra": {
@@ -9785,7 +9785,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 5,00€, Bollo",
+       "texto": "gasto de 5,00 €, Bollo",
        "falta": ""
       },
       "compra": {
@@ -10750,7 +10750,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,00€, Gasolina, transporte, efectivo",
+       "texto": "gasto de 12,00 €, Gasolina, transporte, efectivo",
        "falta": ""
       },
       "compra": {
@@ -10848,7 +10848,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "ingreso de 1500,00€, Nómina en revolut",
+       "texto": "ingreso de 1500,00 €, Nómina en revolut",
        "falta": ""
       },
       "compra": {
@@ -12041,7 +12041,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 2,40€, Café, comida",
+       "texto": "gasto de 2,40 €, Café, comida",
        "falta": ""
       },
       "compra": {
@@ -12733,7 +12733,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 25,00€, Regalo",
+       "texto": "gasto de 25,00 €, Regalo",
        "falta": ""
       },
       "compra": {
@@ -15434,7 +15434,7 @@
        "falta": "falta en qué"
       },
       "gasto": {
-       "texto": "gasto de 12,00€",
+       "texto": "gasto de 12,00 €",
        "falta": "falta en qué"
       },
       "compra": {
@@ -15533,7 +15533,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 1500,50€, Sofá",
+       "texto": "gasto de 1500,50 €, Sofá",
        "falta": ""
       },
       "compra": {
@@ -16126,7 +16126,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 12,00€, Gasolina, transporte",
+       "texto": "gasto de 12,00 €, Gasolina, transporte",
        "falta": ""
       },
       "compra": {
@@ -16219,7 +16219,7 @@
        "falta": ""
       },
       "gasto": {
-       "texto": "gasto de 30,00€, Comida, comida",
+       "texto": "gasto de 30,00 €, Comida, comida",
        "falta": ""
       },
       "compra": {

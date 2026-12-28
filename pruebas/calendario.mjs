@@ -209,3 +209,36 @@ test('las cuentas conjuntas usan la sesión de la app', () => {
     run('copiaUid = null');
     assert.equal(run(`conjuntaMiembroActual({ miembros: [{ user_id: null }] })`), null);
 });
+
+test('sin ciudad elegida no sale el tiempo de ninguna, y se puede elegir', () => {
+    run(`ciudadTiempo = null; tiempoActual = { clave: '41.649,-0.889', hora: Date.now(), temp: 14, sensacion: 11, code: 0, esDia: true, dias: [] };`);
+    const html = run('renderTiempoWidget()');
+    assert.ok(html.includes('sin-ciudad') && html.includes('openTiempo()') && !html.includes('14°'));
+    assert.match(run('renderTiempoModal()'), /Elige tu ciudad.*tiempo-ciudad-input" value=""/s);
+    assert.equal(run(`tuDiaTiempo('2026-12-01')`), null);
+    run(`ciudadTiempo = { nombre: 'Soria', lat: 41.76, lon: -2.46 }; tiempoActual.clave = tiempoClave();`);
+    assert.ok(run('renderTiempoWidget()').includes('14°'));
+    run('ciudadTiempo = null; tiempoActual = null;');
+});
+
+test('«hoy.» solo hace falta si se mira otra fecha', () => {
+    reloj('2026-12-30T10:00:00');
+    const enHoy = (modo, f) => run(`calViewMode = '${modo}'; selectCalDate('${f}'); calEnHoy()`);
+    assert.deepEqual([enHoy('month', '2026-12-01'), enHoy('month', '2027-01-01'), enHoy('month', '2025-12-30')], [true, false, false]);
+    assert.deepEqual([enHoy('week', '2027-01-03'), enHoy('week', '2026-12-28'), enHoy('week', '2027-01-04'), enHoy('week', '2026-12-27')], [true, true, false, false]);
+    assert.deepEqual([enHoy('day', '2026-12-30'), enHoy('day', '2026-12-29')], [true, false]);
+    run(`conTransicion = (t, f) => f(); calIrHoy()`);
+    assert.equal(run('calEnHoy()'), true);
+    run(`calViewMode = 'month'`);
+});
+
+test('los exámenes y entregas viejos pasan de «otro» a «estudios» una vez, y nada más', () => {
+    const e = (id, kind, item, mas = {}) => ({ id, type: 'event', eventType: 'otro', title: 'Examen: ' + id, date: '2026-11-01', linkedKind: kind, linkedItemId: item, ...mas });
+    run(`servicios = {}; studies = { ...studies, subjects: [{ id: 's', name: 'Física', exams: [{ id: 'x1' }], assignments: [{ id: 't1' }] }] };`);
+    poner([e('a', 'exams', 'x1'), e('b', 'assignments', 't1'), e('borrado', 'exams', 'zz'), e('cruzado', 'exams', 't1'), e('suelto'), e('social', 'exams', 'x1', { eventType: 'social' })]);
+    assert.equal(run('examenesAEstudios()'), true);
+    assert.deepEqual(deApp('entries.map(e => e.eventType)'), ['estudios', 'estudios', 'otro', 'otro', 'otro', 'social']);
+    run(`entries[0].eventType = 'otro'`);
+    assert.equal(run('examenesAEstudios()'), false);
+    assert.equal(deApp('entries[0].eventType'), 'otro');
+});

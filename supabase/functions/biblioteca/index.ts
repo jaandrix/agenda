@@ -57,7 +57,7 @@ Deno.serve(async req => {
             anio: e.year || null,
             portada: e.portada || null,
             estado: e.status || null,
-            valoracion: e.rating || null,
+            valoracion: e.ratingMedia || e.rating || null,
             fecha: e.date || e.createdAt || null,
             etiquetas: e.tags || e.etiquetas || [],
         }));

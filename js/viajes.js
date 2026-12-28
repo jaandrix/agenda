@@ -275,7 +275,7 @@
                     <div class="card"><div class="card-title">Lugares</div><div class="card-value">${t.places.filter(p => p.visitado).length}/${t.places.length}</div></div>
                     <div class="card"><div class="card-title">Itinerario</div><div class="card-value">${t.itinerario.length}</div></div>
                     <div class="card"><div class="card-title">Preparativos</div><div class="card-value">${itemsHechos}/${itemsTotal}</div></div>
-                    ${total > 0 ? `<div class="card"><div class="card-title">Gasto total</div><div class="card-value">${total.toLocaleString('es-ES')}€</div></div>` : ''}
+                    ${total > 0 ? `<div class="card"><div class="card-title">Gasto total</div><div class="card-value">${total.toLocaleString('es-ES')}\u00a0€</div></div>` : ''}
                 </div>
                 ${t.companions ? `<div class="entry-detail-field" style="margin-bottom:12px"><div class="entry-detail-label">Viajé con</div><div class="entry-detail-value">${escapeHtml(t.companions)}</div></div>` : ''}
                 ${t.notes ? `<div class="entry-detail-field"><div class="entry-detail-label">Notas</div><div class="entry-detail-value">${linkifyText(t.notes)}</div></div>` : '<div class="empty-state"><div class="empty-title">sin notas todavía.</div><div class="empty-sub">Pulsa "Editar" arriba para añadir notas generales del viaje.</div></div>'}
@@ -844,7 +844,8 @@
             if (!gastos.length && !manual.length) return `
                 <div class="empty-state"><div class="empty-title">sin gastos todavía.</div>
                 <div class="empty-sub">En Finanzas, marca los gastos de estos días como «gasto de viaje.» (o usa «gastos de un viaje.» para marcarlos todos de una vez) y aparecerán aquí.</div>
-                <button class="btn-secondary" style="width:auto;margin-top:12px" onclick="openFinanceProViajeModal('${t.id}')">marcar los gastos de estas fechas.</button></div>`;
+                <button class="btn-secondary" style="width:auto;margin-top:12px" onclick="openFinanceProViajeModal('${t.id}')">marcar los gastos de estas fechas.</button>
+                <button class="btn-secondary" style="width:auto;margin-top:12px" onclick="openCostePlan('${jsAttr(t.id)}')">lo que cuesta.</button></div>`;
             return `
                 <div class="viaje-gastos-cifras">
                     <div><b>${financeMoney(total)}</b><small>gastado en el viaje</small></div>
@@ -859,6 +860,7 @@
                     <div class="viaje-gastos-dia"><span>${new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}.</span><b>${financeMoney(xs.reduce((s, x) => s + (Number(x.amount) || 0), 0))}</b></div>
                     ${xs.map(x => `<button class="viaje-gastos-fila" onclick="openFinanceProTransactionModal('${x.id}')"><span>${escapeHtml(x.note || financeProCategoryById(x.category)?.name || 'gasto')}</span><i>${escapeHtml(financeProCategoryById(x.category)?.name || '')}</i><b>${financeMoney(x.amount)}</b></button>`).join('')}`).join('')}
                 ${manual.length ? `<div class="viaje-gastos-dia"><span>apuntados a mano en el viaje.</span><b>${financeMoney(getTravelTotal(t))}</b></div>${manual.map(x => `<div class="viaje-gastos-fila"><span>${escapeHtml(x.concept || x.name || x.description || 'gasto')}</span><i></i><b>${financeMoney(Number(x.amount) || 0)}</b></div>`).join('')}` : ''}
-                <button class="btn-secondary" style="width:auto;margin-top:14px" onclick="openFinanceProViajeModal('${t.id}')">revisar qué gastos son del viaje.</button>`;
+                <button class="btn-secondary" style="width:auto;margin-top:14px" onclick="openFinanceProViajeModal('${t.id}')">revisar qué gastos son del viaje.</button>
+                <button class="btn-secondary" style="width:auto;margin-top:14px" onclick="openCostePlan('${jsAttr(t.id)}')">lo que cuesta${planCoste(t).previsto ? `: ${financeMoney(planCoste(t).previsto)} previstos` : ''}.</button>`;
         }
 

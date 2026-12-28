@@ -39,7 +39,7 @@ Calendario:
                     <input id="ics-url" class="modal-input" placeholder="https://... o webcal://..." autocomplete="off" onkeydown="if(event.key==='Enter')importarIcsDesdeUrl()">
                     <button class="btn-modal-primary" onclick="importarIcsDesdeUrl()">traer.</button>
                 </div>
-                <div class="est-ayuda">En Google Calendar: configuración del calendario → «Dirección secreta en formato iCal». También valen los calendarios de un equipo, una liga o la universidad que se puedan añadir a otro calendario.</div>
+                <div class="est-ayuda">En Google Calendar: configuración del calendario → «Dirección secreta en formato iCal». También valen los calendarios de un equipo, una liga o la universidad que se puedan añadir a otro calendario. «Traer» los copia una vez como eventos tuyos; <button type="button" class="ev-enlace" onclick="openCalendariosSuscritos(document.getElementById('ics-url').value.trim())">suscríbete</button> si prefieres que se actualicen solos.</div>
 
                 <div class="events-section-label" style="margin-top:18px">o pega texto.</div>
                 <textarea id="events-text-import" class="modal-input" rows="1" placeholder="Pega aquí líneas EVENTO|fecha|hora|tipo|título|lugar|notas..." style="margin-bottom:8px;resize:vertical;min-height:38px;overflow:hidden" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
@@ -224,18 +224,23 @@ Calendario:
             reader.readAsText(file);
         }
 
+        // { ics } o { error }, tal como lo devuelve la función calendario-ics.
+        async function descargarIcs(url) {
+            const { data: { session } } = await sb.auth.getSession();
+            const res = await fetch(`${SUPABASE_URL}/functions/v1/calendario-ics`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+                body: JSON.stringify({ url }),
+            });
+            return res.json().catch(() => ({}));
+        }
+
         async function importarIcsDesdeUrl() {
             const url = document.getElementById('ics-url')?.value.trim();
             if (!url) { showToast('Pega primero la dirección del calendario', true); return; }
             showToast('Descargando el calendario...');
             try {
-                const { data: { session } } = await sb.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/calendario-ics`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-                    body: JSON.stringify({ url }),
-                });
-                const r = await res.json().catch(() => ({}));
+                const r = await descargarIcs(url);
                 if (!r.ics) { showToast(r.error || 'No se pudo descargar el calendario', true); return; }
                 previsualizarIcs(r.ics);
             } catch (e) { console.error(e); showToast('No se pudo descargar el calendario', true); }
@@ -324,7 +329,7 @@ Calendario:
         }
 
         function renderEvents() {
-            const allEvents = entries.filter(e => e.type === 'event' && !isCalendarLogEntry(e));
+            const allEvents = entries.filter(e => e.type === 'event' && !isCalendarLogEntry(e)).map(eventoEnLista);
             if (!allEvents.length) {
                 return renderPartidosEventos() + `<div style="max-width:980px"><button class="btn-secondary btn-acento" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button></div><div class="empty-state"><div class="empty-title">ningún evento todavía.</div><div class="empty-sub"><span class="solo-escritorio">Pulsa el botón + y selecciona "Evento", o importa arriba</span><span class="solo-movil">Añade el primero con el botón de arriba.</span></div></div>`;
             }
@@ -475,7 +480,7 @@ Calendario:
                     <div class="event-sq-icon">${icon}</div>
                     <div class="event-sq-body">
                         <div class="event-sq-title">${escapeHtml(e.title)}${esPartidoAuto(e) ? ETIQUETA_AUTO : ''}</div>
-                        <div class="event-sq-meta"><span class="event-sq-dot" style="background:${colorTema(color)}"></span>${escapeHtml(typeLabel || e.place || 'Evento')}${e.time ? `,&nbsp;<em>${escapeHtml(e.time)}.</em>` : ''}</div>
+                        <div class="event-sq-meta"><span class="event-sq-dot" style="background:${colorTema(color)}"></span>${escapeHtml(typeLabel || e.place || 'Evento')}${e.time ? `,&nbsp;<em>${escapeHtml(e.time)}.</em>` : ''}${e.repite ? `<i class='ico ico-repetir ev-repite' role="img" aria-label="se repite ${escapeHtml(repiteTexto(e))}"></i>` : ''}</div>
                     </div>
                     ${e.entradas?.length && !isPast ? `<button class="event-sq-entrada" title="Ver entrada" onclick="event.stopPropagation();abrirEntradas('${e.id}')">${ENTRADA_ICONO}</button>` : ''}
                     <div class="event-sq-day${cercania}" ${cercania ? `title="${diasHasta === 0 ? 'Hoy' : diasHasta === 1 ? 'Mañana' : 'En ' + diasHasta + ' días'}"` : ''}>${day}</div>
@@ -686,7 +691,7 @@ Calendario:
         }
 
         async function abrirEntradas(eventId, indice = 0) {
-            const ev = entries.find(e => e.id === eventId);
+            const ev = entradaPorId(eventId);
             const lista = ev?.entradas || [];
             if (!lista.length) return;
             const i = (indice + lista.length) % lista.length;
@@ -726,7 +731,7 @@ Calendario:
 
         function setEventsSearchQuery(value) {
             eventsSearchQuery = value;
-            const allEvents = entries.filter(e => e.type === 'event');
+            const allEvents = entries.filter(e => e.type === 'event').map(eventoEnLista);
             const { items: events } = applyMonthFilterTo('event', allEvents);
             const container = document.getElementById('events-list-content');
             if (container) container.innerHTML = renderEventsListContent(events);
@@ -806,7 +811,7 @@ Calendario:
             const lista = document.getElementById('events-list-content');
             const filtro = document.getElementById('events-filtro');
             if (!lista || !filtro) { render(); return; }
-            const { items: events } = applyMonthFilterTo('event', entries.filter(e => e.type === 'event'));
+            const { items: events } = applyMonthFilterTo('event', entries.filter(e => e.type === 'event').map(eventoEnLista));
             lista.innerHTML = renderEventsListContent(events);
             lista.classList.remove('events-lista-fade'); void lista.offsetWidth; lista.classList.add('events-lista-fade');
             document.getElementById('events-filtro-btn').innerHTML = renderEventsFiltroBtn();

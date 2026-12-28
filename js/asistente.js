@@ -16,21 +16,91 @@
             return financePro.transactions.filter(t => t.type === 'expense' && !financeProNeutro(t) && t.date >= desde && t.date <= hasta && (!filtro || filtro(t)));
         }
 
-        // Próximo día de cargo de una suscripción o gasto fijo a partir de hoy.
-        function asistProximoCargo(e, desde) {
-            const base = new Date(desde + 'T12:00:00');
-            for (let k = 0; k < 2; k++) {
-                const y = base.getFullYear(), m = base.getMonth() + k;
-                const ultimo = new Date(y, m + 1, 0).getDate();
-                const d = isoLocal(new Date(y, m, Math.min(Number(e.renewalDay) || 1, ultimo), 12));
-                if (d >= desde) return d;
-            }
-            return null;
+        // ------------------------------------------------------------
+        //  LO QUE CUESTA UN PLAN (28-12). «coste» en el evento o el viaje:
+        //  { previsto, gastos: [ids] }. Los gastos de un viaje siguen siendo
+        //  los de siempre (t.viaje y t.viajeId); los de un evento van en su
+        //  lista y no en el movimiento: editarlo desde una app sin actualizar
+        //  rehace el movimiento y se perdería la unión. La hoja es
+        //  js/bajo-demanda/coste-plan.js.
+        // ------------------------------------------------------------
+        const planTienePrecio = e => e.type === 'event' || e.type === 'travel';
+        const planIds = e => Array.isArray(e.coste?.gastos) ? e.coste.gastos.map(String) : [];
+
+        function planGastos(e) {
+            if (e.type === 'travel') return financeProGastosDelViaje(e);
+            const ids = new Set(planIds(e));
+            return ids.size ? financePro.transactions.filter(t => t.type === 'expense' && ids.has(String(t.id))).sort((a, b) => a.date.localeCompare(b.date)) : [];
         }
 
-        function asistCargosEntre(desde, hasta) {
-            return entries.filter(e => (e.type === 'subscription' || e.type === 'fixed_expense') && e.active !== false && Number(e.amount) > 0)
-                .map(e => ({ e, fecha: asistProximoCargo(e, desde) })).filter(x => x.fecha && x.fecha <= hasta);
+        function planCoste(e) {
+            const gastos = planGastos(e);
+            const unido = gastos.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+            const aMano = e.type === 'travel' ? (e.expenses || []).reduce((s, x) => s + (Number(x.amount) || 0), 0) : 0;
+            const previsto = Math.max(0, Number(e.coste?.previsto) || 0);
+            const total = Math.round((unido + aMano) * 100) / 100;
+            return { gastos, aMano, previsto, total, queda: Math.round(Math.max(0, previsto - total) * 100) / 100 };
+        }
+
+        // En la ficha del evento, como «Aviso»: la cifra si la hay y el botón que abre la hoja.
+        function planCampoFicha(e) {
+            const c = planCoste(e);
+            const texto = c.previsto && c.total ? `${financeMoney(c.total)} de ${financeMoney(c.previsto)} previstos.` : c.previsto ? `${financeMoney(c.previsto)} previstos.` : c.total ? `${financeMoney(c.total)}.` : 'sin apuntar.';
+            return detailField('Lo que cuesta', `<span class="evento-aviso-fila">${texto}<button class="evento-aviso-btn" onclick="openCostePlan('${jsAttr(e.id)}')">${c.previsto || c.total ? 'ver.' : 'apuntar.'}</button></span>`);
+        }
+
+        // Al fundir dos movimientos (el apuntado a mano y el del banco), el plan sigue al que se queda.
+        function planCambiarGasto(viejo, nuevo) {
+            entries.forEach(e => {
+                if (planIds(e).includes(String(viejo))) e.coste = { ...e.coste, gastos: [...new Set(planIds(e).map(id => id === String(viejo) ? String(nuevo) : id))] };
+            });
+        }
+
+        const planFechas = e => e.type === 'travel' ? [e.startDate || '', e.endDate || e.startDate || ''] : [e.date || '', e.endDate > e.date ? e.endDate : e.date || ''];
+
+        // ------------------------------------------------------------
+        //  TU MES, YA COMPROMETIDO (28-12): lo que va a salir de tus cuentas
+        //  de aquí a fin de mes aunque no hagas nada más. Tres cosas que no se
+        //  pisan: los cobros que no han llegado, los gastos programados y, de
+        //  los planes con precio, lo que falta por pagar. Un viaje que acaba
+        //  el mes que viene cuenta entero.
+        // ------------------------------------------------------------
+        function mesComprometido() {
+            const hoy = todayISO(), fin = cobroFechaFinMes(hoy);
+            const cobros = cobrosPendientesMes().map(x => ({ texto: x.e.title || 'sin nombre', fecha: x.fecha, importe: x.importe }));
+            const programados = (financePro.programados || []).filter(p => p.date > hoy && p.date <= fin && Number(p.amount) > 0)
+                .map(p => ({ texto: p.note || 'gasto programado', fecha: p.date, importe: Number(p.amount) }));
+            // Un plan cuyo pago ya está programado (mismo importe, dentro de sus fechas) se cuenta una sola vez.
+            const usados = new Set();
+            const planes = entries.filter(e => planTienePrecio(e) && Number(e.coste?.previsto) > 0).map(e => {
+                const [ini, ult] = planFechas(e), queda = ini && ini <= fin && ult >= hoy ? planCoste(e).queda : 0;
+                return { texto: e.title || e.destination || 'plan', fecha: ini, importe: queda, ult };
+            }).filter(p => p.importe > 0).sort((a, b) => a.fecha.localeCompare(b.fecha)).filter(p => {
+                const i = programados.findIndex((g, k) => !usados.has(k) && Math.abs(g.importe - p.importe) < 0.005 && g.fecha >= p.fecha && g.fecha <= p.ult);
+                if (i < 0) return true;
+                usados.add(i);
+                return false;
+            });
+            const suma = l => Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+            const r = { cobros, programados, planes, totalCobros: suma(cobros), totalProgramados: suma(programados), totalPlanes: suma(planes) };
+            r.total = Math.round((r.totalCobros + r.totalProgramados + r.totalPlanes) * 100) / 100;
+            return r;
+        }
+
+        function cobroFechaFinMes(iso) {
+            return isoLocal(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0, 12));
+        }
+
+        function renderComprometidoLista(c) {
+            const hoy = todayISO();
+            const cuando = (x, plan) => x.fecha < hoy ? (plan ? 'en marcha' : `era el ${asistFecha(x.fecha)}, aún no ha llegado`) : x.fecha === hoy ? 'hoy' : `el ${asistFecha(x.fecha)}`;
+            const grupo = (nombre, l, plan) => l.map(x => `<div class="comp-fila"><span>${escapeHtml(x.texto)}<small>${nombre}, ${cuando(x, plan)}.</small></span><b>${financeMoney(x.importe)}</b></div>`).join('');
+            return grupo('cobro previsto', c.cobros) + grupo('programado', c.programados) + grupo('lo que falta por pagar del plan', c.planes, true);
+        }
+
+        function renderMesComprometido(c) {
+            if (!c.total) return '<div><span>ya comprometido.</span><b>nada más este mes</b></div>';
+            return `<details class="comp"><summary><span>ya comprometido.</span><b>${financeMoney(c.total)}</b></summary>${renderComprometidoLista(c)}</details>`;
         }
 
         // ------------------------------------------------------------
@@ -45,7 +115,7 @@
                     if (e.type === 'birthday') return `cumpleaños de ${escapeHtml(e.title)}`;
                     return `${e.time ? `<b>${escapeHtml(e.time)}</b> ` : ''}${escapeHtml(e.title || '')}`;
                 });
-                asistCargosEntre(d, d).forEach(x => cosas.push(`cargo de ${escapeHtml(x.e.title)}, ${financeMoney(Number(x.e.amount))}`));
+                cobrosEntre(d, d).forEach(x => cosas.push(`cargo de ${escapeHtml(x.e.title)}, ${financeMoney(x.importe)}`));
                 const fest = typeof festivoDe === 'function' ? festivoDe(d) : null;
                 if (fest) cosas.unshift(`<b>festivo</b>, ${escapeHtml(fest.nombre)}`);
                 return cosas.length ? `<div class="asist-dia"><span>${asistFecha(d, true)}.</span><div>${cosas.map(c => `<div>${c}</div>`).join('')}</div></div>` : '';
@@ -60,12 +130,12 @@
                 `<div><b>${financeMoney(gastoSemana)}</b> gastados en los últimos 7 días${media ? `, ${gastoSemana > media * 1.15 ? 'más' : gastoSemana < media * 0.85 ? 'menos' : 'lo'} ${Math.abs(gastoSemana - media) / media < 0.15 ? 'normal en ti' : `de lo normal (unos ${financeMoney(media)} por semana)`}` : ''}.</div>`,
                 rutinas.length ? `<div><b>${hechas}</b> ${hechas === 1 ? 'vez' : 'veces'} cumpliste tus rutinas.</div>` : '',
             ].join('');
-            const cargos = asistCargosEntre(dias[0], dias[6]);
+            const cargos = cobrosEntre(dias[0], dias[6]);
             showModal(`
                 <div class="modal-title">tu semana.</div>
                 <div class="asist-bloque-cab">lo que viene.</div>
                 ${filasDia.length ? `<div class="asist-dias">${filasDia.join('')}</div>` : '<p class="finance-modal-note">Nada apuntado para los próximos siete días.</p>'}
-                ${cargos.length ? `<p class="finance-modal-note">${cargos.length} ${cargos.length === 1 ? 'cargo' : 'cargos'} por ${financeMoney(cargos.reduce((s, x) => s + Number(x.e.amount), 0))} esta semana.</p>` : ''}
+                ${cargos.length ? `<p class="finance-modal-note">${cargos.length} ${cargos.length === 1 ? 'cargo' : 'cargos'} por ${financeMoney(cargos.reduce((s, x) => s + x.importe, 0))} esta semana.</p>` : ''}
                 ${typeof renderLineaFestivos === 'function' ? renderLineaFestivos('asist-linea') : ''}
                 <div class="asist-bloque-cab">la que acaba.</div>
                 <div class="asist-pasada">${pasada}</div>
@@ -184,23 +254,20 @@
 
         // ------------------------------------------------------------
         //  ¿ME LO PUEDO PERMITIR? Lo que tienes, menos lo que te queda por
-        //  gastar este mes a tu ritmo, los cargos que faltan y lo programado.
+        //  gastar este mes a tu ritmo y lo ya comprometido (mesComprometido).
         // ------------------------------------------------------------
         function asistPermitir(precio) {
-            const hoy = todayISO();
-            const fin = isoLocal(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0, 12));
             const saldo = saldoLiquido();
             const r = financeRitmoDatos();
             const diasMes = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
             const resto = r.suficiente ? Math.max(0, r.proyeccion - r.llevas) : (r.dia ? r.llevas / r.dia * (diasMes - r.dia) : 0);
-            const cargos = asistCargosEntre(asistSumar(hoy, 1), fin).reduce((s, x) => s + Number(x.e.amount), 0);
-            const programado = (financePro.programados || []).filter(p => p.date > hoy && p.date <= fin).reduce((s, p) => s + (Number(p.amount) || 0), 0);
-            const queda = saldo - resto - cargos - programado;
+            const detalle = mesComprometido();
+            const queda = saldo - resto - detalle.total;
             const tras = queda - precio;
             const colchon = (financeProfile?.budgetHistory || []).reduce((s, h) => s + (Number(h.saved) || 0), 0);
             const holgura = Math.max(100, (r.suficiente ? r.totalNormal : resto) * 0.25);
             const veredicto = tras >= holgura ? 'si' : tras >= 0 ? 'justo' : 'no';
-            return { saldo, resto, cargos, programado, queda, tras, colchon, veredicto, suficiente: r.suficiente, quedanDias: diasMes - new Date().getDate() };
+            return { saldo, resto, cargos: detalle.totalCobros, programado: detalle.totalProgramados, planes: detalle.totalPlanes, detalle, queda, tras, colchon, veredicto, suficiente: r.suficiente, quedanDias: diasMes - new Date().getDate() };
         }
 
         function openPuedoPermitirme(importe) {
@@ -208,6 +275,7 @@
                 <div class="modal-title">¿me lo puedo permitir?</div>
                 <input id="asist-permitir" class="modal-input" type="text" inputmode="decimal" autocomplete="off" placeholder="¿cuánto cuesta? 0,00 €" value="${importe ? escapeHtml(String(importe).replace('.', ',')) : ''}" oninput="pintarPuedoPermitirme()">
                 <div id="asist-permitir-res"></div>
+                ${renderHorasTrabajo()}
             `);
             pintarPuedoPermitirme();
             enfocarSiTeclado(() => document.getElementById('asist-permitir'));
@@ -217,7 +285,7 @@
             const caja = document.getElementById('asist-permitir-res');
             if (!caja) return;
             const precio = Math.abs(financeProParseEuroAmount(document.getElementById('asist-permitir')?.value || ''));
-            if (!(precio > 0)) { caja.innerHTML = '<p class="finance-modal-note">Escribe el precio y te digo cómo quedaría tu mes con tu ritmo de gasto, los cargos que faltan y lo que tienes programado.</p>'; return; }
+            if (!(precio > 0)) { caja.innerHTML = '<p class="finance-modal-note">Escribe el precio y te digo cómo quedaría tu mes con tu ritmo de gasto, los cobros que faltan, lo que tienes programado y los planes con precio.</p>'; return; }
             const p = asistPermitir(precio);
             const titulo = { si: 'sí, sin problema.', justo: 'sí, pero justo.', no: 'este mes, mejor no.' }[p.veredicto];
             const linea = (t, v) => `<div class="asist-permitir-linea"><span>${t}</span><b>${v}</b></div>`;
@@ -227,9 +295,54 @@
                 ${linea(p.suficiente ? 'lo que sueles gastar de aquí a fin de mes' : 'a tu ritmo de este mes, hasta fin de mes', '−' + financeMoney(p.resto))}
                 ${p.cargos ? linea('suscripciones y gastos fijos que faltan', '−' + financeMoney(p.cargos)) : ''}
                 ${p.programado ? linea('gastos programados', '−' + financeMoney(p.programado)) : ''}
+                ${p.planes ? linea('planes con precio de este mes', '−' + financeMoney(p.planes)) : ''}
                 ${linea('esto', '−' + financeMoney(precio))}
+                ${horasTrabajo(precio) ? linea('en horas de tu trabajo', horasTrabajo(precio)) : ''}
+                ${p.detalle.total ? `<details class="comp"><summary><span>de qué sale lo que falta por pagar.</span><b>${financeMoney(p.detalle.total)}</b></summary>${renderComprometidoLista(p.detalle)}</details>` : ''}
                 ${p.veredicto === 'no' && p.colchon >= precio ? `<p class="finance-modal-note">Tu sueldo sin asignar de otros meses (${financeMoney(p.colchon)}) sí lo cubriría.</p>` : ''}
                 ${!p.suficiente ? '<p class="finance-modal-note">Con un par de meses de movimientos, el cálculo usa lo que es normal en ti y no solo este mes.</p>' : ''}`;
+        }
+
+        // ------------------------------------------------------------
+        //  EN HORAS DE TU TRABAJO (28-12): financeProfile.valorHora =
+        //  { activo, sueldo, horas } (neto al mes y horas a la semana). Apagado
+        //  de serie; si falta un dato, no sale en ningún sitio.
+        // ------------------------------------------------------------
+        function horasTrabajo(precio) {
+            const v = financeProfile.valorHora, sueldo = Number(v?.sueldo), semana = Number(v?.horas);
+            if (!v?.activo || !(sueldo > 0) || !(semana > 0) || !(precio > 0)) return '';
+            const minutos = Math.round(precio / (sueldo / (semana * 52 / 12)) * 60);
+            if (minutos < 1) return 'menos de un minuto';
+            const h = Math.floor(minutos / 60), m = minutos % 60;
+            if (h >= 100) return `${Math.round(minutos / 60).toLocaleString('es-ES')} h`;
+            return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+        }
+
+        function renderHorasTrabajo() {
+            const v = financeProfile.valorHora || {};
+            const n = x => Number(x) > 0 ? String(x).replace('.', ',') : '';
+            return `<details class="comp horas-trabajo"><summary><span>ver los precios en horas de tu trabajo.</span><b>${v.activo ? 'sí' : 'no'}</b></summary>
+                <label class="modal-label" for="horas-sueldo">sueldo neto al mes (€)</label>
+                <input id="horas-sueldo" class="modal-input" type="text" inputmode="decimal" autocomplete="off" placeholder="1.300,00" value="${n(v.sueldo)}">
+                <label class="modal-label" for="horas-semana">horas que trabajas a la semana</label>
+                <input id="horas-semana" class="modal-input" type="text" inputmode="decimal" autocomplete="off" placeholder="40" value="${n(v.horas)}">
+                <p class="finance-modal-note">Se ve aquí y en tus deseos. Si las pagas están aparte, cuenta el sueldo de un mes normal.</p>
+                <div class="subs-fila-botones"><button class="btn-secondary" onclick="guardarHorasTrabajo(true, this)">${v.activo ? 'guardar.' : 'activar.'}</button>${v.activo ? '<button class="btn-secondary" onclick="guardarHorasTrabajo(false, this)">quitar.</button>' : ''}</div>
+            </details>`;
+        }
+
+        async function guardarHorasTrabajo(activo, boton) {
+            const leer = id => Math.abs(financeProParseEuroAmount(document.getElementById(id)?.value || '')) || 0;
+            const sueldo = leer('horas-sueldo'), horas = leer('horas-semana');
+            if (activo && !(sueldo > 0 && horas > 0 && horas <= 100)) { showToast('Escribe tu sueldo neto y tus horas a la semana (hasta 100)', true); return; }
+            const hecho = await commitFinanceChange(() => {
+                financeProfile.valorHora = { ...(financeProfile.valorHora || {}), ...(activo ? { sueldo, horas } : {}), activo };
+            }, { ok: activo ? 'Verás los precios también en horas' : 'Ya no se ven en horas', boton });
+            if (!hecho) return;
+            const caja = document.querySelector('.horas-trabajo');
+            if (caja) caja.outerHTML = renderHorasTrabajo();
+            pintarPuedoPermitirme();
+            repintarTrasModal();
         }
 
         // ------------------------------------------------------------

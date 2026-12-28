@@ -695,6 +695,19 @@
             }
         }
 
+        // Los exámenes y entregas de antes se guardaron como «otro». Pasan a «estudios» una sola vez, y solo los que siguen
+        // enlazados a un examen o trabajo que existe en su lista. Lo que alguien ponga luego en «otro» se queda así.
+        function examenesAEstudios() {
+            if (servicios.calendario?.examenesEstudios) return false;
+            const vivos = { exams: new Set(), assignments: new Set() };
+            (studies?.subjects || []).forEach(s => Object.keys(vivos).forEach(k => (s?.[k] || []).forEach(x => x?.id && vivos[k].add(x.id))));
+            const viejos = entries.filter(e => e.type === 'event' && e.eventType === 'otro' && vivos[e.linkedKind]?.has(e.linkedItemId));
+            if (!viejos.length) return false;
+            viejos.forEach(e => { e.eventType = 'estudios'; });
+            servicios.calendario = { ...servicios.calendario, examenesEstudios: true };
+            return true;
+        }
+
         function removeLinkedExamEvent(itemId) {
             const idx = entries.findIndex(e => e.linkedItemId === itemId);
             if (idx !== -1) entries.splice(idx, 1);
@@ -728,6 +741,9 @@
                 notes: subject?.name ? `Asignatura: ${subject.name}` : '',
                 done: !!item.done,
                 arrastrado: false,
+                // Lo que se le puso en el planificador sobrevive a rehacerla (se rehace en cada arranque).
+                ...(existing?.duracion ? { duracion: existing.duracion } : {}),
+                ...(existing?.apartada ? { apartada: existing.apartada } : {}),
                 linkedAssignmentId: item.id
             }, item.date, item.time));
         }
