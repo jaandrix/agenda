@@ -29,6 +29,8 @@ on:
       - 'pruebas/concurrencia-ios.mjs'
       - 'pruebas/finanzas-ios.mjs'
       - 'pruebas/finanzas-swift-casos.mjs'
+      - 'pruebas/finanzas.mjs'
+      - 'pruebas/extractos/**'
   workflow_dispatch:
     inputs:
       rendimiento:
