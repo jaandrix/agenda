@@ -1,6 +1,8 @@
 // Lo que no toca la red de calendario-feed: firma, validación de fechas y el
 // .ics. Va aparte para probarlo con `deno test` (ics_test.ts).
 
+import { reglaIcs } from '../_shared/repeticion.ts';
+
 export const ZONA = 'Europe/Madrid';
 
 export async function firma(secreto: string, userId: string, version: number) {
@@ -65,8 +67,11 @@ export function evento(uid: string, titulo: string, inicio: Momento, fin?: Momen
         let finHora = fin?.time && fin.date === inicio.date && minutos(fin.time) > minutos(inicio.time) ? fin.time : '';
         if (!finHora) finHora = deMinutos(Math.min(minutos(inicio.time) + 60, 23 * 60 + 59));
         if (finHora === inicio.time) finHora = '';
+        // Lo que acaba de madrugada, hasta doce horas después, termina al día siguiente (como calFin en la app).
+        const cruza = !!fin?.time && fin.date === inicio.date && minutos(fin.time) < minutos(inicio.time) && minutos(fin.time) + 1440 - minutos(inicio.time) <= 720;
+        if (cruza) finHora = fin!.time!;
         lineas.push(`DTSTART;TZID=${ZONA}:${fechaIcs(inicio.date)}T${inicio.time.replace(':', '')}00`);
-        if (finHora) lineas.push(`DTEND;TZID=${ZONA}:${fechaIcs(inicio.date)}T${finHora.replace(':', '')}00`);
+        if (finHora) lineas.push(`DTEND;TZID=${ZONA}:${fechaIcs(cruza ? masDias(inicio.date, 1) : inicio.date)}T${finHora.replace(':', '')}00`);
     } else {
         const ultimo = fin?.date && fin.date >= inicio.date ? fin.date : inicio.date;
         lineas.push(`DTSTART;VALUE=DATE:${fechaIcs(inicio.date)}`, `DTEND;VALUE=DATE:${fechaIcs(masDias(ultimo, 1))}`);
@@ -82,10 +87,11 @@ export function calendario(data: any, hoy = new Date().toISOString().slice(0, 10
         // Un elemento raro se salta; nunca tira el calendario entero.
         try {
             if (!e || typeof e !== 'object' || !e.id) continue;
-            if (e.type === 'event' && !e.calendarLog && !/^(planner_done_|recurring_done_|weekly_task_done_)/.test(String(e.id)) && esFecha(e.date) && e.date >= desde) {
+            if (e.type === 'event' && !e.calendarLog && !/^(planner_done_|recurring_done_|weekly_task_done_)/.test(String(e.id)) && esFecha(e.date) && (e.date >= desde || (e.repite && !(e.repite.hasta < desde)))) {
                 const hora = horaNormal(e.time);
                 const fin = hora ? horaNormal(e.endTime) : '';
                 const extra = [e.place ? `LOCATION:${esc(String(e.place))}` : '', e.notes ? `DESCRIPTION:${esc(String(e.notes).slice(0, 1500))}` : ''].filter(Boolean);
+                extra.push(...reglaIcs({ ...e, time: hora }, !!hora, ZONA));
                 vevents.push(evento(e.id, String(e.title || 'Evento'), { date: e.date, time: hora }, fin ? { date: e.date, time: fin } : undefined, extra));
             } else if (e.type === 'birthday' && esFecha(e.birthDate)) {
                 vevents.push(evento(e.id, `Cumpleaños de ${e.title || ''}`.trim(), { date: e.birthDate }, undefined, ['RRULE:FREQ=YEARLY']));
