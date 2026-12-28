@@ -59,9 +59,8 @@
         async function eliminarNotaSuelta(id) {
             const i = notes.findIndex(n => n.id === id && n.suelta);
             if (i < 0) return;
-            const [quitada] = notes.splice(i, 1);
+            notes.splice(i, 1);
             closeNoteDetail();
-            showToastConDeshacer('Nota eliminada.', async () => { notes.push(quitada); render(); await saveData(); });
             try { await saveData(); } catch (e) { console.error('Error eliminando la nota:', e); showToast('No se pudo guardar en la nube', true); }
         }
 

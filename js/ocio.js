@@ -124,7 +124,7 @@
 
         async function deleteCultureList(id) {
             const list = cultureLists.find(l => l.id === id);
-            if (!list || !confirm(`¿Eliminar la lista "${list.name}"? Las entradas no se borran, solo la lista.`)) return;
+            if (!list) return;
             cultureLists = cultureLists.filter(l => l.id !== id);
             window._selectedCultureList = null;
             render();

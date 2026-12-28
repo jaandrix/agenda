@@ -1942,7 +1942,7 @@
 
         async function borrarHistoricoFuente(id) {
             const f = financePro.historico?.fuentes?.[id];
-            if (!f || !confirm(`¿Olvidar los históricos de ${f.nombre}? Tus movimientos no cambian.`)) return;
+            if (!f) return;
             delete financePro.historico.fuentes[id];
             openFinanceRitmoModal();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
@@ -2368,8 +2368,7 @@
             if (!financePro.accounts[k] || FINANCE_PRO_ACCOUNT_KEYS.includes(k)) return;
             const nMovs = (financePro.transactions || []).filter(t => t.account === k || t.transferTo === k).length;
             if (nMovs) { showToast('Tiene movimientos; ocúltala en vez de borrarla', true); return; }
-            if (!confirm(`¿Eliminar la cuenta «${financePro.accounts[k].name}»?`)) return;
-            const ok = await commitFinanceChange(() => { delete financePro.accounts[k]; }, { ok: 'Cuenta eliminada' });
+            const ok = await commitFinanceChange(() => { delete financePro.accounts[k]; });
             if (ok) openFinanceProAccountsSettings();
         }
 
@@ -2996,8 +2995,8 @@
         }
 
         async function deleteFinanceProTransaction(id) {
-            if (financeGuardando || !confirm('¿Eliminar este movimiento?')) return;
-            if (!await commitFinanceChange(() => { financePro.transactions = financePro.transactions.filter(t => t.id !== id); }, { ok: 'Movimiento eliminado' })) return;
+            if (financeGuardando) return;
+            if (!await commitFinanceChange(() => { financePro.transactions = financePro.transactions.filter(t => t.id !== id); })) return;
             financeProCerrarEditorMovimiento();
         }
 
@@ -3205,7 +3204,6 @@
         }
 
         async function deleteFinanceProCategory(id) {
-            if (!confirm('¿Eliminar esta categoría? Los movimientos que la usaban quedarán sin categoría.')) return;
             financePro.categories = financePro.categories.filter(c => c.id !== id);
             financePro.transactions.forEach(t => { if (t.category === id) t.category = undefined; });
             document.getElementById('finance-pro-cat-list').innerHTML = renderFinanceProCategoryList();
@@ -3323,7 +3321,6 @@
         }
 
         async function deleteFinanceProRule(id) {
-            if (!confirm('¿Eliminar esta regla?')) return;
             financePro.rules = financePro.rules.filter(r => r.id !== id);
             document.getElementById('finance-pro-rules-list').innerHTML = renderFinanceProRulesList();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

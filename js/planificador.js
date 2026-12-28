@@ -968,12 +968,11 @@
         }
 
         async function deleteRecurringTask(id) {
-            if (!confirm('¿Eliminar esta tarea recurrente?')) return;
             recurringTasks = recurringTasks.filter(t => t.id !== id);
             const list = document.getElementById('recurring-tasks-list');
             if (list) list.innerHTML = renderRecurringTasksManageList();
             if (currentView === 'planner') render();
-            try { await saveData(); showToast('Tarea recurrente eliminada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // ============================================================
@@ -1530,7 +1529,6 @@
         }
 
         async function deleteHabit(id) {
-            if (!confirm('¿Eliminar esta rutina? Se pierde su historial.')) return;
             habits = habits.filter(h => h.id !== id);
             closeModal();
             render();

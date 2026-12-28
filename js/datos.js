@@ -338,6 +338,7 @@
                 bienvenida = saved.bienvenida || null;
                 servicios = (saved.servicios && typeof saved.servicios === 'object') ? saved.servicios : {};
                 listasPanorama = Array.isArray(saved.listasPanorama) ? saved.listasPanorama : [];
+                papelera = Array.isArray(saved.papelera) ? saved.papelera : [];
                 financeIncome = saved.financeIncome || { current: 0, next: 0 };
                 financeProfile = saved.financeProfile || {
                     cash: 0, cashTarget: 0, invested: 0, investedTarget: 0,
@@ -544,7 +545,8 @@
             calendarioFeedVersion: [() => calendarioFeedVersion, v => { calendarioFeedVersion = Number(v) || 0; }],
             bienvenida: [() => bienvenida, v => { bienvenida = v; }],
             servicios: [() => servicios, v => { servicios = (v && typeof v === 'object') ? v : {}; }],
-            listasPanorama: [() => listasPanorama, v => { listasPanorama = Array.isArray(v) ? v : []; }]
+            listasPanorama: [() => listasPanorama, v => { listasPanorama = Array.isArray(v) ? v : []; }],
+            papelera: [() => papelera, v => { papelera = Array.isArray(v) ? v : []; }]
         };
         let datosBase = null;
         let datosBaseCuando = 0;

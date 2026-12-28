@@ -886,7 +886,7 @@
         // estaba y se perdía lo que se hubiera cambiado después. Ahora la línea lleva además `parche`, solo con las
         // diferencias de antes a después, y al deshacer se quita eso; lo que ya no está como lo dejó la operación se respeta.
         // Los campos de siempre se conservan: los leen la app de iPhone y las líneas guardadas antes.
-        const PARCHE_FUERA = new Set(['registroConector', 'apuntesRecientes', 'analisisIA', 'inbox', 'avisoDiarioVisto', 'servicios']);
+        const PARCHE_FUERA = new Set(['papelera', 'registroConector', 'apuntesRecientes', 'analisisIA', 'inbox', 'avisoDiarioVisto', 'servicios']);
         // Sellos y copias que se calculan de otros datos: ni se comparan ni cuentan como «cambiado después».
         const PARCHE_CALCULADO = new Set(['actualizado', 'updatedAt', 'invested', 'investedFuera', 'diario', 'history', 'historialPresupuestos', 'refsConector']);
         // Acciones cuyo deshacer de siempre pisa lo que haya; las demás ya quitan solo lo suyo.
@@ -915,7 +915,8 @@
                 if (d == null) return { a: a ?? null };
                 const o = {};
                 new Set([...Object.keys(a || {}), ...Object.keys(d)]).forEach(k => {
-                    if (PARCHE_CALCULADO.has(k) || (k === 'tasks' && (Array.isArray(d.tareas) || Array.isArray(a?.tareas)))) return;
+                    // El diario de una cuenta se calcula de las cotizaciones; el de un proyecto lo escribe la persona.
+                    if ((PARCHE_CALCULADO.has(k) && !(k === 'diario' && a?.type === 'project')) || (k === 'tasks' && (Array.isArray(d.tareas) || Array.isArray(a?.tareas)))) return;
                     const p = parcheConector(a?.[k], d[k]);
                     if (p) o[k] = p;
                 });
@@ -1040,11 +1041,11 @@
             });
             invalidarCachesDerivadas();
         }
-        function parcheDeFotos(antes, despues) {
+        function parcheDeFotos(antes, despues, fuera = PARCHE_FUERA) {
             const r = {};
             const leer = j => j === undefined ? undefined : JSON.parse(j);
             despues.forEach((j, k) => {
-                if (PARCHE_FUERA.has(k) || antes.get(k) === j) return;
+                if (fuera.has(k) || antes.get(k) === j) return;
                 const forma = k === 'dayPlanner' ? x => plannerEnLista(x || {}) : x => x;
                 const p = parcheConector(forma(leer(antes.get(k))), forma(leer(j)));
                 if (p) r[k] = p;
@@ -1075,6 +1076,7 @@
                 return { id: ref, cuando: new Date().toISOString(), tipo: op?.tipo, resumen: `no se ha podido aplicar: ${[d.tipo, d.texto].filter(Boolean).join(': ')}.`.replace(/\.\.$/, '.'), deshacer: null, origen: 'fallido' };
             }
             if (ACCIONES_CON_PARCHE.has(l.deshacer?.accion)) l.deshacer.parche = parcheDeFotos(antes, fotoConector());
+            if (op?.tipo === 'borrar') papeleraGuardar(parcheDeFotos(antes, fotoConector()), 'borrado por tu ia');
             return l;
         }
 

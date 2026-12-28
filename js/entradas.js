@@ -218,7 +218,6 @@
             render();
             try {
                 await saveData();
-                showToast(alcance === 'dia' ? 'Quitado solo ese día' : 'Serie eliminada');
             } catch (err) {
                 console.error('Error eliminando de la serie:', err);
                 showToast('No se pudo eliminar en la nube. Revisa tu conexión.', true);
@@ -1007,14 +1006,12 @@
             if (String(id).startsWith('lab_')) { borrarCitaLaboral(id); return; }
             if (String(id).startsWith('srv_')) { servicioOcultar(id); return; }
             if (entradaPorId(id)?.repite) { openSerieElegir('eliminar', id); return; }
-            if (!confirm('¿Eliminar esta entrada?')) return;
             entries = entries.filter(e => e.id !== id);
             filteredEntries = [...entries];
             closeModal();
             render();
             try {
                 await saveData();
-                showToast('Eliminado');
             } catch (err) {
                 console.error('Error eliminando la entrada en Supabase:', err);
                 showToast('No se pudo eliminar en la nube. Revisa tu conexión.', true);

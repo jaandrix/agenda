@@ -10,7 +10,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'], papelera: ['papelera-vista'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -32,12 +32,13 @@
                 sc.onload = ok;
                 sc.onerror = () => mal(new Error('No se pudo cargar ' + archivo));
                 document.head.appendChild(sc);
-            })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
+            })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; papeleraEnvolver(); }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openPapelera', 'papelera'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
+            sustituto.sustituto = true;
             window[nombre] = sustituto;
         });
 
@@ -2324,6 +2325,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             { view: 'settings', text: 'Datos de la cuenta (exportar/importar)', anchor: 'settings-account-section' },
             { view: 'settings', text: 'Apariencia', anchor: 'settings-appearance-section' },
             { view: 'settings', text: 'Guía de Bitácora', action: 'openGuia' },
+            { view: 'settings', text: 'Papelera', action: 'openPapelera' },
             { view: 'settings', text: 'Modo desarrollador', anchor: 'settings-advanced-section' },
             { view: 'settings', text: 'Cerrar sesión en todos los dispositivos', anchor: 'settings-danger-section' },
             { view: 'friends', text: 'Tu perfil y foto', anchor: 'friends-name-section' },

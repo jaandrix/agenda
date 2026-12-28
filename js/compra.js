@@ -419,7 +419,6 @@ function openCompraHistorial(id) {
 
 function borrarCompraHistorial(id) {
     const d = datosCompra();
-    if (!confirm('¿Quitar esta compra del historial? Sus precios dejarán de contar.')) return;
     d.historial = d.historial.filter(x => x.id !== id);
     closeModal();
     render();
@@ -548,7 +547,7 @@ function compraRenombrarLista(id) {
 function compraBorrarLista(id) {
     const d = datosCompra();
     const l = d.listas.find(x => x.id === id);
-    if (!l || !confirm(`¿Eliminar la lista «${l.nombre}»?`)) return;
+    if (!l) return;
     d.listas = d.listas.filter(x => x.id !== id);
     openCompraListas();
     render();
@@ -856,7 +855,7 @@ function guardarReceta(id) {
 
 function borrarReceta(id) {
     const r = compraReceta(id);
-    if (!r || !confirm(`¿Borrar la receta «${r.nombre}»?`)) return;
+    if (!r) return;
     datosCompra().recetas = datosCompra().recetas.filter(x => x.id !== id);
     closeModal();
     render();

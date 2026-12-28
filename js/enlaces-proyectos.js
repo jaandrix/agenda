@@ -140,7 +140,7 @@
                 ['editar.', () => openEditLink(id)],
                 ['duplicar.', () => duplicarEnlace(id)],
                 ['copiar la dirección.', async () => { try { await navigator.clipboard.writeText(l.url); showToast('Dirección copiada'); } catch (e) { prompt('Copia la dirección:', l.url); } }],
-                ['eliminar.', () => confirmarBorrarEnlace(id)],
+                ['eliminar.', () => deleteLink(id)],
             ]);
         }
 
@@ -150,16 +150,6 @@
             links.splice(links.indexOf(l) + 1, 0, { ...l, id: 'link_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title: l.title + ' (copia)', favorito: false, createdAt: new Date().toISOString() });
             render();
             try { await saveData(); showToast('Enlace duplicado'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
-        }
-
-        function confirmarBorrarEnlace(id) {
-            const l = links.find(x => x.id === id);
-            if (!l) return;
-            showModal(`
-                <div class="modal-title">eliminar enlace.</div>
-                <p class="finance-modal-note" style="margin-top:0">Se borra «${escapeHtml(l.title)}». No se puede deshacer.</p>
-                <button class="btn-modal-primary btn-peligro" onclick="closeModal();deleteLink('${jsAttr(id)}')">eliminar.</button>
-                <button class="btn-secondary" style="margin-top:8px" onclick="closeModal()">cancelar.</button>`);
         }
 
         function menuCategoriaEnlace(boton, id) {
@@ -198,6 +188,7 @@
             const c = linkCategories.find(x => x.id === id);
             if (!c) return;
             const n = links.filter(l => l.categoryId === id).length;
+            if (!n) { borrarCategoriaEnlace(id); return; }
             const otras = linkCategories.filter(x => x.id !== id);
             showModal(`
                 <div class="modal-title">eliminar categoría.</div>
@@ -213,7 +204,7 @@
             linkCategories = linkCategories.filter(c => c.id !== id);
             if (enlacesFiltroCat === id) enlacesFiltroCat = '';
             closeModal(); render();
-            try { await saveData(); showToast('Categoría eliminada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         function openAddLink(categoria) {
@@ -399,7 +390,6 @@
         }
 
         async function deleteSubject(id) {
-            if (!confirm('¿Eliminar esta asignatura y todos sus exámenes/trabajos?')) return;
             const s = findSubject(id);
             if (s) [...(s.exams || []), ...(s.assignments || [])].forEach(item => removeLinkedExamEvent(item.id));
             if (s) (s.assignments || []).forEach(item => removeLinkedPlannerItem(item.id));

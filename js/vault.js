@@ -892,12 +892,10 @@
         }
 
         async function deletePrompt(id) {
-            if (!confirm('¿Eliminar este prompt?')) return;
             prompts = prompts.filter(p => p.id !== id);
             closeModal();
             render();
-            try { await saveData();
-                showToast('Prompt eliminado'); } catch (e) { console.error(e);
+            try { await saveData(); } catch (e) { console.error(e);
                 showToast('No se pudo guardar en la nube', true); }
         }
 

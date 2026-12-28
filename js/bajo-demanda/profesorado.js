@@ -838,7 +838,7 @@ function borrarSesionProfe(id) {
     p.sesiones = p.sesiones.filter(x => x.id !== id);
     closeModal();
     render();
-    guardarProfe('Tarea eliminada');
+    guardarProfe();
 }
 
 // ------------------------------------------------------------
@@ -891,13 +891,11 @@ function borrarClaseProfe(id) {
     const p = datosProfe();
     const c = profeClase(id);
     if (!c) return;
-    const n = p.sesiones.filter(s => s.claseId === id).length;
-    if (!confirm(`¿Eliminar ${c.nombre}${n ? ` y sus ${n} tareas` : ''}?`)) return;
     p.clases = p.clases.filter(x => x.id !== id);
     p.sesiones = p.sesiones.filter(s => s.claseId !== id);
     closeModal();
     render();
-    guardarProfe('Clase eliminada');
+    guardarProfe();
 }
 
 // ------------------------------------------------------------

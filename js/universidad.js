@@ -355,7 +355,6 @@ async function guardarCarrera() {
 }
 
 async function borrarCarrera() {
-    if (!confirm('¿Quitar la carrera? Las asignaturas se quedan en Estudios.')) return;
     delete studies.carrera;
     studies.subjects.forEach(s => delete s.cuatrimestre);
     closeModal();
@@ -408,8 +407,6 @@ async function guardarCuatri(id) {
 }
 
 async function borrarCuatri(id) {
-    const n = studies.subjects.filter(s => s.cuatrimestre === id).length;
-    if (!confirm(n ? `¿Borrar el cuatrimestre? Sus ${n} asignaturas se quedan en Estudios, sin cuatrimestre.` : '¿Borrar el cuatrimestre?')) return;
     const c = carreraActiva();
     c.cuatrimestres = c.cuatrimestres.filter(x => x.id !== id);
     studies.subjects.forEach(s => { if (s.cuatrimestre === id) delete s.cuatrimestre; });

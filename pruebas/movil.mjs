@@ -148,3 +148,35 @@ test('buscar en el móvil: mismo motor que el ordenador y cada resultado abre lo
     assert.equal(r.enlace[0], 'links'); assert.match(r.enlace[1] + r.enlace[2], /Recetas de otoño|ejemplo/);
     assert.equal(r.pendiente[0], 'planner'); assert.match(r.senalada, /taller/);
 });
+
+test('borrar no pregunta, «deshacer.» lo devuelve y la papelera lo recupera', async () => {
+    const r = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms)), s = {};
+        closeModal(); await t(400);
+        window.confirm = () => { throw new Error('ha preguntado'); };
+        await switchView('calendar'); openEntryDetail('b_med'); await t(300);
+        await deleteEntry('b_med'); await t(500);
+        s.aviso = document.getElementById('toast').innerText; s.fuera = !entradaPorId('b_med');
+        document.querySelector('#toast button').click(); await t(300);
+        s.vuelve = !!entradaPorId('b_med'); s.vacia = papelera.length;
+        await deleteEntry('b_med'); await deleteHabit('ct_h'); const id = studies.subjects.find(x => x.id === 'ct_s').id; openSubjectDetail(id); await t(200);
+        await removeSubjectItem(id, 'exams', 0); s.examenes = document.getElementById('studies-block-exams-ct_s').querySelectorAll('input').length;
+        document.querySelector('#toast button').click(); await t(300); s.examenesTras = document.getElementById('studies-block-exams-ct_s').querySelectorAll('input').length;
+        await deleteFinanceProTransaction(financePro.transactions[0].id);
+        openPapelera(); await t(700);
+        s.filas = document.querySelectorAll('.papelera-fila').length;
+        return s;
+    });
+    await captura(tel, 'papelera');
+    const f = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms));
+        [...document.querySelectorAll('.papelera-fila')].find(x => /Estirar/.test(x.innerText)).querySelector('button').click(); await t(300);
+        const s = [habits.some(h => h.id === 'ct_h'), document.querySelectorAll('.papelera-fila').length];
+        let preguntas = 0; window.confirm = () => (preguntas++, true);
+        await papeleraVaciar(); return [...s, preguntas, papelera.length];
+    });
+    assert.match(r.aviso, /Borrado: Dentista del centro\.\s+deshacer\./);
+    assert.deepEqual([r.fuera, r.vuelve, r.vacia, r.filas], [true, true, 0, 3]);
+    assert.ok(r.examenesTras > r.examenes);
+    assert.deepEqual(f, [true, 2, 1, 0]);
+});

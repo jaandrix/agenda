@@ -56,12 +56,10 @@
         }
 
         async function deleteTagEverywhere(tag) {
-            const count = entries.filter(e => (e.tags || []).includes(tag)).length;
-            if (!confirm(`¿Eliminar la etiqueta #${tag} de ${count} entrada${count === 1 ? '' : 's'}? Las entradas no se borran, solo la etiqueta.`)) return;
             entries.forEach(e => { if (Array.isArray(e.tags)) e.tags = e.tags.filter(t => t !== tag); });
             window._selectedTag = null;
             render();
-            try { await saveData(); showToast('Etiqueta eliminada'); }
+            try { await saveData(); }
             catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
@@ -569,7 +567,7 @@
         const AJUSTES_CLAVES = {
             'tu cuenta.': 'gratis beta tester código app iphone android tienda',
             'invita a un amigo.': 'invitar amigo código enlace recomendar tema amigos oliva',
-            'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario',
+            'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario papelera borrado recuperar eliminado',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
             'claude y chatgpt.': 'ia inteligencia artificial conector mcp token bandeja propuestas tareas myinvestor',
             'siri y tu correo.': 'atajo atajos iphone dictar email reenviar',
@@ -696,6 +694,7 @@
                                 <button class="btn-secondary" style="width:auto" onclick="document.getElementById('import-input').click()">importar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias semanales.</button>
+                                <button class="btn-secondary" style="width:auto" onclick="openPapelera()">papelera.</button>
                             </div>`)}
                         ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
                             <div class="ajuste-botones">
