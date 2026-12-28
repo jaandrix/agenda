@@ -932,7 +932,7 @@
                 ${conjLista.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>conjuntas.</h4><span>${financeMoney(conjTotal)}</span><button class="vista-icono-btn" aria-label="nueva cuenta conjunta" title="nueva cuenta conjunta" onclick="openNuevaCuentaConjunta()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
                     <div class="finance-panel fin-cuentas">${conjLista.map(c => {
                         const s = conjuntaSaldo(c), p = conjuntaMiParte(c);
-                        const otros = (c.miembros || []).filter(m => m.user_id !== currentUser?.id).map(m => m.nombre).join(', ');
+                        const otros = (c.miembros || []).filter(m => m.user_id !== copiaUid).map(m => m.nombre).join(', ');
                         return `<button class="fin-cuenta fin-cuenta-inv" onclick="openCuentaConjunta('${jsAttr(c.id)}')">
                             <span class="fin-cuenta-nombre">${escapeHtml(c.nombre.toLowerCase())}.<small>${otros ? 'con ' + escapeHtml(otros) : 'cuenta compartida'}</small></span>
                             <span class="fin-cuenta-saldo">${financeMoney(p)}${Math.abs(p - s) >= 0.01 ? `<small>de ${financeMoney(s)}</small>` : ''}</span>
