@@ -239,7 +239,7 @@ function renderTransporte() {
         </div>
         <section class="tr-buscar">
             <div class="tr-buscar-fila">
-                <input type="search" class="modal-input" id="tr-buscar" placeholder="número, calle o línea" value="${escapeHtml(trBusqueda)}" oninput="trBuscar(this.value)" autocomplete="off" enterkeyhint="search">
+                <input type="search" class="modal-input" id="tr-buscar" aria-label="buscar parada por número, calle o línea" placeholder="número, calle o línea" value="${escapeHtml(trBusqueda)}" oninput="trBuscar(this.value)" autocomplete="off" enterkeyhint="search">
                 <button class="vista-btn ${trCerca ? 'activo' : ''}" onclick="trCercaDeTi()">cerca de ti.</button>
             </div>
             <div id="tr-lista">${trListaHtml()}</div>

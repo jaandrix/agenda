@@ -3290,7 +3290,7 @@
             };
             return financePro.rules.map(r => `
                 <div class="finance-rule-row">
-                    <button class="finance-pro-switch ${r.enabled ? 'on' : ''}" onclick="toggleFinanceProRule('${r.id}')" title="${r.enabled ? 'Desactivar' : 'Activar'}"><span class="finance-pro-switch-knob"></span></button>
+                    <button class="finance-pro-switch ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${!!r.enabled}" aria-label="regla «${escapeHtml(r.matchText)}»" onclick="toggleFinanceProRule('${r.id}')" title="${r.enabled ? 'Desactivar' : 'Activar'}"><span class="finance-pro-switch-knob"></span></button>
                     <div class="finance-rule-info">
                         <div class="finance-rule-text">"${escapeHtml(r.matchText)}"</div>
                         <div class="finance-rule-sub">${escapeHtml(desc(r))}</div>
@@ -3317,7 +3317,7 @@
             const rule = financePro.rules.find(r => r.id === id);
             if (!rule) return;
             rule.enabled = !rule.enabled;
-            document.getElementById('finance-pro-rules-list').innerHTML = renderFinanceProRulesList();
+            repintarConFoco(document.getElementById('finance-pro-rules-list'), renderFinanceProRulesList());
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
