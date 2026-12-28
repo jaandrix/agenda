@@ -40,7 +40,9 @@ test('ordenador ajeno: lo que se guarda va a la ventana y al quitarlo vuelve a l
     assert.deepEqual(Object.keys(casa), ['de-la-casa']);
     assert.equal(sesion.getItem('sb-x-auth-token'), 'y');
     assert.ok(oyentes.pagehide && oyentes.beforeunload);
-    ctx.bitacoraAjeno.poner(false);
+    sesion.clear(); sesion.setItem('tarde', '1'); oyentes.pagehide();
+    assert.equal(Object.keys(sesion).length, 0, 'lo que llega después de salir tampoco se queda');
+    ctx.bitacoraAjeno.poner(true); ctx.bitacoraAjeno.poner(false);
     assert.equal(vm.runInContext(`localStorage.getItem('de-la-casa')`, ctx), '1');
     assert.ok(!ctx.bitacoraAjeno.activo() && !oyentes.beforeunload);
 });

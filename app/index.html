@@ -57,16 +57,18 @@
             var MARCA = 'bitacora-ajeno', reloj = 0;
             function activo() { try { return !!sessionStorage.getItem(MARCA); } catch (e) { return false; } }
             function latido() { if (activo()) sessionStorage.setItem(MARCA, Date.now()); }
+            // Al salir de la cuenta se vacía todo, marca incluida; lo que aún llegue de la red después no se queda.
+            function alIrse() { if (activo()) latido(); else sessionStorage.clear(); }
             function avisar(e) { if (activo() && typeof quedanCambios === 'function' && quedanCambios()) e.preventDefault(); }
             function poner(si) {
                 if (si === activo() && !!reloj === si) return;
                 clearInterval(reloj); reloj = 0;
-                removeEventListener('pagehide', latido); removeEventListener('beforeunload', avisar);
+                removeEventListener('pagehide', alIrse); removeEventListener('beforeunload', avisar);
                 if (!si) { sessionStorage.removeItem(MARCA); delete window.localStorage; if (original) Object.defineProperty(window, 'localStorage', original); return; }
                 sessionStorage.setItem(MARCA, Date.now());
                 Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return sessionStorage; } });
                 reloj = setInterval(latido, 20000);
-                addEventListener('pagehide', latido); addEventListener('beforeunload', avisar);
+                addEventListener('pagehide', alIrse); addEventListener('beforeunload', avisar);
             }
             var original = Object.getOwnPropertyDescriptor(window, 'localStorage');
             window.bitacoraAjeno = { activo: activo, poner: poner };

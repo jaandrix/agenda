@@ -1825,7 +1825,7 @@
         async function revisarCaducidadConector() {
             try { if (JSON.parse(localStorage.getItem(claveCaducidadConector()) || '{}').dia === todayISO()) return; } catch (_) {}
             const { data, error } = await sb.from('conector_tokens').select('*');
-            if (error) return;
+            if (error || !copiaUid) return;
             guardarCaducidadConector((data || []).filter(t => !CONECTOR_ESPECIALES.includes(t.nombre)));
             if (conectoresPorCaducar().length && (currentView === 'bandeja' || currentView === 'home')) repintarTrasModal();
         }
