@@ -503,6 +503,7 @@
                 <div class="ajustes-opcionales-resumen">
                     <span>Todos los apartados están siempre disponibles. En la barra lateral, «más apartados.» guarda los que no usas a diario: el + sube uno arriba y el − lo devuelve.</span>
                     ${propia ? `<button class="btn-secondary" style="width:auto" onclick="guardarConfigApartados({ barra: null })">restablecer la barra.</button>` : ''}
+                    ${isMobileStandaloneMode() ? `<button class="btn-secondary" style="width:auto" onclick="ponerMenuCorto(${!configApartados().menuCorto})">${configApartados().menuCorto ? 'menú entero en el móvil.' : 'menú corto en el móvil.'}</button>` : ''}
                 </div>`;
         }
 

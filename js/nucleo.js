@@ -1235,6 +1235,15 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const muestras = { asfalto: ['#302f2c', '#efede3'], papel: ['#FAF8F5', '#302f2c'], acuarela: ['#E7E2D9', '#8A2233'], pizarra: ['#C0C8CA', '#1A2D42'], oliva: ['#F7F5EE', '#667447'], fundador: ['#1a1916', '#d4b06a'] };
             const tema = temaActual();
             const flecha = '<svg class="m-mfila-flecha" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M30 10l12-10 50 50-50 50-12-10 40-40z"/></svg>';
+            const fila = v => {
+                const nombre = (v === 'calendar' ? 'inicio' : NAV_VIEW_LABELS[v]).toLowerCase();
+                const cuenta = mobileCuentaMenu(v);
+                const icoKey = v === 'calendar' ? 'inicio' : v;
+                const icoHtml = (NAV_ICONOS[icoKey] || NAV_ICONOS_96[icoKey]) ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
+                return `<button class="m-mfila ${v === view ? 'activa' : ''}" onclick="mobileIr('${v}')">
+                                <i class="m-mfila-ico">${icoHtml}</i><span class="m-mfila-txt">${escapeHtml(nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}${flecha}
+                            </button>`;
+            };
             return `
             <div class="m-menu ${mobileMenuAbierto ? 'abierto' : 'm-menu-dormido'}" id="m-menu">
                 <div class="m-menu-top">
@@ -1242,17 +1251,9 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     <button class="m-menu-x" onclick="toggleMenuMovil()" aria-label="Cerrar el menú"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M22 12l28 28 28-28 10 10-28 28 28 28-10 10-28-28-28 28-10-10 28-28-28-28z"/></svg></button>
                 </div>
                 <div class="m-menu-cuerpo">
-                    ${navSeccionesVisibles().map(sec => `
+                    ${configApartados().menuCorto ? renderMobileMenuCorto(fila) : navSeccionesVisibles().map(sec => `
                         <div class="m-menu-grupo">${escapeHtml(sec.label.toLowerCase())}.</div>
-                        <section class="m-mtarjeta">${sec.items.map(it => {
-                            const nombre = (it.view === 'calendar' ? 'inicio' : it.text).toLowerCase();
-                            const cuenta = mobileCuentaMenu(it.view);
-                            const icoKey = it.view === 'calendar' ? 'inicio' : it.view;
-                            const icoHtml = (NAV_ICONOS[icoKey] || NAV_ICONOS_96[icoKey]) ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
-                            return `<button class="m-mfila ${it.view === view ? 'activa' : ''}" onclick="mobileIr('${it.view}')">
-                                <i class="m-mfila-ico">${icoHtml}</i><span class="m-mfila-txt">${escapeHtml(nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}${flecha}
-                            </button>`;
-                        }).join('')}</section>`).join('')}
+                        <section class="m-mtarjeta">${sec.items.map(it => fila(it.view)).join('')}</section>`).join('')}
                     <div class="m-menu-grupo">a tu gusto.</div>
                     <section class="m-mtarjeta m-mtarjeta-ajustes">
                         <div class="m-mopcion"><span>tema.</span>
@@ -1266,6 +1267,43 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     </section>
                 </div>
             </div>`;
+        }
+
+        // El menú corto de las cuentas nuevas (28-12): lo de arriba de la barra lateral (apartadosConfig.barra, lo mismo en el
+        // ordenador y en el móvil) y, plegado, todo lo demás con su «+». A las cuentas de antes les sigue saliendo entero.
+        let mobileMenuMas = false;
+        const MENU_CORTO_SISTEMA = ['avisos', 'settings'];
+        function menuCortoPorPerfil(perfil) {
+            return ['calendar', 'planner', 'notes', 'finances', ...(perfil !== 'trabajador' ? ['studies'] : []), ...(perfil !== 'estudiante' ? ['work'] : [])];
+        }
+        function renderMobileMenuCorto(fila) {
+            const arriba = barraPrincipales(), resto = barraApartados().filter(v => !arriba.includes(v));
+            const mover = (v, subir) => `<div class="m-mfila-par">${fila(v)}<button class="m-mfila-mover" onclick="mobileMenuMover('${v}', ${subir})" aria-label="${subir ? 'Añadir al menú' : 'Quitar del menú'} ${escapeHtml(NAV_VIEW_LABELS[v].toLowerCase())}"><i class="ico ${subir ? 'ico-mas' : 'ico-menos'}" aria-hidden="true"></i></button></div>`;
+            const sistema = BARRA_SISTEMA.filter(v => MENU_CORTO_SISTEMA.includes(v) || (v === 'bandeja' && bandejaPendiente.length));
+            return `
+                <section class="m-mtarjeta">${arriba.map(v => mobileMenuMas && v !== 'calendar' ? mover(v, false) : fila(v)).join('')}${sistema.map(fila).join('')}</section>
+                <section class="m-mtarjeta m-menu-mas">
+                    <button class="m-mfila" onclick="mobileMenuAlternarMas()" aria-expanded="${mobileMenuMas}"><i class="m-mfila-ico"><i class="ico ico-mas" aria-hidden="true"></i></i><span class="m-mfila-txt">más apartados</span><span class="m-mfila-resto">${resto.length}</span></button>
+                    ${mobileMenuMas ? `${resto.map(v => mover(v, true)).join('')}${BARRA_SISTEMA.filter(v => !sistema.includes(v)).map(fila).join('')}
+                    <button class="m-mfila" onclick="ponerMenuCorto(false)"><i class="m-mfila-ico"><i class="ico ico-lista" aria-hidden="true"></i></i><span class="m-mfila-txt">ver siempre el menú entero</span></button>` : ''}
+                </section>`;
+        }
+        function mobileMenuRepintar(foco) {
+            mobileZonas.menu = null;
+            renderMobileShell();
+            if (foco) document.querySelector(foco)?.focus({ preventScroll: true });
+        }
+        function mobileMenuAlternarMas() { mobileMenuMas = !mobileMenuMas; mobileMenuRepintar('.m-menu-mas .m-mfila'); }
+        function mobileMenuMover(view, subir) {
+            barraMover(view, subir);
+            mobileMenuRepintar('.m-menu-mas .m-mfila');
+            showToast(subir ? 'Añadido al menú' : 'Está en «más apartados»');
+        }
+        async function ponerMenuCorto(corto) {
+            mobileMenuMas = false;
+            apartadosConfig = { ...configApartados(), menuCorto: corto };
+            if (mobileMenuAbierto) mobileMenuRepintar(); else render();
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // Título en dos tonos, a lo cartel: el nombre del apartado en grande
@@ -2212,7 +2250,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const perfil = PERFILES.some(p => p.id === c.perfil) ? c.perfil : 'ambos';
             const opcionales = { ...(c.opcionales || {}) };
             APARTADOS_OPCIONALES.forEach(o => { if (opcionales[o.view] === undefined) opcionales[o.view] = o.porDefecto(); });
-            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null, barra: Array.isArray(c.barra) ? c.barra : null };
+            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null, barra: Array.isArray(c.barra) ? c.barra : null, menuCorto: c.menuCorto === true };
         }
 
         // Desde el rediseño del 11-12 todo apartado está disponible para todos: los que no se usan a diario esperan
@@ -2537,7 +2575,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         //  BARRA LATERAL DEL ESCRITORIO (rediseño del 11-12)
         //  Arriba, los apartados que sirven a todo el mundo; el resto espera en «más apartados.», un desplegable
         //  donde cada uno lleva un «+» que lo sube. La lista de arriba se guarda en apartadosConfig.barra
-        //  (sincronizado); null = la de serie según el perfil. El menú del móvil no cambia.
+        //  (sincronizado); null = la de serie según el perfil. En el móvil la usa solo el menú corto.
         // ============================================================
         const BARRA_SISTEMA = ['avisos', 'bandeja', 'suggestions', 'settings'];
         let barraMasAbierto = false;

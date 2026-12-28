@@ -155,7 +155,9 @@ async function terminarBienvenida(abrirGuia) {
     bienvenidaLeer();
     const b = bienvenidaBorrador;
     if (b.nombre && !userName) userName = b.nombre;
-    apartadosConfig = { ...configApartados(), perfil: b.perfil, opcionales: { ...b.opcionales, studies: b.perfil !== 'trabajador', work: b.perfil !== 'estudiante' } };
+    // Menú corto solo en una cuenta que empieza de cero: a quien ya usa la app no se le quita nada de la vista.
+    const estrena = !bienvenida && !apartadosConfig?.barra && !entries.length && !notes.length && !(financePro?.transactions || []).length;
+    apartadosConfig = { ...configApartados(), ...(estrena ? { menuCorto: true, barra: menuCortoPorPerfil(b.perfil) } : {}), perfil: b.perfil, opcionales: { ...b.opcionales, studies: b.perfil !== 'trabajador', work: b.perfil !== 'estudiante' } };
     if (b.tarea) {
         const ahora = new Date();
         const hora = `${String(Math.min(23, ahora.getHours() + 1)).padStart(2, '0')}:00`;
