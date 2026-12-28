@@ -90,7 +90,14 @@ actor RemotoFalso: BitacoraRemoteDataSource {
 
     // Como merge_bitacora_si: compara lo esperado con lo que hay y, si otro escribió antes, no toca nada.
     var escrituraAjena: [String: JSONValue]?
+    // La nube no admite un parche que lleve este texto (como Postgres con un carácter que no puede guardar).
+    var textoRechazado: String?
+    var fallo: ErrorRed?
+    func rechazarLoQueLleve(_ t: String?) { textoRechazado = t }
+    func fallar(_ e: ErrorRed?) { fallo = e }
     func mezclar(parche: [String: JSONValue], esperado: [String: JSONValue?], sesion: Sesion) async throws -> ResultadoMezcla {
+        if let fallo { throw fallo }
+        if let t = textoRechazado, EscritorJSON.texto(.object(parche)).contains(t) { throw ErrorServidor.rechazado(400) }
         if let ajena = escrituraAjena {
             escrituraAjena = nil
             datos = try DocumentoBitacora(datos: datos).aplicandoParche(ajena).serializado()

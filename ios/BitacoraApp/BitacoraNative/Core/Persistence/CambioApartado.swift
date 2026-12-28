@@ -18,7 +18,10 @@ struct CambioApartado: Codable, Sendable, Equatable, Identifiable {
 
     var refBandeja: String? { valor?["operacion"].flatMap(Self.ref) }
 
-    private var valor: JSONValue? { motivo == .archivo ? nil : try? LectorJSON.valor(Data(crudo.utf8)) }
+    private var valor: JSONValue? {
+        guard motivo != .archivo else { return nil }
+        return try? LectorJSON.valor(Data(crudo.utf8))
+    }
 
     // El JSON de una operación es {"crearTarea": {"titulo": ...}}; las `extra` llevan dentro su tipo y su propio JSON.
     private static func partes(_ op: JSONValue) -> (caso: String, datos: JSONValue)? {
