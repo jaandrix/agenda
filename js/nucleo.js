@@ -550,7 +550,7 @@
         // avisos-diarios); un tipo ausente cuenta como activado.
         let preferenciasAvisos = {};
         // Ciudad de la previsión del Home ({ nombre, lat, lon }); sin elegir,
-        // Zaragoza (CIUDAD_TIEMPO_DEFECTO).
+        // no se enseña el tiempo.
         let ciudadTiempo = null;
         let plannedTrips = [];
         let apuntes = [];

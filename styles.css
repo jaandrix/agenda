@@ -9789,3 +9789,8 @@ body.mobile-standalone .saltar-contenido { display:none; }
 .es-tarea.hecha .dia-titulo, .es-tarea.hecha .day-entry-title { color:var(--text-secondary) !important; }
 .day-entry-card.es-tarea { cursor:pointer; }
 .day-entry-card.es-tarea .cal-tarea-check { margin-left:-3px; }
+/* Sin ciudad elegida, el sitio del tiempo es un botón suave; y «hoy.» en el calendario, solo si se mira otra fecha (28-12). */
+.tiempo-widget.sin-ciudad { font-size:12.5px; font-weight:500; color:var(--text-secondary); }
+#mobile-shell .tiempo-widget.sin-ciudad span { display:none; }
+.cal-ir-hoy { min-height:36px; margin-left:auto; padding:0 14px; border:0; border-radius:10px; background:var(--bg-card); font:600 13px var(--font-family); color:var(--text-primary); cursor:pointer; }
+.cal-ir-hoy:hover { background:var(--bg-card-hover); }

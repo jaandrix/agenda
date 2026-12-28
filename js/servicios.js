@@ -418,7 +418,8 @@
 
         // El tiempo que hizo (o que hace) en tu ciudad ese día.
         function tuDiaTiempo(fecha) {
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+            const c = ciudadTiempo;
+            if (!c) return null;
             const hoy = todayISO();
             const reciente = Math.round((servDia(hoy) - servDia(fecha)) / 864e5) <= 5;
             return destinoPedir(`dia-${c.lat}-${c.lon}-${fecha}`, reciente

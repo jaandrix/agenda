@@ -540,7 +540,6 @@
         //  navegador para pintarlo al instante y se renueva cada 30 min; al
         //  pulsarlo, máximas y mínimas y cambio de ciudad.
         // ============================================================
-        const CIUDAD_TIEMPO_DEFECTO = { nombre: 'Zaragoza', lat: 41.6488, lon: -0.8891 };
         const TIEMPO_CACHE = 'bitacora-tiempo';
         let tiempoActual = null;
         let tiempoCargando = false;
@@ -577,8 +576,7 @@
         }
 
         function tiempoClave() {
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
-            return `${c.lat.toFixed(3)},${c.lon.toFixed(3)}`;
+            return ciudadTiempo ? `${ciudadTiempo.lat.toFixed(3)},${ciudadTiempo.lon.toFixed(3)}` : '';
         }
 
         function contenidoTiempoWidget() {
@@ -589,22 +587,24 @@
         }
 
         function renderTiempoWidget() {
+            // Sin ciudad elegida no se inventa el tiempo de ninguna: solo un botón suave para elegirla.
+            if (!ciudadTiempo) return `<button class="tiempo-widget sin-ciudad" onclick="openTiempo()" title="Elige tu ciudad para ver el tiempo" aria-label="Elige tu ciudad para ver el tiempo">${tiempoIcono('claros', 18)}<span>tu ciudad.</span></button>`;
             if (!tiempoActual) {
                 try { const g = JSON.parse(localStorage.getItem(TIEMPO_CACHE) || 'null'); if (g && g.clave === tiempoClave()) tiempoActual = g; } catch (e) { /* sin almacenamiento: se pide a la red */ }
             }
             if (!tiempoActual || Date.now() - tiempoActual.hora > 30 * 60000 || !('sensacion' in tiempoActual)) setTimeout(() => cargarTiempo(!tiempoActual || !('sensacion' in tiempoActual)), 0);
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+            const c = ciudadTiempo;
             const desc = tiempoActual ? `${c.nombre}: ${TIEMPO_TEXTO[tiempoTipo(tiempoActual.code, tiempoActual.esDia)]}, ${Math.round(tiempoActual.temp)}°${Number.isFinite(tiempoActual.sensacion) ? `, sensación de ${Math.round(tiempoActual.sensacion)}°` : ''}` : c.nombre;
             return `<button class="tiempo-widget" onclick="openTiempo()" title="${escapeHtml(desc)}" aria-label="${escapeHtml(desc)}">${contenidoTiempoWidget()}</button>`;
         }
 
         async function cargarTiempo(forzar) {
-            if (tiempoCargando) return;
+            if (tiempoCargando || !ciudadTiempo) return;
             const clave = tiempoClave();
             if (!forzar && tiempoActual && tiempoActual.clave === clave && Date.now() - tiempoActual.hora < 30 * 60000) return;
             tiempoCargando = true;
             try {
-                const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+                const c = ciudadTiempo;
                 const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto`;
                 const r = await fetch(url).then(x => x.json());
                 if (!r?.current) return;
@@ -623,7 +623,13 @@
         }
 
         function renderTiempoModal() {
-            const c = ciudadTiempo || CIUDAD_TIEMPO_DEFECTO;
+            const elegir = nombre => `
+                <div class="tiempo-ciudad">
+                    <div class="modal-label">ciudad.</div>
+                    <input class="modal-input" id="tiempo-ciudad-input" value="${escapeHtml(nombre)}" placeholder="Busca tu ciudad…" oninput="buscarCiudadTiempo(this.value)">
+                    <div id="tiempo-ciudad-resultados"></div>
+                </div>`;
+            if (!ciudadTiempo) return `<p class="finance-modal-note" style="margin-top:0">Elige tu ciudad para ver el tiempo de hoy y de los próximos días.</p>${elegir('')}`;
             if (!tiempoActual) return '<div class="finance-modal-note">Cargando la previsión…</div>';
             const tipo = tiempoTipo(tiempoActual.code, tiempoActual.esDia);
             const hoy = tiempoActual.dias?.[0];
@@ -645,11 +651,7 @@
                             <b>${Math.round(d.max)}°</b><small>${Math.round(d.min)}°</small>
                         </div>`).join('')}
                 </div>` : ''}
-                <div class="tiempo-ciudad">
-                    <div class="modal-label">ciudad.</div>
-                    <input class="modal-input" id="tiempo-ciudad-input" value="${escapeHtml(c.nombre)}" placeholder="Busca tu ciudad…" oninput="buscarCiudadTiempo(this.value)">
-                    <div id="tiempo-ciudad-resultados"></div>
-                </div>`;
+                ${elegir(ciudadTiempo.nombre)}`;
         }
 
         function openTiempo() {
@@ -785,6 +787,19 @@
             ]);
         }
 
+        // Si lo que se ve (el mes, la semana o el día) es lo de hoy.
+        function calEnHoy() {
+            const hoy = todayISO();
+            if (calViewMode === 'month') return `${calYear}-${String(calMonth + 1).padStart(2, '0')}` === hoy.slice(0, 7);
+            const lunes = f => servMasDias(f, -((new Date(f + 'T12:00:00').getDay() + 6) % 7));
+            return calViewMode === 'week' ? lunes(calSelectedDate) === lunes(hoy) : calSelectedDate === hoy;
+        }
+        function calIrHoy() {
+            const hoy = todayISO();
+            const visto = calViewMode === 'month' ? `${calYear}-${String(calMonth + 1).padStart(2, '0')}` : calSelectedDate;
+            conTransicion(visto < hoy ? 'adelante' : 'atras', () => selectCalDate(hoy));
+        }
+
         function renderCalendar() {
             calSeguirHoy();
             let html = `<div class="cal-home">${renderPortadaSaludo()}`;
@@ -799,6 +814,7 @@
                     <svg width="16" height="16" viewBox="0 0 100 100" fill="currentColor"><circle cx="20" cy="20" r="11"/><circle cx="50" cy="20" r="11"/><circle cx="80" cy="20" r="11"/><circle cx="20" cy="50" r="11"/><circle cx="50" cy="50" r="11"/><circle cx="80" cy="50" r="11"/><circle cx="20" cy="80" r="11"/><circle cx="50" cy="80" r="11"/><circle cx="80" cy="80" r="11"/></svg>
                 </button>
                 <button class="year-cal-btn" onclick="abrirMenuCalendario(this)" title="Opciones del calendario" aria-label="Opciones del calendario" aria-haspopup="menu" aria-expanded="false"><i class='ico ico-puntos' aria-hidden=true></i></button>
+                ${calEnHoy() ? '' : '<button class="cal-ir-hoy" onclick="calIrHoy()">hoy.</button>'}
             </div>`;
 
             const body = calViewMode === 'month' ? renderCalMonth() : calViewMode === 'week' ? renderCalWeek() : renderCalDay();
