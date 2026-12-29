@@ -51,7 +51,7 @@ const GUIA_IA_CUENTA = `## Cuenta y beta abierta
 
 const GUIA_IA_PRIMEROS = `## Primeros pasos (para alguien que empieza)
 
-1. Crea la cuenta en appbitacora.es y sigue la bienvenida: tu nombre, si estudias o trabajas, qué apartados quieres y, si te apetece, una **semana de ejemplo** para ver cómo encaja todo. El ejemplo se quita con «empezar con lo mío.», en la franja de abajo, sin tocar lo que hayas apuntado tú.
+1. Crea la cuenta en appbitacora.es y sigue la bienvenida: tu nombre, si estudias o trabajas, «cuéntame tu semana.» (escribes lo que tienes estos días y se coloca solo) y, si te apetece, una **semana de ejemplo** para ver cómo encaja todo. El ejemplo se quita con «empezar con lo mío.», en la franja de abajo, sin tocar lo que hayas apuntado tú.
 2. **Instálala en el móvil** (muy recomendable):
    - iPhone: abre appbitacora.es en **Safari** → botón Compartir → «Añadir a pantalla de inicio».
    - Android: en Chrome, menú → «Instalar aplicación» o «Añadir a pantalla de inicio».
@@ -207,9 +207,15 @@ const GUIA_IA_RECETAS = [
         'Responde los pasos (contacto, cada empleo, formación, idiomas, habilidades) y revisa el perfil propuesto.',
         'Descarga el PDF. Lo que respondes se guarda para la próxima vez.',
     ]],
+    ['Traer las tareas de Todoist o TickTick', [
+        'Ajustes → «vengo de otra app.» → Todoist o TickTick.',
+        'Todoist: exporta cada proyecto a CSV desde el ordenador. TickTick: genera la copia de seguridad en su web.',
+        'Sube el archivo, revisa la lista y pulsa «traer.». Repetirlo no duplica. Lo que no se entiende queda en la nota de la tarea.',
+    ]],
     ['Recuperar algo que borraste o volver atrás', [
         'Si lo hizo Claude, ChatGPT, Siri o Apuntar: «bandeja ia.» → historial → «deshacer».',
-        'Si no: Documentos → «copias.» (o Ajustes → tus datos → «copias.») y restaura una copia. Se hace una al día y una completa cada semana.',
+        'Si lo borraste tú: «deshacer.» en el aviso, o Ajustes → tus datos → «papelera.» durante 30 días.',
+        'Si no está ahí: Documentos → «copias.» (o Ajustes → tus datos → «copias.») y restaura una copia. Se hace una al día y una completa cada semana.',
     ]],
     ['Cambiar el tema, la letra o el tamaño del texto', [
         'Ajustes → apariencia: tema, tipografía y modo ancho.',

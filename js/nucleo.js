@@ -1218,6 +1218,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         }
 
         function mobileCuentaMenu(view) {
+            if (view === 'avisos') { const { vistos } = avisosEstado(); return computeNotifItems().filter(it => !vistos.has(it.clave)).length; }
             if (view === 'bandeja') return bandejaPendiente.length;
             if (view === 'actualizaciones') return pedidos.filter(p => p.estado !== 'entregado').length;
             if (view === 'planner') {

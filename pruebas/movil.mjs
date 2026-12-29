@@ -203,3 +203,19 @@ test('traer tareas de Todoist: vista previa antes de crear y «deshacer.»', asy
     assert.deepEqual([r.boton, r.creadas, r.inyectado], ['traer 3.', 0, false]);
     assert.deepEqual(f, [2, 0, 'planner']);
 });
+
+test('la fila «avisos» del menú dice cuántos hay sin ver', async () => {
+    const r = await tel(async () => {
+        const cuenta = () => [...document.querySelectorAll('#m-menu .m-mfila')].find(x => /^avisos/.test(x.querySelector('.m-mfila-txt').textContent))?.querySelector('.m-mfila-cuenta')?.textContent || '';
+        const t = ms => new Promise(ok => setTimeout(ok, ms));
+        closeModal(); await t(400);
+        if (mobileMenuAbierto) { toggleMenuMovil(); await t(400); }
+        entries.push({ id: 'evt_aviso', type: 'event', title: 'Dentista', date: todayISO(), time: '23:59', tags: [] });
+        toggleMenuMovil(); await t(400);
+        const antes = cuenta(), items = computeNotifItems(), sin = items.filter(i => !avisosEstado().vistos.has(i.clave)).length;
+        avisosMarcarVistos(items); toggleMenuMovil(); await t(400); toggleMenuMovil(); await t(400);
+        const despues = cuenta(); toggleMenuMovil(); await t(400);
+        return { antes, sin, despues };
+    });
+    assert.ok(r.sin > 0); assert.equal(r.antes, String(r.sin)); assert.equal(r.despues, '');
+});

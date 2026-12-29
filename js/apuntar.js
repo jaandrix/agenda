@@ -1305,7 +1305,7 @@ function apuntarTextoRecibido(p) {
     // Muchas apps repiten el título al principio del texto.
     return (titulo && !cuerpo.includes(titulo) ? `${titulo} ${cuerpo}` : cuerpo || titulo).trim().slice(0, 4000);
 }
-if (String(location.hash || '').startsWith('#recibir&')) {
+if (typeof location !== 'undefined' && String(location.hash || '').startsWith('#recibir&')) {
     const recibido = apuntarTextoRecibido(new URLSearchParams(location.hash.slice(9)));
     history.replaceState(history.state, '', location.pathname + location.search);
     try { if (recibido) localStorage.setItem('bitacora-recibido', JSON.stringify({ texto: recibido, cuando: Date.now() })); } catch (e) { /* sin almacenamiento */ }
