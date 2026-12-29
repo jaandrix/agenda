@@ -98,6 +98,8 @@ for (const [nombre, lugares] of globales) {
 const html = readFileSync(join(raiz, 'app', 'index.html'), 'utf8');
 // Solo los .js y .css propios: iconos, manifiesto e imágenes llevan su propia versión.
 const versiones = [...html.matchAll(/(?:src|href)="(?:js\/[^"?]+\.js|styles\.css|css\/[^"?]+\.css)\?v=([^"'&\s>]+)/g)].map(m => m[1]);
+// La pantalla de presentar comparte presentar-nucleo.js con la app: con versiones distintas podrían no entenderse.
+for (const v of [...readFileSync(join(raiz, 'p/index.html'), 'utf8').matchAll(/\?v=(\d{8}-\w+)/g)].map(m => m[1])) if (v !== versiones[0]) fallos.push(`p/index.html lleva ?v=${v} y la app ${versiones[0]}`);
 if (new Set(versiones).size > 1) fallos.push(`valores ?v= distintos en index.html: ${[...new Set(versiones)].join(', ')}`);
 
 // El service worker sirve su copia de cada ?v=: sin subirlo, lo nuevo no llega a quien ya tiene la app (pasó con cuatro commits seguidos).
@@ -134,7 +136,7 @@ for (const archivo of archivosJs) if (!archivo.startsWith('bajo-demanda/') && !c
 // Las tandas, a la vez: una detrás de otra tardaban el doble. Finanzas del iPhone usa este mismo código (MotorFinanzas):
 // si un cambio aquí rompe la app nativa, se ve antes de subir.
 const TANDAS = [['Finanzas', ['finanzas.mjs']], ['el dinero de cada plan', ['dinero-plan.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
-    ['sincronizar', ['sincronizar.mjs', 'concurrencia-ios.mjs']], ['calendario', ['calendario.mjs', 'eventos-repetidos.mjs', 'calendario-ics.mjs', 'calendario-tareas.mjs']], ['el planificador y las notas', ['planificador.mjs']], ['la papelera', ['papelera.mjs', 'importar-tareas.mjs', 'recibir.mjs']], ['el conector', readdirSync(join(raiz, 'pruebas')).filter(f => /^conector-.*\.mjs$/.test(f))], ['lo que se publica y el alta', ['publicado.mjs', 'alta.mjs', 'acceso.mjs', 'profesorado-alumnos.mjs', 'nota-necesaria.mjs', 'calendario-escolar.mjs', 'paginas.mjs', 'extracto.mjs']], ['la copia cifrada', ['copia-externa.mjs']], ['viajes, despensa, tu gente y el anuario', ['viaje-antes.mjs', 'despensa-dia.mjs', 'gente.mjs', 'anuario.mjs']]];
+    ['los archivos del conector', ['conector-archivos.mjs', 'letra.mjs']], ['sincronizar', ['sincronizar.mjs', 'concurrencia-ios.mjs']], ['calendario', ['calendario.mjs', 'eventos-repetidos.mjs', 'calendario-ics.mjs', 'calendario-tareas.mjs']], ['el planificador y las notas', ['planificador.mjs']], ['la papelera', ['papelera.mjs', 'importar-tareas.mjs', 'recibir.mjs']], ['el conector', readdirSync(join(raiz, 'pruebas')).filter(f => /^conector-.*\.mjs$/.test(f))], ['lo que se publica y el alta', ['publicado.mjs', 'alta.mjs', 'acceso.mjs', 'profesorado-alumnos.mjs', 'nota-necesaria.mjs', 'calendario-escolar.mjs', 'paginas.mjs', 'extracto.mjs']], ['la copia cifrada', ['copia-externa.mjs']], ['viajes, despensa, tu gente y el anuario', ['viaje-antes.mjs', 'despensa-dia.mjs', 'gente.mjs', 'anuario.mjs']]];
 await Promise.all(TANDAS.map(([nombre, archivos]) => new Promise(ok => {
     let salida = '';
     const p = spawn(process.execPath, ['--test', ...archivos.map(a => join(raiz, 'pruebas', a))]);

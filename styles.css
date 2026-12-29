@@ -5398,6 +5398,7 @@ body.acuarela .etiqueta-tarjeta-barra span { background:var(--teja); }
 .docs2-archivo-acciones { display:flex; gap:2px; flex-shrink:0; }
 .docs2-archivo-acciones button { width:30px; height:30px; padding:0; border:0; border-radius:50%; background:none; color:var(--text-secondary); font-family:var(--font-family); font-size:14px; cursor:pointer; }
 .docs2-archivo-acciones button:hover { background:var(--bg-card-hover); color:var(--text-primary); }
+.docs2-archivo-acciones .docs2-presentar { width:auto; padding:0 10px; border-radius:10px; font-size:var(--fs-sub, 12.5px); font-weight:500; color:var(--text-primary); }
 .docs2-archivo-acciones button.borrar:hover { color:var(--peligro); }
 @media (hover:hover) and (pointer:fine) { .docs2-archivo-acciones { opacity:0; transition:opacity .15s ease; } .docs2-archivo:hover .docs2-archivo-acciones { opacity:1; } }
 .docs2-soltar { position:absolute; inset:-8px; z-index:5; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; border-radius:22px; border:2px dashed var(--text-primary); background:var(--bg-app); color:var(--text-primary); font-size:15px; font-weight:700; pointer-events:none; }

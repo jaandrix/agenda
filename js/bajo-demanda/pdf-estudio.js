@@ -27,10 +27,10 @@
                             </label>
                             <button type="button" class="pdf-btn" onclick="pdfEstudioCambiarPagina(1)" title="Página siguiente">siguiente.</button>
                             <span class="pdf-sep" aria-hidden="true"></span>
-                            <button type="button" class="pdf-btn" onclick="pdfEstudioZoom(-0.2)" aria-label="Alejar">menos.</button>
-                            <span class="pdf-zoom-txt" id="pdf-zoom-txt">100 %</span>
-                            <button type="button" class="pdf-btn" onclick="pdfEstudioZoom(0.2)" aria-label="Acercar">más.</button>
-                            <button type="button" class="pdf-btn" onclick="pdfEstudioAjustar()">ajustar.</button>
+                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioZoom(-0.2)" aria-label="Alejar">menos.</button>
+                            <span class="pdf-zoom-txt pdf-con-dedos" id="pdf-zoom-txt">100 %</span>
+                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioZoom(0.2)" aria-label="Acercar">más.</button>
+                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioAjustar()">ajustar.</button>
                             <span class="pdf-sep" aria-hidden="true"></span>
                             <div class="pdf-buscar-wrap">
                                 <input type="search" id="pdf-buscar-input" class="modal-input pdf-buscar-input" placeholder="buscar texto..." oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(1);}">
@@ -85,11 +85,13 @@
                         <canvas id="pdf-firma-canvas" width="420" height="140"></canvas>
                     </div>
                     <div class="pdf-studio-cuerpo">
+                        <div class="pdf-seleccion" id="pdf-seleccion" hidden><button type="button" class="pdf-btn pdf-btn-principal" onpointerdown="event.preventDefault()" onclick="pdfHacerTarjeta()">hacer tarjeta de repaso.</button></div>
                         <aside class="pdf-studio-thumbs" id="pdf-studio-thumbs" aria-label="Miniaturas de páginas"></aside>
                         <div class="pdf-studio-stage" id="pdf-studio-stage">
                             <div class="pdf-studio-cargando" id="pdf-studio-estado">cargando documento...</div>
                             <div class="pdf-canvas-wrap" id="pdf-canvas-wrap" style="display:none">
-                                <canvas id="pdf-canvas-main"></canvas>
+                                <div class="pdf-hoja" id="pdf-hoja"></div>
+                                <div class="pdf-texto-capa" id="pdf-texto-capa"></div>
                                 <canvas id="pdf-anotar-canvas" class="pdf-anotar-canvas"></canvas>
                                 <div class="pdf-buscar-capa" id="pdf-buscar-capa" aria-hidden="true"></div>
                             </div>
@@ -120,7 +122,6 @@
                     pagina: 1,
                     total: pdfDoc.numPages,
                     escala: 1.15,
-                    renderTask: null,
                     textos: {},
                     coincidencias: [],
                     indiceCoincidencia: -1,
@@ -128,6 +129,8 @@
                     anotando: false,
                     modoAnotar: 'resaltar',
                     anotaciones: {},
+                    listas: new Map(),
+                    pase: 0,
                     onKey: (ev) => {
                         if (!document.getElementById('pdf-studio')) return;
                         if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
@@ -144,7 +147,12 @@
                 if (wrap) wrap.style.display = 'inline-block';
                 pdfEstudioActualizarCab();
                 await pdfAnotarCargar();
-                await pdfEstudioPintarPagina(1);
+                if (!pdfEstudio) return;
+                pdfGestos();
+                pdfEstudio.escala = Math.min(1.15, await pdfEscalaAncho(1));
+                const guardada = opts.pagina || pdfPaginaGuardada(name);
+                await pdfEstudioPintarPagina(guardada);
+                if (guardada > 1 && !opts.pagina && pdfEstudio) showToast(`Sigues en la página ${pdfEstudio.pagina}.`);
                 pdfEstudioPintarMiniaturas();
             } catch (e) {
                 console.error('Error abriendo PDF:', e);
@@ -155,7 +163,9 @@
 
         function cerrarPdfEstudio() {
             if (pdfEstudio?.onKey) window.removeEventListener('keydown', pdfEstudio.onKey);
-            if (pdfEstudio?.renderTask) { try { pdfEstudio.renderTask.cancel(); } catch (_) {} }
+            document.removeEventListener('selectionchange', pdfAlSeleccionar);
+            clearTimeout(pdfSeleccionTimer);
+            pdfSoltarListas();
             if (pdfEstudio?.pdfDoc) { try { pdfEstudio.pdfDoc.destroy(); } catch (_) {} }
             pdfEstudio = null;
             closeModal();
@@ -174,28 +184,231 @@
             });
         }
 
+        // iOS deja en blanco un lienzo de más de 16,7 millones de píxeles y se queda sin memoria antes: con un tope, a mucho
+        // zoom la página pierde algo de nitidez en vez de desaparecer.
+        const PDF_MAX_PIXELES = 5_000_000, PDF_ZOOM_MIN = 0.3, PDF_ZOOM_MAX = 4;
+        const pdfAcotarEscala = v => Math.max(PDF_ZOOM_MIN, Math.min(PDF_ZOOM_MAX, v));
+        function pdfDensidad(ancho, alto, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
+            return Math.min(dpr, Math.sqrt(PDF_MAX_PIXELES / Math.max(1, ancho * alto)));
+        }
+
+        // Una página ya pintada en su propio lienzo. Se guardan tres: la que se ve, la siguiente y la anterior.
+        function pdfPaginaLista(p, escala) {
+            const e = pdfEstudio, clave = `${p}@${escala}`;
+            if (e.listas.has(clave)) return e.listas.get(clave);
+            const doc = e.pdfDoc;
+            const promesa = (async () => {
+                const page = await doc.getPage(p);
+                const vp = page.getViewport({ scale: escala });
+                const d = pdfDensidad(vp.width, vp.height);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.floor(vp.width * d));
+                canvas.height = Math.max(1, Math.floor(vp.height * d));
+                canvas.style.width = Math.round(vp.width) + 'px';
+                canvas.style.height = Math.round(vp.height) + 'px';
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: d === 1 ? null : [d, 0, 0, d, 0, 0] }).promise;
+                return { page, vp, canvas };
+            })();
+            e.listas.set(clave, promesa);
+            promesa.catch(() => e.listas.delete(clave));
+            return promesa;
+        }
+        function pdfSoltarListas(menos = []) {
+            for (const [clave, promesa] of pdfEstudio?.listas || []) {
+                if (menos.includes(clave)) continue;
+                pdfEstudio.listas.delete(clave);
+                // Safari no devuelve la memoria de un lienzo suelto hasta mucho después: a cero, la suelta ya.
+                promesa.then(l => { if (!l.canvas.isConnected) l.canvas.width = l.canvas.height = 0; }, () => {});
+            }
+        }
+
+        // La página de antes se queda a la vista hasta que la nueva está entera: así no parpadea en blanco.
         async function pdfEstudioPintarPagina(num) {
             if (!pdfEstudio) return;
-            const p = Math.max(1, Math.min(pdfEstudio.total, Number(num) || 1));
-            pdfEstudio.pagina = p;
+            const e = pdfEstudio;
+            const p = Math.max(1, Math.min(e.total, Math.round(Number(num)) || 1));
+            const cambia = p !== e.pintada;
+            e.pagina = p;
+            const pase = ++e.pase, escala = e.escala;
             pdfEstudioActualizarCab();
-            const canvas = document.getElementById('pdf-canvas-main');
-            if (!canvas) return;
-            if (pdfEstudio.renderTask) { try { pdfEstudio.renderTask.cancel(); } catch (_) {} }
+            pdfRecordarPagina(e.name, p, e.total);
+            let lista;
+            try { lista = await pdfPaginaLista(p, escala); }
+            catch (err) {
+                if (pdfEstudio !== e || pase !== e.pase) return;
+                throw err;
+            }
+            const hoja = document.getElementById('pdf-hoja');
+            if (pdfEstudio !== e || pase !== e.pase || !hoja) return;
+            hoja.replaceChildren(lista.canvas);
+            e.pintada = p;
+            if (cambia) { const st = document.getElementById('pdf-studio-stage'); if (st) st.scrollTop = 0; }
+            pdfEstudioPintarResaltadoBusqueda(lista.page, lista.vp);
+            pdfAnotarSincronizarCanvas(lista.vp);
+            pdfPintarTexto(lista.page, lista.vp, pase);
+            const vecinas = [p + 1, p - 1].filter(x => x >= 1 && x <= e.total);
+            pdfSoltarListas([p, ...vecinas].map(x => `${x}@${escala}`));
+            (async () => {
+                for (const v of vecinas) {
+                    if (pdfEstudio !== e || pase !== e.pase) return;
+                    try { await pdfPaginaLista(v, escala); } catch (_) { return; }
+                }
+            })();
+        }
+
+        // Dónde se quedó la lectura, en este dispositivo.
+        const PDF_PAGINAS_CLAVE = 'bitacora-pdf-paginas';
+        function pdfPaginasLeidas() {
+            try { return JSON.parse(localStorage.getItem(PDF_PAGINAS_CLAVE) || '{}') || {}; } catch (_) { return {}; }
+        }
+        const pdfPaginaGuardada = name => Number(pdfPaginasLeidas()[name]?.p) || 1;
+        function pdfRecordarPagina(name, p, total) {
+            if (!name) return;
+            const m = pdfPaginasLeidas();
+            if (p > 1 && p < total) m[name] = { p, t: Date.now() }; else delete m[name];
+            const viejas = Object.keys(m).sort((a, b) => m[b].t - m[a].t).slice(60);
+            viejas.forEach(k => delete m[k]);
+            try { localStorage.setItem(PDF_PAGINAS_CLAVE, JSON.stringify(m)); } catch (_) {}
+        }
+
+        // El texto de la página, transparente y encima del dibujo, para poder seleccionarlo.
+        async function pdfPintarTexto(page, vp, pase) {
+            const capa = document.getElementById('pdf-texto-capa');
+            if (!capa || !pdfjsLib.renderTextLayer) return;
+            pdfOcultarSeleccion();
+            const nueva = document.createElement('div');
+            nueva.className = 'pdf-texto-capa';
+            nueva.id = 'pdf-texto-capa';
+            nueva.style.setProperty('--scale-factor', vp.scale);
+            nueva.style.width = Math.round(vp.width) + 'px';
+            nueva.style.height = Math.round(vp.height) + 'px';
+            try {
+                await pdfjsLib.renderTextLayer({ textContentSource: await page.getTextContent(), container: nueva, viewport: vp }).promise;
+            } catch (_) { return; }
+            if (pdfEstudio?.pase === pase) document.getElementById('pdf-texto-capa')?.replaceWith(nueva);
+        }
+
+        // ---- gestos: pellizco y doble toque sobre el punto que se señala, y deslizar para pasar página ----
+        async function pdfEscalaAncho(p) {
+            const stage = document.getElementById('pdf-studio-stage');
             const page = await pdfEstudio.pdfDoc.getPage(p);
-            const vp = page.getViewport({ scale: pdfEstudio.escala });
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            canvas.width = Math.round(vp.width * dpr);
-            canvas.height = Math.round(vp.height * dpr);
-            canvas.style.width = Math.round(vp.width) + 'px';
-            canvas.style.height = Math.round(vp.height) + 'px';
-            const ctx = canvas.getContext('2d');
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const task = page.render({ canvasContext: ctx, viewport: vp });
-            pdfEstudio.renderTask = task;
-            try { await task.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') throw e; }
-            pdfEstudioPintarResaltadoBusqueda(page, vp);
-            pdfAnotarSincronizarCanvas(vp);
+            const margen = parseFloat(getComputedStyle(stage).paddingLeft) * 2 + 2;
+            return pdfAcotarEscala(Math.floor((stage.clientWidth - margen) / page.getViewport({ scale: 1 }).width * 100) / 100);
+        }
+        const pdfZoomCss = el => el.getBoundingClientRect().width / el.offsetWidth || 1;
+        async function pdfZoomEn(nueva, x, y) {
+            const stage = document.getElementById('pdf-studio-stage'), hoja = document.getElementById('pdf-canvas-wrap');
+            if (!stage || !hoja || !pdfEstudio) return;
+            const antes = hoja.getBoundingClientRect();
+            // El punto señalado, en tanto por uno de la hoja: es lo que no se tiene que mover.
+            const fx = (x - antes.left) / antes.width, fy = (y - antes.top) / antes.height;
+            pdfEstudio.escala = pdfAcotarEscala(Math.round(nueva * 100) / 100);
+            const pase = pdfEstudio.pase + 1;
+            await pdfEstudioPintarPagina(pdfEstudio.pagina);
+            if (pdfEstudio?.pase !== pase) return;
+            hoja.style.transform = '';
+            const h = hoja.getBoundingClientRect();
+            // Las hojas del móvil llevan zoom (tamaño de letra): la pantalla y el scroll no miden igual.
+            const z = pdfZoomCss(stage);
+            stage.scrollLeft += (h.left + fx * h.width - x) / z;
+            stage.scrollTop += (h.top + fy * h.height - y) / z;
+        }
+        function pdfGestos() {
+            const stage = document.getElementById('pdf-studio-stage'), hoja = document.getElementById('pdf-canvas-wrap');
+            if (!stage || stage.dataset.gestos) return;
+            stage.dataset.gestos = '1';
+            let pellizco = null, dedo = null, ultimo = null;
+            const libre = () => pdfEstudio && !pdfEstudio.anotando;
+            const dos = t => ({ d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+            const alternar = async (x, y) => {
+                const ancho = await pdfEscalaAncho(pdfEstudio.pagina);
+                pdfZoomEn(pdfEstudio.escala > ancho * 1.15 ? ancho : ancho * 2.2, x, y);
+            };
+            stage.addEventListener('touchstart', ev => {
+                if (!libre()) return;
+                if (ev.touches.length === 2) {
+                    ev.preventDefault();
+                    const m = dos(ev.touches), h = hoja.getBoundingClientRect(), z = pdfZoomCss(stage);
+                    pellizco = { ...m, k: 1 };
+                    dedo = null;
+                    hoja.style.transformOrigin = `${(m.x - h.left) / z}px ${(m.y - h.top) / z}px`;
+                } else if (ev.touches.length === 1) {
+                    const t = ev.touches[0];
+                    dedo = { x: t.clientX, y: t.clientY, izq: stage.scrollLeft, cuando: ev.timeStamp };
+                }
+            }, { passive: false });
+            stage.addEventListener('touchmove', ev => {
+                // Sin esto, el navegador toma el gesto a la derecha por suyo y vuelve atrás: se salía de la app.
+                if (dedo && ev.cancelable && ev.touches.length === 1 && stage.scrollWidth <= stage.clientWidth + 4) {
+                    const dx = Math.abs(ev.touches[0].clientX - dedo.x), dy = Math.abs(ev.touches[0].clientY - dedo.y);
+                    if (dx > 6 && dx > dy) ev.preventDefault();
+                }
+                if (!pellizco || ev.touches.length !== 2 || !pdfEstudio) return;
+                ev.preventDefault();
+                pellizco.k = pdfAcotarEscala(pdfEstudio.escala * dos(ev.touches).d / pellizco.d) / pdfEstudio.escala;
+                hoja.style.transform = `scale(${pellizco.k})`;
+            }, { passive: false });
+            const soltar = ev => {
+                if (pellizco) {
+                    if (ev.touches.length) return;
+                    const { k, x, y } = pellizco;
+                    pellizco = null;
+                    // Se queda como lo ha dejado el dedo hasta que la página nítida está lista (pdfZoomEn quita el transform).
+                    if (pdfEstudio && Math.abs(k - 1) > 0.03) pdfZoomEn(pdfEstudio.escala * k, x, y);
+                    else hoja.style.transform = '';
+                    return;
+                }
+                if (!dedo || !libre() || ev.type === 'touchcancel') { dedo = null; return; }
+                const t = ev.changedTouches[0], dx = t.clientX - dedo.x, dy = t.clientY - dedo.y, de = dedo;
+                dedo = null;
+                if (String(window.getSelection?.() || '')) return;
+                if (Math.hypot(dx, dy) < 12 && ev.timeStamp - de.cuando < 260) {
+                    if (ultimo && ev.timeStamp - ultimo.cuando < 320 && Math.hypot(t.clientX - ultimo.x, t.clientY - ultimo.y) < 40) {
+                        ev.preventDefault();
+                        ultimo = null;
+                        alternar(t.clientX, t.clientY);
+                    } else ultimo = { x: t.clientX, y: t.clientY, cuando: ev.timeStamp };
+                    return;
+                }
+                ultimo = null;
+                // Ampliada, deslizar mueve la hoja: solo pasa página cuando ya cabe entera a lo ancho.
+                if (stage.scrollWidth <= stage.clientWidth + 4 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.6 && ev.timeStamp - de.cuando < 700) pdfEstudioCambiarPagina(dx < 0 ? 1 : -1);
+            };
+            stage.addEventListener('touchend', soltar, { passive: false });
+            stage.addEventListener('touchcancel', soltar);
+            stage.addEventListener('wheel', ev => {
+                if (!(ev.ctrlKey || ev.metaKey) || !pdfEstudio) return;
+                ev.preventDefault();
+                pdfZoomEn(pdfEstudio.escala * Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) / 240), ev.clientX, ev.clientY);
+            }, { passive: false });
+            document.addEventListener('selectionchange', pdfAlSeleccionar);
+        }
+
+        // ---- subrayar una frase y hacerla tarjeta de repaso ----
+        let pdfSeleccionTimer = 0;
+        function pdfAlSeleccionar() {
+            clearTimeout(pdfSeleccionTimer);
+            pdfSeleccionTimer = setTimeout(() => {
+                const sel = window.getSelection?.(), capa = document.getElementById('pdf-texto-capa');
+                const texto = String(sel || '').replace(/\s+/g, ' ').trim();
+                const barra = document.getElementById('pdf-seleccion');
+                if (!barra || !pdfEstudio) return;
+                const dentro = texto.length > 2 && capa && sel.anchorNode && capa.contains(sel.anchorNode);
+                if (dentro) pdfEstudio.seleccion = texto.slice(0, 1200);
+                barra.hidden = !dentro || !apartadoVisible('estudiar');
+            }, 180);
+        }
+        function pdfOcultarSeleccion() {
+            const barra = document.getElementById('pdf-seleccion');
+            if (barra) barra.hidden = true;
+        }
+        async function pdfHacerTarjeta() {
+            const e = pdfEstudio;
+            if (!e?.seleccion) return;
+            const texto = e.seleccion, fuente = e.name ? { doc: e.name, pagina: e.pagina } : null;
+            try { await cargarBajoDemanda('repaso'); } catch (_) { showToast('No se pudo abrir Repaso. Inténtalo otra vez.', true); return; }
+            cerrarPdfEstudio();
+            openEstTarjetaDePdf(texto, fuente);
         }
 
         function pdfEstudioCambiarPagina(delta) {
@@ -210,18 +423,13 @@
 
         function pdfEstudioZoom(delta) {
             if (!pdfEstudio) return;
-            pdfEstudio.escala = Math.max(0.5, Math.min(3.0, Math.round((pdfEstudio.escala + delta) * 10) / 10));
+            pdfEstudio.escala = pdfAcotarEscala(Math.round((pdfEstudio.escala + delta) * 10) / 10);
             pdfEstudioPintarPagina(pdfEstudio.pagina);
         }
 
         async function pdfEstudioAjustar() {
             if (!pdfEstudio) return;
-            const stage = document.getElementById('pdf-studio-stage');
-            if (!stage) return;
-            const page = await pdfEstudio.pdfDoc.getPage(pdfEstudio.pagina);
-            const vp1 = page.getViewport({ scale: 1 });
-            const anchoDisp = Math.max(240, stage.clientWidth - 48);
-            pdfEstudio.escala = Math.max(0.5, Math.min(2.5, Math.round((anchoDisp / vp1.width) * 20) / 20));
+            pdfEstudio.escala = await pdfEscalaAncho(pdfEstudio.pagina);
             pdfEstudioPintarPagina(pdfEstudio.pagina);
         }
 
@@ -346,6 +554,7 @@
             pdfEstudio.bytes = nuevosBytes instanceof Uint8Array ? nuevosBytes : new Uint8Array(nuevosBytes);
             pdfEstudio.modificado = true;
             pdfEstudio.textos = {};
+            pdfSoltarListas();
             const copia = new Uint8Array(pdfEstudio.bytes);
             pdfEstudio.pdfDoc = await pdfjsLib.getDocument({ data: copia, isEvalSupported: false }).promise;
             pdfEstudio.total = pdfEstudio.pdfDoc.numPages;
@@ -628,7 +837,7 @@
         function pdfAnotarSincronizarCanvas(vp) {
             const c = document.getElementById('pdf-anotar-canvas');
             if (!c || !pdfEstudio) return;
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = pdfDensidad(vp.width, vp.height);
             c.width = Math.round(vp.width * dpr);
             c.height = Math.round(vp.height * dpr);
             c.style.width = Math.round(vp.width) + 'px';

@@ -67,6 +67,13 @@ const GUIA_IA_PRIMEROS = `## Primeros pasos (para alguien que empieza)
 
 // Tareas habituales, paso a paso. Lo que cambia entre móvil y ordenador va dicho en el propio paso.
 const GUIA_IA_RECETAS = [
+    ['Presentar en un ordenador que no es tuyo', [
+        'Ten la presentación en Documentos: súbela (PDF o HTML) o pídesela a Claude con el conector («hazme una presentación sobre esto y súbela a Bitácora»).',
+        'En el ordenador donde vas a presentar, abre appbitacora.es/p. No hace falta entrar en la cuenta.',
+        'Lee el código con la cámara del móvil, o en Documentos → «presentar.» → «en otro ordenador.» escríbelo.',
+        'Elige la presentación. El móvil es el mando y enseña tus notas; en el ordenador, las flechas también valen.',
+        'Al acabar, «terminar.»: en ese ordenador no queda nada.'
+    ]],
     ['Apuntar algo rápido (evento, tarea, gasto, examen…)', [
         'Pulsa «+ apuntar.» (abajo a la derecha en el ordenador, o la tecla Espacio) o el «+» naranja de la barra de abajo en el móvil.',
         'Escríbelo como lo dirías: «dentista el jueves a las 5», «examen de estadística el 20», «gasté 30 en gasolina en efectivo», «gimnasio todos los lunes a las 19».',

@@ -433,14 +433,16 @@ const GUIA = [
     {
         id: 'documentos', grupo: 'desarrollo', titulo: 'documentos.',
         lema: 'Lo importante, a mano cuando lo necesitas.',
-        intro: 'Dos cosas en un sitio: <b>fichas</b> (DNI, garantías, seguros, contratos... con su fecha de caducidad) y <b>archivos</b> (PDF o páginas HTML que subes).',
+        intro: 'Dos cosas en un sitio: <b>fichas</b> (DNI, garantías, seguros, contratos... con su fecha de caducidad) y <b>archivos</b> (PDF, presentaciones, imágenes o documentos, tuyos o hechos por Claude).',
         botones: [
             [guiaBoton('+ ficha.'), 'Un documento con su tipo, fecha de caducidad y enlace. En ámbar si caduca en menos de un mes; en granate si ya caducó.'],
-            [guiaBoton('subir archivo.'), 'Sube un PDF o HTML. También puedes arrastrarlo sobre la página.'],
-            [guiaBoton('visor y editor pdf.'), 'Pulsa cualquier PDF para abrirlo dentro de Bitácora con miniaturas, zoom y búsqueda de texto. Desde «editar.» puedes reordenar, girar, borrar, extraer o unir páginas, añadir texto y firmar. Desde «anotar.» puedes resaltar o escribir a mano alzada en una capa aparte sin alterar el original hasta exportar con anotaciones.'],
+            [guiaBoton('subir archivo.'), 'PDF, HTML, imágenes, Word, Excel, PowerPoint, CSV o texto. También puedes arrastrarlo sobre la página. Los PDF y los HTML se abren aquí; el resto se descarga. Claude puede subirlos por ti desde el conector.'],
+            [guiaBoton('presentar.'), 'En un PDF o un HTML. «aquí.» lo pone a pantalla completa. «en otro ordenador.» sirve para clase o una reunión: allí abre appbitacora.es/p, lee el código con el móvil y el móvil hace de mando, con tus notas, el tiempo y la siguiente diapositiva. En ese ordenador no se entra en tu cuenta, no llegan las notas y no queda nada al terminar.'],
+            [guiaBoton('letra pequeña'), 'Pásale un contrato o un seguro a Claude y pídele que lo guarde: en la ficha salen los preavisos, renovaciones, permanencias y penalizaciones, cada uno con la frase exacta del documento. Nada va a tu calendario hasta que lo compruebas y pulsas «al calendario.».'],
+            [guiaBoton('visor y editor pdf.'), 'Pulsa cualquier PDF para abrirlo dentro de Bitácora con miniaturas, zoom y búsqueda de texto. En el móvil, pellizca o toca dos veces para ampliar y desliza para pasar de página; se abre por donde lo dejaste. Selecciona una frase y sale «hacer tarjeta de repaso.», que guarda la página para volver a ella. Desde «editar.» puedes reordenar, girar, borrar, extraer o unir páginas, añadir texto y firmar. Desde «anotar.» puedes resaltar o escribir a mano alzada en una capa aparte sin alterar el original hasta exportar con anotaciones.'],
             [guiaBoton('copias.'), 'Tus copias de seguridad automáticas.'],
         ],
-        trucos: ['Bitácora te avisa 30, 7 y 1 día antes de que caduque una ficha (si tienes las notificaciones activadas).'],
+        trucos: ['Para una presentación, pídesela a Claude: «hazme una presentación sobre esto y súbela a Bitácora». La hace entera; si quieres cambiar algo, díselo a él y sube otra.', 'Si se va internet a mitad, el ordenador ya tiene la presentación entera: sigue con su teclado (flechas, B para poner la pantalla en negro). Si el móvil se desconecta, mueve el ratón y pulsa «conectar otro móvil.».', 'Bitácora te avisa 30, 7 y 1 día antes de que caduque una ficha (si tienes las notificaciones activadas).'],
     },
     {
         id: 'objetivos', grupo: 'desarrollo', titulo: 'objetivos.',

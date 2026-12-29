@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<!-- La presentación hereda esta política: puede moverse y pintar, pero no hablar con ningún otro sitio. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src data: blob:; frame-src 'self'; connect-src https://avdqtnukgbejorieuunj.supabase.co wss://avdqtnukgbejorieuunj.supabase.co">
+<script>if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { top.location = location.href; } catch (_) { } }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>presentar. Bitácora</title>
+<meta name="description" content="Enseña una presentación de tu Bitácora en este ordenador, sin entrar en tu cuenta: el móvil la manda y hace de mando.">
+<meta name="theme-color" content="#12233A">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=4">
+<link rel="stylesheet" href="../herramientas/paginas.css?v=20261229-lp31">
+<style>
+body { min-height: 100vh; background: var(--ink); color: var(--claro); }
+.espera { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); align-items: center; gap: clamp(32px, 7vw, 120px); max-width: 1180px; margin: 0 auto; padding: 48px var(--m); }
+.espera h1 { color: var(--claro); }
+.espera ol { margin: 32px 0 0; padding-left: 1.3em; display: grid; gap: 14px; font-size: 18px; max-width: 40ch; }
+.espera ol b { font-weight: 600; }
+.espera .nota { margin-top: 32px; color: var(--suave); font-size: 15px; max-width: 46ch; }
+.qr { background: #fff; color: var(--ink); border-radius: 20px; padding: clamp(18px, 2.4vw, 30px); text-align: center; justify-self: center; width: min(100%, 400px); }
+.qr svg { display: block; width: 100%; height: auto; }
+.qr p { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.qr strong { display: block; margin-top: 2px; font-size: clamp(20px, 2.1vw, 26px); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.estado { margin-top: 28px; font-weight: 600; min-height: 1.6em; }
+#sala { position: fixed; inset: 0; background: #000; }
+#hueco { position: absolute; inset: 0; display: grid; place-items: center; }
+#hueco canvas { display: block; }
+#negro { position: absolute; inset: 0; background: #000; }
+#barra { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 8px; transition: opacity .2s ease; }
+#sala.quieta { cursor: none; }
+#sala.quieta #barra { opacity: 0; pointer-events: none; }
+#reconectar { position: absolute; right: 24px; top: 24px; width: 240px; padding: 18px; }
+@media (max-width: 800px) { .espera { grid-template-columns: 1fr; align-content: center; } }
+@media (prefers-reduced-motion: reduce) { #barra { transition: none; } }
+</style>
+</head>
+<body>
+<main class="espera" id="espera">
+    <div>
+        <h1>presentar.</h1>
+        <ol>
+            <li>Apunta con la cámara del móvil al código, o ve en tu Bitácora a <b>documentos</b> y pulsa <b>presentar</b>.</li>
+            <li>Elige la presentación.</li>
+            <li>El móvil es el mando: pasa las diapositivas y te enseña tus notas.</li>
+        </ol>
+        <p class="nota">Aquí no se entra en tu cuenta ni se guarda nada. A este ordenador solo llega la presentación que elijas, y desaparece al terminar.</p>
+        <p class="estado" id="estado" role="status">preparando el código.</p>
+    </div>
+    <div class="qr" id="qr" hidden><div id="qr-dibujo"></div><p>o escribe este código</p><strong id="codigo"></strong></div>
+</main>
+<div id="sala" hidden>
+    <div id="hueco"></div>
+    <div id="negro" hidden></div>
+    <div class="qr" id="reconectar" hidden><div id="qr-otro"></div><strong id="codigo-otro"></strong></div>
+    <div id="barra">
+        <button class="boton claro" id="b-pantalla">pantalla completa.</button>
+        <button class="boton claro" id="b-movil">conectar otro móvil.</button>
+        <button class="boton claro" id="b-fin">terminar.</button>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script src="../js/bajo-demanda/presentar-nucleo.js?v=20261229-lp31"></script>
+<script>
+(function () {
+    const URL_SB = 'https://avdqtnukgbejorieuunj.supabase.co';
+    const CLAVE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF2ZHF0bnVrZ2Jlam9yaWV1dW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzMjcyOTUsImV4cCI6MjEwMDkwMzI5NX0.sq1cepXuBaNT6qygyxKEAhVHJh7G9LZyzaeJBhc7s7s';
+    const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', PDFJS_HUELLA = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+    const $ = id => document.getElementById(id);
+    const decir = t => { $('estado').textContent = t; };
+    let sb, canal = null, marco = null, pres = null, donde = { n: 0, paso: 0 }, pase = 0, reposo = 0, despierta = null;
+
+    function pintarCodigo(codigo, dibujo, letra) {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(`${location.origin}/app/#presentar=${codigo}`);
+        qr.make();
+        $(dibujo).innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+        $(letra).textContent = presCodigoBonito(codigo);
+    }
+    // Un código vale para un solo móvil: al terminar o al pedir otro, se hace uno nuevo.
+    async function esperarMovil(otra) {
+        canal?.cerrar();
+        canal = null;
+        const codigo = presCodigoNuevo();
+        const suyo = await presCanal(sb, codigo, 'pantalla', {
+            alMensaje: d => { if (canal === suyo) recibir(d); },
+            alEstado: e => {
+                if (canal && canal !== suyo) return;
+                if (e === 'unido') {
+                    $('qr').hidden = $('reconectar').hidden = true;
+                    decir('móvil conectado. Elige allí la presentación.');
+                    contar();
+                } else if (e === 'listo') { if (!pres) { $('qr').hidden = false; decir(''); } }
+                else if (e === 'fuera' && !pres) decir('sin conexión. En cuanto vuelva, sigue solo.');
+            },
+        });
+        canal = suyo;
+        pintarCodigo(codigo, otra ? 'qr-otro' : 'qr-dibujo', otra ? 'codigo-otro' : 'codigo');
+        if (otra) $('reconectar').hidden = false;
+    }
+    const contar = () => canal?.enviar({ t: 'estado', doc: pres?.doc || '', total: pres?.total || 0, ...donde, negro: !$('negro').hidden });
+
+    async function recibir(d) {
+        if (d?.t === 'cargar') return cargar(d);
+        if (d?.t === 'fin') return terminar('presentación terminada.');
+        if (d?.t === 'hola') return contar();
+        if (!pres) return;
+        if (d?.t === 'ir') ir(d.n, d.paso, d.avanza, true);
+        else if (d?.t === 'negro') $('negro').hidden = !d.v;
+    }
+    async function cargarPdfJs() {
+        if (window.pdfjsLib) return;
+        await new Promise((ok, mal) => { const s = document.createElement('script'); s.integrity = PDFJS_HUELLA; s.crossOrigin = 'anonymous'; s.src = PDFJS; s.onload = ok; s.onerror = mal; document.head.append(s); });
+        pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS.replace('.min.js', '.worker.min.js');
+    }
+    async function cargar(d) {
+        const este = ++pase;
+        // Solo del almacén de Bitácora, y solo con un enlace firmado por el dueño.
+        if (!String(d.url).startsWith(URL_SB + '/storage/v1/object/sign/')) return;
+        decir('trayendo la presentación.');
+        try {
+            const r = await fetch(d.url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+            if (!r.ok) throw new Error(r.status);
+            const bytes = await r.arrayBuffer();
+            if (d.clase === 'pdf') await cargarPdfJs();
+            if (este !== pase) return;
+            marco?.destruir();
+            $('espera').hidden = true;
+            $('sala').hidden = false;
+            // Aunque el móvil ya las quita, las notas se vuelven a quitar aquí: nunca llegan a la pantalla.
+            const h = d.clase === 'pdf' ? null : presPreparar(new TextDecoder().decode(bytes));
+            marco = await presMarco($('hueco'), h ? { html: h.html } : { pdf: bytes }, tecla);
+            if (este !== pase) return marco.destruir();
+            pres = { doc: String(d.doc || ''), total: h ? h.total : marco.total, pasos: h ? h.pasos : [], diapositivas: !h || h.diapositivas };
+            $('negro').hidden = true;
+            ir(Number(d.n) || 0, Number(d.paso) || 0, 0, true);
+            canal?.enviar({ t: 'lista', doc: pres.doc, total: pres.total });
+            mover();
+            pedirDespierta();
+        } catch (e) {
+            if (este !== pase) return;
+            console.error(e);
+            if (!pres) { $('sala').hidden = true; $('espera').hidden = false; }
+            decir('no ha llegado la presentación. Vuelve a elegirla en el móvil.');
+            canal?.enviar({ t: 'fallo' });
+        }
+    }
+    function ir(n, paso, avanza, delMovil) {
+        donde = { n: Math.max(0, Math.min(pres.total - 1, Number(n) || 0)), paso: Math.max(0, Number(paso) || 0) };
+        marco.ir(donde.n, donde.paso, avanza);
+        if (!delMovil) contar();
+    }
+    function tecla(k) {
+        if (!pres) return;
+        if (k === 'b' || k === '.') { $('negro').hidden = !$('negro').hidden; return contar(); }
+        if (k === 'f') return completa();
+        const a = PRES_TECLAS[k];
+        if (!a) return;
+        const s = presMover(donde, a, pres);
+        ir(s.n, s.paso, a);
+    }
+    const completa = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+    async function terminar(texto) {
+        pase++;
+        marco?.destruir();
+        marco = pres = null;
+        donde = { n: 0, paso: 0 };
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        despierta?.release?.().catch(() => {});
+        $('sala').hidden = true;
+        $('espera').hidden = false;
+        await esperarMovil();
+        decir(texto);
+    }
+    // Sin tocar nada durante dos segundos, fuera el ratón y los botones.
+    function mover() { $('sala').classList.remove('quieta'); clearTimeout(reposo); reposo = setTimeout(() => $('sala').classList.add('quieta'), 2200); }
+    async function pedirDespierta() { try { despierta = await navigator.wakeLock?.request('screen'); } catch (_) { } }
+    document.addEventListener('visibilitychange', () => { if (pres && document.visibilityState === 'visible') pedirDespierta(); });
+    document.addEventListener('mousemove', mover);
+    $('hueco').addEventListener('click', () => tecla(' '));
+    $('negro').addEventListener('click', () => tecla('b'));
+    document.addEventListener('keydown', e => { if (!pres || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('button')) return; if (PRES_TECLAS[e.key] || 'bf.'.includes(e.key)) { e.preventDefault(); tecla(e.key); } });
+    $('b-pantalla').onclick = e => { completa(); e.currentTarget.blur(); };
+    $('b-movil').onclick = e => { e.currentTarget.blur(); if ($('reconectar').hidden) esperarMovil(true); else $('reconectar').hidden = true; };
+    $('b-fin').onclick = () => { canal?.enviar({ t: 'fin' }).then(() => terminar('presentación terminada.')); };
+
+    if (!window.supabase || !window.qrcode || !crypto?.subtle) { decir('no se ha podido preparar. Recarga la página.'); return; }
+    sb = supabase.createClient(URL_SB, CLAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'bitacora-pantalla' } });
+    esperarMovil().catch(e => { console.error(e); decir('no se ha podido preparar. Recarga la página.'); });
+})();
+</script>
+</body>
+</html>

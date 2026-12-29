@@ -66,6 +66,11 @@ function buscarChrome() {
         '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(r => r && existsSync(r));
 }
 
+// Lo que hay subido (ruta -> bytes) y el canal en directo de mentira, para presentar.mjs.
+export const almacen = new Map();
+export const CANAL = `window.canalFingido = { channel(nombre) { const b = new BroadcastChannel(nombre), oyen = {}; b.onmessage = e => (window.oido ||= []).push(e.data) && oyen[e.data.event]?.({ payload: e.data.payload });
+    const c = { on(t, f, fn) { oyen[f.event] = fn; return c; }, subscribe(fn) { setTimeout(() => fn('SUBSCRIBED'), 30); return c; }, send: async m => { b.postMessage(m); return 'ok'; }, cierra() { b.close(); } }; return c; }, removeChannel(c) { c.cierra(); } };`;
+
 export function servir() {
     const srv = http.createServer((q, s) => {
         const ruta = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -75,6 +80,15 @@ export function servir() {
             s.writeHead(200, { 'content-type': TIPOS['.html'] });
             return s.end(html);
         }
+        // La pantalla de presentar, con el canal en directo cambiado por uno entre pestañas y el almacén, por esta misma web.
+        if (ruta === '/p/') {
+            const html = readFileSync(join(RAIZ, 'p/index.html'), 'utf8').replace(/<script\b[^>]*@supabase[^>]*><\/script>/, () => `<script>${CANAL}
+window.supabase = { createClient: () => canalFingido }; const f = window.fetch; window.pedidos = []; window.fetch = (u, o) => { window.pedidos.push(String(u)); return f('/almacen' + String(u).split('/sign')[1], o); };</script>`)
+                .replace('connect-src ', "connect-src 'self' ");
+            s.writeHead(200, { 'content-type': TIPOS['.html'] });
+            return s.end(html);
+        }
+        if (ruta.startsWith('/almacen/')) { const b = almacen.get(ruta.slice(9)); s.writeHead(b ? 200 : 404); return s.end(b); }
         const f = join(RAIZ, ruta);
         if (ruta === '/service-worker.js' || !f.startsWith(RAIZ) || !existsSync(f) || statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
         s.writeHead(200, { 'content-type': TIPOS[extname(f)] || 'application/octet-stream' });
@@ -121,10 +135,20 @@ export async function abrirChrome() {
                 for (const type of ['mousePressed', 'mouseReleased']) await orden('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sessionId);
                 await pausa(120);
             };
+            // Dedos: cada paso es la lista de puntos que están tocando; la lista vacía los levanta.
+            ev.dedos = async (...pasos) => {
+                let antes = 0;
+                for (const puntos of pasos) {
+                    const type = !puntos.length ? 'touchEnd' : puntos.length > antes ? 'touchStart' : 'touchMove';
+                    await orden('Input.dispatchTouchEvent', { type, touchPoints: puntos.map(([x, y], id) => ({ x, y, id })) }, sessionId);
+                    antes = puntos.length;
+                }
+            };
             ev.captura = async ruta => writeFileSync(ruta, Buffer.from((await orden('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
             // Lista cuando la app ha terminado de arrancar y ya tiene los datos inventados.
-            for (let i = 0; i < 100 && !await ev(() => (typeof appInitialized !== 'undefined' && appInitialized === true)).catch(() => false); i++) await pausa(150);
+            for (let i = 0; i < 100 && !/\/p\/$/.test(url) && !await ev(() => (typeof appInitialized !== 'undefined' && appInitialized === true)).catch(() => false); i++) await pausa(150);
             // Sin sesión no hay app que probar, y las comprobaciones darían por bueno lo que no se ha pintado.
+            if (/\/p\/$/.test(url)) return ev;
             if (!await ev(() => appInitialized === true && document.body.classList.contains('mobile-standalone') === /movil|telefono/.test(location.search) && !document.querySelector('#content .empty-title'))) throw new Error('la app no arranca con la sesión de mentira');
             await pausa(600);
             await ev(preparar);

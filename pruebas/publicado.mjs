@@ -27,7 +27,7 @@ test('no se publica nada interno', () => {
     assert.deepEqual(internos, []);
     // Lo nuevo en la raíz hay que decidirlo: aquí si es de la web, en _config.yml si no.
     const web = ['404.html', 'app', 'apple-touch-icon.png', 'apuntes', 'apuntes-window.js', 'borrar-cuenta.html', 'c', 'css', 'editorial', 'ejemplos', 'estudiantes', 'estudios-apuntes.html',
-        'favicon-32.png', 'favicon.ico', 'finanzas', 'fuentes', 'glosario', 'guia', 'herramientas', 'icon-192.png', 'icon-512-maskable.png', 'icon-512.png', 'img', 'index.html', 'js', 'legal.html', 'manifest.json', 'novedades', 'og-image.png', 'profes',
+        'favicon-32.png', 'favicon.ico', 'finanzas', 'fuentes', 'glosario', 'guia', 'herramientas', 'icon-192.png', 'icon-512-maskable.png', 'icon-512.png', 'img', 'index.html', 'js', 'legal.html', 'manifest.json', 'novedades', 'og-image.png', 'p', 'profes',
         'promo.mp4', 'pwa-install.js', 'robots.txt', 'service-worker.js', 'sitemap.xml', 'soporte.html', 'styles.css', 'trabajo', 'v23.js'];
     assert.deepEqual([...new Set([...publicados].map(f => f.split('/')[0]))].filter(x => !web.includes(x)), [], 'sin decidir si se publica');
     assert.deepEqual(web.filter(x => ![...publicados].some(f => f === x || f.startsWith(x + '/'))), [], 'de la web y no se publica');

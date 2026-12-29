@@ -232,6 +232,10 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'presentar con el móvil de mando', para: 'quien expone en clase o en una reunión.', texto: 'Abre appbitacora.es/p en cualquier ordenador, lee el código con el móvil y elige la presentación. El móvil pasa las diapositivas y te enseña tus notas; en el ordenador no entras en tu cuenta ni queda nada.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'Claude sube archivos', para: 'quien usa Claude o ChatGPT con su bitácora.', texto: 'Presentaciones, PDF, imágenes o documentos llegan a Documentos desde la conversación, listos para abrir o presentar.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'la letra pequeña', para: 'quien firma contratos, seguros o alquileres.', texto: 'Preavisos, renovaciones y permanencias, cada uno con la frase exacta del documento. Tú los compruebas antes de que pasen al calendario.' },
+    { fecha: '2026-12-29', rama: 'school', nombre: 'lector de pdf con gestos y tarjetas', para: 'quien estudia con apuntes en PDF.', texto: 'Pellizca, toca dos veces o desliza, y sigue por la página en la que lo dejaste. Selecciona una frase y hazla tarjeta de repaso.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'papelera de 30 días', para: 'todos.', texto: 'Borrar ya no pregunta: se va al momento, con «deshacer.» en el aviso, y se queda 30 días en Ajustes por si lo echas de menos.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'la app entera en el navegador del móvil', para: 'quien entra desde el teléfono sin instalarla.', texto: 'La misma versión que instalada, con su barra de abajo y su menú. Si prefieres la de antes, está al final del menú.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'buscar en todo desde el móvil', para: 'todos.', texto: 'Arriba del menú: eventos, tareas, notas, movimientos y apartados, y también preguntas sobre tus datos.' },

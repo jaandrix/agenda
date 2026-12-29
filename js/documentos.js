@@ -27,7 +27,7 @@
                         <input type="text" id="doc-search-input" class="modal-input docs2-buscar" aria-label="buscar documentos" placeholder="buscar por nombre..." value="${escapeHtml(docSearchQuery)}" oninput="setDocSearchQuery(this.value)">
                     </div>
                     <div id="doc-list">Cargando documentos...</div>
-                    <div class="docs2-soltar">${DOC_ICONO}<span>suelta aquí tu PDF o HTML para subirlo.</span></div>
+                    <div class="docs2-soltar">${DOC_ICONO}<span>suelta aquí tu archivo para subirlo.</span></div>
                 </div>`;
         }
 
@@ -73,11 +73,59 @@
                                 ${f.url ? `<a class="docs2-ficha-enlace" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir el enlace">abrir ↗</a>` : ''}
                             </div>
                             <div class="docs2-ficha-titulo">${escapeHtml(f.title || '')}</div>
+                            ${Array.isArray(f.plazos) && f.plazos.length ? `<button type="button" class="letra-abrir" onclick="event.stopPropagation();openLetraPequena('${jsAttr(f.id)}')">letra pequeña${(n => n ? `, ${n} por comprobar.` : '.')(f.plazos.filter(p => !p.estado).length)}</button>` : ''}
                             <div class="docs2-ficha-pie"><span class="docs2-ficha-cifra">${st.cifra}</span><span class="docs2-ficha-estado">${escapeHtml(st.texto)}</span></div>
                         </div>`;
                     }).join('')}
                 </div>`;
         }
+
+        // La letra pequeña la lee Claude (herramienta documento): cada plazo llega con la frase exacta del documento y no pasa
+        // al calendario hasta que lo compruebas. estado: '' por comprobar, 'puesto' (con su evento) o 'no'.
+        function openLetraPequena(id) {
+            const f = entries.find(e => e.id === id);
+            if (!f) return;
+            const i = jsAttr(id);
+            showModal(`
+                <div class="modal-title">letra pequeña.</div>
+                <p class="finance-modal-note" style="margin-top:0"><b>${escapeHtml(f.title || '')}</b>. Lo ha leído una IA y puede equivocarse: compara cada cosa con la frase del documento antes de ponerla en tu calendario.</p>
+                ${f.archivo ? `<button class="btn-secondary" onclick="abrirArchivoDeFicha('${i}')">abrir el documento.</button>` : ''}
+                ${(f.plazos || []).map(p => {
+                    const n = jsAttr(p.id);
+                    const pie = p.estado === 'puesto' ? `en tu calendario${p.fecha ? `, ${financeDateLabelShort(p.fecha)}` : ''}.<button class="btn-secondary" onclick="letraVolver('${i}','${n}')">quitar.</button>`
+                        : p.estado === 'no' ? `descartado.<button class="btn-secondary" onclick="letraVolver('${i}','${n}')">recuperar.</button>`
+                        : `<input type="date" class="modal-input" id="letra-${escapeHtml(p.id)}" aria-label="Fecha" value="${escapeHtml(p.fecha || '')}"><button class="btn-modal-primary" onclick="letraPoner('${i}','${n}')">al calendario.</button><button class="btn-secondary" onclick="letraNo('${i}','${n}')">no es.</button>`;
+                    return `<div class="letra-fila ${p.estado ? 'letra-hecha' : ''}"><div class="letra-que">${escapeHtml(p.que || '')}</div><p class="letra-cita">«${escapeHtml(p.cita || '')}»${p.pagina ? `, página ${Number(p.pagina)}.` : ''}</p><div class="letra-pie">${pie}</div></div>`;
+                }).join('')}`);
+        }
+        function abrirArchivoDeFicha(id) {
+            const a = String(entries.find(e => e.id === id)?.archivo || '');
+            if (/\.pdf$/i.test(a)) openPdfViewer(a); else if (/\.html?$/i.test(a)) openViewerFile(a); else if (a) downloadDocument(a);
+        }
+        async function letraCambiar(id, plazoId, cambiar) {
+            const f = entries.find(e => e.id === id), p = f?.plazos?.find(x => x.id === plazoId);
+            if (!p) return;
+            cambiar(p, f);
+            filteredEntries = [...entries];
+            invalidarCachesDerivadas();
+            openLetraPequena(id);
+            repintarTrasModal();
+            await saveData();
+        }
+        function letraPoner(id, plazoId, fecha = document.getElementById('letra-' + plazoId)?.value) {
+            if (!fecha) { showToast('Falta la fecha: búscala en el documento.', true); return; }
+            letraCambiar(id, plazoId, (p, f) => {
+                const evento = `plazo_${id}_${p.id}`;
+                if (!entries.some(e => e.id === evento)) entries.push({ id: evento, type: 'event', categoryId: getCategoryIdForType('event'), tags: [], eventType: 'otro', title: p.que, date: fecha, time: '', place: '', notes: `${f.title || 'Documento'}${p.pagina ? `, página ${p.pagina}` : ''}: «${p.cita}»` });
+                Object.assign(p, { estado: 'puesto', fecha, evento });
+            });
+            showToast('Puesto en tu calendario');
+        }
+        const letraNo = (id, plazoId) => letraCambiar(id, plazoId, p => { p.estado = 'no'; });
+        const letraVolver = (id, plazoId) => letraCambiar(id, plazoId, p => {
+            if (p.evento) entries = entries.filter(e => e.id !== p.evento);
+            p.estado = ''; delete p.evento;
+        });
 
         let documents = [];
         let docSearchQuery = '';
@@ -90,12 +138,12 @@
                     sortBy: { column: 'created_at', order: 'desc' }
                 });
                 if (error) throw error;
-                // Las carpetas "backups" y "viewer" aparecen en este listado
+                // Las carpetas (backups, viewer, anotaciones, subidas...) aparecen en este listado
                 // como una entrada más (id null, sin metadata) porque hay
                 // archivos dentro — se excluyen porque no son un documento
                 // subido en sí (backups tiene su propio popup; viewer se
                 // carga aparte con loadViewerFiles).
-                documents = (data || []).filter(d => d.name !== 'backups' && d.name !== 'viewer' && d.name !== 'anotaciones' && d.id !== null);
+                documents = (data || []).filter(d => d.id !== null);
                 renderDocList();
             } catch (e) {
                 console.error('Error cargando documentos:', e);
@@ -119,7 +167,7 @@
             const listEl = document.getElementById('doc-list');
             if (!listEl) return;
             const all = [
-                ...documents.map(d => ({ ...d, kind: 'pdf' })),
+                ...documents.map(d => ({ ...d, kind: /\.pdf$/i.test(d.name) ? 'pdf' : 'otro' })),
                 ...viewerFiles.map(f => ({ ...f, kind: 'html' }))
             ].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
@@ -129,7 +177,7 @@
             if (contador) contador.textContent = `${all.length} ${all.length === 1 ? 'archivo' : 'archivos'}`;
 
             if (!all.length) {
-                listEl.innerHTML = `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube un PDF o una página HTML (guías, checklists...) con el botón de arriba o arrastrándolo aquí.</div></div>`;
+                listEl.innerHTML = `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube un PDF, una presentación en HTML, una imagen o un documento con el botón de arriba o arrastrándolo aquí. Claude también puede hacerlos y subirlos.</div></div>`;
                 return;
             }
             if (!filtered.length) {
@@ -141,23 +189,35 @@
                 const date = doc.created_at ? new Date(doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
                 const n = escapeHtml(doc.name);
                 const nombreVisible = n.replace(/^\d{10,}_/, '');
-                const abrir = doc.kind === 'pdf' ? `openPdfViewer('${n}')` : `openViewerFile('${n}')`;
-                const renameFn = doc.kind === 'pdf' ? 'renameDocument' : 'renameViewerFile';
-                const deleteFn = doc.kind === 'pdf' ? 'deleteDocument' : 'deleteViewerFile';
+                const abrir = doc.kind === 'pdf' ? `openPdfViewer('${n}')` : doc.kind === 'html' ? `openViewerFile('${n}')` : `downloadDocument('${n}')`;
+                const ext = doc.kind === 'otro' ? (n.match(/\.(\w{1,5})$/)?.[1] || 'archivo').toUpperCase() : doc.kind.toUpperCase();
+                const renameFn = doc.kind === 'html' ? 'renameViewerFile' : 'renameDocument';
+                const deleteFn = doc.kind === 'html' ? 'deleteViewerFile' : 'deleteDocument';
                 return `
                     <div class="docs2-archivo" onclick="${abrir}">
-                        <div class="docs2-archivo-icono ${doc.kind}">${DOC_ICONO}<span>${doc.kind === 'pdf' ? 'PDF' : 'HTML'}</span></div>
+                        <div class="docs2-archivo-icono ${doc.kind}">${DOC_ICONO}<span>${ext}</span></div>
                         <div class="docs2-archivo-cuerpo">
                             <div class="docs2-archivo-nombre" title="${nombreVisible}">${nombreVisible}</div>
                             <div class="docs2-archivo-meta">${date}${sizeKb ? ', ' + sizeKb : ''}</div>
                         </div>
                         <div class="docs2-archivo-acciones">
-                            ${doc.kind === 'pdf' ? `<button title="Descargar" onclick="event.stopPropagation();downloadDocument('${n}')"><i class='ico ico-bajar' aria-hidden=true></i></button>` : `<button title="Ver" onclick="event.stopPropagation();${abrir}"><i class='ico ico-abrir' aria-hidden=true></i></button>`}
+                            ${doc.kind === 'otro' ? '' : `<button class="docs2-presentar" onclick="event.stopPropagation();openPresentar('${n}')">presentar.</button>`}
+                            ${doc.kind !== 'html' ? `<button title="Descargar" onclick="event.stopPropagation();downloadDocument('${n}')"><i class='ico ico-bajar' aria-hidden=true></i></button>` : `<button title="Ver" onclick="event.stopPropagation();${abrir}"><i class='ico ico-abrir' aria-hidden=true></i></button>`}
                             <button title="Renombrar" onclick="event.stopPropagation();${renameFn}('${n}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
                             <button title="Eliminar" class="borrar" onclick="event.stopPropagation();${deleteFn}('${n}')"><i class='ico ico-x' aria-hidden=true></i></button>
                         </div>
                     </div>`;
             }).join('')}</div>`;
+        }
+
+        // Lo mismo que admite el conector (subir_archivo): se guarda y se descarga; solo PDF y HTML se abren y se presentan aquí.
+        const DOC_OTROS = /\.(png|jpe?g|webp|svg|docx|xlsx|pptx|csv|txt|md)$/i;
+        // La pantalla de presentar (/p/) trae aquí con la cámara del móvil. Si antes hay que entrar, el código sigue en la dirección.
+        function presentarDesdeUrl() {
+            const c = location.hash.match(/^#presentar=([A-Z0-9]{12})$/)?.[1];
+            if (!c) return;
+            history.replaceState(null, '', location.pathname);
+            setTimeout(() => presElegir(c), 500);
         }
 
         async function handleDocUpload(event) {
@@ -166,11 +226,11 @@
             if (!file) return;
             const isHtml = file.type === 'text/html' || /\.html?$/i.test(file.name);
             const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-            if (!isPdf && !isHtml) { showToast('Solo se admiten archivos PDF o HTML', true); return; }
+            if (!isPdf && !isHtml && !DOC_OTROS.test(file.name)) { showToast('Se admiten PDF, HTML, imágenes, Word, Excel, PowerPoint, CSV y texto.', true); return; }
             try {
                 const { data: { user } } = await sb.auth.getUser();
                 if (!user) return;
-                if (isPdf) {
+                if (!isHtml) {
                     const path = `${user.id}/${Date.now()}_${sanitizeStorageFilename(file.name)}`;
                     const { error } = await sb.storage.from('documents').upload(path, file, { upsert: false });
                     if (error) throw error;

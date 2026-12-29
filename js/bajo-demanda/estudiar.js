@@ -750,6 +750,45 @@ function borrarEstMazo(id) {
     closeModal(); render(); guardarEstudiar();
 }
 
+// Una frase subrayada en un PDF: se guarda con su página (fuente) para volver a ella desde el repaso.
+function openEstTarjetaDePdf(texto, fuente) {
+    window._estDePdf = { texto, fuente };
+    const e = datosEstudiar();
+    showModal(`
+        <div class="modal-title">tarjeta de repaso.</div>
+        <div class="modal-label">Pregunta</div>
+        <textarea id="est-pdf-frente" class="modal-input" rows="3" placeholder="¿Qué quieres recordar?"></textarea>
+        <div class="modal-label">Respuesta, lo que has subrayado</div>
+        <textarea id="est-pdf-reverso" class="modal-input" rows="5">${escapeHtml(texto)}</textarea>
+        <div class="modal-label">Mazo</div>
+        <select id="est-pdf-mazo" class="modal-input">${e.mazos.map(m => `<option value="${escapeHtml(m.id)}" ${m.id === window._estUltimoMazo ? 'selected' : ''}>${escapeHtml(m.nombre)}</option>`).join('')}<option value="">mazo nuevo.</option></select>
+        <button class="btn-modal-primary" onclick="guardarEstTarjetaDePdf()">guardar.</button>
+        ${fuente ? `<button class="btn-secondary" style="margin-top:8px" onclick="estAbrirFuente()">volver al documento.</button>` : ''}
+    `);
+    enfocarSiTeclado(() => document.getElementById('est-pdf-frente'));
+}
+async function guardarEstTarjetaDePdf() {
+    const frente = document.getElementById('est-pdf-frente')?.value.trim() || '';
+    const reverso = document.getElementById('est-pdf-reverso')?.value.trim() || '';
+    if (!frente) { showToast('Escribe la pregunta', true); return; }
+    if (!reverso) { showToast('Escribe la respuesta', true); return; }
+    const e = datosEstudiar(), { fuente } = window._estDePdf || {};
+    let mazoId = document.getElementById('est-pdf-mazo')?.value;
+    if (!mazoId) {
+        mazoId = estId('em');
+        e.mazos.push({ id: mazoId, nombre: (fuente ? fuente.doc.replace(/^\d{10,}_/, '').replace(/\.pdf$/i, '') : 'Subrayados').slice(0, 60), asignaturaId: null });
+    }
+    window._estUltimoMazo = mazoId;
+    e.tarjetas.push({ id: estId('ec'), mazoId, tipo: 'basica', frente, reverso, creada: Date.now(), ...(fuente ? { fuente } : {}) });
+    guardarEstudiar();
+    showToast('Tarjeta guardada');
+    if (fuente) openPdfViewer(fuente.doc, { pagina: fuente.pagina }); else closeModal();
+}
+function estAbrirFuente(id) {
+    const f = id ? datosEstudiar().tarjetas.find(t => t.id === id)?.fuente : window._estDePdf?.fuente;
+    if (f?.doc) openPdfViewer(String(f.doc), { pagina: Number(f.pagina) || 1 });
+}
+
 function openEstTarjeta(mazoId, id, tipo) {
     const e = datosEstudiar();
     const t = id ? e.tarjetas.find(x => x.id === id) : null;
@@ -1066,6 +1105,7 @@ function renderEstRepaso() {
             ${escribir && !estRepaso.mostrar ? `<input id="est-escrito" class="modal-input" placeholder="Escribe la respuesta" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();estMostrar()}">` : ''}
             ${estRepaso.mostrar && t.tipo !== 'huecos' ? `<div class="est-carta-respuesta">${respuesta}</div>` : ''}
             ${comparacion}
+            ${estRepaso.mostrar && t.fuente?.doc ? `<button class="est-enlace" onclick="estAbrirFuente('${jsAttr(t.id)}')">ver la página ${Number(t.fuente.pagina) || 1} del documento.</button>` : ''}
         </div>
         ${estRepaso.mostrar ? `<div class="est-notas">${['otra vez.', 'difícil.', 'bien.', 'fácil.'].map((txt, i) => `<button class="est-nota est-nota-${i + 1}" onclick="estCalificar(${i + 1})"><b>${txt}</b><span>${estPlazo(opciones[i].due - ahora)}</span><kbd>${i + 1}</kbd></button>`).join('')}</div>`
             : `<button class="btn-modal-primary est-mostrar" onclick="estMostrar()">ver la respuesta. <kbd>espacio</kbd></button>`}

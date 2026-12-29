@@ -43,6 +43,7 @@
                 cuandoEsteOcioso(revisarCumplesRegalo, 9000);
                 papeleraLimpiar();
                 compartidoDesdeUrl();
+                presentarDesdeUrl();
                 setTimeout(despensaDesdeUrl, 1200);
                 setTimeout(apuntarRecibido, 600);
                 if (/[?&]semana\b/.test(location.search)) {
