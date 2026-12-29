@@ -711,7 +711,9 @@ struct BolitasMes: View {
                     LazyHStack(spacing: 4) {
                         ForEach(Self.dias(mes), id: \.self) { d in
                             Group {
-                                if d.yearMonth == mes { bolita(d) } else { Color.clear.frame(height: 1).accessibilityHidden(true) }
+                                // La tira toma la altura de su primera celda: el hueco mide lo mismo que un día (con 1 punto,
+                                // los meses que no empiezan en lunes salían cortados).
+                                if d.yearMonth == mes { bolita(d) } else { bolita(d).hidden().accessibilityHidden(true) }
                             }
                             .id(d).containerRelativeFrame(.horizontal, count: 7, spacing: 4)
                         }
