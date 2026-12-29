@@ -120,7 +120,9 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   estilos cada cambio triplicaba el trabajo (unos 600 ms de procesador frente a 200, CPU 2x). Ahora se cambia al momento y solo entra lo
   nuevo, con `opacity` y `transform` por Web Animations (`VT_ENTRADAS`); en meses, semanas y días se mueve solo `.vt-interior` o `.cal-cuerpo`.
   `vtCortar()` lo acaba al abrir una capa. **No poner clases de estado en `body` con reglas que acaben en `> *`**: rehacían los estilos de toda
-  la página en cada cambio (`en-portada`, que ahora va en `#main-header`). Renderizar no anima. Al volver a la app, `alVolverEscalonado`
+  la página en cada cambio (`en-portada`, que ahora va en `#main-header`).
+  Lo mismo con `:has(...) > *`: una regla así rehacía los estilos enteros con cualquier cambio, incluido el reloj de cada segundo (143 ms frente a
+  9,5). El estado va en una clase del contenedor (`.con-grafica`, `.con-metas`); `comprobar.mjs` lo vigila. Renderizar no anima. Al volver a la app, `alVolverEscalonado`
   (inicio.js) reparte la nube, la bandeja y lo demás, y se cancela si se vuelve a ocultar. Finanzas cachea los saldos por pintado
   (`financeSaldosCache`, se vacía en `render()` e `invalidarCachesDerivadas()`).
 - **Avisos dentro de la app (`js/avisos.js`, 28-12):** la campana y «para ti.» del apartado `avisos` pintan `computeNotifItems()` (grupos hoy,
@@ -436,6 +438,7 @@ a menor resolución.
   buscador, `kind: 'respuesta'`) y `revisarCumplesRegalo` (tarea en `dayPlanner.backlog` una semana antes; `e.regaloAviso`
   guarda el año; aviso `regalos` en Ajustes).
 - **Guía para tu IA (`js/guia-ia.js`, 24-10):** «guía para tu ia.» en Ajustes y «para tu ia.» en la cabecera de la guía descargan un Markdown (`construirGuiaIA`) con instrucciones para la IA, conceptos, primeros pasos, cuenta y precios, cada apartado (sale solo de `GUIA`), recetas paso a paso (`GUIA_IA_RECETAS`), solución de problemas (`GUIA_IA_PROBLEMAS`), atajos y glosario. En el móvil se comparte con la hoja del sistema. **Al cambiar precios, la cuenta o algo que dé problemas, actualizar también esas listas.**
+- **Páginas públicas (28-12):** `/guia/` y `/novedades/` se generan de `GUIA` y `NOVEDADES`: **al tocar cualquiera de los dos, `node scripts/paginas.mjs`** (si no, falla `pruebas/paginas.mjs`). `/glosario/` y `/herramientas/` (nota necesaria, calendario escolar en .ics con `scripts/calendarios-ics.mjs`, y extracto, que lee el archivo con el importador de la app bajo una CSP sin conexiones: no añadirle contador ni nada de fuera) van a mano. Estilos comunes en `herramientas/paginas.css`; letras en `fuentes/`, sin preload (medido: retrasaba el primer pintado del móvil).
 - **Guía (`js/guia.js`):** modal completo con una sección por apartado (para qué sirve,
   pasos, cada botón, trucos), abierto desde Ajustes, el botón "?", el buscador y el
   menú móvil. **Al cambiar un apartado, actualizar su sección en `GUIA`.**

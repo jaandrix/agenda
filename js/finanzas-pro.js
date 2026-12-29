@@ -2183,6 +2183,7 @@
         // Finanzas en tres pestañas. Al cambiar se repinta solo el panel (no la vista entera) y se conserva el sitio
         // de la barra de pestañas en pantalla, para que no salte el scroll al pasar a una más corta o más larga.
         let financeTab = 'cuentas';
+        const financeConGrafica = html => /class="finance-panel fin-grafica/.test(html);
         function cambiarPestanaFinanzas(tab) {
             if (tab === financeTab) return;
             financeTab = tab;
@@ -2191,6 +2192,7 @@
             const cuerpo = document.getElementById('finance-tab-cuerpo');
             if (!cuerpo) { render(); return; }
             cuerpo.innerHTML = renderFinanceTabCuerpo();
+            cuerpo.classList.toggle('con-grafica', financeConGrafica(cuerpo.innerHTML));
             document.querySelectorAll('.finance-dashboard .fin-pestanas button').forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
             const ahora = document.querySelector('.finance-dashboard .fin-pestanas')?.getBoundingClientRect().top;
             if (antes != null && ahora != null && Math.abs(ahora - antes) > 1) (document.getElementById('content') || document.scrollingElement).scrollBy?.(0, ahora - antes);
@@ -2287,7 +2289,7 @@
                         ${blurToggleBtn}
                     </div>
                 </div>
-                <div id="finance-tab-cuerpo">${renderFinanceTabCuerpo()}</div>
+                ${(html => `<div id="finance-tab-cuerpo" class="${financeConGrafica(html) ? 'con-grafica' : ''}">${html}</div>`)(renderFinanceTabCuerpo())}
             </div>`;
         }
 

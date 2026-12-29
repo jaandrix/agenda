@@ -1,7 +1,7 @@
 {
   "name": "Bitácora",
   "short_name": "Bitácora",
-  "description": "Tu vida organizada en un solo sitio.",
+  "description": "Calendario, tareas, finanzas, estudios y rutinas en un solo sitio tranquilo y tuyo. Sin anuncios.",
   "id": "/index.html",
   "start_url": "./app/",
   "scope": "./",
@@ -16,6 +16,15 @@
     "enctype": "multipart/form-data",
     "params": { "title": "title", "text": "text", "url": "url" }
   },
+  "dir": "ltr",
+  "categories": ["productivity", "finance", "education"],
+  "screenshots": [
+    { "src": "img/landing/app-esc-panorama.webp", "sizes": "1680x1050", "type": "image/webp", "form_factor": "wide", "label": "panorama. el día y lo que viene." },
+    { "src": "img/landing/app-esc-finanzas.webp", "sizes": "1680x1050", "type": "image/webp", "form_factor": "wide", "label": "finanzas. cuentas, movimientos y presupuesto." },
+    { "src": "img/landing/app-movil-hoy.webp", "sizes": "585x1266", "type": "image/webp", "form_factor": "narrow", "label": "tu día en el móvil." },
+    { "src": "img/landing/app-movil-plan.webp", "sizes": "585x1266", "type": "image/webp", "form_factor": "narrow", "label": "el planificador en el móvil." },
+    { "src": "img/landing/app-movil-finanzas.webp", "sizes": "585x1266", "type": "image/webp", "form_factor": "narrow", "label": "finanzas en el móvil." }
+  ],
   "icons": [
     {
       "src": "icon-192.png?v=4",

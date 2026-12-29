@@ -335,7 +335,7 @@
             const activeCount = goals.filter(g => g.status !== 'Completado').length;
             const completedThisYear = goals.filter(g => g.status === 'Completado' && (g.date || '').startsWith(thisYear)).length;
 
-            let html = `<div style="max-width:980px">
+            let html = `<div class="con-metas ${goalViewMode === 'list' ? 'en-lista' : ''}" style="max-width:980px">
                 <div class="culture-tabs" style="margin-bottom:18px">
                     <button class="culture-tab ${goalViewMode === 'list' ? 'active' : ''}" onclick="setGoalViewMode('list')">lista.</button>
                     <button class="culture-tab ${goalViewMode === 'kanban' ? 'active' : ''}" onclick="setGoalViewMode('kanban')">tablero.</button>

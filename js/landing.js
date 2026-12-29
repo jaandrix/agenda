@@ -228,9 +228,12 @@ aplicarPortadaPerfil();
 // ------------------------------------------------------------
 //  ACTUALIZACIONES (landing): lo nuevo de Bitácora, apartado a
 //  apartado, con su rama y para quién es. Al añadir un apartado o algo
-//  grande, se apunta aquí arriba del todo.
+//  grande, se apunta aquí arriba del todo y se rehace /novedades/ con
+//  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-28', rama: 'finances', nombre: 'en qué se te va el dinero, sin cuenta', para: 'quien quiere mirar su extracto sin apuntarse a nada.', texto: 'Una página abierta donde eliges el extracto de tu banco (CSV o Excel) y ves en qué gastas por categoría, comercio y mes. Se lee en tu navegador con el mismo importador de la app: no se envía ni se guarda. Está al pie de la portada.' },
+    { fecha: '2026-12-28', rama: 'school', nombre: 'qué nota necesito y calendario escolar', para: 'quien estudia, da clase o tiene hijos en el cole.', texto: 'Dos páginas abiertas, sin cuenta: una calcula la nota que te hace falta en lo que queda, con pesos y mínimos; la otra te da el calendario escolar de Zaragoza para el móvil. Están al pie de la portada.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'avisos dentro de la app', para: 'todos.', texto: 'La campana junta lo de hoy, lo pendiente y lo de tus amigos, dice cuántos no has visto y deja quitarlos. Y cuando un evento está a punto de empezar, sale una tarjeta arriba.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'medias estrellas y valorar sin abrir', para: 'quien apunta libros, series, películas o juegos.', texto: 'Pasa el ratón por una tarjeta de Ocio y ponle nota ahí mismo, de medio en medio punto.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'eventos que se repiten y con varios avisos', para: 'quien tiene clases, turnos o citas fijas.', texto: 'Un evento puede repetirse cada día, semana, mes o año, con hora de fin. Al cambiarlo eliges si es solo ese día o toda la serie. Los avisos se eligen por evento, de «a la hora» a una semana antes, y al guardar te dice si se pisa con otro.' },
@@ -275,7 +278,7 @@ const NOVEDADES = [
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una guía para tu ia', para: 'quien quiere sacarle todo el partido.', texto: 'En Ajustes y en la guía: descarga un archivo con todo Bitácora y pásaselo a ChatGPT, Claude o Gemini. Te enseña a hacer cualquier cosa paso a paso y te ayuda si algo no te funciona.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una gráfica de dinero nueva', para: 'quien lleva sus finanzas.', texto: 'Tu patrimonio día a día, con cuánto ha cambiado en el periodo y dónde empezaste. Pasa el dedo para ver cualquier día. Y el historial de tus presupuestos, mes a mes.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'enlaces, viajes, panorama y asignaturas, renovados', para: 'todos.', texto: 'Enlaces con buscador y favoritos; Viajes con tu próximo viaje arriba y pestañas; Panorama con tarjetas que enseñan lo que hay dentro; y la ficha de cada asignatura con próximas entregas y tu progreso.' },
-    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: tu amigo tiene 30 días de prueba en vez de 14 y, cuando entra, los dos desbloqueáis el tema «oliva.».' },
+    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: cuando entra, los dos desbloqueáis el tema «oliva.».' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'todas tus tareas en el inicio del móvil', para: 'quien se organiza desde el móvil.', texto: 'El inicio enseña también las tareas sin día, con su «→ hoy». Lo que marcas como hecho se queda a la vista media hora, por si fue sin querer, y luego se va; «ver las hechas.» lo trae de vuelta.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'tu mes, en una tarjeta', para: 'quien quiere enseñar su mes.', texto: 'En Panorama → «tu mes.», una imagen vertical con tus planes, viajes, lecturas, tareas y rutinas del mes, lista para stories. Quitas lo que no quieras enseñar antes de guardarla.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'ajustes, con buscador', para: 'todos.', texto: 'Ajustes tiene un buscador y un índice arriba, y los grupos están más ordenados. Desde Ayuda puedes poner (o quitar) la semana de ejemplo.' },
@@ -326,35 +329,6 @@ const NOVEDADES = [
 ];
 
 // Se pintan las primeras y el resto al pedirlas: pintar todo el histórico de una vez hacía lenta la apertura.
-function novedadesFilas(desde, hasta) {
-    const mes = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-    let ultimoMes = desde ? mes(NOVEDADES[desde - 1].fecha) : '';
-    return NOVEDADES.slice(desde, hasta).map(n => {
-        const m = mes(n.fecha);
-        const cab = m !== ultimoMes ? `<div class="novedades-mes">${m}.</div>` : '';
-        ultimoMes = m;
-        return `${cab}<article class="novedad">
-            <div class="novedad-cab"><span class="novedad-nuevo">nuevo en bitácora.</span><span class="novedad-rama">bitácora<b>#${n.rama}</b></span></div>
-            <h3>${n.nombre}.</h3>
-            <p>${n.texto}</p>
-            <div class="novedad-para">para ${n.para}</div>
-        </article>`;
-    }).join('');
-}
-// Novedades es una sección de la portada: se pintan las seis últimas al cargar y el resto con «ver anteriores.».
-function pintarNovedades() {
-    const lista = document.getElementById('l3-nov-lista');
-    if (!lista || lista.children.length) return;
-    lista.innerHTML = novedadesFilas(0, 6);
-    if (NOVEDADES.length <= 6) lista.nextElementSibling?.remove();
-}
-function novedadesMas(btn) {
-    const caja = btn.previousElementSibling;
-    const n = caja.querySelectorAll('.novedad').length;
-    caja.insertAdjacentHTML('beforeend', novedadesFilas(n, n + 20));
-    if (n + 20 >= NOVEDADES.length) btn.remove();
-}
-
 // ============================================================
 //  PORTADA v3: el cuaderno con separadores. La frase del separador
 //  abierto pasa por el intérprete real de «apuntar.» (js/apuntar.js, que
@@ -649,7 +623,6 @@ function novedadesMas(btn) {
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
     // La barra de arriba (y «novedades.» del pie) bajan deslizando hasta su sección.
-    pintarNovedades();
     document.querySelectorAll('.l3-top-nav a[href^="#"], .l3-pie a[href^="#"]').forEach(a => a.addEventListener('click', e => {
         const destino = document.querySelector(a.getAttribute('href'));
         if (!destino) return;
@@ -789,7 +762,7 @@ function novedadesMas(btn) {
         const alto = iaCaja.offsetHeight;
         iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
         iaPista.classList.toggle('fija', iaFija);
-        iaPista.style.height = iaFija ? (alto + innerHeight * 1.8) + 'px' : '';
+        iaPista.style.height = iaFija ? (alto + innerHeight) + 'px' : '';
         iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
     }
     function iaScroll() {
@@ -877,4 +850,36 @@ function novedadesMas(btn) {
             }
         });
     }, { passive: true });
+})();
+
+// Al acercarse a crear la cuenta o a entrar (ratón, foco o dedo; también al ir a escribir el correo del cierre) se
+// adelanta la descarga de los archivos de la app, que es casi todo lo que se espera después de pulsar. La lista sale del
+// propio /app/, así no hay que mantenerla. No se hace con el ahorro de datos puesto, con una red muy lenta ni si el
+// service worker ya los tiene guardados.
+(function () {
+    const red = navigator.connection;
+    let hecho = false;
+    async function adelantarApp() {
+        if (hecho || red?.saveData || /2g/.test(red?.effectiveType || '') || navigator.serviceWorker?.controller) return;
+        hecho = true;
+        try {
+            const html = await (await fetch('/app/')).text();
+            const enlaza = document.createElement('link').relList?.supports?.('prefetch');
+            new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[src][defer], link[rel="stylesheet"][href], link[rel="preload"][href]').forEach(el => {
+                // Contra la raíz: /app/ lleva <base href="/">.
+                const url = new URL(el.getAttribute('src') || el.getAttribute('href'), location.origin + '/').href;
+                const cors = el.hasAttribute('crossorigin');
+                // Safari no conoce prefetch: ahí se piden sin más y quedan en su caché.
+                if (!enlaza) { fetch(url, cors ? { credentials: 'same-origin' } : { mode: 'no-cors' }).catch(() => { }); return; }
+                const l = document.createElement('link');
+                l.rel = 'prefetch';
+                l.as = el.localName === 'script' ? 'script' : el.getAttribute('as') || 'style';
+                if (cors) l.crossOrigin = 'anonymous';
+                l.href = url;
+                document.head.append(l);
+            });
+        } catch (e) { hecho = false; }
+    }
+    document.querySelectorAll('.l3-cta, .l3-top-entrar, .l3-hueco').forEach(el => ['pointerenter', 'focusin', 'touchstart'].forEach(t =>
+        el.addEventListener(t, adelantarApp, { passive: true })));
 })();

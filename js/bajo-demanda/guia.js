@@ -3,7 +3,8 @@
 //  buscador). Una sección por apartado: para qué sirve, cómo se usa
 //  paso a paso, qué hace cada botón, trucos y lo que cambia en el
 //  móvil. El contenido vive en GUIA; al cambiar un apartado, se
-//  actualiza aquí su sección.
+//  actualiza aquí su sección y se rehace la guía pública (/guia/)
+//  con «node scripts/paginas.mjs».
 // ============================================================
 const GUIA_GRUPOS = [
     { id: 'empezar', titulo: 'empezar.' },
@@ -576,7 +577,7 @@ const GUIA = [
         pasos: ['Elige un centro en la columna izquierda (un viaje, un equipo, una persona...).', 'Verás su constelación y, debajo, la lista. Toca cualquier punto para abrir esa entrada.'],
     },
     {
-        id: 'avisos', grupo: 'sistema', titulo: 'avisos.',
+        id: 'cumples', grupo: 'sistema', titulo: 'avisos.',
         lema: 'Los cumpleaños y lo que Bitácora te avisa, en un sitio.',
         intro: 'Arriba, lo que tienes ahora: lo de hoy, lo pendiente y lo de tus amigos. Después, todos los cumpleaños ordenados por cuál llega antes, con cuántos días faltan y cuántos cumple si sabes el año. Debajo, los avisos automáticos para encender o apagar uno a uno. Es lo mismo en la web y en la app del iPhone.',
         pasos: ['Pulsa «+ cumpleaños.» para apuntar uno. Si no sabes el año, marca «no sé el año.» (en el iPhone, apaga «sé el año.»): no se cuenta la edad.', 'Toca un cumpleaños para cambiar el nombre, la fecha o las notas (ideas de regalo), o para borrarlo.', 'En «automáticos.», apaga lo que no quieras recibir. Las notificaciones de cada dispositivo se encienden en Ajustes.'],
