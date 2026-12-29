@@ -278,7 +278,7 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .event-sq-day.event-sq-day-en-0, #content .event-sq-day.event-sq-day-en-0 { background: color-mix(in srgb, #c2453b 34%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
 .rutinas-idea { border: 0; background: var(--bg-card); }
 .finance-dashboard .finance-toolbar-row .vista-btn, .finance-dashboard .finance-toolbar-row .vista-btn:hover { border: 0; background: var(--bg-card); color: var(--text-primary); }
-.culture-poster-card, .coll-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.coll-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 @media (min-width: 769px) { .ajuste .font-option-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Ventana estrecha (tableta, media pantalla): el título centrado pisaba el «?» y la campana, y «acciones.» se cortaba. */
@@ -298,3 +298,28 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .culture-barra .culture-shared-toggle { margin-left: 0 !important; }
 .m-generico .culture-cifras > * { min-width: 0; padding-inline: 12px !important; font-size: 12px; }
 @media (max-width: 600px) { #modal-container [oninput^="financeProApplyTxFilter"] + div .selector-btn { padding-inline: 10px; font-size: 13px; } }
+
+/* ---------- Ocio: tapas sin portada ---------- */
+.media-tapa { display: none; }
+#content .media-portada.sin-portada:not(#mobile-shell *) { align-items: flex-start; justify-content: space-between; padding: 14px 12px 12px; box-sizing: border-box; background: var(--tela, #35525a); color: #f4f1ea; }
+#content .media-portada.sin-portada:not(#mobile-shell *) .media-tapa { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; order: -1; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; }
+#content .media-portada.sin-portada:not(#mobile-shell *) .media-card-icon { width: 22px; height: 22px; margin: 0; background: none; color: inherit; opacity: .7; }
+#content .media-portada.sin-portada:not(#mobile-shell *) .media-card-icon svg { width: 20px; height: 20px; }
+
+/* ---------- Barra lateral: el pie siempre a la vista ----------
+   En ventanas bajas, avisos, bandeja y ajustes quedaban cortados. Con display: contents el pie se pega al final de lo que
+   se desliza y no solo al de su bloque. */
+@media (min-width: 769px) {
+    #sidebar::after { display: none; }
+    #sidebar-nav-bottom { display: contents; }
+    .sidebar-nav > *, #sidebar-nav-bottom > * { flex-shrink: 0; }
+    .nav-sistema { position: sticky; bottom: 0; z-index: 3; padding-top: 12px; background: var(--fondo-barra); }
+    .nav-sistema::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--fondo-barra)); }
+    #sidebar { --fondo-barra: var(--bg-app); }
+    body.papel.pizarra #sidebar { --fondo-barra: #1A2D42; }
+    body.papel.oliva #sidebar { --fondo-barra: #536039; }
+    .culture-raiz .culture-barra { gap: 2px !important; }
+    .culture-raiz .culture-barra .culture-tabs { margin-right: 8px; }
+    .culture-raiz .culture-barra > .btn-secondary { padding-inline: 10px; }
+}
+@media (min-width: 1160px) and (max-width: 1300px) { .culture-raiz .culture-barra .culture-tab { padding-inline: 8px; gap: 3px; } .culture-raiz .culture-barra .culture-tab-count { margin-left: 2px; } .culture-raiz .culture-barra > .btn-secondary { padding-inline: 7px; font-size: 12px; } }

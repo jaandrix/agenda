@@ -190,6 +190,35 @@ final class AuthCarrerasTests: XCTestCase {
         XCTAssertNil(guardada.leer())
     }
 
+    // Con un factor verificado la contraseña no basta: nada llega al llavero hasta que el código vale.
+    func testLosDosPasosNoGuardanLaSesionHastaElCodigo() async throws {
+        func conFactor(_ estado: String) -> Data {
+            Data(#"{"access_token":"a1","refresh_token":"r1","expires_in":3600,"user":{"id":"A","factors":[{"id":"f1","factor_type":"totp","status":"\#(estado)"}]}}"#.utf8)
+        }
+        let guardada = SesionEnMemoria(nil)
+        let auth = AuthSupabase(cliente: ClienteSupabase(transporte: { r in
+            let url = r.url!.absoluteString
+            if url.contains("grant_type=password") { return (conFactor("verified"), 200) }
+            XCTAssertEqual(r.value(forHTTPHeaderField: "Authorization"), "Bearer a1")
+            if url.hasSuffix("factors/f1/challenge") { return (Data(#"{"id":"reto"}"#.utf8), 200) }
+            if url.hasSuffix("factors/f1/verify") {
+                let texto = String(decoding: r.httpBody ?? Data(), as: UTF8.self)
+                return texto.contains("123456") && texto.contains("reto") ? (respuestaToken("A", refresh: "r2"), 200) : (Data("{}".utf8), 422)
+            }
+            return (Data(), 404)
+        }), almacen: guardada)
+        do { _ = try await auth.entrar(email: "a@a.es", contrasena: "x"); XCTFail("debía pedir el código") }
+        catch { XCTAssertEqual(error as? ErrorAuth, .faltaCodigo) }
+        XCTAssertNil(guardada.leer())
+        do { _ = try await auth.verificar(codigo: "000000"); XCTFail("ese código no vale") }
+        catch { XCTAssertEqual(error as? ErrorAuth, .codigoIncorrecto) }
+        XCTAssertNil(guardada.leer())
+        let s = try await auth.verificar(codigo: "123456")
+        XCTAssertEqual(s.refreshToken, "r2")
+        XCTAssertEqual(guardada.leer()?.refreshToken, "r2")
+        XCTAssertNil(AuthSupabase.factorVerificado(conFactor("unverified")))
+    }
+
     func testDosPeticionesSeQuedanConUnaSolaRenovacion() async throws {
         let puerta = Puerta()
         let auth = autenticacion(puerta: puerta, almacen: SesionEnMemoria(sesion("A", caduca: Date().addingTimeInterval(10))))

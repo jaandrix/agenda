@@ -248,7 +248,16 @@ final class AppCoordinator {
     }
 
     func entrar(email: String, contrasena: String) async throws {
-        let s = try await entorno.auth.entrar(email: email, contrasena: contrasena)
+        await abrir(con: try await entorno.auth.entrar(email: email, contrasena: contrasena))
+    }
+
+    func verificar(codigo: String) async throws {
+        await abrir(con: try await entorno.auth.verificar(codigo: codigo))
+    }
+
+    func olvidarCodigo() async { await entorno.auth.olvidarCodigo() }
+
+    private func abrir(con s: Sesion) async {
         sesion = s
         temaDeCuenta(s.userId)
         await entorno.sync.iniciar(uid: s.userId)

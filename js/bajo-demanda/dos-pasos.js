@@ -29,7 +29,7 @@ async function openDosPasos() {
             <p><b>Antes de activarla:</b></p>
             <ul>
                 <li>Se cerrará la sesión en tus demás dispositivos. Ábrelos antes con conexión, para que no quede nada sin subir.</li>
-                <li>${exige ? '<b>La app de iPhone todavía no sabe pedir el código y dejará de poder entrar.</b> Si la usas, no la actives aún.' : 'La app de iPhone todavía no pide el código: allí se sigue entrando solo con la contraseña.'}</li>
+                <li>${exige ? '<b>En la app de iPhone hace falta la versión 3.10.1 o posterior.</b> Las anteriores no saben pedir el código y dejarán de poder entrar.' : 'La app de iPhone pide el código desde la versión 3.10.1. Si tienes una anterior, actualízala.'}</li>
                 <li>Si pierdes el móvil, necesitarás la clave que te damos en el paso siguiente. Guárdala fuera de ese móvil.</li>
             </ul>
         </div>

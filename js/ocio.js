@@ -493,6 +493,10 @@
 
         const MEDIA_CHAPA = '<span class="media-chapa" title="5 estrellas"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 39l32-3z"/></svg></span>';
 
+        // Sin portada, una tapa de tela con el título: el color sale del título, así que cada uno conserva siempre el suyo.
+        const PORTADA_TELAS = ['#2f4a6b', '#6a3d3d', '#3c5a48', '#6b5533', '#4c4563', '#35525a'];
+        const portadaTela = titulo => PORTADA_TELAS[([...String(titulo || '')].reduce((s, l) => Math.imul(s ^ l.codePointAt(0), 16777619) >>> 0, 2166136261) >>> 9) % PORTADA_TELAS.length];
+
         function renderMediaCard(entry, metaLine, badge) {
             const nota = notaOcio(entry), gold = nota === 5;
             const statusContent = estrellasHtml(nota, `data-nota="${escapeHtml(entry.id)}"`, entry.title) + (badge ? `<div class="media-card-badge">${escapeHtml(badge)}</div>` : '');
@@ -500,7 +504,7 @@
             // debajo, haya portada o no, para que la rejilla vaya a juego.
             const caja = entry.portada
                 ? `<div class="media-portada"><img src="${escapeHtml(portadaMiniatura(entry.portada))}" alt="" ${portadasVistas.has(portadaMiniatura(entry.portada)) ? '' : 'loading="lazy"'} onload="portadasVistas.add(this.getAttribute('src'))" onerror="this.closest('.media-portada').classList.add('rota')"><span class="media-portada-icono">${mediaCardIcon(entry.type)}</span></div>`
-                : `<div class="media-portada sin-portada"><div class="media-card-icon">${mediaCardIcon(entry.type)}</div>${entry.portadaPendiente ? `<button class="media-card-elegir" onclick="event.stopPropagation();openElegirPortada('${entry.id}')">elegir portada.</button>` : ''}</div>`;
+                : `<div class="media-portada sin-portada" style="--tela:${portadaTela(entry.title)}"><div class="media-card-icon">${mediaCardIcon(entry.type)}</div><span class="media-tapa" aria-hidden="true">${escapeHtml(entry.title)}</span>${entry.portadaPendiente ? `<button class="media-card-elegir" onclick="event.stopPropagation();openElegirPortada('${entry.id}')">elegir portada.</button>` : ''}</div>`;
             return `
                 <div class="media-card media-card-portada media-card-type-${entry.type} ${gold ? 'media-card-gold' : ''}" data-open-entry="${entry.id}">
                     ${gold ? MEDIA_CHAPA : ''}

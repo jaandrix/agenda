@@ -15,6 +15,9 @@ enum ErrorAuth: Error, Equatable {
     case correoSinConfirmar
     case sesionRevocada
     case sinSesion
+    // La contraseña vale, pero la cuenta tiene la verificación en dos pasos.
+    case faltaCodigo
+    case codigoIncorrecto
     case otro(String)
 
     var mensaje: String {
@@ -23,6 +26,8 @@ enum ErrorAuth: Error, Equatable {
         case .correoSinConfirmar: return "confirma tu correo antes de entrar."
         case .sesionRevocada: return "tu sesión ha caducado. vuelve a entrar."
         case .sinSesion: return "no hay sesión."
+        case .faltaCodigo: return "escribe el código de tu app."
+        case .codigoIncorrecto: return "ese código no vale. escribe el que sale ahora en tu app."
         case .otro(let m): return m
         }
     }
@@ -56,7 +61,10 @@ struct SesionEnLlavero: AlmacenSesion {
 
 protocol AuthRepository: Sendable {
     func sesionGuardada() async -> Sesion?
+    // Con la verificación en dos pasos lanza ErrorAuth.faltaCodigo sin guardar nada: se termina con verificar(codigo:).
     func entrar(email: String, contrasena: String) async throws -> Sesion
+    func verificar(codigo: String) async throws -> Sesion
+    func olvidarCodigo() async
     // Devuelve una sesión con token vigente, renovándola si caduca pronto o si se fuerza (tras un 401). Sin red lanza
     // ErrorRed.sinConexion y la sesión guardada sigue ahí; solo un rechazo claro del servidor (ErrorAuth.sesionRevocada)
     // la borra.
@@ -69,6 +77,8 @@ protocol AuthRepository: Sendable {
 extension AuthRepository {
     func sesionValida() async throws -> Sesion { try await sesionValida(forzarRenovacion: false) }
     func cerrarOtrasSesiones() async throws { throw ErrorAuth.sinSesion }
+    func verificar(codigo: String) async throws -> Sesion { throw ErrorAuth.sinSesion }
+    func olvidarCodigo() async {}
 }
 
 // Cada entrada o salida sube la generación. Una renovación que vuelve de la red con una generación vieja, o con un
@@ -80,6 +90,8 @@ actor AuthSupabase: AuthRepository {
     private var cargada = false
     private var generacion = 0
     private var renovando: (refresh: String, tarea: Task<Sesion, Error>)?
+    // Sesión a medias, solo en memoria: no llega al llavero hasta que el servidor da por bueno el código.
+    private var pendiente: (sesion: Sesion, factor: String)?
 
     init(cliente: ClienteSupabase, almacen: AlmacenSesion = SesionEnLlavero()) {
         self.cliente = cliente
@@ -97,6 +109,7 @@ actor AuthSupabase: AuthRepository {
     func entrar(email: String, contrasena: String) async throws -> Sesion {
         await cancelarRenovacion()
         generacion += 1
+        pendiente = nil
         let gen = generacion
         let cuerpo = try JSONSerialization.data(withJSONObject: ["email": email, "password": contrasena])
         let r = cliente.peticion("auth/v1/token", consulta: [URLQueryItem(name: "grant_type", value: "password")], metodo: "POST", cuerpo: cuerpo, tiempo: 15)
@@ -104,12 +117,44 @@ actor AuthSupabase: AuthRepository {
         guard codigo == 200 else { throw AuthSupabase.error(d, codigo: codigo) }
         let s = try AuthSupabase.sesion(de: d)
         guard gen == generacion else { throw ErrorAuth.sinSesion }
+        if let factor = AuthSupabase.factorVerificado(d) {
+            pendiente = (s, factor)
+            throw ErrorAuth.faltaCodigo
+        }
+        return try quedarse(con: s)
+    }
+
+    private func quedarse(con s: Sesion) throws -> Sesion {
         guard almacen.guardarComprobando(s) else {
             throw ErrorAuth.otro("no se pudo guardar la sesión en el llavero de este iphone: vuelve a intentarlo.")
         }
         actual = s
         cargada = true
         return s
+    }
+
+    // GoTrue: se pide un reto para el factor y se contesta con el código; la respuesta trae la sesión de nivel aal2.
+    func verificar(codigo: String) async throws -> Sesion {
+        guard let p = pendiente else { throw ErrorAuth.sinSesion }
+        let gen = generacion
+        let ruta = "auth/v1/factors/\(p.factor)"
+        let (dr, cr) = try await cliente.enviar(cliente.peticion("\(ruta)/challenge", metodo: "POST", token: p.sesion.accessToken, cuerpo: Data("{}".utf8), tiempo: 15))
+        guard cr == 200, let reto = ((try? JSONSerialization.jsonObject(with: dr)) as? [String: Any])?["id"] as? String else {
+            throw AuthSupabase.errorCodigo(cr, delReto: true)
+        }
+        let cuerpo = try JSONSerialization.data(withJSONObject: ["challenge_id": reto, "code": codigo])
+        let (d, c) = try await cliente.enviar(cliente.peticion("\(ruta)/verify", metodo: "POST", token: p.sesion.accessToken, cuerpo: cuerpo, tiempo: 15))
+        guard c == 200 else { throw AuthSupabase.errorCodigo(c, delReto: false) }
+        let s = try AuthSupabase.sesion(de: d)
+        guard gen == generacion, s.userId == p.sesion.userId else { throw ErrorAuth.sinSesion }
+        let lista = try quedarse(con: s)
+        pendiente = nil
+        return lista
+    }
+
+    func olvidarCodigo() {
+        generacion += 1
+        pendiente = nil
     }
 
     func sesionValida(forzarRenovacion: Bool) async throws -> Sesion {
@@ -145,6 +190,7 @@ actor AuthSupabase: AuthRepository {
         // La sesión local desaparece en cuanto el actor atiende la salida. No esperamos a que
         // termine una renovación de red para reflejar el cierre en la interfaz ni en el llavero.
         generacion += 1
+        pendiente = nil
         let token = sesionGuardada()?.accessToken
         borrar()
         await cancelarRenovacion()
@@ -206,6 +252,19 @@ actor AuthSupabase: AuthRepository {
         guard let r = try? JSONDecoder().decode(Respuesta.self, from: d) else { throw ErrorRed.respuestaInvalida }
         let caduca = r.expires_at.map { Date(timeIntervalSince1970: $0) } ?? Date().addingTimeInterval(r.expires_in ?? 3600)
         return Sesion(accessToken: r.access_token, refreshToken: r.refresh_token, caduca: caduca, userId: r.user.id, email: r.user.email)
+    }
+
+    static func factorVerificado(_ d: Data) -> String? {
+        let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+        let factores = (o?["user"] as? [String: Any])?["factors"] as? [[String: Any]] ?? []
+        return factores.first { $0["status"] as? String == "verified" && $0["factor_type"] as? String == "totp" }?["id"] as? String
+    }
+
+    static func errorCodigo(_ codigo: Int, delReto: Bool) -> Error {
+        if codigo == 429 { return ErrorAuth.otro("demasiados intentos. espera un minuto.") }
+        if codigo == 401 || codigo == 403 { return ErrorAuth.sesionRevocada }
+        if !delReto, codigo == 400 || codigo == 422 { return ErrorAuth.codigoIncorrecto }
+        return ErrorRed.servidor(codigo)
     }
 
     static func error(_ d: Data, codigo: Int) -> Error {

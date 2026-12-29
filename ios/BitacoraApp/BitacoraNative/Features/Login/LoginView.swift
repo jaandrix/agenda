@@ -9,13 +9,15 @@ struct LoginView: View {
 
     @State private var email = ""
     @State private var contrasena = ""
+    @State private var codigo = ""
+    @State private var pideCodigo = false
     @State private var enviando = false
     @State private var error: String?
     @State private var aparecido = false
     @State private var confirmarBorrado = false
     @FocusState private var campo: Campo?
 
-    private enum Campo { case email, contrasena }
+    private enum Campo { case email, contrasena, codigo }
 
     var body: some View {
         ScrollView {
@@ -30,6 +32,9 @@ struct LoginView: View {
                     conservados.entradaEscalonada(1)
                 }
 
+                if pideCodigo {
+                    campoCodigo
+                } else {
                 VStack(spacing: Medida.xs) {
                     TextField("", text: $email, prompt: Text("correo.").foregroundColor(Lienzo.tintaTerciaria))
                         .textContentType(.username)
@@ -48,6 +53,7 @@ struct LoginView: View {
                         .modifier(CampoCapsulaLogin(enfocado: campo == .contrasena))
                 }
                 .entradaEscalonada(2)
+                }
 
                 VStack(alignment: .leading, spacing: Medida.s) {
                     if let error {
@@ -57,7 +63,7 @@ struct LoginView: View {
                     }
 
                     Button {
-                        Task { await entrar() }
+                        Task { if pideCodigo { await verificar() } else { await entrar() } }
                     } label: {
                         ZStack {
                             Text("entrar.").opacity(enviando ? 0 : 1)
@@ -67,14 +73,23 @@ struct LoginView: View {
                         }
                     }
                     .buttonStyle(.capsula(.oscuro, ancho: true))
-                    .disabled(enviando || email.isEmpty || contrasena.isEmpty)
+                    .disabled(enviando || (pideCodigo ? codigo.count != 6 : email.isEmpty || contrasena.isEmpty))
                     .accessibilityLabel(enviando ? "entrando" : "entrar")
 
-                    Link("crear una cuenta en appbitacora.es.", destination: Config.altaURL)
-                        .font(Letra.pie)
-                        .foregroundStyle(Lienzo.tintaSecundaria)
-                        .frame(maxWidth: .infinity, minHeight: Medida.toque)
-                        .buttonStyle(.pulsable(0.96))
+                    if pideCodigo {
+                        Button("volver.") { Task { await volver() } }
+                            .font(Letra.pie)
+                            .foregroundStyle(Lienzo.tintaSecundaria)
+                            .frame(maxWidth: .infinity, minHeight: Medida.toque)
+                            .buttonStyle(.pulsable(0.96))
+                            .disabled(enviando)
+                    } else {
+                        Link("crear una cuenta en appbitacora.es.", destination: Config.altaURL)
+                            .font(Letra.pie)
+                            .foregroundStyle(Lienzo.tintaSecundaria)
+                            .frame(maxWidth: .infinity, minHeight: Medida.toque)
+                            .buttonStyle(.pulsable(0.96))
+                    }
                 }
                 .entradaEscalonada(3)
             }
@@ -144,6 +159,54 @@ struct LoginView: View {
         .padding(.horizontal, Medida.xxs)
     }
 
+    private var campoCodigo: some View {
+        VStack(alignment: .leading, spacing: Medida.xs) {
+            Text("escribe el código de 6 cifras que da tu app de códigos.")
+                .font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("", text: $codigo, prompt: Text("código.").foregroundColor(Lienzo.tintaTerciaria))
+                .textContentType(.oneTimeCode)
+                .keyboardType(.numberPad)
+                .monospacedDigit()
+                .focused($campo, equals: .codigo)
+                .modifier(CampoCapsulaLogin(enfocado: campo == .codigo))
+                .accessibilityLabel("código de 6 cifras")
+                .onChange(of: codigo) { _, nuevo in
+                    let limpio = String(nuevo.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                    if limpio != nuevo { codigo = limpio }
+                }
+        }
+        .onAppear { campo = .codigo }
+    }
+
+    private func volver() async {
+        await c.olvidarCodigo()
+        pideCodigo = false
+        codigo = ""
+        contrasena = ""
+        error = nil
+    }
+
+    private func verificar() async {
+        guard !enviando, codigo.count == 6 else { return }
+        enviando = true
+        error = nil
+        defer { enviando = false }
+        do {
+            try await c.verificar(codigo: codigo)
+        } catch ErrorAuth.sesionRevocada {
+            await volver()
+            error = "ha pasado demasiado tiempo. vuelve a poner la contraseña."
+        } catch let e as ErrorAuth {
+            codigo = ""
+            error = e.mensaje
+        } catch ErrorRed.sinConexion {
+            error = "sin conexión no se puede comprobar el código."
+        } catch {
+            self.error = "no se pudo comprobar el código. inténtalo otra vez."
+        }
+    }
+
     private func entrar() async {
         guard !enviando, !email.isEmpty, !contrasena.isEmpty else { return }
         enviando = true
@@ -152,6 +215,10 @@ struct LoginView: View {
         do {
             try await c.entrar(email: email.trimmingCharacters(in: .whitespaces), contrasena: contrasena)
             contrasena = ""
+        } catch ErrorAuth.faltaCodigo {
+            contrasena = ""
+            codigo = ""
+            pideCodigo = true
         } catch let e as ErrorAuth {
             error = e.mensaje
         } catch ErrorRed.sinConexion {
