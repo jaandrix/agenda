@@ -180,3 +180,26 @@ test('borrar no pregunta, «deshacer.» lo devuelve y la papelera lo recupera', 
     assert.ok(r.examenesTras > r.examenes);
     assert.deepEqual(f, [true, 2, 1, 0]);
 });
+
+test('traer tareas de Todoist: vista previa antes de crear y «deshacer.»', async () => {
+    const r = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms)), n = () => dayPlanner.backlog.length;
+        openVengoDe(); await t(300);
+        [...document.querySelectorAll('.vengo-fila')].find(x => /Todoist/.test(x.innerText)).querySelector('button').click(); await t(900);
+        const d = new DataTransfer(), campo = document.getElementById('importar-tareas-archivo'), antes = n();
+        d.items.add(new File(['TYPE,CONTENT,PRIORITY,INDENT,DATE\ntask,Renovar el DNI <i>,1,1,\ntask,Pedir cita,4,2,\ntask,Cambiar las sábanas,4,1,every monday\ntask,Devolver los libros,3,1,2020-01-08\n'], 'Casa.csv', { type: 'text/csv' }));
+        campo.files = d.files; campo.dispatchEvent(new Event('change')); await t(400);
+        return { filas: [...document.querySelectorAll('.importar-fila')].map(x => x.innerText.replace(/\s+/g, ' ')), boton: document.getElementById('importar-tareas-boton').textContent, creadas: n() - antes, inyectado: !!document.querySelector('.importar-fila i') };
+    });
+    await captura(tel, 'importar');
+    const f = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms)), antes = dayPlanner.backlog.length;
+        document.getElementById('importar-tareas-boton').click(); await t(600);
+        const hechas = dayPlanner.backlog.length - antes;
+        document.querySelector('#toast button').click(); await t(300);
+        return [hechas, dayPlanner.backlog.length - antes, currentView];
+    });
+    assert.equal(r.filas.length, 3); assert.match(r.filas[0], /Renovar el DNI <i> sin día, Casa, prioridad alta, 1 subtarea/); assert.match(r.filas[1], /los lunes/);
+    assert.deepEqual([r.boton, r.creadas, r.inyectado], ['traer 3.', 0, false]);
+    assert.deepEqual(f, [2, 0, 'planner']);
+});

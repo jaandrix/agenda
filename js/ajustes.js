@@ -660,7 +660,7 @@
                     </button>` : ''}
                     <button class="ajustes-guia ajustes-guia-ia" onclick="openVengoDe()">
                         <span class="ajuste-icono"><i class='ico ico-abrir' aria-hidden=true></i></span>
-                        <span><b>vengo de otra app.</b><small>Trae tu calendario, tus libros y pelis, el extracto del banco o tus tarjetas de estudio.</small></span>
+                        <span><b>vengo de otra app.</b><small>Trae tu calendario, tus tareas, tus libros y pelis, el extracto del banco o tus tarjetas de estudio.</small></span>
                         <span class="ajustes-guia-flecha" aria-hidden="true"><i class="ico ico-der"></i></span>
                     </button>
 

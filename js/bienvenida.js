@@ -286,6 +286,8 @@ async function comprobarAvisosDeArranque() {
 // existe. Cada «abrir.» lleva al apartado y abre su importador.
 const VENGO_DE = [
     ['Google Calendar, iPhone u Outlook', 'Exporta el calendario como .ics (o copia su enlace) y súbelo en Eventos. Se añaden todos los eventos, también los que se repiten.', "switchView('events'); setTimeout(openEventsImportModal, 300)"],
+    ['Todoist', 'Exporta cada proyecto en CSV desde el ordenador y súbelo. Ves lo que entra antes de traerlo, y repetirlo no duplica.', "openImportarTareas('todoist')"],
+    ['TickTick', 'En su web, genera la copia de seguridad (CSV) y súbela. Entran las tareas sin hacer, con sus subtareas.', "openImportarTareas('ticktick')"],
     ['El banco', 'Descarga el extracto de tu cuenta en CSV o Excel desde la web del banco y súbelo en Finanzas. Bitácora reconoce los bancos españoles y cuadra el saldo.', "switchView('finances'); setTimeout(openFinanceProImportModal, 300)"],
     ['Goodreads', 'En Goodreads: My Books → Import and export → Export library. Sube ese CSV en Ocio.', "switchView('culture'); setTimeout(openGoodreadsImportModal, 300)"],
     ['Letterboxd', 'En Letterboxd: Settings → Import & Export → Export your data. Sube el ZIP o el CSV en Ocio.', "switchView('culture'); setTimeout(openLetterboxdImportModal, 300)"],

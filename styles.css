@@ -6863,6 +6863,11 @@ body.mobile-standalone .modal-label, body.pwa .modal-label { font-size:13px; }
 .buscar-imp { flex:none; font-size:14px; font-variant-numeric:tabular-nums; }
 .buscar-vacio { padding:18px 2px; font-size:15px; line-height:1.5; color:var(--text-secondary); }
 :is(body.mobile-standalone, body.pwa) .modal-sheet.hoja-buscar { height:calc((100dvh - var(--safe-top) - 24px - var(--teclado, 0px)) / var(--m-zoom, 1)); max-height:none !important; box-sizing:border-box; }
+.importar-fila { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+.importar-fila input { flex:none; width:20px; height:20px; margin:1px 0 0; }
+.importar-fila span { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.importar-fila b { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+.importar-fila small { font-size:13px; color:var(--text-secondary); overflow-wrap:anywhere; }
 .papelera-fila { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--border); }
 .papelera-fila > span { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .papelera-fila b { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
