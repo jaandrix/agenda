@@ -233,11 +233,11 @@ struct AjustesView: View {
             Haptica.ligera()
             c.avisar("listo: los demás dispositivos tendrán que volver a entrar.")
         } catch ErrorRed.sinConexion {
-            c.avisar("sin conexión. inténtalo cuando tengas red.")
+            c.avisar("sin conexión. inténtalo cuando tengas red.", error: true)
         } catch let e as ErrorAuth {
-            c.avisar(e.mensaje)
+            c.avisar(e.mensaje, error: true)
         } catch {
-            c.avisar("no se pudo cerrar la sesión en los demás. inténtalo otra vez.")
+            c.avisar("no se pudo cerrar la sesión en los demás. inténtalo otra vez.", error: true)
         }
     }
 
@@ -283,7 +283,7 @@ struct AjustesView: View {
                 let datos = doc.aplicandoParche(["exportedAt": .string(ISO8601DateFormatter().string(from: ahora))]).serializado()
                 return try? ArchivosTemporales.escribir(datos, como: "bitacora_\(f.string(from: ahora)).json")
             }.value
-            if let url { exportado = url } else { c.avisar("no se pudo preparar la copia.") }
+            if let url { exportado = url } else { c.avisar("no se pudo preparar la copia.", error: true) }
         }
     }
 }

@@ -265,6 +265,32 @@ final class ReglasWebTests: XCTestCase {
         XCTAssertFalse(OperacionesExtra.fallida("ia_2", en: q))
     }
 
+    // MARK: avisos dentro de la app
+
+    func testElAvisoDuraLoQueSeTardaEnLeerlo() {
+        XCTAssertEqual(AvisoApp(titulo: "deshecho.").segundos, 3.2)
+        XCTAssertEqual(AvisoApp(titulo: "no se pudo cambiar.", error: true).segundos, 5)
+        XCTAssertEqual(AvisoApp(titulo: String(repeating: "a", count: 60)).segundos, 5.2, accuracy: 0.001)
+        XCTAssertEqual(AvisoApp(titulo: String(repeating: "a", count: 400), error: true).segundos, 9)
+        XCTAssertEqual(AvisoApp(titulo: "no se pudo cambiar.", error: true).leido, "error: no se pudo cambiar.")
+    }
+
+    func testLaTarjetaDeLoQueLlegaDeFuera() throws {
+        let uno = try XCTUnwrap(AvisoApp.deFuera(hechos: ["tarea «llamar»."], origenes: ["Siri"], esperan: 0, fallidos: 0))
+        XCTAssertEqual([uno.titulo, uno.detalle], ["1 cambio aplicado desde Siri.", "tarea «llamar»."])
+        XCTAssertEqual(uno.segundos, 10)
+        XCTAssertTrue(uno.conVer)
+        let tres = try XCTUnwrap(AvisoApp.deFuera(hechos: ["a", "b", "c"], origenes: ["Claude o ChatGPT", "tu correo"], esperan: 1, fallidos: 2))
+        XCTAssertEqual(tres.titulo, "3 cambios aplicados desde fuera de la app.")
+        XCTAssertEqual(tres.detalle, "1 espera tu validación. 2 sin aplicar. a; b y 1 más.")
+        XCTAssertTrue(tres.error)
+        let espera = try XCTUnwrap(AvisoApp.deFuera(hechos: [], origenes: [], esperan: 2, fallidos: 0))
+        XCTAssertEqual([espera.titulo, espera.detalle], ["2 esperan tu validación.", ""])
+        XCTAssertNil(AvisoApp.deFuera(hechos: [], origenes: ["Siri"], esperan: 0, fallidos: 0))
+        XCTAssertEqual(BandejaConector.conFechas("cena el 2026-12-29 y viaje el 2027-01-03, el 2026-02-30", hoy: "2026-12-29"),
+                       "cena hoy y viaje el 3 de enero, el 2026-02-30")
+    }
+
     func testUnaRecurrenteAManoGuardaLoElegido() throws {
         var a = AjustesRecurrente()
         a.frecuencia = "semanal"; a.diasSemana = [4, 1]

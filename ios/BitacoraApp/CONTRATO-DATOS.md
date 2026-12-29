@@ -44,14 +44,14 @@ Tipo y valor por defecto según `loadData`. «id» = sus listas se fusionan elem
 
 | Clave | Tipo, por defecto | Elementos e id | Fechas | Lo escriben | Al cargar | Notas |
 |---|---|---|---|---|---|---|
-| `entries` | lista, `[]` | eventos, viajes, cumpleaños, exámenes...; `id` | `date`, `endDate`, `startDate` civiles; `time` HH:MM | entradas.js, viajes.js, eventos.js, conector, apuntar | `·` pasa a comas en título/notas/lugar; `normalizeWorkCotizationData`; absorbe `plannedTrips` | `type` decide la forma; `ejemplo: true` para la semana de ejemplo. Desde la 0.20 (iPhone, la web los conserva): `ratingMedia` (nota con medio punto; `rating` lleva la parte entera y manda si no coincide), y en eventos `ocioTipo` (movie, series, book, game, concierto, teatro) y `valorarTareaId` (ya se creó su «valorar …»; las tareas llevan `valorarPeliculaId`, `valorarOcioId` o `valorarEventoId`) |
+| `entries` | lista, `[]` | eventos, viajes, cumpleaños, exámenes...; `id` | `date`, `endDate`, `startDate` civiles; `time` HH:MM | entradas.js, viajes.js, eventos.js, conector, apuntar | `·` pasa a comas en título/notas/lugar; `normalizeWorkCotizationData`; absorbe `plannedTrips` | `type` decide la forma; `ejemplo: true` para la semana de ejemplo. Desde la 0.20 (iPhone, la web los conserva): `ratingMedia` (nota con medio punto; `rating` lleva la parte entera y manda si no coincide), y en eventos `ocioTipo` (movie, series, book, game, concierto, teatro) y `valorarTareaId` (ya se creó su «valorar …»; las tareas llevan `valorarPeliculaId`, `valorarOcioId` o `valorarEventoId`). 28-12: `repite` { cada: dia/semana/mes/anio, dias, hasta, salvo, ancla }: un solo evento, `date` es su primer día y cada ocurrencia se calcula con id `<id>@<fecha>`, que nunca se guarda; `serieId` en el día que se sacó de la serie; `avisos` (minutos antes); `coste` (lo que cuesta un plan); `cobro` { cada, importe, dia, mes, vigilar } en suscripciones y gastos fijos que no son mensuales, con `amount` a 0 (leer siempre con `Cobro`), y `avisoCobro` (días antes) |
 | `categories` | lista, `getDefaultCategories()` | `id` (`cat_...`) | | entradas.js | rosa de `cat_evento` pasa a negro; se ponen ids que falten | |
 | `userName` | texto, `''` | | | ajustes | | |
 | `investmentData` | objeto, `{initial:0, rate:7, monthly:0}` | | | finanzas | `migrateInvestmentData` | heredado |
 | `notes` | lista, `[]` | `id` | `createdAt` | notas-objetivos.js | | 28-12: `suelta: true` con `date: ''` (nota sin día), `updatedAt`; `carta` { texto, cerrada, hasta? o cuando { tipo, id, nombre }, abierta? }: cerrada, `content` va vacío y el texto no se enseña |
 | `prompts` | lista, `[]` | | | | | |
 | `inbox` | lista, `[]` | `id` | | captura | | |
-| `registroConector` | lista, `[]` | `ref` | instantes | conector.js | | historial con deshacer |
+| `registroConector` | lista, `[]` | `ref` | instantes | conector.js | | historial con deshacer; `deshacer.parche` (28-12) guarda antes y después campo a campo y al deshacer se respeta lo cambiado luego (`ParcheConector`); `origen: "fallido"` con `deshacer: null` es un cambio que no se pudo aplicar |
 | `analisisIA` | objeto o `null` | | | conector | | |
 | `preferenciasAvisos` | objeto, `{}` | | | ajustes | | `eventos === false` apaga avisos push (avisos-diarios) |
 | `ciudadTiempo` | objeto o `null` | | | calendario | | |
