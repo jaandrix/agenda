@@ -1360,7 +1360,7 @@
             t.innerHTML = `${escapeHtml(msg)} <button type="button" class="toast-boton" onclick="ejecutarToastDeshacer()">deshacer.</button>`;
             t.setAttribute('role', 'status');
             t.setAttribute('aria-live', 'polite');
-            t.className = 'show';
+            t.className = 'bien show';
             toastBajoTarjeta(t);
             clearTimeout(t._timer);
             t._timer = setTimeout(() => { t.classList.remove('show'); window._toastDeshacerFn = null; }, 6500);

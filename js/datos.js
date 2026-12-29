@@ -1405,13 +1405,15 @@
             t.style.marginTop = tarjeta ? tarjeta.offsetHeight + 8 + 'px' : '';
         }
 
+        // Verde si ha salido lo que se buscaba; neutro si solo informa de algo que no se ha hecho; rojo, solo los fallos.
+        const AVISO_NEUTRO = /^(ya (est[áa]|lo) |no |nada |sin |selecciona |escribe |este n[úu]mero )|no se (pudo|ha|han) /i;
         function showToast(msg, isError = false, ms = 2500) {
             if (isError) contarFallo(null, '', 'toast');
             const t = document.getElementById('toast');
             t.textContent = msg;
             t.setAttribute('role', isError ? 'alert' : 'status');
             t.setAttribute('aria-live', isError ? 'assertive' : 'polite');
-            t.className = isError ? 'error' : '';
+            t.className = isError ? 'error' : AVISO_NEUTRO.test(String(msg)) ? 'neutro' : 'bien';
             toastBajoTarjeta(t);
             t.classList.add('show');
             clearTimeout(t._timer);

@@ -1417,7 +1417,7 @@
                     const tipos = hechasLineas.map(l => automaticas.find(f => 'ia_' + f.id === l.id)?.op?.tipo);
                     const hechos = hechasLineas.map(l => String(l.resumen || '').replace(/\.$/, '').replace(/\b(d?el) (\d{4}-\d{2}-\d{2})\b/g, (_, el, f) => f === todayISO() ? (el === 'del' ? 'de hoy' : 'hoy') : `${el} ${fechaLegible(f)}`));
                     const detalle = hechos.slice(0, 2).join('; ') + (hechos.length > 2 ? ` y ${hechos.length - 2} más` : '');
-                    avisoVivo(mayus(avisos[0]), [...avisos.slice(1), detalle].filter(Boolean).map(mayus).join('. '), () => switchView('bandeja'), '', { dura: window.innerWidth > 600 ? 8000 : 10000, error: !!fallidas, icono: 'ia',
+                    avisoVivo(mayus(avisos[0]), [...avisos.slice(1), detalle].filter(Boolean).map(mayus).join('. '), () => switchView('bandeja'), '', { dura: window.innerWidth > 600 ? 8000 : 10000, error: !!fallidas, bien: !fallidas && cambios > 0, icono: 'ia',
                         cosas: [...hechos.slice(0, 3).map((t, i) => [tipos[i], mayus(t.replace(/^(evento|tarea) (?=«)/i, ''))]), ...(hechos.length > 3 ? [['', `Y ${hechos.length - 3} más`]] : []), ...avisos.slice(1).map(t => ['', mayus(t)])] });
                 }
             } catch (e) {
@@ -1578,7 +1578,7 @@
             // aplicaría dos veces); la próxima lectura ve que está en el historial y lo vuelve a intentar borrar.
             const { error: errDel } = await sb.from('conector_bandeja').delete().in('id', filas.map(f => f.id));
             if (errDel) console.error('Bandeja: no se pudieron borrar las validadas en el servidor', errDel);
-            showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados. El resto no se ha podido, está en el historial.`, true);
+            showToast(aplicadas === filas.length ? `${aplicadas} ${aplicadas === 1 ? 'cambio validado' : 'cambios validados'}` : `${aplicadas} de ${filas.length} aplicados. El resto no se ha podido, está en el historial.`, aplicadas < filas.length);
         }
 
         async function descartarBandeja(ids) {

@@ -226,12 +226,13 @@ function toggleNotifPanel() {
 // `icono` y `cosas` ([tipo, texto]) solo se ven en el ordenador: en el móvil, el mismo contenido va seguido en `sub`.
 const AVISO_ICONO_DE = { movimiento: 'gasto', habito: 'rutina', ticket: 'compra', receta: 'compra', comidas: 'compra', entrada: 'evento', estudios: 'examen', correo: 'tarea', apuntar: 'tarea' };
 const avisoIcono = tipo => tipo === 'ia' ? navIcono('bandeja') : APUNTAR_ICONOS[APUNTAR_ICONO_DE[tipo] || AVISO_ICONO_DE[tipo] || tipo] || '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="22"/></svg>';
-function avisoVivo(titulo, sub, abrir, clave, { dura = 0, error = false, icono = 'evento', cosas = [] } = {}) {
+function avisoVivo(titulo, sub, abrir, clave, { dura = 0, error = false, bien = false, icono = 'evento', cosas = [] } = {}) {
     document.getElementById('aviso-vivo')?.remove();
     const d = document.createElement('div');
     d.id = 'aviso-vivo';
     d.setAttribute('role', error ? 'alert' : 'status');
     d.classList.toggle('error', error);
+    d.classList.toggle('bien', bien);
     d.classList.toggle('con-cosas', cosas.length > 0);
     d.innerHTML = `<i class="aviso-vivo-ico" aria-hidden="true">${avisoIcono(icono)}</i><span class="aviso-vivo-texto"><b>${escapeHtml(titulo)}</b>${sub ? `<span class="aviso-vivo-sub">${escapeHtml(sub)}</span>` : ''}${cosas.map(([tipo, texto]) => `<span class="aviso-vivo-cosa">${avisoIcono(tipo)}<span>${escapeHtml(texto)}</span></span>`).join('')}</span>
         <button type="button" class="aviso-vivo-ver">ver.</button><button type="button" class="aviso-vivo-x" aria-label="Cerrar el aviso"><i class="ico ico-x" aria-hidden="true"></i></button>`;
