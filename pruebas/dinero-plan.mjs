@@ -264,7 +264,7 @@ test('el motor del iPhone enseña y edita una anual sin volverla mensual', () =>
 const servidor = async (nombre, exporta) => {
     const f = readFileSync(new URL(`../supabase/functions/${nombre}/index.ts`, import.meta.url), 'utf8');
     const ruta = join(mkdtempSync(join(tmpdir(), 'bitacora-srv-')), 'index.ts');
-    writeFileSync(ruta, `const createClient = () => globalThis.__sbDinero, buscarActivo = async () => [], preciosDePosiciones = async () => ({});
+    writeFileSync(ruta, `const createClient = () => globalThis.__sbDinero, buscarActivo = async () => [], preciosDePosiciones = async () => ({});\nconst eventosDelDia = (l, d) => l.filter(e => e.type === 'event' && e.date === d);
 globalThis.Deno = { env: { get: () => 'x' }, serve: () => {} };\n` + f.replace(/^import .*$/gm, '') + `\nexport { ${exporta} };\n`);
     return import(pathToFileURL(ruta).href);
 };

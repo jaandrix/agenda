@@ -13,6 +13,11 @@ let socialYo = null;
 let gruposGastos = [];
 let grupoAbierto = null;
 let grupoPestana = 'gastos';
+// «Tu gente» (js/bajo-demanda/gente.js) se ve dentro de Social, en lugar de sus bloques.
+let socialGente = false;
+function abrirTuGente() {
+    cargarBajoDemanda('gente').then(() => { socialGente = true; pintarSocial(); document.getElementById('social')?.scrollIntoView({ block: 'start' }); }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
+}
 let eventosCompartidosRecibidos = [];
 let socialCargado = false;
 
@@ -165,6 +170,7 @@ function bloqueSocial(id, icono, titulo, texto, cuerpo, clase = '') {
 function renderFriendsView() {
     if (grupoAbierto && gruposGastos.some(g => g.id === grupoAbierto)) return `<div class="ajustes-vista social" id="social">${renderGrupoGastos()}</div>`;
     grupoAbierto = null;
+    if (socialGente) return `<div class="ajustes-vista social" id="social">${renderGente()}</div>`;
     const nombre = (nombrePublico || userName || '').trim();
     const saldoTotal = gruposGastos.reduce((t, g) => t + totalesGrupo(g).saldo, 0);
     const conSaldo = gruposGastos.find(g => Math.abs(totalesGrupo(g).saldo) >= 1);
@@ -186,6 +192,8 @@ function renderFriendsView() {
             <span><b>${Math.abs(saldoTotal) < 1 ? 'estás en paz con todos.' : saldoTotal > 0 ? `te deben ${dinero(saldoTotal / 100)} en total.` : `debes ${dinero(-saldoTotal / 100)} en total.`}</b><small>${pendientes}</small></span>
             <span class="ajustes-guia-flecha" aria-hidden="true">→</span>
         </button>` : ''}
+
+        <button class="gente-entrada" onclick="abrirTuGente()"><span><b>tu gente.</b><small>Lo que tienes con cada persona: cumpleaños, planes, regalos y cuentas. Solo para ti.</small></span><i class='ico ico-der' aria-hidden="true"></i></button>
 
         <div class="ajustes-grupo" id="social-gastos">gastos compartidos.</div>
         ${renderListaGrupos()}

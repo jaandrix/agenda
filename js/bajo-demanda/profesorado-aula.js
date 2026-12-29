@@ -182,7 +182,7 @@ function renderCuadernoProfe(c) {
                 }).join('')}<td></td></tr></tfoot>` : ''}
             </table>
         </div>
-        <div class="profe-pista">Escribe la nota (de 0 a 10, o sobre el máximo de la columna) y pulsa Intro para bajar al siguiente alumno. La media pondera cada columna por su peso. Pulsa un nombre para ver su seguimiento.</div>`}`;
+        <div class="profe-pista">Escribe la nota (de 0 a 10, o sobre el máximo de la columna) y pulsa Intro para bajar al siguiente alumno. La media pondera cada columna por su peso. Pulsa un nombre para ver su seguimiento. Al acabar el curso, <button class="profe-enlace" onclick="openBorrarAlumnosProfe()">borra los datos de tus alumnos.</button></div>`}`;
 }
 
 function profePonerNota(evalId, alumnoId, input) {
@@ -219,11 +219,62 @@ function openAlumnosProfe() {
     if (!c) return;
     document.getElementById('profe-ficha').innerHTML = `
         <div class="modal-title">alumnos de ${escapeHtml(c.nombre)}.</div>
-        <p class="finance-modal-note" style="margin-top:0">Uno por línea. Puedes pegar la lista directamente desde Excel o desde el programa del centro.</p>
-        <textarea id="profe-alumnos" class="modal-input" rows="10" placeholder="Apellidos Nombre&#10;Apellidos Nombre"></textarea>
+        <p class="finance-modal-note" style="margin-top:0">Uno por línea. Puedes pegar la lista directamente desde Excel o desde el programa del centro. <b>Mejor con iniciales</b> o con un número de lista: son datos de menores y aquí no hace falta el nombre completo.</p>
+        <textarea id="profe-alumnos" class="modal-input" rows="10" aria-label="Alumnos, uno por línea" placeholder="G. L. A.&#10;M. S. P."></textarea>
+        <button class="btn-secondary" style="width:auto;margin:0 0 14px" onclick="profePasarAIniciales()">dejar solo las iniciales.</button>
         <button class="btn-modal-primary" onclick="guardarAlumnosProfe()">añadir.</button>
         <button class="btn-secondary" style="margin-top:8px" onclick="repintarFichaProfe()">volver.</button>`;
     enfocarSiTeclado(() => document.getElementById('profe-alumnos'));
+}
+
+// Dos alumnos con las mismas iniciales se numeran: con el mismo nombre, el segundo no se añadiría.
+function profeIniciales(texto, usadas = []) {
+    const vistas = new Set(usadas.map(n => n.trim().toLowerCase()));
+    return texto.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const base = l.replace(/[,\t]/g, ' ').split(/\s+/).filter(p => /^[\p{L}\d]/u.test(p)).map(p => /^\d+$/.test(p) ? p : p[0].toUpperCase() + '.').join(' ') || l;
+        let nombre = base;
+        for (let n = 2; vistas.has(nombre.toLowerCase()); n++) nombre = `${base} (${n})`;
+        vistas.add(nombre.toLowerCase());
+        return nombre;
+    }).join('\n');
+}
+function profePasarAIniciales() {
+    const el = document.getElementById('profe-alumnos');
+    if (el) el.value = profeIniciales(el.value, profeClase(profeFicha.id)?.alumnos.map(a => a.nombre));
+}
+
+// Al acabar el curso: fuera los nombres, las notas, las observaciones y quién entregó cada deber. Las clases, el temario,
+// los horarios, las columnas del cuaderno y los deberes mandados no se tocan.
+function openBorrarAlumnosProfe() {
+    const clases = datosProfe().clases.map(c => profeClase(c.id)).filter(c => c.alumnos.length);
+    openSheet({ content: `
+        <div class="modal-title">borrar los datos de tus alumnos.</div>
+        ${clases.length ? `
+        <div class="condiciones">
+            <p><b>Se borra</b> de las clases que marques: los alumnos, sus notas, sus observaciones y quién entregó cada deber.</p>
+            <p><b>No se toca</b> el temario, el cuadrante, los horarios, las columnas del cuaderno ni las notas de cada día. Si en esas notas nombras a alguien, bórralo tú.</p>
+        </div>
+        <div id="profe-borrar-clases" style="display:flex;flex-direction:column;gap:10px;margin:0 0 16px">${clases.map(c => `<label class="profe-check-linea"><input type="checkbox" value="${escapeHtml(c.id)}" checked> <span>${escapeHtml(c.nombre)}, ${c.alumnos.length} ${c.alumnos.length === 1 ? 'alumno' : 'alumnos'}</span></label>`).join('')}</div>
+        <p class="finance-modal-note">No se puede deshacer. Las copias de seguridad automáticas los conservan hasta que se renuevan solas: las diarias, tras una semana de uso; las semanales, a los tres meses. Si los necesitas, exporta antes el cuaderno.</p>
+        <button class="btn-modal-primary boton-peligro" onclick="borrarAlumnosProfe()">borrar los datos de alumnos.</button>` : '<div class="finance-empty-line">No hay datos de alumnos en ninguna clase.</div>'}
+        <button class="btn-secondary" style="width:100%;margin-top:10px" onclick="closeModal()">cancelar.</button>` });
+}
+function profeQuitarDatosAlumnos(c) {
+    c.alumnos = [];
+    c.calificaciones = {};
+    c.deberes.forEach(d => { d.entregados = {}; });
+}
+function borrarAlumnosProfe() {
+    const clases = [...document.querySelectorAll('#profe-borrar-clases input:checked')].map(i => profeClase(i.value)).filter(Boolean);
+    if (!clases.length) { showToast('Marca al menos una clase', true); return; }
+    const n = clases.reduce((s, c) => s + c.alumnos.length, 0);
+    if (!confirm(`Se borran los datos de ${n} ${n === 1 ? 'alumno' : 'alumnos'} de ${clases.map(c => c.nombre).join(', ')}. El temario se queda. ¿Seguro?`)) return;
+    clases.forEach(profeQuitarDatosAlumnos);
+    // Tampoco se quedan 30 días en la papelera los alumnos y las notas borrados antes.
+    papelera = papelera.filter(p => !['alumno', 'columna de notas'].includes(p.tipo));
+    closeModal();
+    render();
+    guardarProfe('Datos de alumnos borrados');
 }
 
 function guardarAlumnosProfe() {

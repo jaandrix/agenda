@@ -99,6 +99,7 @@
 
             requestAnimationFrame(() => {
                 render();
+                requestAnimationFrame(() => setTimeout(contarArranque, 0));
                 updateHeaderClock();
                 updateSidebarProgress();
                 // La PWA no enseña el reloj con segundos: allí basta con una vez por minuto.

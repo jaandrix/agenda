@@ -141,3 +141,8 @@ test('lo borrado en un dispositivo no reaparece y lo recuperado no se vuelve a b
     // Vaciar en uno no la devuelve desde el otro.
     assert.equal(fundir(borrado, borrado, { ...borrado, papelera: [] }).papelera.length, 0);
 });
+
+test('borrar los datos de alumnos de fin de curso no deja a ninguno en la papelera', () => {
+    const t = readFileSync(new URL('../js/bajo-demanda/profesorado-aula.js', import.meta.url), 'utf8');
+    assert.match(t, /clases\.forEach\(profeQuitarDatosAlumnos\);[\s\S]{0,200}papelera = papelera\.filter\(p => !\['alumno', 'columna de notas'\]/);
+});

@@ -51,9 +51,9 @@ test('sin portada de público, o con un perfil ya elegido, no cambia nada', () =
 async function alta(amigo) {
     const nucleo = leer('js/nucleo.js'), campos = {}, llamadas = [];
     const campo = id => campos[id] ||= { value: '', textContent: '', innerHTML: '' };
-    Object.assign(campo('signup-email'), { value: 'demo@ejemplo.es' }); campo('signup-password').value = campo('signup-password2').value = 'una-clave-inventada'; campo('signup-amigo').value = amigo;
+    Object.assign(campo('signup-email'), { value: 'demo@ejemplo.es' }); campo('signup-password').value = 'una-clave-inventada'; campo('signup-amigo').value = amigo;
     const html = leer('app/index.html');
-    const ctx = { window: {}, document: { getElementById: id => html.includes(`id="${id}"`) ? campo(id) : null }, revisarContrasena: async () => '', startApp: async () => {},
+    const ctx = { window: {}, document: { getElementById: id => html.includes(`id="${id}"`) ? campo(id) : null }, revisarContrasena: async () => '', startApp: async () => {}, verClaveAlta() {},
         sb: { auth: { signUp: async d => { llamadas.push(d); return { data: { session: null }, error: null }; } } } };
     vm.createContext(ctx);
     await vm.runInContext(nucleo.match(/async function handleSignup\(\) \{[\s\S]*?\n {8}\}/)[0] + '\nhandleSignup();', ctx);
@@ -66,4 +66,15 @@ test('el alta crea la cuenta sin código y con el de un amigo', async () => {
     assert.equal(sin.datos.options, undefined);
     assert.match(sin.campos['signup-success'].innerHTML, /Cuenta creada/);
     assert.deepEqual((await alta(' amigo-ab12 ')).datos.options, { data: { codigo_amigo: 'AMIGO-AB12' } });
+});
+
+test('el alta pide una sola contraseña y deja verla', () => {
+    const html = leer('app/index.html'), alta = html.slice(html.indexOf('id="mode-signup"'), html.indexOf('id="mode-forgot"'));
+    assert.equal(alta.match(/type="password"/g).length, 1);
+    const campos = { 'signup-ver': { setAttribute(k, v) { this[k] = v; } }, 'signup-password': { type: 'password' } };
+    const ctx = vm.createContext({ document: { getElementById: id => campos[id] } });
+    vm.runInContext(leer('js/nucleo.js').match(/function verClaveAlta[\s\S]*?\n {8}\}/)[0] + '\nverClaveAlta(true);', ctx);
+    assert.equal(campos['signup-password'].type, 'text'); assert.equal(campos['signup-ver'].textContent, 'ocultar.');
+    vm.runInContext('verClaveAlta(false);', ctx);
+    assert.equal(campos['signup-password'].type, 'password');
 });

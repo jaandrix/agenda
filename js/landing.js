@@ -238,6 +238,14 @@ const NOVEDADES = [
     { fecha: '2026-12-29', rama: 'todos', nombre: 'cuéntame tu semana', para: 'quien crea su cuenta.', texto: 'La bienvenida te deja escribir lo que tienes estos días y lo coloca en su sitio. El menú empieza corto y crece cuando quieras.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'traer tareas de Todoist y TickTick', para: 'quien viene de otra app de tareas.', texto: 'Sube el CSV, mira lo que entra y elige. Repetirlo no duplica nada.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'compartir a Bitácora desde Android', para: 'quien la tiene instalada en un Android.', texto: 'Comparte un texto o un enlace desde otra app y se abre en apuntar., listo para revisarlo.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'el anuario', para: 'quien quiere guardar su año.', texto: 'Tu año en un PDF para leer o imprimir: planes, viajes, libros, películas, rutinas y estudios. Tú eliges qué entra; el dinero y las notas empiezan apagados.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'tu gente', para: 'quien quiere cuidar a su gente.', texto: 'En Social, una ficha por persona con su cumpleaños, los planes que habéis hecho, las cuentas pendientes, tus notas y las ideas de regalo. Privada: solo la ves tú.' },
+    { fecha: '2026-12-28', rama: 'home', nombre: 'la cena, según el día', para: 'quien planifica las comidas.', texto: 'En la planificación de la Despensa, junto a cada día, lo que ya tienes: un plan por la noche, una clase que acaba tarde, un turno, un viaje o una comida fuera.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'antes de irte', para: 'quien se va de viaje.', texto: 'En la ficha del viaje, todo lo que ya tenías apuntado para esas fechas: clases, turnos, exámenes, tareas, cobros, platos y paquetes. No mueve nada; lo decides tú.' },
+    { fecha: '2026-12-28', rama: 'work', nombre: 'alumnos con iniciales y borrado de fin de curso', para: 'quien da clase.', texto: 'Al añadir alumnos puedes dejar solo sus iniciales con un botón y, al acabar el curso, borrar sus datos de una vez sin perder el temario.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'verificación en dos pasos', para: 'quien quiere más seguridad al entrar.', texto: 'En Ajustes, cuenta, puedes pedir un código de tu móvil además de la contraseña. Es opcional y se quita cuando quieras.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'este no es mi ordenador', para: 'quien entra desde clase, el trabajo o una biblioteca.', texto: 'Marca la casilla al entrar y, al cerrar la ventana, en ese ordenador no queda ni la sesión ni tus datos.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'enlaces de la ia: solo lectura y un año de vida', para: 'quien usa Claude o ChatGPT con su bitácora.', texto: 'En Ajustes, conexiones, «+ enlace de solo lectura» deja que una IA consulte tu bitácora sin poder tocar nada. Los enlaces duran un año: te avisamos con un mes y se renuevan con un botón, sin volver a pegarlos. Y las inversiones y todo lo que quite algo esperan tu visto bueno en la bandeja.' },
     { fecha: '2026-12-28', rama: 'finances', nombre: 'en qué se te va el dinero, sin cuenta', para: 'quien quiere mirar su extracto sin apuntarse a nada.', texto: 'Una página abierta donde eliges el extracto de tu banco (CSV o Excel) y ves en qué gastas por categoría, comercio y mes. Se lee en tu navegador con el mismo importador de la app: no se envía ni se guarda. Está al pie de la portada.' },
     { fecha: '2026-12-28', rama: 'school', nombre: 'qué nota necesito y calendario escolar', para: 'quien estudia, da clase o tiene hijos en el cole.', texto: 'Dos páginas abiertas, sin cuenta: una calcula la nota que te hace falta en lo que queda, con pesos y mínimos; la otra te da el calendario escolar de Zaragoza para el móvil. Están al pie de la portada.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'avisos dentro de la app', para: 'todos.', texto: 'La campana junta lo de hoy, lo pendiente y lo de tus amigos, dice cuántos no has visto y deja quitarlos. Y cuando un evento está a punto de empezar, sale una tarjeta arriba.' },
@@ -747,49 +755,6 @@ const NOVEDADES = [
         b.addEventListener('click', cambiar);
     });
 
-    // Tu ia: cuatro pasos. Si la sección cabe en la pantalla, se queda fija y el scroll los recorre (la raya de
-    // cada paso se llena al bajar); si no, avanzan solos al verla. Los pasos también se tocan.
-    const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
-    const iaPista = document.getElementById('l3-ia');
-    const iaCaja = iaPista?.querySelector('.l3-ia');
-    const iaBotones = [...document.querySelectorAll('.l3-ia-guia button')];
-    let iaPaso = 0, iaTocado = false, iaFija = false;
-    window.l3Ia = function (n) {
-        if (n === iaPaso) return;
-        iaPaso = n;
-        document.getElementById('l3-ia-frag').dataset.paso = n;
-        const h = document.getElementById('l3-ia-t');
-        h.textContent = IA_FRASES[n];
-        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-        iaBotones.forEach((b, i) => { b.classList.toggle('on', i === n); b.classList.toggle('hecho', i < n); b.setAttribute('aria-selected', String(i === n)); });
-    };
-    function iaMedir() {
-        if (!iaPista || !iaCaja) return;
-        const alto = iaCaja.offsetHeight;
-        iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
-        iaPista.classList.toggle('fija', iaFija);
-        iaPista.style.height = iaFija ? (alto + innerHeight) + 'px' : '';
-        iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
-    }
-    function iaScroll() {
-        if (!iaFija) return;
-        const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-        const p = Math.max(0, Math.min(.9999, (Number.parseFloat(iaCaja.style.top) - r.top) / recorrido));
-        const n = Math.floor(p * 4);
-        l3Ia(n);
-        iaBotones.forEach((b, i) => b.style.setProperty('--lleno', i < n ? 1 : i === n ? (p * 4 - n).toFixed(3) : 0));
-    }
-    iaBotones.forEach((b, i) => b.addEventListener('click', () => {
-        iaTocado = true;
-        if (iaFija) {
-            const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-            scrollTo({ top: scrollY + r.top - Number.parseFloat(iaCaja.style.top) + recorrido * (i + .5) / 4, behavior: reducido ? 'auto' : 'smooth' });
-        } else l3Ia(i);
-    }));
-    iaMedir();
-    addEventListener('resize', iaMedir);
-    addEventListener('scroll', iaScroll, { passive: true });
-
     // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
         e.preventDefault();
@@ -811,8 +776,8 @@ const NOVEDADES = [
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
-        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
+    document.querySelectorAll('.l3-dia').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
         });
@@ -825,10 +790,6 @@ const NOVEDADES = [
             if (!e.isIntersecting) return;
             e.target.classList.add('visto');
             io.unobserve(e.target);
-            if (e.target.classList.contains('l3-ia-frag') && !iaTocado && !iaFija) {
-                let n = 0;
-                const t = setInterval(() => { if (iaTocado || iaFija || n >= 3) return clearInterval(t); n++; l3Ia(n); }, 2400);
-            }
         }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
         todas.forEach(el => io.observe(el));
     }
