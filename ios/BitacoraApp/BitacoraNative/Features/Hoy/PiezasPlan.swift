@@ -17,6 +17,7 @@ struct MarcasPlan: Sendable, Equatable {
             for x in lista.lista ?? [] {
                 guard let o = x.objeto else { continue }
                 if o["done"]?.booleano == true { m.hechas.insert(d) }
+                else if Pausas.apartada(o, clave) { continue }
                 else if o["linkedAssignmentId"] != nil || o["proyectoTareaId"] != nil { m.deTrabajo.insert(d) }
                 else { m.pendientes.insert(d) }
             }

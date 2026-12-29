@@ -61,11 +61,14 @@ enum LecturaPlanificador {
         for clave in dias.keys.sorted() {
             guard let d = LocalDay(iso: clave) else { continue }
             for x in dias[clave]?.lista ?? [] {
-                guard let t = tarea(x) else { continue }
+                guard let o = x.objeto, let t = tarea(x) else { continue }
                 if d == dia {
-                    tareas.append(t)
+                    if !Pausas.apartada(o, dia.iso) { tareas.append(t) }
                 } else if desplazamiento == 0, d < hoy, !t.hecha {
-                    tareas.append(TareaPlan(id: t.id, titulo: t.titulo, hora: t.hora, notas: t.notas, hecha: false, arrastrada: true, deTrabajo: t.deTrabajo,
+                    if Pausas.apartada(o, hoy.iso) { continue }
+                    // Lo que estaba apartado ese día vuelve sin la marca de atrasado (arrastrarPlanner).
+                    let atrasada = t.arrastrada || !Pausas.cubre(o, clave)
+                    tareas.append(TareaPlan(id: t.id, titulo: t.titulo, hora: t.hora, notas: t.notas, hecha: false, arrastrada: atrasada, deTrabajo: t.deTrabajo,
                                             prioridad: t.prioridad, subtareas: t.subtareas, subHechas: t.subHechas, limite: t.limite, horaLimite: t.horaLimite))
                 } else if desplazamiento == 0, d > hoy, !t.hecha, let l = t.limite, hoy.dias(hasta: l) <= LimiteTareaOp.prontoDias {
                     var v = t
@@ -80,7 +83,7 @@ enum LecturaPlanificador {
             let ka = clave(a.element), kb = clave(b.element)
             return ka != kb ? ka < kb : a.offset < b.offset
         }.map(\.element)
-        let sinDia = (planner?["backlog"]?.lista ?? []).compactMap(tarea).filter { !$0.hecha }.enumerated()
+        let sinDia = (planner?["backlog"]?.lista ?? []).filter { !Pausas.apartada($0.objeto ?? [:], hoy.iso) }.compactMap(tarea).filter { !$0.hecha }.enumerated()
             .sorted { a, b in orden(a.element.prioridad) != orden(b.element.prioridad) ? orden(a.element.prioridad) < orden(b.element.prioridad) : a.offset < b.offset }.map(\.element)
         // Las recurrentes van con el día del plan (de 4:00 a 4:00), como en la web: a la 1:10 aún se ve ayer, y lo que se
         // marca es de ayer. «en este día» sigue con el del calendario.
@@ -183,7 +186,8 @@ struct Recuerdo: Sendable, Identifiable, Equatable {
             r.append(Recuerdo(id: id, nota: false, titulo: titulo, tipo: t.0, vista: t.1, anio: d.year))
         }
         for n in lista("notes") {
-            let raw = n["date"]?.texto ?? n["createdAt"]?.texto
+            // Una nota suelta lleva `date` vacía: cuenta el día en que se creó.
+            let raw = n["date"]?.texto.flatMap { $0.isEmpty ? nil : $0 } ?? n["createdAt"]?.texto
             guard let d = dia(raw), d.month == hoy.month, d.day == hoy.day, d.year < hoy.year else { continue }
             let titulo = n["title"]?.texto.flatMap { $0.isEmpty ? nil : $0 } ?? String(format: "#%02d/%02d/%04d", d.day, d.month, d.year)
             r.append(Recuerdo(id: n["id"]?.comoId ?? "", nota: true, titulo: titulo, tipo: "nota", vista: "notes", anio: d.year))

@@ -32,6 +32,26 @@ final class ReglasFechasTests: XCTestCase {
         XCTAssertEqual(manana.recurrentes.map(\.id), ["martes"])
     }
 
+    // rutinaHoy (js/planificador.js): hasta las 4:00 se marca y se cuenta el día anterior, también las noches en que cambia
+    // la hora (el 28-3-2027 las 2:00 pasan a las 3:00; el 25-10-2026 las 3:00 vuelven a las 2:00).
+    func testLasRutinasCuentanHastaLasCuatro() throws {
+        let c = CalendarioBitacora.madrid
+        for (iso, hora, minuto, espera) in [("2026-12-29", 1, 30, "2026-12-28"), ("2026-12-29", 3, 59, "2026-12-28"), ("2026-12-29", 4, 0, "2026-12-29"),
+                                            ("2027-01-01", 0, 0, "2026-12-31"), ("2028-03-01", 2, 0, "2028-02-29"),
+                                            ("2027-03-28", 3, 30, "2027-03-27"), ("2027-03-28", 4, 0, "2027-03-28"),
+                                            ("2026-10-25", 2, 30, "2026-10-24"), ("2026-10-25", 4, 0, "2026-10-25")] {
+            XCTAssertEqual(c.diaRutinas(madrid(iso, hora, minuto)).iso, espera, "\(iso) \(hora):\(minuto)")
+        }
+        let d = try doc(#"{"habits": [{"id": "h1", "texto": "leer", "activo": true, "completadas": {"2026-12-27": true}}]}"#)
+        let noche = madrid("2026-12-29", 1, 30)
+        XCTAssertEqual(MenuMas.desde(d, ahora: noche).cuentas["habits"], 1)
+        let (r, _) = AplicarOperaciones.sobre(d, [.marcarRutina(id: "h1", dia: c.diaRutinas(noche).iso, hecha: true)])
+        XCTAssertEqual(MenuMas.desde(r, ahora: noche).cuentas["habits"], 0)
+        XCTAssertEqual(MenuMas.desde(r, ahora: madrid("2026-12-29", 4, 0)).cuentas["habits"], 1)
+        // Sin hueco: la del 28 se marcó a la 1:30 del 29 y la racha sigue.
+        XCTAssertEqual(LecturaRutinas.vista(r, hoy: c.diaRutinas(noche)).rutinas.first?.racha, 2)
+    }
+
     func testUnViajeSaleTodosSusDias() throws {
         let d = try doc(#"{"entries": [{"id": "v1", "type": "travel", "title": "escapada", "destination": "Lisboa", "date": "2026-12-30", "startDate": "2026-12-30", "endDate": "2027-01-02", "time": "10:00"}, {"id": "v2", "type": "travel", "title": "un día", "startDate": "2026-12-05", "endDate": "2026-12-05"}, {"id": "v3", "type": "travel", "title": "mal", "startDate": "2026-12-10", "endDate": "2026-12-08"}]}"#)
         let dic = LecturaCalendario.mes(d, YearMonth(year: 2026, month: 12)!).porDia

@@ -92,23 +92,51 @@ final class AppCoordinator {
         if i.pendientes != pendientes { pendientes = i.pendientes }
         if i.apartadas != apartadas {
             // Nunca callado: el cambio ya no se ve en las pantallas.
-            if i.apartadas > apartadas { avisar("hay cambios que no se han podido subir: están en «estado.».") }
+            if i.apartadas > apartadas { avisar("hay cambios que no se han podido subir: están en «estado.».", error: true) }
             apartadas = i.apartadas
         }
         if i != detalleSync { detalleSync = i }
     }
     var avisoCola: String?
     // Una línea breve tras apuntar algo; se va sola.
-    private(set) var aviso: String?
+    private(set) var aviso: AvisoApp?
     @ObservationIgnored private var tareaAviso: Task<Void, Never>?
 
-    func avisar(_ texto: String) {
-        aviso = texto
+    func avisar(_ texto: String, error: Bool = false) { avisar(AvisoApp(titulo: texto, error: error)) }
+
+    func avisar(_ a: AvisoApp) {
+        VentanaAviso.ensenar(self)
+        aviso = a
+        if a.conVer { Haptica.suave() }
+        // Aquí y no en la vista: se vuelve a pintar al desbloquear y VoiceOver lo diría otra vez.
+        UIAccessibility.post(notification: .announcement, argument: a.leido)
         tareaAviso?.cancel()
         tareaAviso = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.6))
+            try? await Task.sleep(for: .seconds(a.segundos))
             guard !Task.isCancelled else { return }
-            self?.aviso = nil
+            self?.quitarAviso()
+        }
+    }
+
+    func quitarAviso() {
+        aviso = nil
+        tareaAviso?.cancel()
+        // La ventana espera a que la tarjeta termine de salir.
+        tareaAviso = Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            guard !Task.isCancelled else { return }
+            VentanaAviso.esconder()
+        }
+    }
+
+    // Con algo abierto (un editor a medias, por ejemplo) la bandeja sale encima: cambiar de pantalla no lo cierra y
+    // cerrarlo perdería lo escrito.
+    func verAviso() {
+        quitarAviso()
+        if let cima = VentanaAviso.cima, modal != nil || cima.presentingViewController != nil {
+            cima.present(UIHostingController(rootView: BandejaView().hojaBitacora().environment(self)), animated: true)
+        } else {
+            abrirApartado("bandeja")
         }
     }
 
@@ -284,6 +312,7 @@ final class AppCoordinator {
         }
         await LimpiezaLocal.alSalir(uid, conservarBorrador: conservarBorrador)
         bloqueada = false
+        quitarAviso()
         cambiosAlSalir = nil
         modal = nil
         web = nil
@@ -298,10 +327,10 @@ final class AppCoordinator {
 
     func cambiosApartados() async -> [CambioApartado] { await entorno.sync.apartadas() }
     func reintentarApartados() async {
-        do { try await entorno.sync.reintentarApartadas() } catch { avisar("no se pudo guardar en este iphone.") }
+        do { try await entorno.sync.reintentarApartadas() } catch { avisar("no se pudo guardar en este iphone.", error: true) }
     }
     func descartarApartado(_ a: CambioApartado) async {
-        do { try await entorno.sync.descartarApartada(a.id) } catch { avisar("no se pudo guardar en este iphone.") }
+        do { try await entorno.sync.descartarApartada(a.id) } catch { avisar("no se pudo guardar en este iphone.", error: true) }
     }
 
     func sincronizar() async { await entorno.sync.sincronizar() }
@@ -323,7 +352,7 @@ final class AppCoordinator {
     func guardar(_ op: OperacionBitacora, fallo: String = "no se pudo guardar en este iPhone.") async -> Bool { await guardar([op], fallo: fallo) }
     @discardableResult
     func guardar(_ ops: [OperacionBitacora], fallo: String = "no se pudo guardar en este iPhone.") async -> Bool {
-        do { try await encolar(ops); return true } catch { avisar(fallo); return false }
+        do { try await encolar(ops); return true } catch { avisar(fallo, error: true); return false }
     }
     func encolar(_ ops: [OperacionBitacora]) async throws {
         try await entorno.sync.encolar(ops)
@@ -345,7 +374,7 @@ final class AppCoordinator {
         }
         cadenaAjustes = Task { _ = await t.value }
         let ok = await t.value
-        if !ok { avisar("no se pudo guardar en este iphone.") }
+        if !ok { avisar("no se pudo guardar en este iphone.", error: true) }
         return ok || turnosAjustes[clave] != n
     }
 

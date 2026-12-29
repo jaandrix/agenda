@@ -87,6 +87,10 @@ struct CalendarioBitacora: Sendable {
         if hora < CalendarioBitacora.horaCambioDeDia { d = d.sumando(dias: -1) }
         return d.sumando(dias: desplazamiento)
     }
+
+    // rutinaHoy (js/planificador.js): el día de las rutinas también acaba a las 4:00, así que marcar una a la 1:30 cuenta
+    // para el que aún no se ha cerrado.
+    func diaRutinas(_ instante: Date) -> LocalDay { diaLogico(instante) }
 }
 
 // Semana de lunes a domingo sobre días civiles (UTC, sin cambios de hora: el día de la semana de una fecha civil es

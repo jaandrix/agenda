@@ -39,10 +39,10 @@ enum BandejaConector {
                                            "apuntar", "correo", "pedido", "objetivo", "laboral", "profe", "test", "tarea", "editar_tarea", "tarea_recurrente",
                                            "estudio_crear", "estudio_editar", "clase", "nota", "habito", "dia", "enlace", "deseo", "entrada_crear", "entrada_editar", "presupuesto"]
     // OPS_QUITAR y opEspera (js/conector.js): quitar algo de dentro espera validación aunque su tipo se aplique solo.
-    static let quitan: [String: Set<String>] = ["plato": ["quitar"], "deseo": ["quitar"], "clase": ["quitar"], "objetivo": ["quitar", "hito_quitar"], "proyecto": ["quitar"],
+    nonisolated static let quitan: [String: Set<String>] = ["plato": ["quitar"], "deseo": ["quitar"], "clase": ["quitar"], "objetivo": ["quitar", "hito_quitar"], "proyecto": ["quitar"],
                                                 "laboral": ["cita_quitar"], "carrera": ["quitar_perfil", "quitar_oferta"], "profe": ["sesion_quitar"],
                                                 "listas": ["borrar_lista", "borrar", "quitar_hechas"], "presupuesto": ["quitar"]]
-    static func quitaAlgo(_ op: [String: JSONValue]) -> Bool {
+    nonisolated static func quitaAlgo(_ op: [String: JSONValue]) -> Bool {
         let tipo = op["tipo"]?.texto ?? ""
         if tipo == "laboral", !(op["quitar"]?.lista ?? []).isEmpty { return true }
         return quitan[tipo]?.contains(op["accion"]?.texto ?? "") ?? false
@@ -115,39 +115,52 @@ enum BandejaConector {
             if f.tipo == "evento" { nuevos.insert("ia_" + f.id) }
             aplicar.append(f)
         }
+        var bien: [FilaBandeja] = [], hechos: [String] = [], fallidos = 0
         if !aplicar.isEmpty, await c.guardar(aplicar.map { opConector($0, origen: "auto") }) {
-            c.avisar(resumen(aplicar))
+            let doc = await c.documentoVisible()
+            bien = aplicar.filter { !OperacionesExtra.fallida("ia_" + $0.id, en: doc) }
+            fallidos = aplicar.count - bien.count
+            hechos = resumenes(bien, en: doc)
         }
         guard c.sesion?.userId == uid else { return }
         let hechas = Set(aplicar.map(\.id))
         e.pendientes = filas.filter { espera($0.op) }
         e.enLaWeb = filas.filter { !espera($0.op) && !hechas.contains($0.id) }.count
+        // Con la bandeja delante ya se ve, como en la web.
+        if c.pestana != .mas || c.rutaMas.last != "bandeja", let a = AvisoApp.deFuera(hechos: hechos, origenes: Set((bien.isEmpty ? aplicar : bien).map(origen)), esperan: sinAvisar(e.pendientes).count, fallidos: fallidos) { c.avisar(a) }
         await avisarNuevas(e.pendientes)
     }
 
-    // «Claude añadió 3 tareas y 1 evento».
-    static func resumen(_ filas: [FilaBandeja]) -> String {
-        let origenes = Set(filas.map { $0.op["origen"]?.texto == "siri" ? "Siri" : ($0.op["origen"]?.texto == "correo" || $0.tipo == "correo") ? "tu correo" : "Claude" })
-        let quien = origenes.count == 1 ? origenes.first! : "fuera de la app"
-        let nombres: [String: (String, String)] = ["tarea": ("tarea", "tareas"), "correo": ("tarea", "tareas"), "evento": ("evento", "eventos"),
-                                                   "pedido": ("envío", "envíos"), "entrada": ("entrada con qr", "entradas con qr"), "nota": ("nota", "notas"),
-                                                   "editar_tarea": ("cambio de tarea", "cambios de tareas"), "habito": ("rutina", "rutinas"),
-                                                   "tarea_recurrente": ("tarea recurrente", "tareas recurrentes"), "enlace": ("enlace", "enlaces"),
-                                                   "entrada_crear": ("entrada", "entradas")]
-        var cuenta: [String: Int] = [:]
-        var orden: [String] = []
-        for f in filas {
-            let n = nombres[f.tipo] ?? ("cambio", "cambios")
-            if cuenta[n.0] == nil { orden.append(n.0) }
-            cuenta[n.0, default: 0] += 1
+    private static func sinAvisar(_ pendientes: [FilaBandeja]) -> [FilaBandeja] {
+        let vistas = Set(UserDefaults.standard.stringArray(forKey: claveVistas) ?? [])
+        return pendientes.filter { !vistas.contains($0.id) }
+    }
+
+    static func origen(_ f: FilaBandeja) -> String {
+        f.op["origen"]?.texto == "siri" ? "Siri" : f.op["origen"]?.texto == "correo" || f.tipo == "correo" ? "tu correo" : "Claude o ChatGPT"
+    }
+
+    // El `resumen` de cada una en el historial, con la fecha dicha como en la web.
+    static func resumenes(_ filas: [FilaBandeja], en doc: DocumentoBitacora?) -> [String] {
+        let lineas = ((try? doc?.valor(de: "registroConector")) ?? nil)?.lista ?? []
+        let hoy = CalendarioBitacora.madrid.dia(de: Date()).iso
+        return filas.map { f in
+            let r = lineas.first { $0["id"]?.texto == "ia_" + f.id }?["resumen"]?.texto ?? ""
+            return conFechas(r.isEmpty ? describir(f.op).texto : r, hoy: hoy)
         }
-        let partes = orden.map { k -> String in
-            let n = cuenta[k]!
-            let plural = nombres.values.first { $0.0 == k }?.1 ?? k + "s"
-            return "\(n) \(n == 1 ? k : plural)"
+    }
+
+    nonisolated static func conFechas(_ texto: String, hoy: String) -> String {
+        let meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+        var r = texto, desde = r.startIndex
+        while let m = r.range(of: #"\bel \d{4}-\d{2}-\d{2}\b"#, options: .regularExpression, range: desde..<r.endIndex) {
+            let iso = String(r[m].suffix(10))
+            let dicho = iso == hoy ? "hoy" : LocalDay(iso: iso).map { "el \($0.day) de \(meses[$0.month - 1])" } ?? "el \(iso)"
+            let antes = r.distance(from: r.startIndex, to: m.lowerBound)
+            r.replaceSubrange(m, with: dicho)
+            desde = r.index(r.startIndex, offsetBy: antes + dicho.count)
         }
-        let lista = partes.count > 1 ? partes.dropLast().joined(separator: ", ") + " y " + partes.last! : partes.first ?? ""
-        return quien == "tu correo" ? "llegó de tu correo: \(lista)." : "\(quien) añadió \(lista)."
+        return r
     }
 
     // Notificación local la primera vez que se ve una propuesta que espera validación.
@@ -174,7 +187,7 @@ enum BandejaConector {
     }
 
     // describirOpConector, en corto, para lo que suele esperar validación.
-    static func describir(_ op: [String: JSONValue]) -> (tipo: String, texto: String, meta: String) {
+    nonisolated static func describir(_ op: [String: JSONValue]) -> (tipo: String, texto: String, meta: String) {
         let t = { (k: String) in op[k]?.texto ?? "" }
         if quitaAlgo(op) { return ("quitar", t("resumen"), "se puede deshacer después") }
         let importe = op["importe"].map { $0.texto ?? EscritorJSON.texto($0) } ?? ""
@@ -329,7 +342,7 @@ struct BandejaView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(l["resumen"]?.texto ?? "").font(Letra.cuerpo)
                     .foregroundStyle(deshecho ? Lienzo.tintaTerciaria : Lienzo.tinta).strikethrough(deshecho)
-                Text([origen == "auto" ? "aplicado solo" : origen == "validado" ? "validado" : origen == "descartado" ? "descartado" : origen,
+                Text([origen == "auto" ? "aplicado solo" : origen == "validado" ? "validado" : origen == "descartado" ? "descartado" : origen == "fallido" ? "sin aplicar" : origen,
                       deshecho ? "deshecho" : ""].filter { !$0.isEmpty }.joined(separator: ", ") + ".")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
             }
@@ -339,6 +352,8 @@ struct BandejaView: View {
                     .font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta)
                     .frame(minHeight: Medida.toque)
                     .buttonStyle(.pulsable(0.92))
+            } else if !deshecho, l["deshacer"]?.objeto != nil {
+                Text("se deshace en la web.").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
             }
         }
         .padding(.horizontal, Medida.rellenoTarjeta)
@@ -362,9 +377,13 @@ struct BandejaView: View {
                 withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) {
                     estado.pendientes.removeAll { f in sabe.contains { $0.id == f.id } }
                 }
-                c.avisar(sabe.count == 1 ? "cambio validado." : "\(sabe.count) cambios validados.")
+                let doc = await c.documentoVisible()
+                let mal = sabe.filter { OperacionesExtra.fallida("ia_" + $0.id, en: doc) }.count
+                let bien = sabe.count - mal
+                c.avisar([bien == 0 ? "" : bien == 1 ? "cambio validado." : "\(bien) cambios validados.",
+                          mal == 0 ? "" : mal == 1 ? "uno se ha quedado sin aplicar." : "\(mal) se han quedado sin aplicar."].filter { !$0.isEmpty }.joined(separator: " "), error: mal > 0)
                 await cargarRegistro()
-            } catch { c.avisar("no se pudo guardar en este iphone.") }
+            } catch { c.avisar("no se pudo guardar en este iphone.", error: true) }
         }
     }
 
@@ -385,16 +404,26 @@ struct BandejaView: View {
                 }
                 c.avisar(filas.count == 1 ? "cambio descartado." : "\(filas.count) cambios descartados.")
                 await cargarRegistro()
-            } catch { c.avisar("no se pudo guardar en este iphone.") }
+            } catch { c.avisar("no se pudo guardar en este iphone.", error: true) }
         }
     }
 
     private func deshacer(_ ref: String) {
         Task {
-            await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarConector, ["ref": .string(ref)]))
-            Haptica.ligera()
-            c.avisar("deshecho.")
+            // Lo que se cambió después se respeta, y se dice (mirado antes de deshacer, sobre lo que se ve).
+            let dh = registro.first { $0["id"]?.comoId == ref }?["deshacer"]?.objeto ?? [:]
+            var valores: [String: JSONValue?] = [:]
+            if let doc = await c.documentoVisible() { for k in OperacionesExtra.clavesConector { valores[k] = (try? doc.valor(de: k)) ?? nil } }
+            let respetado = ParcheConector.deshacer(dh, valores)?.saltado ?? false
+            guard await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarConector, ["ref": .string(ref)])) else { return }
             await cargarRegistro()
+            guard registro.first(where: { $0["id"]?.comoId == ref })?["deshecho"]?.booleano == true else {
+                Haptica.error()
+                c.avisar("no se ha podido deshacer: todo sigue como estaba.", error: true)
+                return
+            }
+            Haptica.ligera()
+            c.avisar(respetado ? "deshecho, menos lo que habías cambiado después." : "deshecho.")
         }
     }
 }

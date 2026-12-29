@@ -36,6 +36,15 @@ struct RutinasView: View {
                             seccion(m, v.de(m)).entradaEscalonada(i + 1)
                         }
                     }
+                    if !v.paradas.isEmpty {
+                        VStack(alignment: .leading, spacing: Medida.xxs) {
+                            EtiquetaSeccion(texto: "paradas estos días")
+                            Text(v.paradas.joined(separator: ", ") + ". no rompen la racha y vuelven solas.")
+                                .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, Medida.s)
+                    }
                 }
             }
             .padding(.horizontal, Medida.margen)
@@ -181,7 +190,7 @@ struct RutinasView: View {
         if llega { Haptica.exito() } else { Haptica.ligera() }
         if v.completa && !estaba { celebrar += 1 }
         Task {
-            do { try await c.encolar(RutinasRecurrentesOp.opContar(id: r.id, dia: CalendarioBitacora.madrid.dia(de: Date()).iso, valor: nuevo)) } catch {
+            do { try await c.encolar(RutinasRecurrentesOp.opContar(id: r.id, dia: CalendarioBitacora.madrid.diaRutinas(Date()).iso, valor: nuevo)) } catch {
                 if var w = vista, let j = w.rutinas.firstIndex(where: { $0.id == r.id }) {
                     w.rutinas[j].poner(cuenta: antes)
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { vista = w }
@@ -206,7 +215,7 @@ struct RutinasView: View {
             }
         }
         Task {
-            do { try await c.encolar(.marcarRutina(id: r.id, dia: CalendarioBitacora.madrid.dia(de: Date()).iso, hecha: hecha)) } catch {
+            do { try await c.encolar(.marcarRutina(id: r.id, dia: CalendarioBitacora.madrid.diaRutinas(Date()).iso, hecha: hecha)) } catch {
                 if var w = vista, let j = w.rutinas.firstIndex(where: { $0.id == r.id }) {
                     w.rutinas[j].marcar(!hecha)
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { vista = w }

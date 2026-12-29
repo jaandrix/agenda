@@ -121,7 +121,7 @@ struct NotasView: View {
     // Con muchas notas, una etiqueta por mes; con pocas, la lista seguida.
     private var filas: [Fila] {
         let lista = filtradas
-        let agrupar = lista.count > 8
+        let agrupar = lista.count > 8 || lista.contains(where: \.suelta)
         var r: [Fila] = []
         var mes = ""
         for (i, n) in lista.enumerated() {
@@ -277,7 +277,9 @@ struct NotaAbierta: View {
 
             SeparadorFila(sangria: 0)
 
-            HStack(spacing: Medida.xs) {
+            if nota.cerrada {
+                Text("las cartas se cierran y se abren en la web.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+            } else { HStack(spacing: Medida.xs) {
                 Button(action: copiar) {
                     HStack(spacing: 6) {
                         Image(systemName: copiada ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .semibold))
@@ -295,7 +297,7 @@ struct NotaAbierta: View {
                 }
                 .buttonStyle(.capsula(.claro))
                 Spacer(minLength: 0)
-            }
+            } }
         }
         .tarjeta()
     }

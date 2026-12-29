@@ -105,9 +105,18 @@ struct ModeloResumen: Decodable, Equatable {
         let fecha: String
     }
     struct Activo: Decodable, Equatable { let nombre, ficha: String; let valor: Double; let pct, cambio: Double? }
-    struct Sub: Decodable, Equatable, Identifiable { let id, titulo, tipo: String; let importe: Double; let dia, faltan: Int }
+    struct Sub: Decodable, Equatable, Identifiable {
+        let id, titulo, tipo: String
+        let importe: Double
+        let dia, faltan: Int
+        // 28-12: lo que no es mensual. Nil en una copia guardada por una versión anterior.
+        var alMes: Double? = nil
+        var cuando: String? = nil
+    }
     struct Prevision: Decodable, Equatable {
         let fin, fijos, variable, porEntrar: Double
+        var programados: Double? = nil
+        var planes: Double? = nil
         let ultimoDia: Int
         let colchon: Double?
         let top: String
@@ -121,7 +130,7 @@ struct ModeloResumen: Decodable, Equatable {
 }
 
 struct ModeloGestor: Decodable, Equatable {
-    struct Activa: Decodable, Equatable, Identifiable { let id, titulo: String; let importe: Double; let dia, faltan: Int }
+    struct Activa: Decodable, Equatable, Identifiable { let id, titulo: String; let importe: Double; let dia, faltan: Int; let alMes: Double; let cuando: String }
     struct Cobro: Decodable, Equatable { let importe: Double; let fecha: String }
     struct Baja: Decodable, Equatable, Identifiable { let id, titulo, desde: String; let importe: Double; let cobro: Cobro? }
     let activas: [Activa]

@@ -227,6 +227,14 @@
         return { gasto: g1, antes: antes, dif: g1 - antes, dia: dia, mesPasado: MESES[pasado.getMonth()], previsto: dia >= 5 ? Math.round(g1 / dia * diasMes) : null };
     }
 
+    // «cada año, el 15 mar 2027»; vacío si es mensual, que se enseña por su día. Los meses van de MESES y no de Intl («sept»):
+    // Cobro.swift escribe lo mismo.
+    function cobroCuandoPuente(e) {
+        var c = cobroDe(e), hoy = todayISO(), f = cobroProximo(e, hoy);
+        if (c.cada === 1) return '';
+        return cobroCadaTexto(c.cada) + (f ? ', el ' + Number(f.slice(8)) + ' ' + MESES[Number(f.slice(5, 7)) - 1].slice(0, 3) + (f.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + f.slice(0, 4) : '') : '');
+    }
+
     // 3.2: suscripcionesPrevistas (como mobileFinCargos): los de este mes que el banco aún no ha cobrado, «por cobrar».
     function cargos(max) {
         var l = suscripcionesPrevistas(14);
@@ -375,12 +383,8 @@
                 return { e: e, d: d, faltan: d >= dia ? d - dia : d + new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - dia };
             }).sort(function (a, b) { return a.faltan - b.faltan; });
             // Fin de mes: lo mismo que finResPanelPrevision.
-            var mes = financeMonthKey(), saldo = saldoLiquido();
+            var mes = financeMonthKey(), previsto = finResFinDeMes(), saldo = previsto.saldo;
             var diasMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-            var fijos = suscripcionesPorCobrarMes();
-            var variable = 0;
-            try { var r = financeRitmoDatos(); if (r.suficiente) variable = Math.max(0, r.proyeccion - r.llevas); } catch (e) {}
-            var porEntrar = finResSueldoPorEntrar(mes);
             var gastos = [1, 2, 3].map(function (i) { return financeProMonthTotals(finResMes(-i).clave).expense; }).filter(function (v) { return v > 0; });
             var medio = gastos.length ? gastos.reduce(function (s, v) { return s + v; }, 0) / gastos.length : 0;
             var cats = {};
@@ -396,8 +400,8 @@
                 },
                 objetivo: { puntos: camino.puntos.map(function (p) { return [p.m, n2(p.v)]; }), actual: camino.actual, ritmo: camino.ritmo, objetivo: camino.objetivo, mesesHasta: camino.mesesHasta, conseguido: camino.conseguido, fecha: fechaObj },
                 activos: finResActivos().map(function (f) { return { nombre: String(f.nombre).toLowerCase(), valor: f.valor, pct: f.pct === undefined || (f.pct !== null && !isFinite(f.pct)) ? null : f.pct, cambio: f.cambio == null ? null : f.cambio, ficha: f.ficha || '' }; }),
-                suscripciones: subs.map(function (x) { return { id: String(x.e.id), titulo: String(x.e.title || 'sin nombre'), tipo: String(x.e.type), importe: cobroDe(x.e).importe, dia: x.d, faltan: x.faltan }; }),
-                prevision: { fin: saldo - fijos - variable + porEntrar, ultimoDia: diasMes, fijos: fijos, variable: variable, porEntrar: porEntrar, colchon: medio ? (saldo + Number(financeProfile.emergency || 0)) / medio : null, top: top ? String((financeProCategoryById(top[0]) || {}).name || 'sin categoría').toLowerCase() : '' }
+                suscripciones: subs.map(function (x) { return { id: String(x.e.id), titulo: String(x.e.title || 'sin nombre'), tipo: String(x.e.type), importe: cobroDe(x.e).importe, alMes: cobroAlMes(x.e), dia: x.d, faltan: x.faltan, cuando: cobroCuandoPuente(x.e) }; }),
+                prevision: { fin: previsto.fin, ultimoDia: diasMes, fijos: previsto.comp.totalCobros, programados: previsto.comp.totalProgramados, planes: previsto.comp.totalPlanes, variable: previsto.variable, porEntrar: previsto.porEntrar, colchon: medio ? (saldo + Number(financeProfile.emergency || 0)) / medio : null, top: top ? String((financeProCategoryById(top[0]) || {}).name || 'sin categoría').toLowerCase() : '' }
             };
         }
     };
@@ -409,7 +413,7 @@
         var activas = subs.filter(function (e) { return e.active !== false; }).sort(function (a, b) { return faltan(a) - faltan(b); });
         var deBaja = subs.filter(function (e) { return e.active === false; });
         return {
-            activas: activas.map(function (e) { return { id: String(e.id), titulo: String(e.title || ''), importe: cobroDe(e).importe, dia: cobroDe(e).dia, faltan: faltan(e) }; }),
+            activas: activas.map(function (e) { return { id: String(e.id), titulo: String(e.title || ''), importe: cobroDe(e).importe, alMes: cobroAlMes(e), dia: cobroDe(e).dia, faltan: faltan(e), cuando: cobroCuandoPuente(e) }; }),
             deBaja: deBaja.map(function (e) {
                 var b = suscripcionBajaAbierta(e), c = suscripcionCobrosTrasBaja(e);
                 return { id: String(e.id), titulo: String(e.title || ''), importe: cobroDe(e).importe, desde: b ? suscripcionFechaCorta(b.desde) : '', cobro: c.length ? { importe: Number(c[0].amount) || 0, fecha: suscripcionFechaCorta(c[0].date) } : null };
@@ -640,7 +644,7 @@
         },
         suscripcionDatos: function (id) {
             var e = entries.find(function (x) { return String(x.id) === id; });
-            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(cobroDe(e).cada > 1 ? cobroDe(e).importe : e.amount != null ? e.amount : ''), dia: cobroDe(e).dia, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: cobroDe(e).vigilar, web: e.logoDominio || '' } : null);
+            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(cobroDe(e).cada > 1 ? cobroDe(e).importe : e.amount != null ? e.amount : ''), dia: cobroDe(e).dia, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: cobroDe(e).vigilar, web: e.logoDominio || '', periodo: cobroDe(e).cada > 1 ? cobroCadaTexto(cobroDe(e).cada) : '' } : null);
         },
         // openFinanceProTransactionModal: el borrador del editor con lo que hace falta para pintarlo.
         movimientoDatos: function (id, tipo) {

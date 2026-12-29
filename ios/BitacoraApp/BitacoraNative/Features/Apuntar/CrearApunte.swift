@@ -121,6 +121,7 @@ enum CrearApunte {
         case "recurrente":
             guard !titulo.isEmpty else { return falla("falta qué hacer") }
             let rc = r.recurrencia
+            if rc == nil, let no = r.sinRepetir, !no.isEmpty { return falla("«\(no)» no se puede repetir") }
             let frecuencia = rc?.frecuencia ?? "diaria"
             let rid = id("ap_rec", ahora)
             var o: [String: JSONValue] = ["id": .string(rid), "activo": .bool(true), "completadas": .object([:]), "texto": .string(titulo), "frecuencia": .string(frecuencia)]

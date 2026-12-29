@@ -56,6 +56,7 @@ struct CalendarioView: View {
     @Environment(AppCoordinator.self) private var c
     @State private var modelo = CalendarioModel()
     @State private var borrando: EventoDia?
+    @State private var eligiendo: EleccionSerie?
     @State private var aviso: String?
     // Lo ya leído de otros meses, para que sus puntitos estén al volver deslizando sin esperar a la lectura.
     @State private var vistas: [YearMonth: VistaMes] = [:]
@@ -135,6 +136,7 @@ struct CalendarioView: View {
         .onChange(of: modelo.vista) { _, v in if let v { vistas[v.mes] = v } }
         .onChange(of: c.revision) { _, _ in vistas = vistas.filter { $0.key == modelo.mes } }
         .onChange(of: fase) { _, f in if f == .active { hoy = CalendarioBitacora.madrid.dia(de: Date()) } }
+        .elegirSerie($eligiendo)
         .confirmationDialog("¿borrar este evento?", isPresented: Binding(get: { borrando != nil }, set: { if !$0 { borrando = nil } }), titleVisibility: .visible) {
             Button("borrar.", role: .destructive) {
                 guard let e = borrando else { return }
@@ -301,7 +303,11 @@ struct CalendarioView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel([e.hora ?? "todo el día", e.titulo, detalle].filter { !$0.isEmpty }.joined(separator: ", "))
         .contextMenu {
-            if e.editable { Button("borrar.", role: .destructive) { borrando = e } }
+            if e.editable {
+                Button("borrar.", role: .destructive) {
+                    if e.serie != nil { eligiendo = EleccionSerie(evento: e, dia: d, borrar: true) } else { borrando = e }
+                }
+            }
         }
     }
 

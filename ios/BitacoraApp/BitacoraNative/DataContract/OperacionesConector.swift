@@ -101,6 +101,8 @@ extension OperacionesExtra {
             }
             if let t = dh["titulo"]?.texto, !t.isEmpty, nota["title"]?.texto == t { nota.removeValue(forKey: "title") }
             notas[n] = .object(nota)
+            // Si la nota la creó esa operación y no queda nada en ella, se va con lo demás.
+            if dh["nueva"]?.booleano == true, (nota["content"]?.texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, (nota["title"]?.texto ?? "").isEmpty { notas.remove(at: n) }
             r["notes"] = .some(.array(notas))
         default:
             return nil
@@ -114,6 +116,27 @@ extension OperacionesExtra {
              ("tarea", _), ("quitar", "movimiento"), ("reinsertar", "tarea"), ("reinsertar", "evento"), ("reinsertar", "movimiento"), ("nota", _): return true
         default: return false
         }
+    }
+
+    // aplicarOpSegura: lo que no se ha podido aplicar deja una línea que lo dice, sin deshacer. Antes la propuesta se borraba
+    // del servidor sin dejar rastro. Si `ref` ya está en algún dato es que estaba aplicada: no es un fallo.
+    static func aplicarConectorODecirlo(_ d: [String: JSONValue], _ valores: [String: JSONValue?]) -> [String: JSONValue?] {
+        var r = aplicarConector(d, valores)
+        guard let ref = d["ref"]?.texto, !ref.isEmpty, let op = d["op"]?.objeto else { return r }
+        let reg = (r["registroConector"] ?? nil)?.lista ?? []
+        if reg.contains(where: { $0["id"]?.comoId == ref }) { return r }
+        if valores.values.contains(where: { v in v.map { EscritorJSON.texto($0).contains(ref) } ?? false }) { return r }
+        let que = BandejaConector.describir(op)
+        let texto = [que.tipo, que.texto].filter { !$0.isEmpty }.joined(separator: ": ")
+        let linea: JSONValue = .object(["id": .string(ref), "cuando": .string(d["cuando"]?.texto ?? ""), "tipo": op["tipo"] ?? .null,
+                                        "resumen": .string("no se ha podido aplicar: \(texto)" + (texto.hasSuffix(".") ? "" : ".")),
+                                        "deshacer": .null, "origen": .string("fallido")])
+        r["registroConector"] = .some(.array(Array(([linea] + reg).prefix(300))))
+        return r
+    }
+
+    static func fallida(_ ref: String, en doc: DocumentoBitacora?) -> Bool {
+        (((try? doc?.valor(de: "registroConector")) ?? nil)?.lista ?? []).contains { $0["id"]?.comoId == ref && $0["origen"]?.texto == "fallido" }
     }
 
     // `ref` es «ia_» + el id de la fila: si ya está aplicado (aquí o en la web), no hace nada.
@@ -282,7 +305,8 @@ extension OperacionesExtra {
         case "nota":
             let fecha = t("fecha").isEmpty ? hoy : t("fecha")
             var notas = (valores["notes"] ?? nil)?.lista ?? []
-            if !notas.contains(where: { $0["date"]?.texto == fecha }) {
+            let nueva = !notas.contains(where: { $0["date"]?.texto == fecha })
+            if nueva {
                 notas.append(.object(["id": .string("note_" + ref), "date": .string(fecha), "content": .string(""), "createdAt": .string(cuando)]))
             }
             guard let i = notas.firstIndex(where: { $0["date"]?.texto == fecha }), var nota = notas[i].objeto else { return r }
@@ -300,7 +324,7 @@ extension OperacionesExtra {
             r["notes"] = .some(.array(notas))
             resumen = "en la nota del \(fecha): «\(corto(titulo.isEmpty ? t("texto") : titulo))»."
             deshacer = .object(["accion": .string("nota"), "notaId": nota["id"] ?? .null, "antes": antes, "despues": nota["content"] ?? .null,
-                                "titulo": .string(usaTitulo ? titulo : "")])
+                                "titulo": .string(usaTitulo ? titulo : ""), "nueva": .bool(nueva)])
         case "movimiento":
             guard var fp = (valores["financePro"] ?? nil)?.objeto else { return r }
             var txs = fp["transactions"]?.lista ?? []

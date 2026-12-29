@@ -18,6 +18,15 @@ struct EventoDia: Sendable, Identifiable, Equatable {
     var fin: String? = nil
     // `eventType` de un evento (social, cine, futbol...): su símbolo y su nombre (3.7).
     var tipoEvento = ""
+    // Minutos de antelación de sus avisos (`avisos`; sin él, una hora).
+    var avisos: [Int] = [60]
+    // Un día de un evento que se repite (Repeticion): el id de lo guardado, «cada lunes» y su primer día.
+    var serie: String? = nil
+    var repeticion = ""
+    var primero: LocalDay? = nil
+
+    /// El id de la entrada guardada: el de un día de una serie («<id>@<fecha>») no existe en `entries`.
+    var idGuardado: String { serie ?? id }
 }
 
 struct VistaMes: Sendable, Equatable {
@@ -58,6 +67,13 @@ enum LecturaCalendario {
                     d = d.sumando(dias: 1)
                 }
                 continue
+            } else if Repeticion.regla(o) != nil, Repeticion.primerDia(o) != nil {
+                guard let uno = LocalDay(year: mes.year, month: mes.month, day: 1) else { continue }
+                let ultimo = uno.sumando(dias: Repeticion.diasDelMes(mes.year, mes.month) - 1)
+                for d in Repeticion.entre(o, desde: uno, hasta: ultimo) {
+                    r[d, default: []].append(evento(o, id: id, tipo: tipo, anio: mes.year, categorias: cats, dia: d))
+                }
+                continue
             } else {
                 dia = (o["date"]?.texto).flatMap(LocalDay.init(iso:)) ?? (o["startDate"]?.texto).flatMap(LocalDay.init(iso:))
             }
@@ -88,7 +104,7 @@ enum LecturaCalendario {
         o["calendarLog"]?.booleano == true || id.hasPrefix("weekly_task_done_") || id.hasPrefix("planner_done_") || id.hasPrefix("recurring_done_")
     }
 
-    static func evento(_ o: [String: JSONValue], id: String, tipo: String, anio: Int, categorias: [String: String] = [:]) -> EventoDia {
+    static func evento(_ o: [String: JSONValue], id: String, tipo: String, anio: Int, categorias: [String: String] = [:], dia: LocalDay? = nil) -> EventoDia {
         var titulo = o["title"]?.texto ?? ""
         if tipo == "birthday" {
             var t = "cumpleaños de \(titulo)"
@@ -108,33 +124,26 @@ enum LecturaCalendario {
         } else {
             categoria = o["categoryId"]?.comoId.flatMap { categorias[$0] } ?? ""
         }
-        return EventoDia(id: id, titulo: titulo, hora: hora, lugar: o["place"]?.texto ?? "", notas: o["notes"]?.texto ?? "",
+        let repite = dia != nil && Repeticion.regla(o) != nil
+        return EventoDia(id: dia.map { repite ? Repeticion.idOcurrencia(id, o, $0) : id } ?? id, titulo: titulo, hora: hora, lugar: o["place"]?.texto ?? "", notas: o["notes"]?.texto ?? "",
                          tipo: tipo, editable: tipo == "event" && o["linkedItemId"] == nil, sinAviso: o["sinAviso"]?.booleano == true,
                          meta: [o["place"]?.texto ?? "", categoria].filter { !$0.isEmpty }.joined(separator: ", "),
                          entradas: o["entradas"]?.lista?.count ?? 0, fin: o["endTime"]?.texto.flatMap { $0.isEmpty ? nil : $0 },
-                         tipoEvento: tipoEvento)
+                         tipoEvento: tipoEvento, avisos: Repeticion.avisos(o), serie: repite ? id : nil,
+                         repeticion: repite ? Repeticion.texto(o) : "", primero: repite ? Repeticion.primerDia(o) : nil)
     }
 
     static let tiposLaborales = ["reunion": "reunión", "turno": "turno", "formacion": "formación", "viaje": "viaje de trabajo", "otro": "trabajo"]
-
-    // suscripcionVigente (js/suscripciones.js).
-    static func vigente(_ o: [String: JSONValue], _ iso: String) -> Bool {
-        if let alta = o["altaDesde"]?.texto, iso < alta { return false }
-        let bajas = o["bajas"]?.lista ?? []
-        if bajas.contains(where: { b in
-            guard let desde = b["desde"]?.texto else { return false }
-            return iso >= desde && (b["hasta"]?.texto.map { iso < $0 } ?? true)
-        }) { return false }
-        if o["active"]?.booleano == false && !bajas.contains(where: { $0["hasta"]?.texto == nil }) { return false }
-        return true
-    }
 
     private static func anadirRecurrentes(_ doc: DocumentoBitacora, _ lista: [JSONValue], _ mes: YearMonth, _ r: inout [LocalDay: [EventoDia]]) {
         let laboral = (try? doc.valor(de: "agendaLaboral")) ?? nil
         let enPrincipal = laboral?["enPrincipal"]?.booleano != false
         let horario = laboral?["horario"]?.objeto?.filter { $0.value.objeto != nil } ?? [:]
         let trabajos = lista.compactMap(\.objeto).filter { $0["type"]?.texto == "work" && $0["startDate"]?.texto != nil }
+        // Uno mensual sin día no tiene cuándo salir; uno de cada varios meses, solo en el suyo.
         let pagos = lista.compactMap(\.objeto).filter { ["subscription", "fixed_expense"].contains($0["type"]?.texto ?? "") }
+            .map { (p: $0, c: Cobro($0)) }
+            .filter { $0.c.toca(mes.iso) && ($0.c.cada > 1 || (Dinero.decimal($0.p["renewalDay"]) ?? 0) != 0) }
         let citas = laboral?["citas"]?.lista?.compactMap(\.objeto) ?? []
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
@@ -166,12 +175,12 @@ enum LecturaCalendario {
                                            meta: [c["lugar"]?.texto ?? "", "trabajo"].filter { !$0.isEmpty }.joined(separator: ", ")))
                 }
             }
-            for p in pagos {
-                guard let dia = Dinero.decimal(p["renewalDay"]).map({ NSDecimalNumber(decimal: $0).intValue }), dia > 0,
-                      min(dia, diasMes) == d.day, vigente(p, iso) else { continue }
+            for (p, cobro) in pagos {
+                guard cobro.fecha(mes.iso) == iso, LecturaFinanzas.suscripcionVigente(p, fecha: iso) else { continue }
+                let importe = LecturaFinanzas.importeCobro(p, cobro)
                 extra.append(EventoDia(id: "pago_" + (p["id"]?.comoId ?? ""), titulo: "pago: \(p["title"]?.texto ?? "")", hora: nil, lugar: "", notas: "",
                                        tipo: "pago", editable: false, sinAviso: true,
-                                       meta: Dinero.decimal(p["amount"]).map(Dinero.formato) ?? "", suave: true))
+                                       meta: importe == 0 ? "" : Dinero.formato(importe), suave: true))
             }
             if !extra.isEmpty { r[d, default: []].append(contentsOf: extra) }
         }

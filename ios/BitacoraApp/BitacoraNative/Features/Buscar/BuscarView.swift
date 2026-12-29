@@ -21,6 +21,7 @@ enum LecturaBusqueda {
         for a in Apartados.visibles(doc).flatMap(\.1) where casa(a.nombre) {
             r.append(.init(id: "a:" + a.vista, titulo: a.nombre + ".", detalle: "apartado", vista: a.vista == "studies" ? Apartados.destinoEstudios(doc) : a.vista))
         }
+        let hoy = CalendarioBitacora.madrid.dia(de: Date())
         let tipos = ["book": "libro", "series": "serie", "movie": "película", "game": "videojuego"]
         for e in ((try? doc.valor(de: "entries")) ?? nil)?.lista ?? [] {
             guard let id = e["id"]?.comoId, e["calendarLog"]?.booleano != true, !id.hasPrefix("planner_done_"), !id.hasPrefix("recurring_done_") else { continue }
@@ -29,7 +30,7 @@ enum LecturaBusqueda {
             if let n = tipos[t], ve("culture") {
                 r.append(.init(id: "o:" + id, titulo: e["title"]?.texto ?? "", detalle: n + (e["author"]?.texto.map { ", " + $0 } ?? ""), vista: "culture"))
             } else if ["event", "birthday", "travel"].contains(t), ve("calendar") {
-                r.append(.init(id: "e:" + id, titulo: e["title"]?.texto ?? "", detalle: (e["date"]?.texto ?? "") + (e["time"]?.texto.map { $0.isEmpty ? "" : ", " + $0 } ?? ""), vista: "calendar"))
+                r.append(.init(id: "e:" + id, titulo: e["title"]?.texto ?? "", detalle: (Repeticion.diaEnLista(e.objeto ?? [:], hoy: hoy)?.iso ?? e["date"]?.texto ?? "") + (e["time"]?.texto.map { $0.isEmpty ? "" : ", " + $0 } ?? ""), vista: "calendar"))
             } else if t == "project", ve("projects") {
                 r.append(.init(id: "p:" + id, titulo: e["title"]?.texto ?? "", detalle: "proyecto", vista: "projects"))
             }
@@ -42,7 +43,8 @@ enum LecturaBusqueda {
         }
         if ve("notes") {
             for n in ((try? doc.valor(de: "notes")) ?? nil)?.lista ?? [] {
-                let txt = n["content"]?.texto ?? n["text"]?.texto ?? n["title"]?.texto ?? ""
+                // Una carta cerrada tiene `content` vacío: solo se encuentra por su título.
+                let txt = [n["content"]?.texto, n["text"]?.texto, n["title"]?.texto].compactMap { $0 }.first { !$0.isEmpty } ?? ""
                 if casa(txt) { r.append(.init(id: "n:" + (n["id"]?.comoId ?? UUID().uuidString), titulo: String(txt.prefix(80)), detalle: "nota", vista: "notes")) }
             }
         }

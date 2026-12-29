@@ -82,6 +82,7 @@ struct RutinaHoy: Sendable, Equatable, Identifiable {
 struct VistaRutinas: Sendable, Equatable {
     var rutinas: [RutinaHoy]
     let activas: Int                 // activas en total, toquen hoy o no (para el estado vacío)
+    var paradas: [String] = []       // las que una semana de mínimos tiene paradas hoy
 
     var hechas: Int { rutinas.filter(\.hecha).count }
     var progreso: Double { rutinas.isEmpty ? 0 : Double(hechas) / Double(rutinas.count) }
@@ -92,7 +93,7 @@ struct VistaRutinas: Sendable, Equatable {
 }
 
 enum LecturaRutinas {
-    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.dia(de: Date())) -> VistaRutinas {
+    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.diaRutinas(Date())) -> VistaRutinas {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         // 0 = domingo, como getDay() en la web.
@@ -103,9 +104,11 @@ enum LecturaRutinas {
         let lunes = hoy.sumando(dias: -((diaHoy + 6) % 7))
         var rutinas: [RutinaHoy] = []
         var activas = 0
+        var paradas: [String] = []
         for x in ((try? doc.valor(de: "habits")) ?? nil)?.lista ?? [] {
             guard let o = x.objeto, let id = o["id"]?.comoId, o["activo"]?.booleano != false else { continue }
             activas += 1
+            if Pausas.enPausa(o, hoy.iso) { paradas.append(o["texto"]?.texto ?? ""); continue }
             let f = o["frecuencia"]?.objeto
             let dias = Set((f?["dias"]?.lista ?? []).compactMap { Dinero.decimal($0) }.map { NSDecimalNumber(decimal: $0).intValue })
             let frecuencia: RutinaHoy.Frecuencia
@@ -121,7 +124,7 @@ enum LecturaRutinas {
 
             let semana = (0..<7).map { i -> DiaRutina in
                 let d = lunes.sumando(dias: i)
-                return DiaRutina(iso: d.iso, hecho: hecho(d), toca: toca((i + 1) % 7), esHoy: d == hoy, futuro: hoy < d)
+                return DiaRutina(iso: d.iso, hecho: hecho(d), toca: toca((i + 1) % 7) && !Pausas.enPausa(o, d.iso), esHoy: d == hoy, futuro: hoy < d)
             }
 
             var previa = 0
@@ -130,8 +133,9 @@ enum LecturaRutinas {
                 // Semanas cumplidas antes de esta (habitStreak con tipo «semana»).
                 var l = lunes.sumando(dias: -7)
                 for _ in 0..<300 {
-                    guard (0..<7).filter({ hecho(l.sumando(dias: $0)) }).count >= veces else { break }
-                    previa += 1
+                    let dias = (0..<7).map { l.sumando(dias: $0) }
+                    // Una semana con días en pausa que no llega ni suma ni rompe.
+                    if dias.filter(hecho).count >= veces { previa += 1 } else if !dias.contains(where: { Pausas.enPausa(o, $0.iso) }) { break }
                     l = l.sumando(dias: -7)
                 }
             case .diaria, .dias:
@@ -139,7 +143,7 @@ enum LecturaRutinas {
                 var d = hoy.sumando(dias: -1)
                 var ds = (diaHoy + 6) % 7
                 for _ in 0..<2000 {
-                    if hecho(d) { previa += 1 } else if toca(ds) { break }
+                    if hecho(d) { previa += 1 } else if toca(ds) && !Pausas.enPausa(o, d.iso) { break }
                     d = d.sumando(dias: -1)
                     ds = (ds + 6) % 7
                 }
@@ -150,6 +154,6 @@ enum LecturaRutinas {
                                      objetivo: RutinasRecurrentesOp.objetivo(o), unidad: o["unidad"]?.texto ?? "",
                                      cuenta: RutinasRecurrentesOp.cuenta(o, hoy.iso)))
         }
-        return VistaRutinas(rutinas: rutinas, activas: activas)
+        return VistaRutinas(rutinas: rutinas, activas: activas, paradas: paradas)
     }
 }

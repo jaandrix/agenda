@@ -404,7 +404,7 @@ struct AjustesCalendarioView: View {
             // El servidor firma con la versión guardada en la nube: primero se sube.
             await c.sincronizar()
         } catch {
-            c.avisar("no se pudo guardar en este iphone.")
+            c.avisar("no se pudo guardar en este iphone.", error: true)
         }
         await pedir()
     }
@@ -430,7 +430,7 @@ struct CorreoSemanalFila: View {
                 c.avisar(v ? "te llegará el domingo a las 18:00." : "correo de los domingos apagado.")
             } catch {
                 activo = antes
-                c.avisar("no se pudo cambiar.")
+                c.avisar("no se pudo cambiar.", error: true)
             }
         }
     }

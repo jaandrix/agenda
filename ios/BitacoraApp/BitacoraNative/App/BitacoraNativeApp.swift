@@ -249,10 +249,6 @@ struct PrincipalView: View {
         .onChange(of: c.pestana) { masUsados = nil }
         .onChange(of: c.rutaMas) { masUsados = nil }
         .background(Paleta.fondo.ignoresSafeArea())
-        .overlay(alignment: .top) {
-            if let aviso = c.aviso { AvisoFlotante(texto: aviso) }
-        }
-        .animation(sinMovimiento ? nil : .easeOut(duration: 0.18), value: c.aviso)
         .onChange(of: c.pestana) { _, p in
             Medidas.cambioDePestana(p)
         }

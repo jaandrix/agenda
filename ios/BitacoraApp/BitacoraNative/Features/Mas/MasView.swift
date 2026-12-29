@@ -32,7 +32,7 @@ struct VistaMas: Sendable, Equatable {
 // Rutinas (`habits`: rutinaToca y rutinaHechasSemana de la web, día del calendario), notas (`notes`) y lo que viene de
 // las asignaturas (`studies.subjects[].exams/assignments`).
 enum LecturaMas {
-    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.dia(de: Date())) -> VistaMas {
+    static func vista(_ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.diaRutinas(Date())) -> VistaMas {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let semanaDe = { (d: LocalDay) -> Int in
@@ -41,7 +41,7 @@ enum LecturaMas {
         let lunes = hoy.sumando(dias: -((semanaDe(hoy) + 6) % 7))
         var rutinas: [Rutina] = []
         for x in ((try? doc.valor(de: "habits")) ?? nil)?.lista ?? [] {
-            guard let o = x.objeto, let id = o["id"]?.comoId, o["activo"]?.booleano != false else { continue }
+            guard let o = x.objeto, let id = o["id"]?.comoId, o["activo"]?.booleano != false, !Pausas.enPausa(o, hoy.iso) else { continue }
             let f = o["frecuencia"]?.objeto
             if f?["tipo"]?.texto == "dias", let dias = f?["dias"]?.lista, !dias.isEmpty,
                !dias.compactMap({ Dinero.decimal($0) }).map({ NSDecimalNumber(decimal: $0).intValue }).contains(semanaDe(hoy)) { continue }

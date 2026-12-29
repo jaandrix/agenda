@@ -133,6 +133,7 @@ struct AjustesRecurrente: Sendable, Equatable {
 extension LecturaPlanificador {
     static func tocaHoy(_ t: [String: JSONValue], _ dia: LocalDay) -> Bool {
         guard t["activo"]?.booleano == true else { return false }
+        if Pausas.enPausa(t, dia.iso) { return t["completadas"]?[dia.iso]?.booleano == true }
         let desdeHecha = desdeCompletada(t)
         let sinAmontonar = t["sinAmontonar"]?.booleano == true
         if t["completadas"]?[dia.iso]?.booleano == true && (desdeHecha || sinAmontonar) { return true }

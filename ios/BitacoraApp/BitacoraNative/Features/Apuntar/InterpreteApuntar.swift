@@ -65,6 +65,8 @@ struct CamposApunte: Sendable, Equatable, Decodable {
     var prioridad: String? = nil
     // 3.5: «antes del viernes»: la fecha es la fecha límite de una tarea sin día (solo viene cuando es true).
     var limite: Bool? = nil
+    // Lo dicho de repetirse que no se puede guardar («cada trimestre»): sin esto quedaba como diaria.
+    var sinRepetir: String? = nil
 }
 
 struct ApunteInterpretado: Sendable, Equatable, Decodable {

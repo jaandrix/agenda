@@ -15,6 +15,7 @@ struct FichaEventoView: View {
     @State private var pantallaCompleta = false
     @State private var entradaABorrar: EntradaQR?
     @State private var borrando: EventoDia?
+    @State private var eligiendo: EleccionSerie?
     @State private var entradaAbierta = false
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
     @State private var cumple: CumpleEditando?
@@ -26,7 +27,7 @@ struct FichaEventoView: View {
                 filas.entradaEscalonada(1)
                 if !entradas.isEmpty { tarjetaEntradas.entradaEscalonada(2) }
                 if evento.tipo == "event" {
-                    AnadirEntradaQR(eventoId: evento.id) { Task { await cargarEntradas(forzar: true) } }
+                    AnadirEntradaQR(eventoId: evento.idGuardado) { Task { await cargarEntradas(forzar: true) } }
                         .entradaEscalonada(3)
                 }
                 acciones.padding(.top, Medida.xs).entradaEscalonada(4)
@@ -48,6 +49,7 @@ struct FichaEventoView: View {
                                     entradas: entradas, indice: min(indice, max(entradas.count - 1, 0)))
         }
         .hoja(item: $cumple) { k in EditorCumple(editando: k) }
+        .elegirSerie($eligiendo) { cerrar() }
         .confirmarBorrado($borrando, titulo: { _ in "¿borrar este evento?" }) { e in
             Task { @MainActor in if await c.guardar(.borrarEntrada(id: e.id), fallo: "no se pudo borrar en este iPhone.") { Haptica.exito(); cerrar() } }
         }
@@ -102,6 +104,14 @@ struct FichaEventoView: View {
             if !resto.isEmpty {
                 SeparadorFila()
                 FilaTarjeta(icono: "eventos", titulo: resto, detalle: "más.")
+            }
+            if evento.serie != nil {
+                SeparadorFila()
+                FilaTarjeta(icono: "rutinas", titulo: evento.repeticion, detalle: "se repite.")
+            }
+            if evento.editable && evento.hora != nil {
+                SeparadorFila()
+                FilaTarjeta(icono: "avisos", titulo: Repeticion.textoAvisos(evento.sinAviso ? [] : evento.avisos), detalle: "avisos.")
             }
             if !evento.notas.isEmpty {
                 SeparadorFila()
@@ -182,6 +192,7 @@ struct FichaEventoView: View {
         HStack(spacing: Medida.xs) {
             if evento.editable {
                 Button("editar.") {
+                    if evento.serie != nil { eligiendo = EleccionSerie(evento: evento, dia: dia, borrar: false); return }
                     c.modal = .evento(EditorEvento(id: evento.id, nuevo: false, fecha: dia, hora: evento.hora, titulo: evento.titulo,
                                                    lugar: evento.lugar, notas: evento.notas))
                 }
@@ -194,7 +205,9 @@ struct FichaEventoView: View {
             ShareLink(item: textoCompartir) { Text("compartir.") }
                 .buttonStyle(.capsula(.blanco, ancho: true))
             if evento.editable {
-                Button { borrando = evento } label: { Text("borrar.").foregroundStyle(Lienzo.negativo) }
+                Button {
+                    if evento.serie != nil { eligiendo = EleccionSerie(evento: evento, dia: dia, borrar: true) } else { borrando = evento }
+                } label: { Text("borrar.").foregroundStyle(Lienzo.negativo) }
                     .buttonStyle(.capsula(.blanco))
             }
         }
@@ -230,14 +243,14 @@ struct FichaEventoView: View {
 
     private func quitar(_ e: EntradaQR) {
         Task {
-            await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarEntradaQR, ["eventoId": .string(evento.id), "id": .string(e.id)]))
+            await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarEntradaQR, ["eventoId": .string(evento.idGuardado), "id": .string(e.id)]))
             await cargarEntradas(forzar: true)
         }
     }
 
     private func cargarEntradas(forzar: Bool = false) async {
         guard forzar || evento.entradas > 0, let doc = await c.documentoVisible() else { return }
-        let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == evento.id }?["entradas"]?.lista ?? []
+        let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == evento.idGuardado }?["entradas"]?.lista ?? []
         entradas = lista.compactMap(EntradaQR.desde)
         indice = min(indice, max(entradas.count - 1, 0))
     }
