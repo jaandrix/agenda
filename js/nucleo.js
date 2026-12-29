@@ -14,7 +14,7 @@
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], dospasos: ['dos-pasos'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], dospasos: ['dos-pasos'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'], irte: ['viaje-antes'], gente: ['gente'], anuario: ['anuario'], papelera: ['papelera-vista'], importar: ['importar-tareas'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -36,12 +36,13 @@
                 sc.onload = ok;
                 sc.onerror = () => mal(new Error('No se pudo cargar ' + archivo));
                 document.head.appendChild(sc);
-            })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
+            })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; papeleraEnvolver(); }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openDosPasos', 'dospasos'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openDosPasos', 'dospasos'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta'], ['openAntesDeIrte', 'irte'], ['openAnuario', 'anuario'], ['openPapelera', 'papelera'], ['openImportarTareas', 'importar']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
+            sustituto.sustituto = true;
             window[nombre] = sustituto;
         });
 
@@ -165,7 +166,7 @@
             cambiarSuperficieActiva('login');
             // Siempre con una página nueva: sin recargar, lo de esta cuenta seguía en memoria y pasaba a la siguiente que
             // entrara en el mismo aparato. En la app instalada se vuelve al acceso; en el navegador, a la portada.
-            if (isMobileStandaloneMode()) location.replace('/app/');
+            if (appInstalada()) location.replace('/app/');
             else showLandingScreen();
         }
 
@@ -922,14 +923,21 @@
             let instalada = false;
             try { instalada = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (_) { /* sin matchMedia */ }
             const modo = nativo ? 'ios-wrapper' : instalada ? 'pwa' : 'browser';
+            // En el navegador de un teléfono (dedo y pantalla pequeña; las tabletas pasan de 600 por su lado corto) sale la misma
+            // versión móvil que instalada, salvo que se haya pedido la clásica. app/index.html hace la misma cuenta antes de pintar.
+            let telefono = false, clasica = false;
+            try { telefono = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; } catch (_) { /* sin matchMedia */ }
+            try { clasica = localStorage.getItem('bitacora-version-clasica') === '1'; } catch (_) { /* sin almacenamiento */ }
+            const movil = modo !== 'browser' || (telefono && !clasica);
             const capacidades = new Set(nativo?.capabilities || []);
             if ('share' in navigator) capacidades.add('nativeShare');
             if ('serviceWorker' in navigator) capacidades.add('offlineShell');
             if ('PushManager' in window) capacidades.add('push');
             document.documentElement.classList.toggle('app-pwa', modo === 'pwa');
             document.documentElement.classList.toggle('app-ios-wrapper', modo === 'ios-wrapper');
-            document.documentElement.classList.toggle('app-mobile', modo !== 'browser');
-            return Object.freeze({ modo, plataforma: nativo?.platform || null, versionNativa: nativo?.version || null, puede: c => capacidades.has(c) });
+            document.documentElement.classList.toggle('app-mobile', movil);
+            document.documentElement.classList.toggle('app-navegador', movil && modo === 'browser');
+            return Object.freeze({ modo, movil, telefono, plataforma: nativo?.platform || null, versionNativa: nativo?.version || null, puede: c => capacidades.has(c) });
         })();
         // En el navegador se puede ampliar con los dedos. La app instalada sigue a tamaño fijo, como una app: su letra se
         // cambia en Ajustes. Se añade a lo que ya haya (viewport-fit).
@@ -964,7 +972,13 @@
             document.addEventListener('pointercancel', soltar, { capture: true, passive: true });
         })();
 
-        function isMobileStandaloneMode() { return appEntorno.modo !== 'browser'; }
+        // La versión móvil, instalada o en el navegador del teléfono; appInstalada, solo si se abre como app.
+        function isMobileStandaloneMode() { return appEntorno.movil; }
+        function appInstalada() { return appEntorno.modo !== 'browser'; }
+        function elegirVersionMovil(clasica) {
+            try { if (clasica) localStorage.setItem('bitacora-version-clasica', '1'); else localStorage.removeItem('bitacora-version-clasica'); } catch (_) { showToast('Este navegador no deja guardar la elección', true); return; }
+            location.reload();
+        }
         let mobileStandaloneActive = false;
         let mobileMenuAbierto = false;
         let mobileDiaSel = null;
@@ -1018,6 +1032,8 @@
         // debajo (visto en el iPhone el 05-11). Allí manda la pila en memoria (mobilePila) y el gesto propio del borde.
         // La pila también decide qué es raíz: las pestañas de la barra (y el inicio) la vacían; lo demás se apila.
         const mobileScrolls = {};
+        // El gesto de volver de Safari ya ha movido la página: animarla otra vez se vería doble.
+        let mobileAtrasDelSistema = false;
         let mobilePila = [];
         // Tampoco las capas (menú, modales): una entrada sobrante dejaba el gesto de «adelante» del borde derecho, que
         // llevaba a otra pantalla. Solo instalada: en Safari normal la flecha atrás sigue cerrando el modal.
@@ -1073,8 +1089,8 @@
             aplicarSwitchView(view);
             // Volver y cambiar de pestaña dejan la página donde la dejaste; entrar desde el menú empieza arriba.
             if (shell) shell.scrollTop = desdeHistorial || tipo === 'm-pestana' ? mobileScrolls[view] || 0 : 0;
-            const anim = desdeHistorial ? 'm-pag-atras' : tipo === 'm-pestana' ? 'm-pag-funde' : view === 'calendar' ? 'm-pag-atras' : 'm-pag-adelante';
-            document.querySelector('#mobile-shell .m-pagina')?.classList.add(anim);
+            const anim = desdeHistorial && mobileAtrasDelSistema ? '' : desdeHistorial ? 'm-pag-atras' : tipo === 'm-pestana' ? 'm-pag-funde' : view === 'calendar' ? 'm-pag-atras' : 'm-pag-adelante';
+            if (anim) document.querySelector('#mobile-shell .m-pagina')?.classList.add(anim);
             mobileContarVisita(view);
             if (typeof afterEnter === 'function') afterEnter();
         }
@@ -1293,6 +1309,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         }
 
         function mobileCuentaMenu(view) {
+            if (view === 'avisos') { const { vistos } = avisosEstado(); return computeNotifItems().filter(it => !vistos.has(it.clave)).length; }
             if (view === 'bandeja') return bandejaPendiente.length;
             if (view === 'actualizaciones') return pedidos.filter(p => p.estado !== 'entregado').length;
             if (view === 'planner') {
@@ -1311,6 +1328,15 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const muestras = { asfalto: ['#302f2c', '#efede3'], papel: ['#FAF8F5', '#302f2c'], acuarela: ['#E7E2D9', '#8A2233'], pizarra: ['#C0C8CA', '#1A2D42'], oliva: ['#F7F5EE', '#667447'], fundador: ['#1a1916', '#d4b06a'] };
             const tema = temaActual();
             const flecha = '<svg class="m-mfila-flecha" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M30 10l12-10 50 50-50 50-12-10 40-40z"/></svg>';
+            const fila = v => {
+                const nombre = (v === 'calendar' ? 'inicio' : NAV_VIEW_LABELS[v]).toLowerCase();
+                const cuenta = mobileCuentaMenu(v);
+                const icoKey = v === 'calendar' ? 'inicio' : v;
+                const icoHtml = (NAV_ICONOS[icoKey] || NAV_ICONOS_96[icoKey]) ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
+                return `<button class="m-mfila ${v === view ? 'activa' : ''}" onclick="mobileIr('${v}')">
+                                <i class="m-mfila-ico">${icoHtml}</i><span class="m-mfila-txt">${escapeHtml(nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}${flecha}
+                            </button>`;
+            };
             return `
             <div class="m-menu ${mobileMenuAbierto ? 'abierto' : 'm-menu-dormido'}" id="m-menu">
                 <div class="m-menu-top">
@@ -1318,17 +1344,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     <button class="m-menu-x" onclick="toggleMenuMovil()" aria-label="Cerrar el menú"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M22 12l28 28 28-28 10 10-28 28 28 28-10 10-28-28-28 28-10-10 28-28-28-28z"/></svg></button>
                 </div>
                 <div class="m-menu-cuerpo">
-                    ${navSeccionesVisibles().map(sec => `
+                    <button class="m-menu-buscar" onclick="toggleMenuMovil();openBuscar()"><i class="ico ico-buscar" aria-hidden="true"></i>buscar en todo.</button>
+                    ${configApartados().menuCorto ? renderMobileMenuCorto(fila) : navSeccionesVisibles().map(sec => `
                         <div class="m-menu-grupo">${escapeHtml(sec.label.toLowerCase())}.</div>
-                        <section class="m-mtarjeta">${sec.items.map(it => {
-                            const nombre = (it.view === 'calendar' ? 'inicio' : it.text).toLowerCase();
-                            const cuenta = mobileCuentaMenu(it.view);
-                            const icoKey = it.view === 'calendar' ? 'inicio' : it.view;
-                            const icoHtml = (NAV_ICONOS[icoKey] || NAV_ICONOS_96[icoKey]) ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
-                            return `<button class="m-mfila ${it.view === view ? 'activa' : ''}" onclick="mobileIr('${it.view}')">
-                                <i class="m-mfila-ico">${icoHtml}</i><span class="m-mfila-txt">${escapeHtml(nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}${flecha}
-                            </button>`;
-                        }).join('')}</section>`).join('')}
+                        <section class="m-mtarjeta">${sec.items.map(it => fila(it.view)).join('')}</section>`).join('')}
                     <div class="m-menu-grupo">a tu gusto.</div>
                     <section class="m-mtarjeta m-mtarjeta-ajustes">
                         <div class="m-mopcion"><span>tema.</span>
@@ -1338,9 +1357,47 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                             <div class="m-segmento m-segmento-letra">${TAMANOS_LETRA.map(([id, , z]) => `<button class="${id === tamanoLetraActual() ? 'activo' : ''}" onclick="setTamanoLetra('${id}')" aria-label="Letra ${id}" style="font-size:${Math.round(13 * z)}px">Aa</button>`).join('')}</div>
                         </div>
                         <button class="m-mfila" onclick="toggleMenuMovil();openGuia()"><i class="m-mfila-ico">?</i><span class="m-mfila-txt">guía de bitácora</span>${flecha}</button>
+                        ${appInstalada() ? '' : `<button class="m-mfila" onclick="elegirVersionMovil(true)"><i class="m-mfila-ico">w</i><span class="m-mfila-txt">usar la versión clásica</span>${flecha}</button>`}
                     </section>
                 </div>
             </div>`;
+        }
+
+        // El menú corto de las cuentas nuevas (28-12): lo de arriba de la barra lateral (apartadosConfig.barra, lo mismo en el
+        // ordenador y en el móvil) y, plegado, todo lo demás con su «+». A las cuentas de antes les sigue saliendo entero.
+        let mobileMenuMas = false;
+        const MENU_CORTO_SISTEMA = ['avisos', 'settings'];
+        function menuCortoPorPerfil(perfil) {
+            return ['calendar', 'planner', 'notes', 'finances', ...(perfil !== 'trabajador' ? ['studies'] : []), ...(perfil !== 'estudiante' ? ['work'] : [])];
+        }
+        function renderMobileMenuCorto(fila) {
+            const arriba = barraPrincipales(), resto = barraApartados().filter(v => !arriba.includes(v));
+            const mover = (v, subir) => `<div class="m-mfila-par">${fila(v)}<button class="m-mfila-mover" onclick="mobileMenuMover('${v}', ${subir})" aria-label="${subir ? 'Añadir al menú' : 'Quitar del menú'} ${escapeHtml(NAV_VIEW_LABELS[v].toLowerCase())}"><i class="ico ${subir ? 'ico-mas' : 'ico-menos'}" aria-hidden="true"></i></button></div>`;
+            const sistema = BARRA_SISTEMA.filter(v => MENU_CORTO_SISTEMA.includes(v) || (v === 'bandeja' && bandejaPendiente.length));
+            return `
+                <section class="m-mtarjeta">${arriba.map(v => mobileMenuMas && v !== 'calendar' ? mover(v, false) : fila(v)).join('')}${sistema.map(fila).join('')}</section>
+                <section class="m-mtarjeta m-menu-mas">
+                    <button class="m-mfila" onclick="mobileMenuAlternarMas()" aria-expanded="${mobileMenuMas}"><i class="m-mfila-ico"><i class="ico ico-mas" aria-hidden="true"></i></i><span class="m-mfila-txt">más apartados</span><span class="m-mfila-resto">${resto.length}</span></button>
+                    ${mobileMenuMas ? `${resto.map(v => mover(v, true)).join('')}${BARRA_SISTEMA.filter(v => !sistema.includes(v)).map(fila).join('')}
+                    <button class="m-mfila" onclick="ponerMenuCorto(false)"><i class="m-mfila-ico"><i class="ico ico-lista" aria-hidden="true"></i></i><span class="m-mfila-txt">ver siempre el menú entero</span></button>` : ''}
+                </section>`;
+        }
+        function mobileMenuRepintar(foco) {
+            mobileZonas.menu = null;
+            renderMobileShell();
+            if (foco) document.querySelector(foco)?.focus({ preventScroll: true });
+        }
+        function mobileMenuAlternarMas() { mobileMenuMas = !mobileMenuMas; mobileMenuRepintar('.m-menu-mas .m-mfila'); }
+        function mobileMenuMover(view, subir) {
+            barraMover(view, subir);
+            mobileMenuRepintar('.m-menu-mas .m-mfila');
+            showToast(subir ? 'Añadido al menú' : 'Está en «más apartados»');
+        }
+        async function ponerMenuCorto(corto) {
+            mobileMenuMas = false;
+            apartadosConfig = { ...configApartados(), menuCorto: corto };
+            if (mobileMenuAbierto) mobileMenuRepintar(); else render();
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // Título en dos tonos, a lo cartel: el nombre del apartado en grande
@@ -2287,7 +2344,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const perfil = PERFILES.some(p => p.id === c.perfil) ? c.perfil : 'ambos';
             const opcionales = { ...(c.opcionales || {}) };
             APARTADOS_OPCIONALES.forEach(o => { if (opcionales[o.view] === undefined) opcionales[o.view] = o.porDefecto(); });
-            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null, barra: Array.isArray(c.barra) ? c.barra : null };
+            return { perfil, opcionales, panorama: Array.isArray(c.panorama) ? c.panorama : null, barra: Array.isArray(c.barra) ? c.barra : null, menuCorto: c.menuCorto === true };
         }
 
         // Desde el rediseño del 11-12 todo apartado está disponible para todos: los que no se usan a diario esperan
@@ -2360,6 +2417,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             { view: 'settings', text: 'Datos de la cuenta (exportar/importar)', anchor: 'settings-account-section' },
             { view: 'settings', text: 'Apariencia', anchor: 'settings-appearance-section' },
             { view: 'settings', text: 'Guía de Bitácora', action: 'openGuia' },
+            { view: 'settings', text: 'Papelera', action: 'openPapelera' },
+            { view: 'settings', text: 'Traer tareas de Todoist o TickTick', action: 'openVengoDe' },
             { view: 'settings', text: 'Modo desarrollador', anchor: 'settings-advanced-section' },
             { view: 'settings', text: 'Cerrar sesión en todos los dispositivos', anchor: 'settings-danger-section' },
             { view: 'friends', text: 'Tu perfil y foto', anchor: 'friends-name-section' },
@@ -2612,7 +2671,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         //  BARRA LATERAL DEL ESCRITORIO (rediseño del 11-12)
         //  Arriba, los apartados que sirven a todo el mundo; el resto espera en «más apartados.», un desplegable
         //  donde cada uno lleva un «+» que lo sube. La lista de arriba se guarda en apartadosConfig.barra
-        //  (sincronizado); null = la de serie según el perfil. El menú del móvil no cambia.
+        //  (sincronizado); null = la de serie según el perfil. En el móvil la usa solo el menú corto.
         // ============================================================
         const BARRA_SISTEMA = ['avisos', 'bandeja', 'suggestions', 'settings'];
         let barraMasAbierto = false;
@@ -3155,28 +3214,31 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // en modo navegación), se buscan entradas y notas por título,
         // contenido o etiquetas — igual que hacía el buscador antiguo — para
         // poder saltar directamente a una entrada concreta.
-        function searchEntriesForPalette(q) {
+        function searchEntriesForPalette(consulta) {
             const results = [];
+            // Sin tildes ni mayúsculas: en el móvil casi nadie escribe «película» con tilde al buscar.
+            const plano = s => stripAccents(String(s || '').toLowerCase()), q = plano(consulta);
             entries.forEach(e => {
                 if (!e.title) return;
-                const haystack = [e.title, e.notes, e.description, ...(e.tags || [])].filter(Boolean).join(' ').toLowerCase();
-                if (haystack.includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
+                const haystack = [e.title, e.notes, e.description, ...(e.tags || [])].filter(Boolean).join(' ');
+                if (plano(haystack).includes(q)) results.push({ kind: 'entry', id: e.id, text: e.title });
             });
             notes.forEach(n => {
                 const label = notaNombre(n);
-                if (`${n.title || ''} ${n.content || ''}`.toLowerCase().includes(q) || label.toLowerCase().includes(q)) {
+                // De una carta con llave no se busca (ni se enseña) lo de dentro.
+                if (plano(`${n.title || ''} ${cartaCerrada(n) ? '' : n.content || ''}`).includes(q) || plano(label).includes(q)) {
                     results.push({ kind: 'note', id: n.id, text: label });
                 }
             });
             (studies.subjects || []).forEach(s => {
-                if (s.name && s.name.toLowerCase().includes(q)) results.push({ kind: 'subject', id: s.id, text: s.name });
+                if (s.name && plano(s.name).includes(q)) results.push({ kind: 'subject', id: s.id, text: s.name });
             });
             // Solo busca entre los documentos ya cargados (la lista se trae
             // de Supabase Storage al entrar en Documentos, no al arrancar
             // la app) — si aún no has abierto ese apartado esta sesión, no
             // habrá nada que buscar todavía.
             (documents || []).forEach(d => {
-                if (d.name && d.name.toLowerCase().includes(q)) results.push({ kind: 'document', id: d.name, text: d.name });
+                if (d.name && plano(d.name).includes(q)) results.push({ kind: 'document', id: d.name, text: d.name });
             });
             // Lugares/itinerario/listas viven anidados dentro de cada viaje
             // (entries de tipo 'travel'), sin título propio a ese nivel —
@@ -3184,44 +3246,44 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // bucle de entries de arriba.
             entries.filter(e => e.type === 'travel').forEach(trip => {
                 (trip.places || []).forEach(p => {
-                    if (p.nombre && p.nombre.toLowerCase().includes(q)) {
+                    if (p.nombre && plano(p.nombre).includes(q)) {
                         results.push({ kind: 'trip-place', tripId: trip.id, text: `${p.nombre} - ${trip.title || 'Viaje'}` });
                     }
                 });
                 (trip.itinerario || []).forEach(it => {
-                    if (it.titulo && it.titulo.toLowerCase().includes(q)) {
+                    if (it.titulo && plano(it.titulo).includes(q)) {
                         results.push({ kind: 'trip-itinerary', tripId: trip.id, text: `${it.titulo} - ${trip.title || 'Viaje'}` });
                     }
                 });
                 (trip.listas || []).forEach(lista => {
                     (lista.items || []).forEach(item => {
-                        if (item.texto && item.texto.toLowerCase().includes(q)) {
+                        if (item.texto && plano(item.texto).includes(q)) {
                             results.push({ kind: 'trip-list', tripId: trip.id, text: `${item.texto} - ${trip.title || 'Viaje'}` });
                         }
                     });
                 });
             });
             (links || []).forEach(l => {
-                if ((l.title || '').toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q)) {
+                if (plano(l.title).includes(q) || plano(l.url).includes(q)) {
                     results.push({ kind: 'link', id: l.id, text: l.title || l.url });
                 }
             });
             (collectibles || []).forEach(c => {
-                if (c.name && c.name.toLowerCase().includes(q)) results.push({ kind: 'collectible', id: c.id, text: c.name });
+                if (c.name && plano(c.name).includes(q)) results.push({ kind: 'collectible', id: c.id, text: c.name });
             });
             (typeof amigos !== 'undefined' ? amigos : []).forEach(a => {
                 const nombre = a.nombre_visible || a.friend_nombre;
-                if (nombre && nombre.toLowerCase().includes(q)) results.push({ kind: 'friend', text: `${nombre} - Amigo` });
+                if (nombre && plano(nombre).includes(q)) results.push({ kind: 'friend', text: `${nombre} - Amigo` });
             });
             (typeof recomendaciones !== 'undefined' ? recomendaciones : []).forEach(r => {
                 const titulo = (r.entrada && r.entrada.title) || '';
-                if (titulo && titulo.toLowerCase().includes(q)) {
+                if (titulo && plano(titulo).includes(q)) {
                     results.push({ kind: 'recommendation', tipo: r.tipo, text: `${titulo} - Recomendado` });
                 }
             });
             (typeof viajesCompartidos !== 'undefined' ? viajesCompartidos : []).forEach(v => {
                 const titulo = (v.viaje && v.viaje.title) || '';
-                if (titulo && titulo.toLowerCase().includes(q)) {
+                if (titulo && plano(titulo).includes(q)) {
                     results.push({ kind: 'shared-trip', text: `${titulo} - Viaje compartido` });
                 }
             });
@@ -3364,7 +3426,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const item = list?._filtered?.[index];
             const prefillDate = window._dayPrefillDate;
             closeCommandPalette(true);
-            if (!item) return;
+            if (item) abrirDePaleta(item, prefillDate);
+        }
+
+        function abrirDePaleta(item, prefillDate) {
             if (item.kind === 'create') {
                 openNewEntry(item.type);
                 if (prefillDate) {
@@ -3376,7 +3441,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                     document.querySelectorAll('#modal-container input[type="date"]').forEach(inp => { inp.value = prefillDate; });
                 }
                 focusFirstModalField();
-            } else if (item.kind === 'entry' || item.kind === 'note' || item.kind === 'subject' || item.kind === 'document' || item.kind === 'link' || item.kind === 'friend') {
+            } else if (item.kind === 'link') {
+                switchView('links');
+                openEditLink(item.id);
+            } else if (['entry', 'note', 'subject', 'document', 'collectible', 'friend'].includes(item.kind)) {
                 followMention(item.kind, item.id);
             } else if (item.kind === 'trip-place' || item.kind === 'trip-itinerary' || item.kind === 'trip-list') {
                 switchView('travels');

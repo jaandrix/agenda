@@ -19,15 +19,6 @@ function cabeFranja() {
 }
 const cabeHora = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-// Las clases de un día, del horario de Estudios y del de Profesorado. En festivo, ninguna.
-function diaClases(fecha) {
-    if (festivoDe(fecha)) return [];
-    const jsDia = new Date(fecha + 'T12:00:00').getDay(), res = [];
-    if (apartadoVisible('studies')) (studies.schedule?.[STUDIES_DAY_KEYS_BY_JS_DAY[jsDia]] || []).forEach(b => res.push({ titulo: b.subject || 'clase', ini: b.time, fin: b.endTime }));
-    if (apartadoVisible('profesorado') && !(profesorado?.festivos || []).includes(fecha)) (profesorado?.clases || []).forEach(c => (c.horario || []).filter(h => Number(h.dia) === jsDia).forEach(h => res.push({ titulo: c.nombre || 'clase', ini: h.inicio, fin: h.fin })));
-    return res;
-}
-
 // Lo que ocupa cada cosa con hora. Lo que acaba antes de empezar acaba al día siguiente; lo que no dice cuándo acaba
 // cuenta una hora y sale marcado, para que se sepa que es una suposición.
 function cabeOcupado(fecha, tareas) {
@@ -165,7 +156,7 @@ function minimosAplicar(desde, hasta, dejar) {
 function minimosQuitarPausa(x, hoy = currentPlannerDayKey()) {
     if (!x.pausas) return;
     const ayer = servMasDias(hoy, -1);
-    x.pausas = x.pausas.map(p => p.hasta < hoy ? p : { ...p, hasta: ayer }).filter(p => p.desde <= p.hasta);
+    x.pausas = x.pausas.map(p => p.hasta < hoy || p.viaje ? p : { ...p, hasta: ayer }).filter(p => p.desde <= p.hasta);
     if (!x.pausas.length) delete x.pausas;
 }
 function minimosTodasLasTareas() { return [...Object.values(dayPlanner.days).flat(), ...dayPlanner.backlog]; }

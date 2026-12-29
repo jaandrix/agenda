@@ -1,11 +1,11 @@
 // ============================================================
 //  BIENVENIDA Y PREGUNTA DE LOS 7 DÍAS
-//  - Bienvenida: seis pasos la primera vez que entra una cuenta nueva
-//    (nombre, perfil, apartados, primera tarea, llevarla contigo, listo).
+//  - Bienvenida: cinco pasos la primera vez que entra una cuenta nueva
+//    (nombre, perfil, tu semana escrita como se habla, llevarla contigo, listo).
 //    Se marca en `bienvenida` (sincronizado) para no repetirla en otro
 //    dispositivo. Las cuentas legado no la ven: ya conocen la app.
 // ============================================================
-const BIENVENIDA_PASOS = ['hola', 'perfil', 'apartados', 'primero', 'contigo', 'listo'];
+const BIENVENIDA_PASOS = ['hola', 'perfil', 'semana', 'contigo', 'listo'];
 let bienvenidaPaso = 0;
 let bienvenidaBorrador = null;
 
@@ -28,7 +28,10 @@ function openBienvenida() {
     let delAlta = null;
     try { delAlta = localStorage.getItem('bitacora-alta-perfil'); } catch (e) { /* sin almacenamiento */ }
     if (delAlta && !apartadosConfig?.perfil) cfg.perfil = delAlta;
-    bienvenidaBorrador = { nombre: (nombrePublico || userName || '').trim(), perfil: cfg.perfil, opcionales: { ...cfg.opcionales }, tarea: '', ejemplo: false };
+    bienvenidaBorrador = { nombre: (nombrePublico || userName || '').trim(), perfil: cfg.perfil, opcionales: { ...cfg.opcionales }, semana: '', apuntado: [], ejemplo: false,
+        // Menú corto solo en una cuenta que empieza de cero: a quien ya usa la app no se le quita nada de la vista.
+        estrena: !bienvenida && !apartadosConfig?.barra && !(entries || []).length && !(notes || []).length && !(financePro?.transactions || []).length };
+    apuntarElegidos = {};
     bienvenidaPaso = 0;
     showModal(`<div class="bienvenida" id="bienvenida">${renderBienvenidaPaso()}</div>`);
     document.querySelector('#modal-container .modal-sheet')?.classList.add('bienvenida-sheet');
@@ -55,30 +58,22 @@ function renderBienvenidaPaso() {
     } else if (paso === 'perfil') {
         cuerpo = `
             <h2>${b.nombre ? `${escapeHtml(b.nombre.split(' ')[0])}, ¿qué te describe?` : '¿qué te describe?'}</h2>
-            <p>Bitácora se adapta: enseña lo que vas a usar y esconde lo demás. Lo puedes cambiar cuando quieras en Ajustes.</p>
+            <p>Así el menú empieza corto, con lo que más vas a usar. Lo demás espera en «más apartados.» y se sube con un toque.</p>
             <div class="bienvenida-opciones">${PERFILES.map(p => `
                 <button class="bienvenida-opcion ${b.perfil === p.id ? 'activa' : ''}" onclick="bienvenidaBorrador.perfil='${p.id}';if('${p.id}'!=='trabajador')bienvenidaBorrador.opcionales.universidad=bienvenidaBorrador.opcionales.universidad||false;bienvenidaRepintar()">
                     <b>${p.id === 'estudiante' ? 'estudio.' : p.id === 'trabajador' ? 'trabajo.' : 'las dos cosas.'}</b><span>${p.texto}</span>
                 </button>`).join('')}</div>`;
-    } else if (paso === 'apartados') {
-        const opcionales = APARTADOS_OPCIONALES.filter(o => o.view !== 'studies' && o.view !== 'work' && !(o.view === 'universidad' && b.perfil === 'trabajador'));
+    } else if (paso === 'semana') {
         cuerpo = `
-            <h2>elige qué quieres ver.</h2>
-            <p>Siempre tienes calendario, planificador, rutinas, notas, eventos, finanzas, ocio, viajes y social. Estos son opcionales:</p>
-            <div class="bienvenida-lista">${opcionales.map(o => `
-                <label class="bienvenida-fila">
-                    <span><b>${o.titulo}</b><small>${o.texto}</small></span>
-                    <button class="finance-pro-switch ${b.opcionales[o.view] ? 'on' : ''}" role="switch" aria-checked="${!!b.opcionales[o.view]}" onclick="event.preventDefault();bienvenidaBorrador.opcionales['${o.view}']=!bienvenidaBorrador.opcionales['${o.view}'];bienvenidaRepintar()" aria-label="${o.titulo}"><span class="finance-pro-switch-knob"></span></button>
-                </label>`).join('')}</div>`;
-    } else if (paso === 'primero') {
-        cuerpo = `
-            <h2>apunta lo primero.</h2>
-            <p>¿Qué tienes que hacer hoy? Lo pondremos en tu planificador. Es la forma más rápida de empezar a usar Bitácora.</p>
-            <input id="bv-tarea" class="modal-input" value="${escapeHtml(b.tarea)}" placeholder="Llamar al dentista, entregar la práctica..." onkeydown="if(event.key==='Enter')bienvenidaIr(1)">
-            <div class="bienvenida-pista">Más tarde, <b>apuntar</b> (el botón «+ apuntar.», el + del móvil o la tecla espacio en el ordenador) te deja apuntar cualquier cosa desde cualquier sitio.</div>`;
+            <h2>cuéntame tu semana.</h2>
+            <p>Escribe como hablas, todo seguido. Abajo ves dónde irá cada cosa y puedes cambiarla antes de apuntarla.</p>
+            ${b.apuntado.length ? `<div class="bienvenida-bloque"><b>ya apuntado.</b><span>${b.apuntado.map(escapeHtml).join('<br>')}</span></div>` : ''}
+            <textarea id="apuntar-texto" class="modal-input apuntar-texto" rows="4" aria-label="Cuéntame tu semana" placeholder="el martes dentista a las 5, comprar pan y leche, cena con marta el viernes a las 9 y 12 euros de gasolina..." oninput="bienvenidaEscribir()">${escapeHtml(b.semana)}</textarea>
+            <div id="apuntar-vista" class="apuntar-vista"></div>
+            <button type="button" class="m-enlace" id="bv-sin-apuntar" onclick="bienvenidaSinApuntar()" hidden>seguir sin apuntarlo.</button>`;
     } else if (paso === 'contigo') {
         const disp = esDispositivo();
-        const instalada = isMobileStandaloneMode();
+        const instalada = appInstalada();
         const instrucciones = {
             ios: 'En Safari, pulsa <b>Compartir</b> (el cuadrado con la flecha) y elige <b>Añadir a pantalla de inicio</b>. Ábrela desde ese icono: tendrás Bitácora como una app más y podrás recibir avisos.',
             android: 'En Chrome, abre el menú <b>⋮</b> y elige <b>Instalar aplicación</b> (o «Añadir a pantalla de inicio»).',
@@ -121,7 +116,7 @@ function renderBienvenidaPaso() {
         <div class="bienvenida-cuerpo">${cuerpo}</div>
         <div class="bienvenida-nav">
             ${bienvenidaPaso ? '<button class="btn-secondary" onclick="bienvenidaIr(-1)">← atrás.</button>' : '<button class="bienvenida-saltar" onclick="terminarBienvenida()">saltar.</button>'}
-            <button class="btn-modal-primary" onclick="${ultimo ? 'terminarBienvenida()' : 'bienvenidaIr(1)'}">${ultimo ? 'empezar.' : 'siguiente →'}</button>
+            <button class="btn-modal-primary" id="bv-seguir" onclick="${paso === 'semana' ? 'bienvenidaApuntar()' : ultimo ? 'terminarBienvenida()' : 'bienvenidaIr(1)'}">${ultimo ? 'empezar.' : 'siguiente →'}</button>
         </div>`;
 }
 
@@ -129,8 +124,51 @@ function bienvenidaLeer() {
     const b = bienvenidaBorrador;
     const nombre = document.getElementById('bv-nombre');
     if (nombre) b.nombre = nombre.value.trim();
-    const tarea = document.getElementById('bv-tarea');
-    if (tarea) b.tarea = tarea.value.trim();
+    const semana = document.querySelector('#bienvenida #apuntar-texto');
+    if (semana) b.semana = semana.value.trim();
+}
+
+// El paso «cuéntame tu semana.» usa los mismos campos y la misma vista previa que la hoja de apuntar.
+function bienvenidaEscribir() {
+    apuntarElegidos = {};
+    bienvenidaPintarSemana();
+}
+function bienvenidaPintarSemana() {
+    const campo = document.querySelector('#bienvenida #apuntar-texto');
+    if (!campo) return;
+    const hay = !!campo.value.trim();
+    pintarVistaApunteYa();
+    if (!hay) document.getElementById('apuntar-vista').innerHTML = '';
+    document.getElementById('bv-seguir').textContent = hay ? 'apuntar y seguir →' : 'ahora no →';
+    document.getElementById('bv-sin-apuntar').hidden = !hay;
+}
+function bienvenidaSinApuntar() {
+    document.querySelector('#bienvenida #apuntar-texto').value = '';
+    bienvenidaIr(1);
+}
+async function bienvenidaApuntar() {
+    const campo = document.querySelector('#bienvenida #apuntar-texto');
+    if (!campo?.value.trim()) { bienvenidaIr(1); return; }
+    const b = bienvenidaBorrador, fallos = [];
+    apuntarAnalizar();
+    apuntarItems.forEach((it, k) => {
+        const tipo = apuntarTipo(it.r, apuntarElegidos[k]), res = apuntarCrear(it.texto, it.r, tipo);
+        if (res.error) { fallos.push({ texto: it.texto, error: res.error }); return; }
+        apuntarRegistrar(it.texto, tipo, res.aviso, res.hecho);
+        b.apuntado.push(`${it.r.titulo || it.texto}: ${res.aviso.charAt(0).toLowerCase() + res.aviso.slice(1)}`);
+    });
+    invalidarCachesDerivadas();
+    apuntarElegidos = {};
+    // Lo que no se ha podido apuntar se queda en el campo para corregirlo; lo demás ya está hecho.
+    b.semana = campo.value = fallos.map(f => f.texto).join('\n');
+    bienvenidaAplicarPerfil();
+    if (fallos.length) { bienvenidaRepintar(); showToast(`Sin apuntar «${fallos[0].texto}»: ${fallos[0].error}`, true); }
+    else { bienvenidaIr(1); showToast(b.apuntado.length === 1 ? '1 cosa en su sitio' : `${b.apuntado.length} cosas en su sitio`); }
+    try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+}
+function bienvenidaAplicarPerfil() {
+    const b = bienvenidaBorrador;
+    apartadosConfig = { ...configApartados(), ...(b.estrena ? { menuCorto: true, barra: menuCortoPorPerfil(b.perfil) } : {}), perfil: b.perfil, opcionales: { ...b.opcionales, studies: b.perfil !== 'trabajador', work: b.perfil !== 'estudiante' } };
 }
 
 // Al tocar un interruptor de la lista se repinta el paso, pero sin volver arriba: se guarda dónde estaba cada zona
@@ -142,25 +180,21 @@ function bienvenidaRepintar() {
     const antes = zonas.map(z => z?.scrollTop || 0);
     el.innerHTML = renderBienvenidaPaso();
     [el.closest('.modal-sheet'), el, el.querySelector('.bienvenida-cuerpo'), el.querySelector('.bienvenida-lista')].forEach((z, i) => { if (z && antes[i]) z.scrollTop = antes[i]; });
+    bienvenidaPintarSemana();
 }
 
 function bienvenidaIr(delta) {
     bienvenidaLeer();
     bienvenidaPaso = Math.max(0, Math.min(BIENVENIDA_PASOS.length - 1, bienvenidaPaso + delta));
     bienvenidaRepintar();
-    enfocarSiTeclado(() => document.querySelector('#bienvenida input'));
+    enfocarSiTeclado(() => document.querySelector('#bienvenida input, #bienvenida textarea'));
 }
 
 async function terminarBienvenida(abrirGuia) {
     bienvenidaLeer();
     const b = bienvenidaBorrador;
     if (b.nombre && !userName) userName = b.nombre;
-    apartadosConfig = { ...configApartados(), perfil: b.perfil, opcionales: { ...b.opcionales, studies: b.perfil !== 'trabajador', work: b.perfil !== 'estudiante' } };
-    if (b.tarea) {
-        const ahora = new Date();
-        const hora = `${String(Math.min(23, ahora.getHours() + 1)).padStart(2, '0')}:00`;
-        plannerItemsForOffset(0).push({ id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time: hora, title: b.tarea, notes: '', done: false });
-    }
+    bienvenidaAplicarPerfil();
     if (b.ejemplo && !hayEjemplo()) cargarEjemplo(b.perfil);
     bienvenida = new Date().toISOString();
     try { localStorage.removeItem('bitacora-alta-perfil'); } catch (e) { /* sin almacenamiento */ }
@@ -171,7 +205,6 @@ async function terminarBienvenida(abrirGuia) {
     // ejemplo: se vuelve a pintar cuando la hoja ya se ha ido y tras el primer guardado.
     setTimeout(() => { if (!modalEnPantalla()) render(); }, 350);
     if (abrirGuia) setTimeout(() => openGuia(), 150);
-    else if (b.tarea) showToast('Apuntado en tu planificador de hoy');
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
     if (!modalEnPantalla()) render();
     if (b.nombre && !nombrePublico) {
@@ -226,7 +259,7 @@ async function enviarPreguntaFalta() {
 function avisoInstalarIphone() {
     const ua = navigator.userAgent;
     const enSafariIphone = /iphone|ipod/i.test(ua) && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
-    if (!enSafariIphone || isMobileStandaloneMode() || document.getElementById('instalar-iphone')) return;
+    if (!enSafariIphone || appInstalada() || document.getElementById('instalar-iphone')) return;
     try { if (localStorage.getItem('bitacora-instalar-visto')) return; } catch (_) { return; }
     const t = document.createElement('div');
     t.id = 'instalar-iphone';
@@ -253,6 +286,8 @@ async function comprobarAvisosDeArranque() {
 // existe. Cada «abrir.» lleva al apartado y abre su importador.
 const VENGO_DE = [
     ['Google Calendar, iPhone u Outlook', 'Exporta el calendario como .ics (o copia su enlace) y súbelo en Eventos. Se añaden todos los eventos, también los que se repiten.', "switchView('events'); setTimeout(openEventsImportModal, 300)"],
+    ['Todoist', 'Exporta cada proyecto en CSV desde el ordenador y súbelo. Ves lo que entra antes de traerlo, y repetirlo no duplica.', "openImportarTareas('todoist')"],
+    ['TickTick', 'En su web, genera la copia de seguridad (CSV) y súbela. Entran las tareas sin hacer, con sus subtareas.', "openImportarTareas('ticktick')"],
     ['El banco', 'Descarga el extracto de tu cuenta en CSV o Excel desde la web del banco y súbelo en Finanzas. Bitácora reconoce los bancos españoles y cuadra el saldo.', "switchView('finances'); setTimeout(openFinanceProImportModal, 300)"],
     ['Goodreads', 'En Goodreads: My Books → Import and export → Export library. Sube ese CSV en Ocio.', "switchView('culture'); setTimeout(openGoodreadsImportModal, 300)"],
     ['Letterboxd', 'En Letterboxd: Settings → Import & Export → Export your data. Sube el ZIP o el CSV en Ocio.', "switchView('culture'); setTimeout(openLetterboxdImportModal, 300)"],

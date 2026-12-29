@@ -9,7 +9,7 @@
         function notaVacia(n) { return !String(n.content || '').trim() && !n.title && !n.carta; }
         function notaNombre(n) {
             if (!n.suelta) return formatNoteTitle(n.date);
-            return n.title || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || (n.carta ? 'carta con llave' : 'nota suelta');
+            return n.title || (cartaCerrada(n) ? 'carta con llave' : '') || String(n.content || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 80) || (n.carta ? 'carta con llave' : 'nota suelta');
         }
         function notasSueltas() {
             const cuando = n => n.updatedAt || n.createdAt || '';
@@ -59,9 +59,8 @@
         async function eliminarNotaSuelta(id) {
             const i = notes.findIndex(n => n.id === id && n.suelta);
             if (i < 0) return;
-            const [quitada] = notes.splice(i, 1);
+            notes.splice(i, 1);
             closeNoteDetail();
-            showToastConDeshacer('Nota eliminada.', async () => { notes.push(quitada); render(); await saveData(); });
             try { await saveData(); } catch (e) { console.error('Error eliminando la nota:', e); showToast('No se pudo guardar en la nube', true); }
         }
 

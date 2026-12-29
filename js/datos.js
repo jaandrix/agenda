@@ -76,7 +76,7 @@
 
         // Al salir no queda nada de la cuenta en el dispositivo: ni la copia, ni la sesión, ni lo que recuerda el navegador,
         // salvo lo que es del aparato (tema, letra). La página se recarga después (resetToLoginScreen).
-        const RECUERDOS_DEL_APARATO = /^(bitacora_theme|bitacora_font|bitacora_tamano_letra|bitacora-borde-a-borde|bitacora-franja-estable|bitacora-instalar-visto|bitacora-uso-no-contar|bitacora-uso-dia|bitacora-apuntar-ayuda-vista|bitacora-amigo|bitacora-despensa-pendiente)$/;
+        const RECUERDOS_DEL_APARATO = /^(bitacora_theme|bitacora_font|bitacora_tamano_letra|bitacora-borde-a-borde|bitacora-franja-estable|bitacora-instalar-visto|bitacora-version-clasica|bitacora-uso-no-contar|bitacora-uso-dia|bitacora-apuntar-ayuda-vista|bitacora-amigo|bitacora-despensa-pendiente)$/;
         function dejarDeCopiar() {
             clearTimeout(copiaTemporizador);
             copiaUid = null;
@@ -342,6 +342,7 @@
                 bienvenida = saved.bienvenida || null;
                 servicios = (saved.servicios && typeof saved.servicios === 'object') ? saved.servicios : {};
                 listasPanorama = Array.isArray(saved.listasPanorama) ? saved.listasPanorama : [];
+                papelera = Array.isArray(saved.papelera) ? saved.papelera : [];
                 financeIncome = saved.financeIncome || { current: 0, next: 0 };
                 financeProfile = saved.financeProfile || {
                     cash: 0, cashTarget: 0, invested: 0, investedTarget: 0,
@@ -548,7 +549,8 @@
             calendarioFeedVersion: [() => calendarioFeedVersion, v => { calendarioFeedVersion = Number(v) || 0; }],
             bienvenida: [() => bienvenida, v => { bienvenida = v; }],
             servicios: [() => servicios, v => { servicios = (v && typeof v === 'object') ? v : {}; }],
-            listasPanorama: [() => listasPanorama, v => { listasPanorama = Array.isArray(v) ? v : []; }]
+            listasPanorama: [() => listasPanorama, v => { listasPanorama = Array.isArray(v) ? v : []; }],
+            papelera: [() => papelera, v => { papelera = Array.isArray(v) ? v : []; }]
         };
         let datosBase = null;
         let datosBaseCuando = 0;

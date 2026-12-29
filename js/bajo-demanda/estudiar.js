@@ -743,8 +743,6 @@ function guardarEstMazo(id) {
 
 function borrarEstMazo(id) {
     const e = datosEstudiar();
-    const n = e.tarjetas.filter(t => t.mazoId === id).length;
-    if (n && !confirm(`Se borrarán también sus ${n} tarjetas. ¿Seguro?`)) return;
     const fuera = new Set(e.tarjetas.filter(t => t.mazoId === id).map(t => t.id));
     e.tarjetas = e.tarjetas.filter(t => t.mazoId !== id);
     Object.keys(e.repasos).forEach(k => { if (fuera.has(k.split(':')[0])) delete e.repasos[k]; });

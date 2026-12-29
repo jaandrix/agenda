@@ -899,6 +899,7 @@ function pintarVistaApunte() {
 function pintarVistaApunteYa() {
     const caja = document.getElementById('apuntar-vista');
     if (!caja) return;
+    if (/^\s*busca(?:r|me)?\s*:/i.test(document.getElementById('apuntar-texto')?.value || '')) { apuntarItems = []; caja.innerHTML = '<span class="apuntar-pista">Al pulsar «apuntar.» se busca en todo lo tuyo. No se crea nada.</span>'; return; }
     apuntarAnalizar();
     if (!apuntarItems.length) {
         caja.innerHTML = APUNTAR_PISTA;
@@ -1150,6 +1151,8 @@ async function guardarApunte() {
     if (apuntarGuardando) return;
     const textoEl = document.getElementById('apuntar-texto');
     if (!textoEl?.value.trim()) { showToast('Escribe qué quieres apuntar', true); return; }
+    // «busca: cena» también vale aquí, como en la barra del ordenador.
+    if (/^\s*busca(?:r|me)?\s*:/i.test(textoEl.value)) { const q = textoEl.value.replace(/^[^:]*:\s*/, ''); apuntarDescartarBorrador(); openBuscar(q); return; }
     apuntarGuardando = true;
     try { await guardarApunteYa(textoEl); } finally { apuntarGuardando = false; }
 }
@@ -1292,3 +1295,31 @@ const APUNTAR_ICONOS = {
     ocio: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M10 14h34a10 10 0 0 1 10 10v66a8 8 0 0 0-8-8H10zM90 14H62a8 8 0 0 0-8 8v68a8 8 0 0 1 8-8h28z"/></svg>',
     viaje: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 4l10 34 32 14v10L58 52 54 80l10 8v8L50 90l-14 6v-8l10-8-4-28-34 10V52l32-14z"/></svg>',
 };
+
+// ---- lo que se comparte desde otra app en Android (28-12) ----
+// El service worker lo deja en «#recibir&…». Se quita de la dirección y espera aquí por si antes hay que entrar en la
+// cuenta. Se abre como borrador: nada se crea hasta pulsar «apuntar.».
+function apuntarTextoRecibido(p) {
+    const [titulo, texto, enlace] = ['title', 'text', 'url'].map(k => (p.get(k) || '').trim());
+    const cuerpo = [texto, enlace && !texto.includes(enlace) ? enlace : ''].filter(Boolean).join(' ');
+    // Muchas apps repiten el título al principio del texto.
+    return (titulo && !cuerpo.includes(titulo) ? `${titulo} ${cuerpo}` : cuerpo || titulo).trim().slice(0, 4000);
+}
+if (typeof location !== 'undefined' && String(location.hash || '').startsWith('#recibir&')) {
+    const recibido = apuntarTextoRecibido(new URLSearchParams(location.hash.slice(9)));
+    history.replaceState(history.state, '', location.pathname + location.search);
+    try { if (recibido) localStorage.setItem('bitacora-recibido', JSON.stringify({ texto: recibido, cuando: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+}
+function apuntarRecibido(intentos = 0) {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem('bitacora-recibido') || 'null'); } catch (e) { return; }
+    if (!r?.texto) return;
+    if (modalEnPantalla() && intentos < 120) { setTimeout(() => apuntarRecibido(intentos + 1), 1000); return; }
+    try {
+        localStorage.removeItem('bitacora-recibido');
+        if (Date.now() - r.cuando > 864e5) return;
+        const antes = apuntarLeerBorrador();
+        localStorage.setItem(apuntarClaveBorrador(), JSON.stringify({ texto: antes && !antes.includes(r.texto) ? `${antes}\n${r.texto}` : r.texto, actualizado: Date.now() }));
+    } catch (e) { return; }
+    openApuntar();
+}

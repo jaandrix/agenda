@@ -56,12 +56,10 @@
         }
 
         async function deleteTagEverywhere(tag) {
-            const count = entries.filter(e => (e.tags || []).includes(tag)).length;
-            if (!confirm(`¿Eliminar la etiqueta #${tag} de ${count} entrada${count === 1 ? '' : 's'}? Las entradas no se borran, solo la etiqueta.`)) return;
             entries.forEach(e => { if (Array.isArray(e.tags)) e.tags = e.tags.filter(t => t !== tag); });
             window._selectedTag = null;
             render();
-            try { await saveData(); showToast('Etiqueta eliminada'); }
+            try { await saveData(); }
             catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
@@ -426,7 +424,7 @@
         function renderPushSettingsBody(status) {
             if (appEntorno.modo === 'ios-wrapper') return `<div style="font-size:12.5px;color:var(--text-secondary)">Dentro de la app, los avisos se encienden en «app del iphone.», justo encima.</div>`;
             if (status === 'unsupported') {
-                const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !isMobileStandaloneMode();
+                const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !appInstalada();
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${iosSinInstalar ? 'En el iPhone, las notificaciones solo funcionan con Bitácora añadida a la pantalla de inicio: Compartir → «Añadir a pantalla de inicio», y ábrela desde ese icono.' : 'Este navegador no soporta notificaciones push.'}</div>`;
             }
             if (status === 'ajeno') return '<div style="font-size:12.5px;color:var(--text-secondary)">En un ordenador que no es tuyo no se pueden activar.</div>';
@@ -506,6 +504,7 @@
                 <div class="ajustes-opcionales-resumen">
                     <span>Todos los apartados están siempre disponibles. En la barra lateral, «más apartados.» guarda los que no usas a diario: el + sube uno arriba y el − lo devuelve.</span>
                     ${propia ? `<button class="btn-secondary" style="width:auto" onclick="guardarConfigApartados({ barra: null })">restablecer la barra.</button>` : ''}
+                    ${isMobileStandaloneMode() ? `<button class="btn-secondary" style="width:auto" onclick="ponerMenuCorto(${!configApartados().menuCorto})">${configApartados().menuCorto ? 'menú entero en el móvil.' : 'menú corto en el móvil.'}</button>` : ''}
                 </div>`;
         }
 
@@ -571,7 +570,7 @@
         const AJUSTES_CLAVES = {
             'tu cuenta.': 'gratis app iphone android tienda',
             'invita a un amigo.': 'invitar amigo código enlace recomendar tema amigos oliva',
-            'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario',
+            'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario papelera borrado recuperar eliminado',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
             'claude y chatgpt.': 'ia inteligencia artificial conector mcp token bandeja propuestas tareas myinvestor',
             'siri y tu correo.': 'atajo atajos iphone dictar email reenviar',
@@ -664,7 +663,7 @@
                     </button>` : ''}
                     <button class="ajustes-guia ajustes-guia-ia" onclick="openVengoDe()">
                         <span class="ajuste-icono"><i class='ico ico-abrir' aria-hidden=true></i></span>
-                        <span><b>vengo de otra app.</b><small>Trae tu calendario, tus libros y pelis, el extracto del banco o tus tarjetas de estudio.</small></span>
+                        <span><b>vengo de otra app.</b><small>Trae tu calendario, tus tareas, tus libros y pelis, el extracto del banco o tus tarjetas de estudio.</small></span>
                         <span class="ajustes-guia-flecha" aria-hidden="true"><i class="ico ico-der"></i></span>
                     </button>
 
@@ -698,6 +697,7 @@
                                 <button class="btn-secondary" style="width:auto" onclick="document.getElementById('import-input').click()">importar.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias semanales.</button>
+                                <button class="btn-secondary" style="width:auto" onclick="openPapelera()">papelera.</button>
                             </div>`)}
                         ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', equipoAjeno() ? 'Has entrado como «este no es mi ordenador.»: al cerrar esta ventana, aquí no queda nada. Si vas a dejarla abierta, cierra la sesión.' : 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
                             <div class="ajuste-botones">
@@ -760,6 +760,7 @@
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="openAboutBitacora()">qué es, a fondo.</button>
                                 <button class="btn-secondary" id="pwa-install-btn" style="width:auto;display:none" onclick="handlePwaInstallClick()">instalar bitácora.</button>
+                                ${appEntorno.telefono && !appInstalada() ? `<button class="btn-secondary" style="width:auto" onclick="elegirVersionMovil(${appEntorno.movil})">${appEntorno.movil ? 'usar la versión clásica.' : 'usar la versión móvil.'}</button>` : ''}
                             </div>
                             <div class="ajustes-legal">
                                 <a href="legal.html#privacidad" target="_blank" rel="noopener">privacidad.</a>

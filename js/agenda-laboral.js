@@ -168,12 +168,11 @@ function guardarCitaLaboral(id) {
 }
 
 function borrarCitaLaboral(id) {
-    if (!confirm('¿Eliminar esta cita?')) return;
     const a = datosLaboral();
     a.citas = a.citas.filter(x => x.id !== id);
     closeModal();
     render();
-    guardarLaboral('Cita eliminada');
+    guardarLaboral();
 }
 
 // ---------- importar el horario con una IA ----------

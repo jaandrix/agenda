@@ -270,6 +270,8 @@ function borrarAlumnosProfe() {
     const n = clases.reduce((s, c) => s + c.alumnos.length, 0);
     if (!confirm(`Se borran los datos de ${n} ${n === 1 ? 'alumno' : 'alumnos'} de ${clases.map(c => c.nombre).join(', ')}. El temario se queda. ¿Seguro?`)) return;
     clases.forEach(profeQuitarDatosAlumnos);
+    // Tampoco se quedan 30 días en la papelera los alumnos y las notas borrados antes.
+    papelera = papelera.filter(p => !['alumno', 'columna de notas'].includes(p.tipo));
     closeModal();
     render();
     guardarProfe('Datos de alumnos borrados');
@@ -326,12 +328,11 @@ function guardarColumnaProfe(id) {
 
 function borrarColumnaProfe(id) {
     const c = profeClase(profeFicha.id);
-    if (!confirm('¿Eliminar esta columna y todas sus notas?')) return;
     c.evaluaciones = c.evaluaciones.filter(x => x.id !== id);
     delete c.calificaciones[id];
     c.deberes.forEach(d => { if (d.evaluacionId === id) delete d.evaluacionId; });
     repintarFichaProfe();
-    guardarProfe('Columna eliminada');
+    guardarProfe();
 }
 
 // Seguimiento de un alumno: sus notas, medias por evaluación, lo que ha
@@ -382,7 +383,7 @@ function profeRenombrarAlumno(alumnoId) {
 function profeBorrarAlumno(alumnoId) {
     const c = profeClase(profeFicha.id);
     const a = c?.alumnos.find(x => x.id === alumnoId);
-    if (!a || !confirm(`¿Quitar a ${a.nombre} de ${c.nombre}? Se borran sus notas.`)) return;
+    if (!a) return;
     c.alumnos = c.alumnos.filter(x => x.id !== alumnoId);
     Object.values(c.calificaciones).forEach(notas => delete notas[alumnoId]);
     c.deberes.forEach(d => { if (d.entregados) delete d.entregados[alumnoId]; });
@@ -462,11 +463,10 @@ function profeCalificarDeber(deberId) {
 
 function profeBorrarDeber(deberId) {
     const c = profeClase(profeFicha.id);
-    if (!confirm('¿Eliminar este deber?')) return;
     c.deberes = c.deberes.filter(x => x.id !== deberId);
     repintarFichaProfe();
     render();
-    guardarProfe('Deber eliminado');
+    guardarProfe();
 }
 
 function profeEntregasDia(claseId, fecha) {
@@ -656,10 +656,10 @@ function profeUsarPlantilla(id) {
 function profeBorrarPlantilla(id) {
     const p = datosProfe();
     const pl = (p.plantillas || []).find(x => x.id === id);
-    if (!pl || !confirm(`¿Borrar la plantilla «${pl.nombre}»?`)) return;
+    if (!pl) return;
     p.plantillas = p.plantillas.filter(x => x.id !== id);
     openRepartirProfe(document.getElementById('profe-rep-clase')?.value);
-    guardarProfe('Plantilla borrada');
+    guardarProfe();
 }
 
 function renderPlantillasRepartirProfe() {

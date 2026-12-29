@@ -156,6 +156,7 @@
             abrirMenuAcciones(boton, [
                 ['abrir.', () => openTripManager(id)],
                 ['editar los datos.', () => openEditEntry(id)],
+                ...(viajeSePrepara(getTrip(id)) ? [['antes de irte.', () => openAntesDeIrte(id)]] : []),
                 ['duplicar la planificación.', () => duplicarViaje(id)],
                 ['eliminar.', () => deleteTripFromManager(id)],
             ]);
@@ -197,14 +198,12 @@
         }
 
         async function deleteTripFromManager(id) {
-            if (!confirm('¿Eliminar este viaje? Se perderán sus lugares, itinerario, documentos y listas.')) return;
             entries = entries.filter(e => e.id !== id);
             filteredEntries = [...entries];
             window._openTripId = null;
             render();
             try {
                 await saveData();
-                showToast('Viaje eliminado');
             } catch (err) {
                 console.error('Error eliminando el viaje en Supabase:', err);
                 showToast('No se pudo eliminar en la nube. Revisa tu conexión.', true);
@@ -264,6 +263,8 @@
             </div>`;
         }
 
+        const viajeSePrepara = t => !!t?.startDate && (t.endDate || t.startDate) >= todayISO();
+
         // ---- Resumen ----
         function renderTripResumenTab(t) {
             const total = getTravelTotal(t) + financeProGastoViaje(t.id);
@@ -277,6 +278,7 @@
                     <div class="card"><div class="card-title">Preparativos</div><div class="card-value">${itemsHechos}/${itemsTotal}</div></div>
                     ${total > 0 ? `<div class="card"><div class="card-title">Gasto total</div><div class="card-value">${total.toLocaleString('es-ES')}\u00a0€</div></div>` : ''}
                 </div>
+                ${viajeSePrepara(t) ? `<button class="vista-btn irte-abrir" onclick="openAntesDeIrte('${jsAttr(t.id)}')">antes de irte: lo que coincide con esas fechas.</button>` : ''}
                 ${t.companions ? `<div class="entry-detail-field" style="margin-bottom:12px"><div class="entry-detail-label">Viajé con</div><div class="entry-detail-value">${escapeHtml(t.companions)}</div></div>` : ''}
                 ${t.notes ? `<div class="entry-detail-field"><div class="entry-detail-label">Notas</div><div class="entry-detail-value">${linkifyText(t.notes)}</div></div>` : '<div class="empty-state"><div class="empty-title">sin notas todavía.</div><div class="empty-sub">Pulsa "Editar" arriba para añadir notas generales del viaje.</div></div>'}
             `;
@@ -795,7 +797,6 @@
             showToast('Lista creada');
         }
         async function deleteTripList(tripId, listId) {
-            if (!confirm('¿Eliminar esta lista?')) return;
             const t = getTrip(tripId); if (!t) return;
             t.listas = (t.listas || []).filter(l => l.id !== listId);
             try { await saveData(); } catch (e) { console.error(e); }

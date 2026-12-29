@@ -98,7 +98,8 @@ function pintarTuMes() {
                     ${navigator.share ? '<button class="btn-secondary" onclick="guardarTuMes()">guardar imagen.</button>' : ''}
                 </div>
             </div>
-        </div>` : `<div class="m-vacio">No hay nada apuntado en ${nombreMes} todavía.</div>`}`;
+        </div>` : `<div class="m-vacio">No hay nada apuntado en ${nombreMes} todavía.</div>`}
+        <button class="pl-enlace tumes-anuario" onclick="openAnuario()">el año entero, en un pdf.</button>`;
     if (grupos.length) dibujarTuMes(document.getElementById('tumes-canvas'), nombreMes, tuMesVisible(grupos));
 }
 

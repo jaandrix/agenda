@@ -134,7 +134,7 @@
             const hoy = currentPlannerDayKey();
             if (dayPlanner.minimos?.hasta >= hoy) return dayPlanner.minimos;
             const marcas = [...Object.values(dayPlanner.days || {}).flat(), ...(dayPlanner.backlog || [])].map(t => !t.done && t.apartada)
-                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy);
+                .concat([...recurringTasks, ...habits].flatMap(x => x.pausas || [])).filter(m => m && m.hasta >= hoy && !m.viaje);
             return marcas.sort((a, b) => b.hasta.localeCompare(a.hasta))[0] || null;
         }
         function renderMinimosAviso() {
@@ -968,12 +968,11 @@
         }
 
         async function deleteRecurringTask(id) {
-            if (!confirm('¿Eliminar esta tarea recurrente?')) return;
             recurringTasks = recurringTasks.filter(t => t.id !== id);
             const list = document.getElementById('recurring-tasks-list');
             if (list) list.innerHTML = renderRecurringTasksManageList();
             if (currentView === 'planner') render();
-            try { await saveData(); showToast('Tarea recurrente eliminada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // ============================================================
@@ -1531,7 +1530,6 @@
         }
 
         async function deleteHabit(id) {
-            if (!confirm('¿Eliminar esta rutina? Se pierde su historial.')) return;
             habits = habits.filter(h => h.id !== id);
             closeModal();
             render();

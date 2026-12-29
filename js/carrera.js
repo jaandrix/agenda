@@ -207,7 +207,7 @@ function quitarOfertaCarrera(id) {
     c.ofertas = c.ofertas.filter(o => o.id !== id);
     closeModal();
     render();
-    guardarCentroCarrera('Oferta quitada');
+    guardarCentroCarrera();
 }
 
 function renderCarreraPerfiles(c) {
@@ -229,7 +229,7 @@ function quitarPerfilCarrera(id) {
     const c = datosCarrera();
     c.perfiles = c.perfiles.filter(p => p.id !== id);
     render();
-    guardarCentroCarrera('Perfil quitado');
+    guardarCentroCarrera();
 }
 
 function renderCarreraPreferencias(c) {
@@ -278,7 +278,7 @@ function quitarInformeCarrera(id) {
     c.informes = c.informes.filter(i => i.id !== id);
     closeModal();
     render();
-    guardarCentroCarrera('Informe quitado');
+    guardarCentroCarrera();
 }
 
 // ---------------------------------------------------------------- PDF

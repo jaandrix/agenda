@@ -277,7 +277,7 @@
                 ...(listaTodas(caja.tareas).some(n => n.hecha) ? [['quitar las hechas.', () => listaQuitarHechas(caja.id)]] : []),
                 ...(i > 0 ? [['mover antes.', () => listaMoverCaja(caja.id, -1)]] : []),
                 ...(i < cajas.length - 1 ? [['mover después.', () => listaMoverCaja(caja.id, 1)]] : []),
-                ['eliminar lista.', () => listaConfirmarBorrarCaja(caja.id)],
+                ['eliminar lista.', () => listaBorrarCaja(caja.id)],
             ]);
         }
         function listaElegirColor(cajaId) {
@@ -336,16 +336,6 @@
             [cajas[i], cajas[j]] = [cajas[j], cajas[i]];
             listasRepintar();
             listasGuardar();
-        }
-        function listaConfirmarBorrarCaja(cajaId) {
-            const c = listaCaja(cajaId);
-            if (!c) return;
-            const n = listaTodas(c.tareas).length;
-            if (!n) return listaBorrarCaja(cajaId);
-            showModal(`<div class="modal-title">eliminar lista.</div>
-                <p class="finance-modal-note" style="margin-top:0">Se borra «${escapeHtml(c.titulo || 'sin nombre')}» con ${n === 1 ? 'su tarea' : `sus ${n} tareas`}. Podrás deshacerlo unos segundos.</p>
-                <button class="btn-modal-primary btn-peligro" onclick="closeModal(); listaBorrarCaja('${jsAttr(cajaId)}')">eliminar.</button>
-                <button class="btn-secondary" style="margin-top:8px" onclick="closeModal()">cancelar.</button>`);
         }
         function listaBorrarCaja(cajaId) {
             const cajas = listasDatos(), i = cajas.findIndex(c => c.id === cajaId);

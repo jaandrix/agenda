@@ -214,7 +214,6 @@ async function avanzarPedido(id) {
 }
 
 async function borrarPedido(id) {
-    if (!confirm('¿Borrar este pedido?')) return;
     pedidos = pedidos.filter(x => x.id !== id);
     closeModal();
     render();

@@ -104,7 +104,7 @@ test('los campos tienen nombre propio y no solo el texto de ejemplo', async () =
 test('en el navegador se puede ampliar; en la app instalada, tamaño fijo, y los campos no bajan de 16 px', async () => {
     const viewport = e => e(() => document.querySelector('meta[name=viewport]').content);
     const chicos = e => e(() => [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]), select, textarea')].filter(c => c.getClientRects().length && parseFloat(getComputedStyle(c).fontSize) < 16).map(c => c.id || c.className));
-    const web = await chrome.pagina(url, 390, 844, true), app = await chrome.pagina(url + '?movil', 390, 844, true);
+    const web = await chrome.pagina(url + '?telefono', 390, 844, true), app = await chrome.pagina(url + '?movil', 390, 844, true);
     assert.doesNotMatch(await viewport(web), /user-scalable|maximum-scale/);
     assert.match(await viewport(app), /user-scalable=no/);
     for (const v of ['events', 'documents', 'compra', 'settings', 'travels']) {

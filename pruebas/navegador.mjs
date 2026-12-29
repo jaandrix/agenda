@@ -2,7 +2,7 @@
 // contraste.mjs y teclado.mjs. Necesita Chrome o Edge (CHROME_PATH si no lo encuentra) y Node 22.
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 
@@ -102,7 +102,7 @@ export async function abrirChrome() {
         async pagina(url, ancho, alto, movil) {
             const { targetId } = await orden('Target.createTarget', { url: 'about:blank', newWindow: true });
             const { sessionId } = await orden('Target.attachToTarget', { targetId, flatten: true });
-            await orden('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: movil }, sessionId);
+            await orden('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: movil, screenWidth: ancho, screenHeight: alto }, sessionId);
             await orden('Emulation.setTouchEmulationEnabled', { enabled: movil }, sessionId);
             await orden('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
             await orden('Page.navigate', { url }, sessionId);
@@ -121,10 +121,11 @@ export async function abrirChrome() {
                 for (const type of ['mousePressed', 'mouseReleased']) await orden('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sessionId);
                 await pausa(120);
             };
+            ev.captura = async ruta => writeFileSync(ruta, Buffer.from((await orden('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
             // Lista cuando la app ha terminado de arrancar y ya tiene los datos inventados.
             for (let i = 0; i < 100 && !await ev(() => (typeof appInitialized !== 'undefined' && appInitialized === true)).catch(() => false); i++) await pausa(150);
             // Sin sesión no hay app que probar, y las comprobaciones darían por bueno lo que no se ha pintado.
-            if (!await ev(() => appInitialized === true && document.body.classList.contains('mobile-standalone') === /movil/.test(location.search) && !document.querySelector('#content .empty-title'))) throw new Error('la app no arranca con la sesión de mentira');
+            if (!await ev(() => appInitialized === true && document.body.classList.contains('mobile-standalone') === /movil|telefono/.test(location.search) && !document.querySelector('#content .empty-title'))) throw new Error('la app no arranca con la sesión de mentira');
             await pausa(600);
             await ev(preparar);
             return ev;
