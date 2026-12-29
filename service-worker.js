@@ -100,6 +100,16 @@ async function actualizarPagina(response) {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
+    // «Compartir» de Android (share_target del manifest). Llega por POST y se pasa a la app detrás de la almohadilla, que
+    // el navegador no manda a ningún servidor: lo compartido no sale del teléfono.
+    if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/app/recibir') {
+        event.respondWith(event.request.formData().then(d => {
+            const p = new URLSearchParams();
+            ['title', 'text', 'url'].forEach(k => { const v = d.get(k); if (typeof v === 'string' && v.trim()) p.set(k, v.trim().slice(0, 4000)); });
+            return Response.redirect(`${self.location.origin}/app/#recibir&${p}`, 303);
+        }).catch(() => Response.redirect(`${self.location.origin}/app/`, 303)));
+        return;
+    }
     if (event.request.method !== 'GET') return;
     const propio = url.origin === self.location.origin;
     if (!propio && !CDN_GUARDADOS.includes(url.hostname)) return;
