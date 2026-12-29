@@ -928,6 +928,10 @@
                 });
             }
 
+            // Con dos semanas o menos va delante: al caducar, la IA deja de poder entrar.
+            const caduca = conectoresPorCaducar()[0];
+            if (caduca) avisos[conectorDias(caduca.caduca) <= 14 ? 'unshift' : 'push']({ accion: "switchView('bandeja')", frase: `${textoCaducaConector(caduca)}. <b>Renuévalo</b> en la bandeja.` });
+
             return avisos.slice(0, 2);
         }
 

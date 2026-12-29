@@ -741,14 +741,16 @@
         .notif-item-quitar:hover { color: var(--text-primary); }
         #avisos-para-ti { max-width: 560px; }
         /* Con la app abierta, el evento que está a punto de empezar. */
-        #aviso-vivo { position: fixed; top: 84px; right: 22px; z-index: 400; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: min(420px, calc(100vw - 28px)); padding: 12px 8px 12px 18px; border-radius: 16px; background: var(--bg-fab); color: var(--accent-contrast); box-shadow: 0 18px 44px -14px rgba(0,0,0,.45); animation: avisoVivoEntra .28s var(--ease-out) both; }
+        #aviso-vivo { position: fixed; top: 84px; right: 22px; z-index: 1240; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: min(460px, calc(100vw - 28px)); padding: 14px 8px 14px 18px; border-radius: 18px; background: var(--bg-fab); color: var(--accent-contrast); box-shadow: 0 18px 44px -14px rgba(0,0,0,.45); animation: avisoVivoEntra .28s var(--ease-out) both; }
         @keyframes avisoVivoEntra { from { opacity: 0; transform: translateY(-14px); } }
-        .aviso-vivo-texto { min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.4; }
-        .aviso-vivo-texto b { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
-        #aviso-vivo button { border: 0; background: none; color: inherit; font: 700 13px var(--font-family); cursor: pointer; min-width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
-        #aviso-vivo .aviso-vivo-ver { padding: 0 12px; background: color-mix(in srgb, currentColor 16%, transparent); }
+        .aviso-vivo-texto { min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.45; }
+        .aviso-vivo-texto > span { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .aviso-vivo-texto b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+        #aviso-vivo button { flex-shrink: 0; border: 0; background: none; color: inherit; font: 700 14px var(--font-family); cursor: pointer; min-width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; }
+        #aviso-vivo .aviso-vivo-ver { padding: 0 14px; background: color-mix(in srgb, currentColor 16%, transparent); }
         #aviso-vivo .ico { width: 11px; height: 11px; }
-        @media (max-width: 600px) { #aviso-vivo { top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; width: auto; max-width: none; } .aviso-vivo-texto { flex: 1; } }
+        #aviso-vivo.error { background: #C2211F; color: #fff; }
+        @media (max-width: 600px) { #aviso-vivo button { min-width: 44px; height: 44px; } #aviso-vivo { top: max(10px, env(safe-area-inset-top)); left: 14px; right: 14px; width: auto; max-width: none; } .aviso-vivo-texto { flex: 1; } }
         @media (prefers-reduced-motion: reduce) { #aviso-vivo { animation: none; } }
         .notif-item-icon {
             width: 30px;
@@ -1509,32 +1511,79 @@
         /* ============================================================
                TOAST
             ============================================================ */
+        /* Por encima de las hojas (z-index 1100): con 300 quedaba tapado por la que estuviera abierta. */
         #toast {
             position: fixed;
-            bottom: 80px;
+            bottom: 96px;
             left: 50%;
-            transform: translateX(-50%);
-            padding: 10px 24px;
-            border-radius: 30px;
-            font-size: 13px;
-            font-weight: 500;
-            z-index: 300;
+            transform: translate(-50%, 10px);
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: max-content;
+            max-width: min(520px, calc(100vw - 28px));
+            min-height: 52px;
+            padding: 12px 20px 12px 14px;
+            border-radius: 16px;
+            font-size: 15px;
+            line-height: 1.4;
+            font-weight: 600;
+            z-index: 1250;
             opacity: 0;
-            transition: opacity 0.3s ease;
+            visibility: hidden;
+            transition: opacity .22s ease, transform .32s var(--ease-out), visibility 0s .32s;
             pointer-events: none;
-            max-width: 90%;
-            text-align: center;
+            text-align: left;
             background: var(--bg-fab);
             color: var(--accent-contrast);
-            box-shadow: var(--shadow);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-contrast) 16%, transparent), 0 18px 44px -12px rgba(0,0,0,.5);
+        }
+        #toast::before {
+            content: '';
+            flex-shrink: 0;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: currentColor;
+            --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 0a50 50 0 1 0 0 100A50 50 0 0 0 50 0zM43 74 22 53l9-9 12 12 26-27 9 9z'/%3E%3C/svg%3E");
+            -webkit-mask: var(--ico) center/contain no-repeat;
+            mask: var(--ico) center/contain no-repeat;
         }
         #toast.show {
             opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
+            transition: opacity .18s ease, transform .32s var(--ease-out), visibility 0s;
         }
         #toast.error {
-            background: #dc2626;
+            background: #C2211F;
             color: #fff;
         }
+        #toast.error::before {
+            --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 0a50 50 0 1 0 0 100A50 50 0 0 0 50 0zM43 20h14l-2 38H45zM43 66h14v14H43z'/%3E%3C/svg%3E");
+        }
+        .toast-boton {
+            flex-shrink: 0;
+            margin-left: auto;
+            min-height: 36px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 10px;
+            background: color-mix(in srgb, currentColor 18%, transparent);
+            color: inherit;
+            font: 700 14px var(--font-family);
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        /* En el móvil, arriba: abajo tapaba la barra, se confundía con ella y el teclado lo escondía. */
+        @media (max-width: 600px) {
+            #toast { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: 14px; right: 14px; width: auto; max-width: none; min-height: 60px; padding: 14px 18px 14px 16px; border-radius: 18px; font-size: 16px; transform: translateY(-16px); }
+            #toast.show { transform: none; }
+            .toast-boton { min-height: 44px; font-size: 15px; }
+        }
+        @media (min-width: 601px) { body.mobile-standalone #toast { bottom: 132px; } }
+        @media (prefers-reduced-motion: reduce) { #toast, #toast.show { transition: opacity .2s ease; } }
 
         /* ============================================================
                MODAL
@@ -4773,6 +4822,8 @@ body.acuarela .events-toolbar .btn-secondary[style*="#3b82f6"] { background:var(
 .conector-fila-permisos { display:block; }
 .conector-fila-cab { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .conector-fila-acciones { display:flex; gap:6px; flex-shrink:0; }
+.conector-fila .conector-caduca { color:var(--text-primary); font-weight:600; }
+.bandeja-caduca { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin:0 0 16px; padding:14px 0; border-bottom:1px solid var(--border); font-size:13px; line-height:1.5; color:var(--text-primary); }
 .conector-permisos { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .conector-permiso { padding:5px 10px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font:inherit; font-size:12px; cursor:pointer; }
 .conector-permiso.on { background:var(--text-primary); border-color:var(--text-primary); color:var(--bg-app); }
@@ -9716,6 +9767,32 @@ body.mobile-standalone .saltar-contenido { display:none; }
     body:not(.mobile-standalone) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size:16px !important; }
 }
 #login-screen .login-back-corner { position:absolute; top:24px; left:clamp(18px, 4vw, 48px); margin:0; font-weight:600; }
+/* Verificación en dos pasos y «este no es mi ordenador.» */
+#login-screen #login-box input.codigo-2fa, .codigo-2fa { font-family:ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace; font-size:22px; letter-spacing:.3em; }
+.codigo-perdido { margin-top:18px; font-size:12.5px; line-height:1.55; color:#46566C; }
+.codigo-perdido summary { cursor:pointer; font-weight:600; }
+.codigo-perdido p { margin:8px 0 0; }
+#login-screen #codigo-error { margin-top:12px; min-height:14px; font-size:12.5px; line-height:1.45; color:#A32638; }
+.dos-pasos-lista > li { margin-bottom:18px; }
+.dos-pasos-qr { display:block; width:176px; height:176px; box-sizing:border-box; margin:12px 0; padding:10px; border-radius:10px; background:#fff; }
+.dos-pasos-abrir { display:none; width:auto; margin:0; text-decoration:none; }
+@media (pointer:coarse) { .dos-pasos-abrir { display:inline-flex; align-items:center; } }
+.dos-pasos-clave { margin-top:8px; }
+.dos-pasos-clave code { font-size:14px; letter-spacing:.04em; }
+.dos-pasos-lista .modal-input { margin-top:8px; }
+.dos-pasos-error { min-height:1.4em; margin-top:6px; font-size:12.5px; font-weight:600; line-height:1.45; color:var(--text-primary); }
+#login-screen .login-ajeno { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; margin:2px 0 6px; font-size:13px; font-weight:600; color:#12233A; cursor:pointer; }
+#login-screen #login-box .login-ajeno input { width:18px; height:18px; margin:0; padding:0; accent-color:#8A2233; }
+.login-ajeno small { grid-column:2; display:none; font-size:12px; font-weight:400; line-height:1.45; color:#46566C; }
+.login-ajeno input:checked ~ small { display:block; }
+body.pwa .login-ajeno, .app-pwa .login-ajeno, .app-ios-wrapper .login-ajeno { display:none !important; }
+.profe-enlace { padding:0; border:0; background:none; font:inherit; font-weight:600; color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+@media (max-width:700px) { .conector-fila-cab { flex-wrap:wrap; } .conector-fila-cab > div:first-child { flex:1 1 100%; } }
+.conector-pasos + b { display:block; margin-top:14px; }
+.clave-ver { position:relative; }
+#login-screen #login-box .clave-ver input { padding-right:74px; }
+#login-screen #login-box .clave-ver button { position:absolute; right:0; top:0; width:auto; min-height:44px; margin:0; padding:0 4px 0 12px; background:none; color:#12233A; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+#login-screen #login-box .clave-ver button:hover { background:none; }
 /* Eventos que se repiten, con hora de fin y con varios avisos (28-12). */
 .ev-nota { margin:4px 0 10px; font-size:12px; line-height:1.45; color:var(--text-secondary); }
 .ev-dias .profe-chip { flex:1 1 0; min-width:36px; padding-inline:0; text-align:center; }
@@ -9834,7 +9911,6 @@ div.minimos-fila { justify-content:space-between; cursor:default; }
 #modal-container .modal-overlay:has(.hoja-una-cosa) { padding:0 !important; align-items:stretch; }
 #modal-container .modal-sheet.hoja-una-cosa { display:flex; flex-direction:column; width:100%; max-width:none; height:100dvh; max-height:none !important; box-sizing:border-box; margin:0; padding:calc(var(--safe-top) + 20px) 24px calc(var(--safe-bottom) + 24px) !important; border:0; border-radius:0 !important; }
 :is(body.mobile-standalone, body.pwa) #modal-container .modal-sheet.hoja-una-cosa { height:calc(100dvh / var(--m-zoom, 1)); }
-body:has(.hoja-una-cosa) #toast { z-index:1200; }
 .hoja-una-cosa .modal-close, .hoja-una-cosa::before { display:none; }
 .una-salir { align-self:flex-end; min-height:44px; padding:0 14px; border:0; border-radius:10px; background:none; color:var(--text-secondary); font:600 14px var(--font-family); cursor:pointer; }
 .una-salir:hover { color:var(--text-primary); }

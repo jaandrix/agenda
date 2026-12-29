@@ -4,13 +4,17 @@
         const SUPABASE_URL = 'https://avdqtnukgbejorieuunj.supabase.co';
         const SUPABASE_ANON_KEY =
             'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF2ZHF0bnVrZ2Jlam9yaWV1dW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzMjcyOTUsImV4cCI6MjEwMDkwMzI5NX0.sq1cepXuBaNT6qygyxKEAhVHJh7G9LZyzaeJBhc7s7s';
-        const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        // El almacén se busca en cada uso, y no al crear el cliente, para que «este no es mi ordenador.» pueda cambiarlo
+        // justo antes de entrar. Sin almacenamiento en el navegador, la librería usa su memoria, como siempre.
+        const almacenSesion = (() => { try { localStorage.getItem('x'); return { getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: k => localStorage.removeItem(k) }; } catch (_) { return null; } })();
+        const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, almacenSesion ? { auth: { storage: almacenSesion } } : undefined);
+        const equipoAjeno = () => !!window.bitacoraAjeno?.activo();
 
         // Apartados que no hacen falta al arrancar (js/bajo-demanda): se bajan la primera vez que se abren. Su función
         // de entrada empieza siendo un sustituto que carga el archivo y la llama; al cargarse, la de verdad lo
         // reemplaza. Solo vale para archivos a los que nadie más llama al pintar ni desde el conector.
         const VERSION_JS = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
-        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
+        const BAJO_DEMANDA = { guia: ['guia', 'guia-ia'], dia: ['dia', 'papel'], carta: ['carta'], tumes: ['tumes'], cv: ['cv'], profe: ['profesorado', 'profesorado-aula'], repaso: ['estudiar', 'test'], coleccionables: ['coleccionables'], classroom: ['classroom'], envios: ['actualizaciones'], conexiones: ['conexiones'], metodo: ['metodo'], transporte: ['transporte'], dospasos: ['dos-pasos'], pdf: ['pdf-estudio'], calendarios: ['calendarios'], coste: ['coste-plan'], ensayo: ['ensayo-mes'] };
         // Las vistas que los necesitan: render() y la página del móvil los bajan antes de pintar (cargarVistaYPintar). Una
         // operación del conector de estos grupos los carga antes de aplicarse (GRUPO_DE_OP, GRUPO_DE_DESHACER en conector.js).
         const VISTA_GRUPO = { profesorado: 'profe', estudiar: 'repaso', collectibles: 'coleccionables', actualizaciones: 'envios', graph: 'conexiones', goals: 'metodo', transporte: 'transporte' };
@@ -34,7 +38,7 @@
                 document.head.appendChild(sc);
             })), Promise.resolve()).then(() => { bajoDemandaHecho[grupo] = true; }, e => { delete bajoDemandaCargado[grupo]; throw e; }));
         }
-        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
+        [['openGuia', 'guia'], ['descargarGuiaIA', 'guia'], ['openTuMes', 'tumes'], ['openCv', 'cv'], ['openClaseProfe', 'profe'], ['openEditCollectible', 'coleccionables'], ['openClassroom', 'classroom'], ['openDosPasos', 'dospasos'], ['openPdfViewer', 'pdf'], ['openCalendariosSuscritos', 'calendarios'], ['openSuscritoDetalle', 'calendarios'], ['openCostePlan', 'coste'], ['openEnsayoMes', 'ensayo'], ['openLoQueCabe', 'dia'], ['openMinimos', 'dia'], ['openUnaCosa', 'dia'], ['openCierreTranquilo', 'dia'], ['openPapel', 'dia'], ['openCartaLlave', 'carta']].forEach(([nombre, grupo]) => {
             const sustituto = (...args) => cargarBajoDemanda(grupo).then(() => {
                 if (window[nombre] !== sustituto) return window[nombre](...args);
             }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
@@ -66,6 +70,19 @@
             const gc = window.goatcounter;
             if (!gc?.count) { if (fallosIntentos++ < 20) setTimeout(enviarFallos, 3000); return; }
             while (fallosPendientes.length) gc.count(fallosPendientes.shift());
+        }
+        // Cuánto tarda en abrirse, por tramos y una vez por apertura (GoatCounter, como lo demás: sin cuenta ni datos). No
+        // cuenta si hubo que entrar o si la app estaba en segundo plano: ahí el tiempo no es de la app.
+        let arranqueNoCuenta = document.hidden;
+        document.addEventListener('visibilitychange', () => { if (document.hidden) arranqueNoCuenta = true; });
+        const tramoArranque = ms => ms < 1000 ? 'menos-de-1s' : ms < 2000 ? '1-2s' : ms < 4000 ? '2-4s' : ms < 8000 ? '4-8s' : 'mas-de-8s';
+        function contarArranque() {
+            if (arranqueNoCuenta || devModeActive) return;
+            arranqueNoCuenta = true;
+            try { if (localStorage.getItem('bitacora-uso-no-contar') === '1') return; } catch (e) { /* sin almacenamiento */ }
+            const tramo = tramoArranque(performance.now());
+            fallosPendientes.push({ path: `arranque/${mobileStandaloneActive ? 'movil' : 'escritorio'}/${tramo}`, title: 'tarda en abrirse', event: true });
+            enviarFallos();
         }
         window.addEventListener('error', e => { if (e.message) contarFallo(e.error, e.filename, 'error', e.lineno); });
         window.addEventListener('unhandledrejection', e => contarFallo(e.reason, e.reason?.stack));
@@ -107,6 +124,8 @@
             if (!email || !password) { errorEl.textContent = 'Introduce email y contraseña.'; return; }
             btn.disabled = true;
             btn.textContent = 'entrando...';
+            // Antes de pedir la sesión: es lo primero que se guardaría en este ordenador.
+            window.bitacoraAjeno?.poner(!!document.getElementById('login-ajeno')?.checked);
             const { error } = await sb.auth.signInWithPassword({ email, password });
             btn.disabled = false;
             btn.textContent = 'entrar.';
@@ -161,6 +180,7 @@
         // La tarjeta entra desde abajo y la "b." de la derecha se monta
         // pieza a pieza; se reinicia cada vez que se llega desde la landing.
         function entrarLogin() {
+            arranqueNoCuenta = true;
             cambiarSuperficieActiva('login');
             const el = document.getElementById('login-screen');
             el.style.display = 'flex';
@@ -251,6 +271,8 @@
                 if (!user && esErrorDeRed(errorUsuario)) user = sesionGuardadaLocal();
             }
             if (!user) { document.body.classList.remove('pwa'); goToLogin(); return; }
+            // Va aquí porque por startApp pasan todas las entradas: la contraseña, la recarga y el arranque con la copia local.
+            if (segundoPasoPendiente(sesionActual())) { document.body.classList.remove('pwa'); pedirSegundoPaso(); return; }
             usuarioArranque = user;
             cuentaActual = estadoCuenta(user);
             if (cuentaActual.estado !== 'legado') aplicarCodigoAmigoPendiente(user).catch(e => console.error(e));
@@ -346,24 +368,85 @@
         }
 
         function showAuthMode(mode) {
-            ['login', 'signup', 'forgot', 'reset'].forEach(m => {
+            ['login', 'signup', 'forgot', 'reset', 'codigo'].forEach(m => {
                 document.getElementById('mode-' + m).style.display = (m === mode) ? 'block' : 'none';
             });
+        }
+
+        // ============================================================
+        //  VERIFICACIÓN EN DOS PASOS (se activa en js/bajo-demanda/dos-pasos.js)
+        // ============================================================
+        // Con un factor verificado, la sesión que da la contraseña es de nivel aal1 y pasa a aal2 con el código de la app.
+        // Se lee de la propia sesión, sin preguntar a la red: así también se pide al recargar sin haberlo puesto.
+        let recuperandoClave = false;
+        const factorVerificado = usuario => (usuario?.factors || []).find(f => f.status === 'verified' && f.factor_type === 'totp');
+        function nivelSesion(sesion) {
+            try { return JSON.parse(atob(sesion.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal || 'aal1'; } catch (_) { return 'aal1'; }
+        }
+        // Sin almacenamiento en el navegador, la sesión solo está en la librería: se guarda la del último aviso.
+        let ultimaSesion = null;
+        const sesionActual = () => sesionGuardada() || ultimaSesion;
+        const segundoPasoPendiente = sesion => !!factorVerificado(sesion?.user) && nivelSesion(sesion) !== 'aal2';
+
+        function pedirSegundoPaso() {
+            entrarLogin();
+            showAuthMode('codigo');
+            const campo = document.getElementById('codigo-2fa');
+            campo.value = '';
+            document.getElementById('codigo-error').textContent = '';
+            // Al recuperar la contraseña se llega aquí antes de que carguen los demás archivos.
+            if (typeof enfocarSiTeclado === 'function') enfocarSiTeclado(() => campo);
+        }
+
+        // Lo que se escribe o se pega: solo cifras, sin los espacios con que lo enseñan algunas apps.
+        const codigoLimpio = texto => String(texto || '').replace(/\D/g, '').slice(0, 6);
+        function textoErrorCodigo(error) {
+            if (esErrorDeRed(error)) return 'Sin conexión no se puede comprobar el código. Prueba otra vez cuando vuelva.';
+            if (error?.status === 429) return 'Demasiados intentos seguidos. Espera un minuto.';
+            return 'Ese código no vale. Escribe el que sale ahora en tu app; si sigue fallando, mira que la hora del móvil sea automática.';
+        }
+
+        async function handleCodigo() {
+            const errorEl = document.getElementById('codigo-error');
+            const btn = document.getElementById('codigo-btn');
+            const code = codigoLimpio(document.getElementById('codigo-2fa').value);
+            errorEl.textContent = '';
+            if (code.length !== 6) { errorEl.textContent = 'Son 6 cifras.'; return; }
+            if (btn.disabled) return;
+            btn.disabled = true;
+            btn.textContent = 'comprobando...';
+            const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factorVerificado(sesionActual()?.user)?.id, code }).catch(e => ({ error: e }));
+            btn.disabled = false;
+            btn.textContent = 'entrar.';
+            if (error) { console.error(error); errorEl.textContent = textoErrorCodigo(error); return; }
+            if (recuperandoClave) { showAuthMode('reset'); return; }
+            await startApp();
+        }
+
+        async function cancelarSegundoPaso() {
+            await sb.auth.signOut({ scope: 'local' }).catch(e => console.error(e));
+            recuperandoClave = false;
+            goToLogin();
+        }
+
+        function verClaveAlta(ver) {
+            const boton = document.getElementById('signup-ver');
+            document.getElementById('signup-password').type = ver ? 'text' : 'password';
+            boton.textContent = ver ? 'ocultar.' : 'ver.';
+            boton.setAttribute('aria-label', ver ? 'ocultar la contraseña' : 'ver la contraseña');
         }
 
         async function handleSignup() {
             const email = document.getElementById('signup-email').value.trim();
             const password = document.getElementById('signup-password').value;
-            const password2 = document.getElementById('signup-password2').value;
             const errorEl = document.getElementById('signup-error');
             const successEl = document.getElementById('signup-success');
             const btn = document.getElementById('signup-btn');
             errorEl.textContent = '';
             successEl.textContent = '';
 
-            if (!email || !password || !password2) { errorEl.textContent = 'Rellena todos los campos.'; return; }
+            if (!email || !password) { errorEl.textContent = 'Rellena todos los campos.'; return; }
             { const fallo = await revisarContrasena(password); if (fallo) { errorEl.textContent = fallo; return; } }
-            if (password !== password2) { errorEl.textContent = 'Las contraseñas no coinciden.'; return; }
 
             btn.disabled = true;
             btn.textContent = 'creando...';
@@ -379,7 +462,7 @@
                     'Cuenta creada. Revisa tu email (también la carpeta de spam o promociones) para confirmar la cuenta antes de entrar. <button type="button" class="enlace-reenviar" onclick="reenviarConfirmacion(this)">¿no te llega? reenviar.</button>';
                 document.getElementById('signup-email').value = '';
                 document.getElementById('signup-password').value = '';
-                document.getElementById('signup-password2').value = '';
+                verClaveAlta(false);
             }
         }
 
@@ -436,19 +519,27 @@
 
             if (error) { errorEl.textContent = 'No se pudo actualizar la contraseña: ' + error.message; return; }
             successEl.textContent = 'Contraseña actualizada. Ya puedes usar la app.';
+            recuperandoClave = false;
             setTimeout(() => startApp(), 1200);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             const pw = document.getElementById('login-password');
             if (pw) pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleLogin(); });
+            const ajeno = document.getElementById('login-ajeno');
+            if (ajeno) ajeno.checked = equipoAjeno();
+            document.getElementById('codigo-2fa')?.addEventListener('keydown', e => { if (e.key === 'Enter') handleCodigo(); });
         });
 
         sb.auth.onAuthStateChange((event, session) => {
+            ultimaSesion = session;
             if (event === 'PASSWORD_RECOVERY') {
                 document.getElementById('login-screen').style.display = 'flex';
                 document.getElementById('app').classList.remove('ready');
-                showAuthMode('reset');
+                recuperandoClave = true;
+                // Con el segundo paso activado, Supabase no deja cambiar la contraseña sin el código.
+                if (segundoPasoPendiente(session)) pedirSegundoPaso();
+                else showAuthMode('reset');
             }
         });
 

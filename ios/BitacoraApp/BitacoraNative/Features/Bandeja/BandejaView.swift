@@ -35,9 +35,22 @@ final class EstadoBandeja {
 
 @MainActor
 enum BandejaConector {
-    static let automaticas: Set<String> = ["evento", "inversion", "editar_evento", "entrada", "ocio", "tarjetas", "compra", "ticket", "receta", "proyecto",
+    static let automaticas: Set<String> = ["evento", "editar_evento", "entrada", "ocio", "tarjetas", "compra", "ticket", "receta", "proyecto",
                                            "apuntar", "correo", "pedido", "objetivo", "laboral", "profe", "test", "tarea", "editar_tarea", "tarea_recurrente",
-                                           "estudio_crear", "estudio_editar", "clase", "nota", "habito", "dia", "enlace", "deseo", "entrada_crear", "entrada_editar", "posicion", "presupuesto"]
+                                           "estudio_crear", "estudio_editar", "clase", "nota", "habito", "dia", "enlace", "deseo", "entrada_crear", "entrada_editar", "presupuesto"]
+    // OPS_QUITAR y opEspera (js/conector.js): quitar algo de dentro espera validación aunque su tipo se aplique solo.
+    nonisolated static let quitan: [String: Set<String>] = ["plato": ["quitar"], "deseo": ["quitar"], "clase": ["quitar"], "objetivo": ["quitar", "hito_quitar"], "proyecto": ["quitar"],
+                                                "laboral": ["cita_quitar"], "carrera": ["quitar_perfil", "quitar_oferta"], "profe": ["sesion_quitar"],
+                                                "listas": ["borrar_lista", "borrar", "quitar_hechas"], "presupuesto": ["quitar"]]
+    nonisolated static func quitaAlgo(_ op: [String: JSONValue]) -> Bool {
+        let tipo = op["tipo"]?.texto ?? ""
+        if tipo == "laboral", !(op["quitar"]?.lista ?? []).isEmpty { return true }
+        return quitan[tipo]?.contains(op["accion"]?.texto ?? "") ?? false
+    }
+    // Lo que ni la web ni el iPhone aplican solo. Lo que el iPhone no conoce (lista nueva de la web) sigue saliendo aquí.
+    static func espera(_ op: [String: JSONValue]) -> Bool {
+        !automaticas.contains(op["tipo"]?.texto ?? "") || op["espera"]?.booleano == true || quitaAlgo(op)
+    }
     private static let claveVistas = "bitacora.bandeja.avisadas"
 
     static func ahoraISO() -> String {
@@ -96,7 +109,7 @@ enum BandejaConector {
         let eventos = Set((((try? doc?.valor(de: "entries")) ?? nil)?.lista ?? []).compactMap { $0["id"]?.comoId })
         var nuevos = Set<String>()
         var aplicar: [FilaBandeja] = []
-        for f in filas where automaticas.contains(f.tipo) && OperacionesExtra.sabeAplicar(f.op) {
+        for f in filas where !espera(f.op) && OperacionesExtra.sabeAplicar(f.op) {
             // Una entrada cuyo evento aún no está (lo crea otra fila que la web no ha aplicado) espera a la siguiente vuelta.
             if f.tipo == "entrada", let eid = f.op["eventoId"]?.comoId, !eventos.contains(eid), !nuevos.contains(eid) { continue }
             if f.tipo == "evento" { nuevos.insert("ia_" + f.id) }
@@ -111,8 +124,8 @@ enum BandejaConector {
         }
         guard c.sesion?.userId == uid else { return }
         let hechas = Set(aplicar.map(\.id))
-        e.pendientes = filas.filter { !automaticas.contains($0.tipo) }
-        e.enLaWeb = filas.filter { automaticas.contains($0.tipo) && !hechas.contains($0.id) }.count
+        e.pendientes = filas.filter { espera($0.op) }
+        e.enLaWeb = filas.filter { !espera($0.op) && !hechas.contains($0.id) }.count
         // Con la bandeja delante ya se ve, como en la web.
         if c.pestana != .mas || c.rutaMas.last != "bandeja", let a = AvisoApp.deFuera(hechos: hechos, origenes: Set((bien.isEmpty ? aplicar : bien).map(origen)), esperan: sinAvisar(e.pendientes).count, fallidos: fallidos) { c.avisar(a) }
         await avisarNuevas(e.pendientes)
@@ -176,6 +189,7 @@ enum BandejaConector {
     // describirOpConector, en corto, para lo que suele esperar validación.
     nonisolated static func describir(_ op: [String: JSONValue]) -> (tipo: String, texto: String, meta: String) {
         let t = { (k: String) in op[k]?.texto ?? "" }
+        if quitaAlgo(op) { return ("quitar", t("resumen"), "se puede deshacer después") }
         let importe = op["importe"].map { $0.texto ?? EscritorJSON.texto($0) } ?? ""
         switch t("tipo") {
         case "movimiento" where t("clase") == "traspaso": return ("traspaso", "\(importe) €, \(t("concepto").isEmpty ? "sin concepto" : t("concepto"))", [t("fecha"), "\(t("cuenta")) a \(t("aCuenta"))"].filter { !$0.isEmpty }.joined(separator: ", "))
@@ -211,7 +225,7 @@ struct BandejaView: View {
 
                 EtiquetaSeccion(texto: "esperan tu validación")
                 if estado.pendientes.isEmpty {
-                    EstadoVacio(texto: "lo que proponga claude con dinero o para borrar aparecerá aquí.", icono: "propuestas")
+                    EstadoVacio(texto: "lo que proponga claude con dinero, inversiones o para quitar algo aparecerá aquí.", icono: "propuestas")
                         .tarjeta()
                         .transition(.opacity)
                 } else {
@@ -288,7 +302,7 @@ struct BandejaView: View {
     // El tipo de propuesta → el icono del catálogo común.
     private static func icono(_ tipo: String) -> String {
         switch tipo {
-        case "movimiento", "editar_movimiento", "importar", "inversion": return "finanzas"
+        case "movimiento", "editar_movimiento", "importar", "inversion", "posicion": return "finanzas"
         case "borrar": return "borrar"
         case "tarea", "editar_tarea", "tarea_recurrente": return "plan"
         case "evento", "editar_evento": return "calendario"

@@ -150,19 +150,10 @@
         border: 0; border-radius: 22px; width: calc(100% - 80px);
         box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 24px 60px -20px rgba(0, 0, 0, .3);
     }
-
-    /* ---------- Aviso breve ---------- */
-    body:not(.mobile-standalone) #toast {
-        border-radius: 14px; padding: 11px 20px; bottom: 96px;
-        transform: translate(-50%, 8px) scale(.97);
-        transition: opacity .25s ease, transform .4s var(--ease-muelle);
-    }
-    body:not(.mobile-standalone) #toast.show { transform: translate(-50%, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
     body:not(.mobile-standalone) .culture-tab.active { animation: none; }
-    body:not(.mobile-standalone) #toast { transition: opacity .2s ease; }
 }
 
 @media (min-width: 769px) {

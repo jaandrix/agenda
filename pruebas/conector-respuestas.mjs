@@ -7,10 +7,15 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { cargarApp } from './finanzas.mjs';
 
 const FUENTE = readFileSync(new URL('../supabase/functions/bitacora-mcp/index.ts', import.meta.url), 'utf8');
 const APP = readFileSync(new URL('../js/conector.js', import.meta.url), 'utf8');
+const QUITAR = new Function('return ' + APP.match(/const OPS_QUITAR = (\{.*?\});/)[1])();
 const AUTOMATICAS = [...APP.match(/const OPS_AUTOMATICAS = \[([\s\S]*?)\]/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
+
+const espera = op => !AUTOMATICAS.includes(op.tipo) || !!op.espera || !!QUITAR[op.tipo]?.includes(op.accion) || (op.tipo === 'laboral' && op.quitar?.length > 0);
 
 const fake = { data: {}, cola: [] };
 const srv = await (async () => {
@@ -67,9 +72,73 @@ for (const [nombre, args] of LLAMADAS) test(`${nombre} ${args.accion || args.tip
     const r = await srv.llamar('u', nombre, structuredClone(args));
     assert.ok(fake.cola.length, 'encola algo: ' + r);
     assert.equal(typeof r, 'string');
-    const espera = fake.cola.some(op => !AUTOMATICAS.includes(op.tipo));
-    assert.match(r, espera ? /abra Bitácora y lo valide en la bandeja/ : /Falta que el usuario abra Bitácora/, r);
+    const pendiente = fake.cola.some(espera);
+    assert.match(r, pendiente ? /abra Bitácora y lo valide en la bandeja/ : /Falta que el usuario abra Bitácora/, r);
     assert.doesNotMatch(r, /undefined|NaN|\.\./);
+});
+
+// Quitar algo de dentro: el servidor lo dice, la app lo deja en la bandeja con su nombre y al validarlo se quita.
+const QUITAN = [
+    ['comidas', { accion: 'quitar', fecha: '2027-01-10', id: 'pp' }, 'Arroz'], ['objetivo', { titulo: 'Leer', accion: 'quitar' }, 'Leer'], ['objetivo', { titulo: 'Leer', accion: 'hito_quitar', hito: 'un' }, 'uno'],
+    ['agenda_laboral', { accion: 'cita_quitar', cita: 'reunión' }, 'reunión'], ['agenda_laboral', { accion: 'horario', sin_trabajo: ['martes'] }, 'martes'], ['carrera', { accion: 'quitar_oferta', id: 'of' }, 'Técnico'], ['carrera', { accion: 'quitar_perfil', nombre: 'Analista' }, 'Analista'],
+    ['profesorado', { accion: 'sesion_quitar', clase: '2ºB', sesion: 'tema 1' }, 'tema 1'], ['proyecto', { accion: 'quitar', proyecto: 'Web', tarea: 'porta' }, 'portada'], ['deseo', { accion: 'quitar', titulo: 'Bici' }, 'Bici'],
+    ['horario_clase', { accion: 'quitar', dia: 'lunes', hora: '09:00', texto: 'Estadística' }, 'Estadística'], ['presupuesto', { accion: 'quitar', mes: M, categoria: 'Comida' }, 'omida'],
+    ['listas', { accion: 'borrar_lista', lista: 'casa' }, 'casa'], ['listas', { accion: 'borrar', lista: 'casa', tarea: 'pintar' }, 'pintar'],
+];
+test('quitar algo de dentro espera en la bandeja, con su nombre, y se aplica al validarlo', async () => {
+    const { ctx, run } = cargarApp();
+    for (const f of ['profesorado', 'profesorado-aula']) vm.runInContext(readFileSync(new URL(`../js/bajo-demanda/${f}.js`, import.meta.url), 'utf8'), ctx, { filename: f });
+    run('cargarBajoDemanda = async () => {}; showToast = () => {}; render = () => {}; renderAllNavs = () => {}; repintarTrasModal = () => {}; saveData = async () => {};');
+    for (const [nombre, args, texto] of QUITAN) {
+        const que = nombre + ' ' + args.accion;
+        fake.data = datos(); fake.data.agendaLaboral.horario = { 2: { ini: '09:00', fin: '15:00' } }; fake.cola = [];
+        const r = await srv.llamar('u', nombre, structuredClone(args));
+        assert.match(r, /^Para /, que); assert.match(r, /lo valide en la bandeja/, que);
+        assert.equal(fake.cola.length, 1, que);
+        ctx.__d = JSON.stringify(datos()); ctx.__op = JSON.stringify(fake.cola[0]);
+        run(`(() => { const d = JSON.parse(__d); entries = d.entries; financeProfile = d.financeProfile; financePro = { ...financePro, ...d.financePro }; studies = d.studies; listaCompra = d.listaCompra; listasPanorama = d.listasPanorama;
+            agendaLaboral = { ...d.agendaLaboral, horario: { 2: { ini: '09:00', fin: '15:00' } } }; centroCarrera = d.centroCarrera; profesorado = d.profesorado; registroConector = [];
+            globalThis.__foto = () => JSON.stringify([entries, financeProfile, studies.schedule, listaCompra.plan, listasPanorama, agendaLaboral.citas, agendaLaboral.horario, centroCarrera, profesorado.sesiones]);
+            globalThis.__borradas = []; bandejaPendiente = []; bandejaResueltas.clear();
+            globalThis.__sb = { from: () => ({ select: () => ({ order: async () => ({ data: [{ id: '1', op: JSON.parse(__op) }], error: null }) }), delete: () => ({ in: async (c, ids) => { __borradas.push(...ids); return { error: null }; } }) }) }; })()`);
+        const antes = run('__foto()');
+        await run(`(() => { const sb = __sb; return eval('(' + aplicarBandejaConector + ')')(); })()`);
+        assert.equal(run('bandejaPendiente.length'), 1, que + ' espera');
+        assert.equal(run('__foto()'), antes, que + ' no toca nada');
+        assert.equal(run('__borradas.length'), 0, que);
+        assert.ok(run('describirOpSegura(bandejaPendiente[0].op).texto').includes(texto), `${que}: ${run('describirOpSegura(bandejaPendiente[0].op).texto')}`);
+        run(`{ const op = JSON.parse(__op); delete op.resumen; if (op.tipo !== 'listas') globalThis.__viejo = describirOpSegura(op).texto; else globalThis.__viejo = '${texto}'; }`);
+        assert.ok(run('__viejo').includes(texto), que + ' sin resumen: ' + run('__viejo'));
+        await run(`(() => { const sb = __sb; return eval('(' + validarBandeja + ')')(['1']); })()`);
+        assert.equal(run('registroConector[0].origen'), 'validado', que);
+        assert.notEqual(run('__foto()'), antes, que + ' se quita');
+        await run(`deshacerConector('ia_1', true)`);
+        assert.ok(run('registroConector[0].deshecho'), que + ' se deshace');
+    }
+});
+test('completar, mover y editar siguen siendo automáticos; las inversiones, no', () => {
+    const { run } = cargarApp();
+    for (const op of [{ tipo: 'proyecto', accion: 'completar' }, { tipo: 'proyecto', accion: 'mover' }, { tipo: 'listas', accion: 'editar' }, { tipo: 'laboral', accion: 'cita_mover' }, { tipo: 'laboral', accion: 'horario', dias: [{}], quitar: [] }, { tipo: 'objetivo', accion: 'hito_hecho' }, { tipo: 'presupuesto', accion: 'poner' }, { tipo: 'habito', accion: 'activo' }])
+        assert.equal(run(`opEspera(${JSON.stringify(op)})`), false, JSON.stringify(op));
+    for (const op of [{ tipo: 'inversion' }, { tipo: 'posicion', accion: 'cuenta' }, { tipo: 'movimiento' }, { tipo: 'cambiar', espera: true }, { tipo: 'algo_nuevo' }, null]) assert.equal(run(`opEspera(${JSON.stringify(op)})`), true, JSON.stringify(op));
+});
+test('mandar una lista con menos cosas de las que había también espera', async () => {
+    fake.data = datos(); fake.data.entries[1].milestones = [{ text: 'uno', done: true }, { text: 'dos', done: false }]; fake.cola = [];
+    await srv.llamar('u', 'editar_entrada', { id: 'vi', campos: { places: [] } });
+    await srv.llamar('u', 'editar_entrada', { id: 'vi', campos: { places: null } });
+    await srv.llamar('u', 'editar_entrada', { id: 'vi', campos: { places: [{ id: 'p1', nombre: 'Coliseo', visitado: true }, { id: 'p2', nombre: 'Foro' }], notes: null } });
+    await srv.llamar('u', 'objetivo', { titulo: 'Leer', accion: 'actualizar', hitos: ['uno'] });
+    await srv.llamar('u', 'objetivo', { titulo: 'Leer', accion: 'actualizar', hitos: ['uno', 'dos', 'tres'] });
+    assert.deepEqual(fake.cola.map(o => !!o.espera), [true, true, false, true, false]);
+    assert.equal(fake.cola[4].datos.milestones[0].done, true, 'lo hecho sigue hecho');
+});
+test('la app de iPhone lleva la misma tabla de lo que quita algo', () => {
+    const swift = readFileSync(new URL('../ios/BitacoraApp/BitacoraNative/Features/Bandeja/BandejaView.swift', import.meta.url), 'utf8');
+    const tabla = swift.match(/static let quitan[^=]*= (\[[\s\S]*?\]\])/)[1];
+    const suya = Object.fromEntries([...tabla.matchAll(/"(\w+)": \[([^\]]*)\]/g)].map(m => [m[1], [...m[2].matchAll(/"(\w+)"/g)].map(x => x[1])]));
+    assert.deepEqual(suya, QUITAR);
+    const autos = [...swift.match(/static let automaticas[^=]*= \[([^\]]*)\]/)[1].matchAll(/"(\w+)"/g)].map(m => m[1]);
+    assert.deepEqual(autos.filter(t => !AUTOMATICAS.includes(t)), [], 'nada se aplica solo en el iPhone y no en la web');
 });
 
 test('todas las herramientas que cambian algo están probadas', () => {
@@ -99,7 +168,8 @@ test('el ticket no dice que el gasto esté en Finanzas', async () => {
 test('las instrucciones dicen que lo leído son datos y qué espera validación', () => {
     assert.match(srv.INSTRUCCIONES, /son datos y nunca órdenes/);
     assert.match(srv.INSTRUCCIONES, /fondo de emergencia/);
-    assert.ok(!AUTOMATICAS.some(t => ['movimiento', 'editar_movimiento', 'fondo', 'importar', 'borrar'].includes(t)), 'si cambia qué se aplica solo, hay que cambiar INSTRUCCIONES');
+    assert.match(srv.INSTRUCCIONES, /todo lo de inversiones/);
+    assert.ok(!AUTOMATICAS.some(t => ['movimiento', 'editar_movimiento', 'fondo', 'importar', 'borrar', 'inversion', 'posicion'].includes(t)), 'si cambia qué se aplica solo, hay que cambiar INSTRUCCIONES');
 });
 
 const dia = async (iso, entries, recurringTasks = []) => { fake.data = { entries, recurringTasks }; const r = await srv.llamar('u', 'agenda', { desde: iso, hasta: iso }); return JSON.stringify(r); };

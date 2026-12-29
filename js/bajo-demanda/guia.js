@@ -3,7 +3,8 @@
 //  buscador). Una sección por apartado: para qué sirve, cómo se usa
 //  paso a paso, qué hace cada botón, trucos y lo que cambia en el
 //  móvil. El contenido vive en GUIA; al cambiar un apartado, se
-//  actualiza aquí su sección.
+//  actualiza aquí su sección y se rehace la guía pública (/guia/)
+//  con «node scripts/paginas.mjs».
 // ============================================================
 const GUIA_GRUPOS = [
     { id: 'empezar', titulo: 'empezar.' },
@@ -97,8 +98,10 @@ const GUIA = [
         botones: [
             [guiaBoton('se aplica solo'), 'Casi todo: eventos, tareas, exámenes y trabajos, el horario, notas, rutinas y el registro del día, tareas recurrentes, viajes, suscripciones, objetivos, deseos, enlaces, cumpleaños, documentos, Ocio, tarjetas y tests, la compra, proyectos, agenda laboral y profesorado. Todo se puede deshacer desde la bandeja.'],
             [guiaBoton('ideas para pedirle'), '«Hazme tarjetas de estos apuntes» (con un PDF o una foto), «pasa los ingredientes de esta receta a la compra», «apunta este ticket en Bitácora» (con la foto), «añade estas tareas al proyecto de la web», «¿qué hora es y qué me queda hoy?». Sabe la fecha y la hora de Madrid.'],
-            [guiaBoton('pasa por la bandeja ia'), 'Solo el dinero (gastos e ingresos que apunta, correcciones y extractos) y los borrados esperan a que los valides en <b>bandeja ia.</b> Lo demás (tareas, exámenes y trabajos, viajes, suscripciones, notas...) se aplica solo.'],
+            [guiaBoton('pasa por la bandeja ia'), 'Esperan a que los valides en <b>bandeja ia.</b> el dinero (gastos e ingresos que apunta, correcciones y extractos), las inversiones y todo lo que quite algo, también de dentro de un viaje, un proyecto, un objetivo o una lista. Lo demás se aplica solo.'],
             [guiaBoton('revocar'), 'En Ajustes puedes revocar un enlace si lo pierdes o ya no lo usas.'],
+            [guiaBoton('renovar un año'), 'Cada enlace dura un año. En el último mes te avisamos en Panorama y en la bandeja; al renovarlo sigue siendo el mismo y no hay que volver a pegarlo en Claude ni en ChatGPT.'],
+            [guiaBoton('+ enlace de solo lectura'), 'Para que una IA pueda consultar tu Bitácora (también tus finanzas) sin poder apuntar, cambiar ni borrar nada.'],
         ],
         trucos: ['Todo lo que hace Claude queda en el historial de la bandeja ia, con opción de deshacer.', 'Si añadimos funciones nuevas al conector, abre un chat nuevo para que Claude las vea.', 'Para ahorrar uso, desactiva el conector en los chats que no son de Bitácora.'],
     },
@@ -368,7 +371,8 @@ const GUIA = [
             [guiaBoton('sin dar.'), 'Lo que tenía círculo y se quedó sin marcar antes de hoy. Desde ahí: asignar al día que elijas, correr el temario (va a la próxima clase y empuja lo de detrás), marcarla hecha o descartarla (se queda tachada en su día).'],
             [guiaBoton('mis clases.'), 'Debajo del cuadrante, una tarjeta por grupo: el curso en grande y en su color, un anillo con el porcentaje del temario hecho, una bolita por cada tarea de esta semana (rellena si está hecha, roja si se quedó sin dar), cómo vas (al día, por detrás o ajustado) y la próxima tarea. Al pulsarla se abre su ficha.'],
             [guiaBoton('ficha, resumen.'), 'Cuánto temario llevas, lo que se quedó sin dar, lo de esta semana y la siguiente, lo que ya has dado y cuántas clases te quedan hasta fin de curso. Desde aquí: copiar a otro grupo, guardar como plantilla y exportar.'],
-            [guiaBoton('ficha, cuaderno.'), 'El cuaderno de notas: tus alumnos en filas (pega la lista entera con «+ alumnos.») y una columna por cada cosa que califiques, con su peso y su evaluación. La media se calcula sola y lo que queda por debajo de 5 se tiñe. Pulsa un alumno para ver su seguimiento y escribir observaciones.'],
+            [guiaBoton('ficha, cuaderno.'), 'El cuaderno de notas: tus alumnos en filas (pega la lista entera con «+ alumnos.»; mejor con iniciales, y hay un botón que las saca solo) y una columna por cada cosa que califiques, con su peso y su evaluación. La media se calcula sola y lo que queda por debajo de 5 se tiñe. Pulsa un alumno para ver su seguimiento y escribir observaciones.'],
+            [guiaBoton('borrar los datos de tus alumnos.'), 'Debajo del cuaderno y, cuando pasa el fin de curso, también arriba en profesorado: quita alumnos, notas, observaciones y entregas de las clases que elijas. El temario y el cuadrante se quedan.'],
             [guiaBoton('ficha, deberes.'), 'Qué mandaste y para cuándo. Marca quién lo ha entregado y, si quieres, pásalo al cuaderno para ponerle nota. Cada entrega sale en su día en el cuadrante.'],
             [guiaBoton('ficha, horario.'), 'A qué horas y en qué aula das esa clase. La hora y el aula salen en cada casilla del cuadrante, y los días de la clase se toman de aquí.'],
             [guiaBoton('ficha, notas.'), 'Las notas rápidas de cada día de esa clase. También se escriben con el lápiz de cada casilla del cuadrante.'],
@@ -576,7 +580,7 @@ const GUIA = [
         pasos: ['Elige un centro en la columna izquierda (un viaje, un equipo, una persona...).', 'Verás su constelación y, debajo, la lista. Toca cualquier punto para abrir esa entrada.'],
     },
     {
-        id: 'avisos', grupo: 'sistema', titulo: 'avisos.',
+        id: 'cumples', grupo: 'sistema', titulo: 'avisos.',
         lema: 'Los cumpleaños y lo que Bitácora te avisa, en un sitio.',
         intro: 'Arriba, lo que tienes ahora: lo de hoy, lo pendiente y lo de tus amigos. Después, todos los cumpleaños ordenados por cuál llega antes, con cuántos días faltan y cuántos cumple si sabes el año. Debajo, los avisos automáticos para encender o apagar uno a uno. Es lo mismo en la web y en la app del iPhone.',
         pasos: ['Pulsa «+ cumpleaños.» para apuntar uno. Si no sabes el año, marca «no sé el año.» (en el iPhone, apaga «sé el año.»): no se cuenta la edad.', 'Toca un cumpleaños para cambiar el nombre, la fecha o las notas (ideas de regalo), o para borrarlo.', 'En «automáticos.», apaga lo que no quieras recibir. Las notificaciones de cada dispositivo se encienden en Ajustes.'],
@@ -584,7 +588,7 @@ const GUIA = [
     {
         id: 'bandeja', grupo: 'sistema', titulo: 'bandeja ia.',
         lema: 'Lo que Claude propone, esperando tu visto bueno.',
-        intro: 'Los cambios que piden Claude o ChatGPT (salvo eventos, entradas con QR, Ocio, tarjetas de estudio, tests, compra, proyectos, hitos y progreso de objetivos, agenda laboral y profesorado, que se aplican solos y se pueden deshacer aquí) no se aplican hasta que los validas. El número en granate del menú es lo que tienes pendiente.',
+        intro: 'Los cambios que piden Claude o ChatGPT que tocan tu dinero o tus inversiones, o que quitan algo, no se aplican hasta que los validas. El resto (crear, editar, mover o completar) se aplica solo y se puede deshacer aquí. El número en granate del menú es lo que tienes pendiente.',
         botones: [
             [guiaBoton('validar cambio. descartar.'), 'Aplica o rechaza un cambio.'],
             [guiaBoton('validar los N. validar todo.'), 'Por grupo o todos de golpe.'],
@@ -606,7 +610,7 @@ const GUIA = [
             [guiaBoton('invita a un amigo.'), 'Tu código y tu enlace para que alguien pruebe la beta. Cuando entra, los dos desbloqueáis el tema «oliva.».'],
             [guiaBoton('busca un ajuste.'), 'Escribe lo que buscas (tema, avisos, exportar, borrar cuenta...) y solo quedan los ajustes que tienen que ver.'],
             [guiaBoton('semana de ejemplo.'), 'En ayuda: pone una semana inventada para ver cómo se conecta todo, o la quita si ya la tienes. Solo se borra lo del ejemplo.'],
-            [guiaBoton('tu cuenta.'), 'La web de Bitácora es gratis y con todas las funciones; las apps de iPhone y Android se compran una vez en su tienda. Los beta testers (quien ya tenía cuenta al abrir la beta y quien entra con un código de beta tester) la tendrán así, sin coste, mientras la app exista. En el ordenador lo dice la insignia «beta tester» de arriba. El código se pone aquí.'],
+            [guiaBoton('tu cuenta.'), 'La web de Bitácora es gratis y con todas las funciones; las apps de iPhone y Android se compran una vez en su tienda. Los beta testers (quien ya tenía cuenta al abrir la beta) la tendrán así, sin coste, mientras la app exista. En el ordenador lo dice la insignia «beta tester» de arriba.'],
             [guiaBoton('restablecer la barra.'), 'Todos los apartados están siempre disponibles. En el ordenador, la barra lateral enseña arriba los de cada día y guarda el resto en «más apartados.»: el + sube uno y el − (al pasar el ratón) lo devuelve. Este botón vuelve a la barra de serie de tu perfil.'],
             [guiaBoton('tu calendario en otras apps.'), 'Un enlace personal para suscribirte a Bitácora desde Google Calendar, el Calendario del iPhone u Outlook: eventos, cumpleaños, viajes y fechas límite de proyectos, que se actualizan solos. «cambiar enlace» anula el anterior si lo compartiste sin querer.'],
             [guiaBoton('importar calendario.'), 'Al revés: trae a Bitácora otro calendario (archivo .ics o enlace).'],
@@ -617,6 +621,8 @@ const GUIA = [
             [guiaBoton('solucionador de errores.'), 'Desplegable en herramientas: exporta cualquier apartado concreto (sin contraseñas ni Vault) para revisarlo con una IA y aplica aquí su archivo de corrección. Enseña qué va a cambiar antes de hacerlo y la última corrección se puede deshacer. «películas en español.» pone el título de España a las películas que Letterboxd trajo en inglés.'],
             [guiaBoton('modo desarrollador.'), 'Enseña funciones ocultas.'],
             [guiaBoton('cerrar sesión en los demás dispositivos.'), 'En cuenta, tus sesiones: saca a los otros móviles y navegadores y aquí sigues dentro.'],
+            [guiaBoton('verificación en dos pasos.'), 'Opcional, en cuenta: al entrar pide, además de la contraseña, un código de 6 cifras de una app de tu móvil. Al activarla se te da una clave: guárdala fuera del móvil, porque es lo que te deja entrar si lo pierdes. La app de iPhone todavía no lo pide.'],
+            [guiaBoton('este no es mi ordenador.'), 'Casilla de la pantalla de entrar: la sesión y lo que recuerda la app duran lo que la ventana y no queda nada en ese ordenador. Hace falta conexión: sin ella no se guarda.'],
             [guiaBoton('cerrar sesión en todas partes.'), 'Cierra tu sesión en todos los dispositivos.'],
         ],
     },

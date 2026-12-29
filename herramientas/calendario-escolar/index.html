@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F2F1EC">
+<title>Calendario escolar 2026-2027 de Zaragoza para el móvil (.ics)</title>
+<meta name="description" content="Calendario escolar 2026-2027 de Zaragoza: inicio y fin de curso, festivos, Navidad y Semana Santa. Descárgalo en .ics para Google, iPhone u Outlook y mira cuántos días de clase quedan.">
+<link rel="canonical" href="https://appbitacora.es/herramientas/calendario-escolar/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://appbitacora.es/herramientas/calendario-escolar/">
+<meta property="og:site_name" content="Bitácora">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="Calendario escolar 2026-2027 de Zaragoza, para tu móvil">
+<meta property="og:description" content="Festivos, vacaciones, inicio y fin de curso en un archivo para Google, iPhone u Outlook.">
+<meta property="og:image" content="https://appbitacora.es/og-image.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="stylesheet" href="/herramientas/paginas.css?v=1">
+<style>
+.dos { display: grid; gap: 20px; margin-top: 32px; }
+.bajar { list-style: none; margin: 14px 0 0; padding: 0; }
+.bajar li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.bajar li:last-child { padding-bottom: 0; }
+.bajar b { display: block; font-weight: 600; }
+.bajar span { font-size: 14px; color: var(--muted); }
+#quedan { font-size: clamp(56px, 8vw, 88px); line-height: 1; letter-spacing: -.05em; font-weight: 700; font-variant-numeric: tabular-nums; }
+#quedan-txt { margin-top: 10px; }
+#proximo { margin-top: 10px; font-size: 15px; color: var(--suave); }
+.oscura label { display: block; margin: 24px 0 6px; color: var(--suave); }
+.lista { margin-top: 64px; max-width: 760px; }
+.lista table { margin-top: 14px; }
+.lista td:first-child { font-weight: 600; }
+.lista tr.pasado td { color: var(--muted); font-weight: 400; }
+.lista .nota-pie { margin-top: 14px; max-width: 68ch; }
+@media (min-width: 900px) { .dos { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 28px; } }
+</style>
+<script data-goatcounter="https://appbitacora.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<header class="cab">
+    <a class="cab-marca" href="/" aria-label="bitácora, ir a la portada">bitácora<i></i></a>
+    <nav aria-label="otras herramientas"><a href="/herramientas/nota-necesaria/">qué nota necesito.</a></nav>
+</header>
+<main>
+    <h1>calendario escolar de Zaragoza, <em>curso 2026-2027.</em></h1>
+    <p class="entrada">El inicio y el fin de curso, los festivos y las vacaciones, en un archivo que se añade al calendario de tu móvil o de tu ordenador.</p>
+    <div class="dos">
+        <section class="tarjeta" aria-labelledby="bajar">
+            <h2 id="bajar">descárgalo.</h2>
+            <ul class="bajar">
+                <li><div><b>infantil, primaria y ESO.</b><span>desde el martes 8 de septiembre</span></div><a class="boton" href="/herramientas/calendario-escolar/zaragoza-2026-27-infantil-primaria-eso.ics" aria-label="descargar el de infantil, primaria y ESO, en .ics">descargar .ics</a></li>
+                <li><div><b>bachillerato.</b><span>desde el miércoles 9 de septiembre</span></div><a class="boton" href="/herramientas/calendario-escolar/zaragoza-2026-27-bachillerato.ics" aria-label="descargar el de bachillerato, en .ics">descargar .ics</a></li>
+                <li><div><b>FP presencial.</b><span>desde el jueves 10 de septiembre</span></div><a class="boton" href="/herramientas/calendario-escolar/zaragoza-2026-27-fp.ics" aria-label="descargar el de FP presencial, en .ics">descargar .ics</a></li>
+            </ul>
+        </section>
+        <section class="oscura" id="cuenta" aria-labelledby="cuenta-t" hidden>
+            <h2 class="sr" id="cuenta-t">días de clase que quedan</h2>
+            <div role="status">
+                <p id="quedan"></p>
+                <p id="quedan-txt"></p>
+                <p id="proximo"></p>
+            </div>
+            <label for="etapa">contados para</label>
+            <select id="etapa"><option value="eso">infantil, primaria y ESO</option><option value="bach">bachillerato</option><option value="fp">FP presencial</option></select>
+        </section>
+    </div>
+
+    <section class="lista" aria-labelledby="dias">
+        <h2 id="dias">días sin clase.</h2>
+        <table>
+            <thead><tr><th scope="col">cuándo</th><th scope="col">por qué</th></tr></thead>
+            <tbody>
+                <tr data-dia="2026-10-12/2026-10-12"><td>lunes 12 de octubre</td><td>Fiesta nacional</td></tr>
+                <tr data-dia="2026-10-13/2026-10-14"><td>martes 13 y miércoles 14 de octubre</td><td>No lectivo en la provincia de Zaragoza</td></tr>
+                <tr data-dia="2026-11-02/2026-11-02"><td>lunes 2 de noviembre</td><td>Todos los Santos</td></tr>
+                <tr data-dia="2026-12-07/2026-12-07"><td>lunes 7 de diciembre</td><td>Día de la Constitución</td></tr>
+                <tr data-dia="2026-12-08/2026-12-08"><td>martes 8 de diciembre</td><td>Inmaculada</td></tr>
+                <tr data-dia="2026-12-23/2027-01-06"><td>del 23 de diciembre al 6 de enero</td><td>Navidad (el 22 solo hay clase por la mañana)</td></tr>
+                <tr data-dia="2027-01-29/2027-01-29"><td>viernes 29 de enero</td><td>San Valero, fiesta local de Zaragoza ciudad</td></tr>
+                <tr data-dia="2027-03-05/2027-03-05"><td>viernes 5 de marzo</td><td>Cincomarzada, fiesta local de Zaragoza ciudad</td></tr>
+                <tr data-dia="2027-03-25/2027-04-02"><td>del 25 de marzo al 2 de abril</td><td>Semana Santa</td></tr>
+                <tr data-dia="2027-04-23/2027-04-23"><td>viernes 23 de abril</td><td>Día de Aragón</td></tr>
+                <tr data-dia="2027-05-03/2027-05-03"><td>lunes 3 de mayo</td><td>No lectivo en la provincia de Zaragoza</td></tr>
+            </tbody>
+        </table>
+        <p class="nota-pie">El último día de clase es el viernes 18 de junio de 2027. Las fechas son las de la <a href="https://conservatoriodetarazona.catedu.es/wp-content/uploads/sites/117/2025/05/Calendario-escolar-cusrsos-25-26-y-26-27.pdf" rel="noopener">resolución de 29 de abril de 2025</a>, publicada en el Boletín Oficial de Aragón el 12 de mayo de 2025, y las dos fiestas locales de la capital. En otras localidades cambian las locales, y un ayuntamiento puede mover las provinciales: confírmalo en tu centro.</p>
+    </section>
+
+    <div class="texto">
+        <h2>cómo se añade.</h2>
+        <h3>en el iPhone.</h3>
+        <p>Pulsa «descargar .ics» desde Safari y elige «añadir todo». Puedes meterlo en un calendario aparte, para quitarlo entero al acabar el curso.</p>
+        <h3>en Google Calendar.</h3>
+        <p>Desde un ordenador: rueda de ajustes, «Importar y exportar», eliges el archivo y el calendario. En el móvil aparece solo.</p>
+        <h3>en Outlook.</h3>
+        <p>En Calendario, «Agregar calendario» y «Cargar desde archivo».</p>
+        <p>Los días se añaden como avisos de todo el día y no te marcan como ocupado.</p>
+        <h2>¿y otras provincias?</h2>
+        <p>De momento solo está Zaragoza, porque es el que hemos comprobado con el boletín oficial.</p>
+    </div>
+    <p class="vuelta">¿Das clase? En <a href="/?ref=calendario-escolar">Bitácora</a> este calendario se carga con un toque y las sesiones de cada grupo se corren solas en los días sin clase. En el navegador es gratis.</p>
+</main>
+<footer><nav aria-label="pie"><a href="/">portada.</a><a href="/herramientas/extracto/">en qué gastas.</a><a href="/herramientas/nota-necesaria/">qué nota necesito.</a><a href="/legal.html#privacidad">privacidad.</a><a href="/soporte.html">soporte.</a></nav></footer>
+<script type="application/json" id="datos">{"inicio":{"eso":"2026-09-08","bach":"2026-09-09","fp":"2026-09-10"},"fin":"2027-06-18","dias":[["2026-10-12","2026-10-12"],["2026-10-13","2026-10-14"],["2026-11-02","2026-11-02"],["2026-12-07","2026-12-07"],["2026-12-08","2026-12-08"],["2026-12-23","2027-01-06"],["2027-01-29","2027-01-29"],["2027-03-05","2027-03-05"],["2027-03-25","2027-04-02"],["2027-04-23","2027-04-23"],["2027-05-03","2027-05-03"]]}</script>
+<script>
+// Los días de clase que quedan, hoy incluido. Las fechas salen de PROFE_CALENDARIOS (lo vigila pruebas/calendario-escolar.mjs).
+(function () {
+    var D = JSON.parse(document.getElementById('datos').textContent), $ = function (id) { return document.getElementById(id); };
+    var iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    var mediodia = function (s) { return new Date(s + 'T12:00:00'); };
+    var hoy = iso(new Date());
+    var hayClase = function (d) { var s = iso(d); return d.getDay() % 6 && !D.dias.some(function (x) { return s >= x[0] && s <= x[1]; }); };
+    var largo = function (d) { return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''); };
+    function pintar() {
+        var inicio = D.inicio[$('etapa').value], desde = hoy > inicio ? hoy : inicio, n = 0;
+        for (var d = mediodia(desde); iso(d) <= D.fin; d.setDate(d.getDate() + 1)) if (hayClase(d)) n++;
+        $('quedan').textContent = n;
+        $('quedan-txt').textContent = n === 1 ? 'día de clase hasta el 18 de junio.' : hoy < inicio ? 'días de clase tiene el curso.' : 'días de clase hasta el 18 de junio.';
+        var sig = D.dias.filter(function (x) { return x[1] >= hoy; })[0];
+        var dentro = sig && sig[0] <= hoy;
+        var dia = sig && mediodia(sig[0]);
+        if (dentro) while (!hayClase(dia)) dia.setDate(dia.getDate() + 1);
+        $('proximo').textContent = !sig ? '' : (dentro ? 'Hoy no hay clase. Se vuelve el ' : 'El próximo día sin clase, el ') + largo(dia) + '.';
+    }
+    document.querySelectorAll('[data-dia]').forEach(function (tr) { if (tr.dataset.dia.split('/')[1] < hoy) tr.className = 'pasado'; });
+    $('etapa').addEventListener('change', pintar);
+    if (hoy <= D.fin) { pintar(); $('cuenta').hidden = false; }
+})();
+</script>
+</body>
+</html>

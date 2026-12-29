@@ -8,22 +8,27 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=block" rel="stylesheet">
 <style>
-    :root { --oscuro:#302F2C; --crema:#EFEDE3; --papel:#FAF8F5; --naranja:#E5532B; --gris:#8c8a80; }
+    @font-face { font-family:'Poppins'; font-weight:500; src:url(../../fuentes/poppins-500.woff2) format('woff2'); }
+    @font-face { font-family:'Poppins'; font-weight:600; src:url(../../fuentes/poppins-600.woff2) format('woff2'); }
+    @font-face { font-family:'Poppins'; font-weight:700; src:url(../../fuentes/poppins-700.woff2) format('woff2'); }
+    @font-face { font-family:'Instrument Serif'; font-style:italic; src:url(../../fuentes/instrument-serif-cursiva.woff2) format('woff2'); }
+    /* La marca de la portada: papel, tinta azul y granate; sobre la tinta, el punto y la cursiva se aclaran. */
+    :root { --oscuro:#12233A; --crema:#EDF1F6; --papel:#F2F1EC; --granate:#8A2233; }
     * { box-sizing:border-box; margin:0; padding:0; }
     html, body { width:100%; height:100%; font-family:'Poppins', sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .hoja { position:relative; width:100%; height:100%; container-type:size; overflow:hidden; display:flex; flex-direction:column; padding:8cqw; }
-    .oscuro { background:var(--oscuro); color:var(--crema); }
-    .claro { background:var(--papel); color:var(--oscuro); }
-    .marca { font-weight:800; font-size:5cqw; letter-spacing:-.2cqw; line-height:1; }
-    .marca b { color:var(--naranja); }
-    .kicker { font-size:2.6cqw; font-weight:700; color:var(--naranja); margin-bottom:3cqw; }
-    h1 { font-weight:800; line-height:1; letter-spacing:-.45cqw; }
+    .oscuro { --granate:#D24C63; --enfasis:#F0899B; background:var(--oscuro); color:var(--crema); }
+    .claro { --enfasis:var(--granate); background:var(--papel); color:var(--oscuro); }
+    .marca { font-weight:700; font-size:5cqw; letter-spacing:-.2cqw; line-height:1; }
+    .marca b { color:var(--granate); }
+    .kicker { font-size:2.6cqw; font-weight:600; color:var(--enfasis); margin-bottom:3cqw; }
+    h1 { font-weight:700; line-height:1; letter-spacing:-.045em; }
+    h1 em { font:italic 400 1.12em/.92 'Instrument Serif', serif; letter-spacing:-.005em; color:var(--enfasis); }
     .pie { margin-top:auto; display:flex; align-items:flex-end; justify-content:space-between; gap:5cqw; }
     .pie-texto { display:flex; flex-direction:column; gap:1.6cqw; }
     .pie-texto p { font-size:2.9cqw; line-height:1.35; font-weight:500; opacity:.85; max-width:48cqw; }
-    .web { font-size:3.6cqw; font-weight:800; letter-spacing:-.1cqw; }
+    .web { font-size:3.6cqw; font-weight:700; letter-spacing:-.1cqw; }
     .qr { flex-shrink:0; width:24cqw; height:24cqw; padding:1.6cqw; background:#fff; border-radius:2.4cqw; }
     .qr svg { width:100%; height:100%; display:block; }
     .qr-pista { font-size:2.1cqw; font-weight:600; text-align:center; margin-top:1.4cqw; opacity:.8; }
@@ -31,7 +36,6 @@
 
     /* 1. la pregunta */
     .pregunta h1 { font-size:12.5cqw; margin-top:auto; }
-    .pregunta h1 em { font-style:normal; color:var(--naranja); }
 
     /* 2. la lista */
     .lista h1 { font-size:8cqw; margin:7cqw 0 6cqw; }
@@ -40,43 +44,47 @@
     .lista li i { flex-shrink:0; width:5cqw; height:5cqw; border-radius:50%; border:.7cqw solid currentColor; }
     .lista li.hecha { opacity:.4; text-decoration:line-through; text-decoration-thickness:.5cqw; }
     .lista li.hecha i { background:currentColor; }
-    .lista li.ultima { color:var(--naranja); }
-    .lista li.ultima i { border-color:var(--naranja); background:var(--naranja); }
+    .lista li.ultima { color:var(--granate); }
+    .lista li.ultima i { border-color:var(--granate); background:var(--granate); }
 
     /* 3. catorce apps */
     .catorce h1 { font-size:10.5cqw; margin-top:5cqw; }
-    .catorce h1 span { color:var(--naranja); }
     .puntos { display:grid; grid-template-columns:repeat(7, 1fr); gap:3cqw; margin:8cqw 0 4cqw; }
     .puntos i { aspect-ratio:1; border-radius:50%; border:.6cqw solid currentColor; opacity:.35; position:relative; }
     .puntos i::after { content:''; position:absolute; left:-12%; right:-12%; top:50%; height:.6cqw; background:currentColor; transform:rotate(-35deg); }
-    .puntos-flecha { font-size:6cqw; font-weight:800; text-align:center; margin:1cqw 0; }
-    .punto-uno { width:16cqw; aspect-ratio:1; border-radius:50%; background:var(--naranja); margin:0 auto; }
+    .puntos-flecha { font-size:6cqw; font-weight:700; text-align:center; margin:1cqw 0; }
+    .punto-uno { width:16cqw; aspect-ratio:1; border-radius:50%; background:var(--granate); margin:0 auto; }
 
     /* 4. universidad y 5. amigos: titular + recorte real de la app */
     .captura h1 { font-size:9.5cqw; margin:5cqw 0 3cqw; }
-    .captura h1 span { color:var(--naranja); }
     .captura .bajada { font-size:3.4cqw; line-height:1.4; font-weight:500; opacity:.85; max-width:70cqw; }
     .captura .recorte { margin:6cqw 0 0; display:flex; justify-content:center; }
-    .captura .recorte img { width:72cqw; border-radius:3cqw; box-shadow:0 3cqw 7cqw -2cqw rgba(0,0,0,.6); }
+    .ficha { width:72cqw; background:var(--papel); color:#12233A; border-radius:2.6cqw; padding:3.4cqw 4cqw; box-shadow:0 3cqw 7cqw -2cqw rgba(0,0,0,.6); font-size:2.6cqw; font-weight:500; line-height:1.3; }
+    .ficha > div { display:flex; align-items:center; justify-content:space-between; gap:2cqw; padding:1.35cqw 0; border-top:.18cqw solid rgba(18,35,58,.12); }
+    .ficha > div:first-child { border-top:0; padding-top:0; }
+    .ficha b { font-weight:700; }
+    .ficha small { display:block; font-size:2.1cqw; color:#4F5D70; }
+    .ficha .mas { color:#1D7849; }
+    .ficha .menos { color:#A3324A; }
+    .ficha .cab { font-size:3cqw; font-weight:700; }
     .captura.universidad h1 { font-size:8.4cqw; }
     .captura.universidad .bajada { font-size:3.1cqw; }
     .captura.universidad .recorte { margin-top:4.5cqw; }
-    .captura.universidad .recorte img { width:60cqw; }
+    .captura.universidad .ficha { width:66cqw; }
 
     /* 6. tiras para arrancar (solo A4) */
     .tiras { padding:0; }
     .tiras .arriba { padding:7cqw 7cqw 0; flex:1; display:flex; flex-direction:column; }
     .tiras h1 { font-size:10cqw; margin-top:auto; margin-bottom:4cqw; }
-    .tiras h1 span { color:var(--naranja); }
     .tiras .medio { display:flex; align-items:center; gap:5cqw; padding:0 7cqw 5cqw; }
     .tiras .medio .qr { width:20cqw; height:20cqw; }
     .tiras .medio p { font-size:3cqw; line-height:1.4; font-weight:500; }
     .tiras .tiras-fila { display:grid; grid-template-columns:repeat(8, 1fr); height:34cqw; border-top:.35cqw dashed currentColor; }
     .tiras .tira { border-right:.35cqw dashed currentColor; display:flex; align-items:center; justify-content:center; }
     .tiras .tira:last-child { border-right:0; }
-    .tiras .tira span { writing-mode:vertical-rl; transform:rotate(180deg); font-size:3.1cqw; font-weight:800; line-height:1.25; white-space:nowrap; text-align:center; }
+    .tiras .tira span { writing-mode:vertical-rl; transform:rotate(180deg); font-size:3.1cqw; font-weight:700; line-height:1.25; white-space:nowrap; text-align:center; }
     .tiras .tira small { font-size:2.3cqw; font-weight:600; opacity:.75; }
-    .tiras .tira b { color:var(--naranja); }
+    .tiras .tira b { color:var(--granate); }
 
     /* tarjeta de visita y pósit */
     .tarjeta { padding:6cqw 7cqw; flex-direction:row; align-items:center; gap:6cqw; }
@@ -88,7 +96,7 @@
     .posit { padding:9cqw; }
     .posit ul { list-style:none; display:flex; flex-direction:column; gap:4.5cqw; margin-top:4cqw; }
     .posit li { font-size:7cqw; font-weight:700; line-height:1.1; letter-spacing:-.2cqw; }
-    .posit li.ultima { color:var(--naranja); }
+    .posit li.ultima { color:var(--granate); }
     .posit .web { font-size:6cqw; margin-top:auto; }
 </style>
 <script>
@@ -132,7 +140,7 @@
         </div>`,
         catorce: `<div class="hoja claro catorce">
             <div class="marca">bitácora<b>.</b></div>
-            <h1>Tu vida no cabe en 14 apps. <span>Cabe en una.</span></h1>
+            <h1>Tu vida no cabe en 14 apps. <em>Cabe en una.</em></h1>
             <div class="puntos">${'<i></i>'.repeat(14)}</div>
             <div class="punto-uno"></div>
             <div style="height:6cqw"></div>
@@ -140,24 +148,35 @@
         </div>`,
         universidad: `<div class="hoja oscuro captura universidad"><div class="rejilla"></div>
             <div class="marca">bitácora<b>.</b></div>
-            <h1>¿Cuánto necesitas sacar en el final? <span>Bitácora ya lo sabe.</span></h1>
+            <h1>¿Cuánto necesitas sacar en el final? <em>Bitácora ya lo sabe.</em></h1>
             <p class="bajada">Tu carrera por cuatrimestres: créditos, media del expediente, cuenta atrás de exámenes y la nota que te hace falta en cada asignatura.</p>
-            <div class="recorte"><img src="../../img/landing/cuatrimestre.webp" alt=""></div>
+            <div class="recorte"><div class="ficha">
+                <div><span class="cab">2.º curso, primer cuatrimestre.</span><small style="white-space:nowrap">semana 5 de 15</small></div>
+                <div><span>Estadística aplicada<small>necesitas un 4 en el 60 % que queda</small></span><b>6,5</b></div>
+                <div><span>Psicología del desarrollo<small>necesitas un 3,5 en el 70 % que queda</small></span><b>8,5</b></div>
+                <div><span>Neurociencia cognitiva<small>necesitas un 5 en el 100 % que queda</small></span><small>sin notas</small></div>
+            </div></div>
             <div style="height:6cqw"></div>
             ${pie('Para universitarios y estudiantes. Gratis en la web, sin tarjeta.')}
         </div>`,
         amigos: `<div class="hoja oscuro captura amigos"><div class="rejilla"></div>
             <div class="marca">bitácora<b>.</b></div>
-            <h1>¿Quién debe a quién del viaje? <span>Ni una discusión más.</span></h1>
+            <h1>¿Quién debe a quién del viaje? <em>Ni una discusión más.</em></h1>
             <p class="bajada">Apuntad quién paga qué y Bitácora calcula los saldos y cómo dejarlo a cero con los mínimos pagos.</p>
-            <div class="recorte"><img src="../../img/landing/saldos.webp" alt=""></div>
+            <div class="recorte"><div class="ficha">
+                <div><span>tú</span><b class="mas">+218,90 €</b></div>
+                <div><span>Marta</span><b class="mas">+42,90 €</b></div>
+                <div><span>Pablo</span><b class="menos">-96,70 €</b></div>
+                <div><span>Irene</span><b class="menos">-165,10 €</b></div>
+                <div><small>Irene te paga 165,10 €. Pablo te paga 53,80 € y a Marta, 42,90 €.</small></div>
+            </div></div>
             <div style="height:6cqw"></div>
             ${pie('Gastos compartidos, planes y tu agenda, en un solo sitio. Gratis en la web.')}
         </div>`,
         tiras: `<div class="hoja claro tiras">
             <div class="arriba">
                 <div class="marca">bitácora<b>.</b></div>
-                <h1>Tu vida no cabe en 14 apps. <span>Cabe en una.</span></h1>
+                <h1>Tu vida no cabe en 14 apps. <em>Cabe en una.</em></h1>
             </div>
             <div class="medio"><div class="qr">${qr}</div><p>Calendario, estudios, dinero y amigos en un solo sitio. Sin anuncios. Gratis en la web, sin tarjeta.<br><b>Llévate una tira.</b></p></div>
             <div class="tiras-fila">${'<div class="tira"><span>appbitacora<b>.</b>es<br><small>gratis en la web</small></span></div>'.repeat(8)}</div>
@@ -166,7 +185,7 @@
             <div class="izq"><div class="marca">bitácora<b>.</b></div><h1>Tu vida, en un solo sitio.</h1><p>appbitacora.es, gratis en la web</p></div>
             <div class="qr">${qr}</div>
         </div>`,
-        posit: `<div class="hoja posit" style="background:#F6E27A;color:#2b2a26">
+        posit: `<div class="hoja posit" style="--enfasis:var(--granate);background:#F6E27A;color:#12233A">
             <div class="marca" style="font-size:8cqw">bitácora<b>.</b></div>
             <ul><li>1. examen el martes.</li><li>2. pagar el piso.</li><li>3. cumple de marta.</li><li class="ultima">4. ¿y si lo apuntas todo en un solo sitio?</li></ul>
             <div class="web">appbitacora.es</div>
