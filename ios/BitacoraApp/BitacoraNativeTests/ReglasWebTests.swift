@@ -188,7 +188,7 @@ final class ReglasWebTests: XCTestCase {
         XCTAssertEqual(t?.arrastrada, false)
         // Al marcarla se trae a hoy sin contarla como atrasada, y conserva lo suyo.
         let ms = Int64(mediodia.timeIntervalSince1970 * 1000)
-        let q = aplicar(d, .marcarTarea(id: "volvioHoy", hecha: true, momento: ms), .marcarTarea(id: "atrasada", hecha: true, momento: ms))
+        let q = aplicar(d, .marcarTarea(id: "volvioHoy", hecha: true, momentoMs: ms), .marcarTarea(id: "atrasada", hecha: true, momentoMs: ms))
         let l = ((try q.valor(de: "dayPlanner"))?["days"]?["2026-12-28"]?.lista ?? [])
         let vuelve = try XCTUnwrap(l.first { $0["id"]?.texto == "volvioHoy" }), tarde = try XCTUnwrap(l.first { $0["id"]?.texto == "atrasada" })
         XCTAssertNil(vuelve["arrastrado"])
