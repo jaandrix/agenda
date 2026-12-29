@@ -1413,9 +1413,12 @@
                 if (avisos.length && currentView !== 'bandeja') {
                     const mayus = x => x.replace(/^./, c => c.toUpperCase());
                     // Con qué ha cambiado, y no solo cuántas cosas: se lee sin tener que entrar en la bandeja.
-                    const hechos = automaticas.map(f => registroConector.find(l => l.id === 'ia_' + f.id)).filter(l => l && l.origen !== 'fallido').map(l => String(l.resumen || '').replace(/\.$/, '').replace(/\bel (\d{4}-\d{2}-\d{2})\b/g, (_, f) => f === todayISO() ? 'hoy' : 'el ' + fechaLegible(f)));
+                    const hechasLineas = automaticas.map(f => registroConector.find(l => l.id === 'ia_' + f.id)).filter(l => l && l.origen !== 'fallido');
+                    const tipos = hechasLineas.map(l => automaticas.find(f => 'ia_' + f.id === l.id)?.op?.tipo);
+                    const hechos = hechasLineas.map(l => String(l.resumen || '').replace(/\.$/, '').replace(/\b(d?el) (\d{4}-\d{2}-\d{2})\b/g, (_, el, f) => f === todayISO() ? (el === 'del' ? 'de hoy' : 'hoy') : `${el} ${fechaLegible(f)}`));
                     const detalle = hechos.slice(0, 2).join('; ') + (hechos.length > 2 ? ` y ${hechos.length - 2} más` : '');
-                    avisoVivo(mayus(avisos[0]), [...avisos.slice(1), detalle].filter(Boolean).map(mayus).join('. '), () => switchView('bandeja'), '', { dura: 10000, error: !!fallidas });
+                    avisoVivo(mayus(avisos[0]), [...avisos.slice(1), detalle].filter(Boolean).map(mayus).join('. '), () => switchView('bandeja'), '', { dura: window.innerWidth > 600 ? 8000 : 10000, error: !!fallidas, icono: 'ia',
+                        cosas: [...hechos.slice(0, 3).map((t, i) => [tipos[i], mayus(t.replace(/^(evento|tarea) (?=«)/i, ''))]), ...(hechos.length > 3 ? [['', `Y ${hechos.length - 3} más`]] : []), ...avisos.slice(1).map(t => ['', mayus(t)])] });
                 }
             } catch (e) {
                 console.error('Bandeja del conector:', e);

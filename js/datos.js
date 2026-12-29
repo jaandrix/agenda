@@ -1416,7 +1416,7 @@
             t.classList.add('show');
             clearTimeout(t._timer);
             // Lo justo para leerlo: un mensaje largo se iba a medias.
-            t._timer = setTimeout(() => t.classList.remove('show'), Math.max(ms, isError ? 5000 : 3200, Math.min(9000, 1600 + String(msg).length * 60)));
+            t._timer = setTimeout(() => t.classList.remove('show'), window.innerWidth > 600 && !isError ? Math.max(ms, Math.min(7000, 1400 + String(msg).length * 45)) : Math.max(ms, isError ? 5000 : 3200, Math.min(9000, 1600 + String(msg).length * 60)));
         }
 
         // Mensaje destacado en el centro de la pantalla, para avisos que

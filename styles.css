@@ -751,6 +751,26 @@
         #aviso-vivo .ico { width: 11px; height: 11px; }
         #aviso-vivo.error { background: #C2211F; color: #fff; }
         @media (max-width: 600px) { #aviso-vivo button { min-width: 44px; height: 44px; } #aviso-vivo { top: max(10px, env(safe-area-inset-top)); left: 14px; right: 14px; width: auto; max-width: none; } .aviso-vivo-texto { flex: 1; } }
+        #aviso-vivo .aviso-vivo-ico, #aviso-vivo .aviso-vivo-cosa { display: none; }
+        /* En el ordenador, una tarjeta clara y estrecha: el bloque oscuro con el texto seguido tapaba y pesaba demasiado. */
+        @media (min-width: 601px) {
+            #aviso-vivo { top: 72px; right: 20px; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 5px 0; width: 330px; max-width: 330px; padding: 12px 8px 12px 12px; border-radius: 14px; background: var(--bg-modal); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 12px 28px -14px rgba(0,0,0,.38); }
+            #aviso-vivo.error { background: var(--bg-modal); color: var(--text-primary); }
+            #aviso-vivo .aviso-vivo-ico { grid-area: 1 / 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--bg-fab); color: var(--accent-contrast); }
+            #aviso-vivo.error .aviso-vivo-ico { background: #C2211F; color: #fff; }
+            .aviso-vivo-ico svg { width: 16px; height: 16px; }
+            .aviso-vivo-texto { display: contents; font-size: 12.5px; line-height: 1.4; color: var(--text-secondary); }
+            .aviso-vivo-texto > * { grid-column: 2 / -1; margin: 0 6px 0 11px; }
+            .aviso-vivo-texto b { grid-area: 1 / 2; margin-right: 4px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+            #aviso-vivo.con-cosas .aviso-vivo-sub { display: none; }
+            #aviso-vivo .aviso-vivo-cosa { display: flex; align-items: center; gap: 8px; }
+            .aviso-vivo-cosa svg { flex-shrink: 0; width: 13px; height: 13px; opacity: .75; }
+            .aviso-vivo-cosa > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #aviso-vivo button { grid-row: 1; min-width: 28px; height: 28px; font-size: 12.5px; border-radius: 8px; }
+            #aviso-vivo .aviso-vivo-ver { padding: 0 9px; background: none; text-decoration: underline; text-underline-offset: 3px; }
+            #aviso-vivo button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+            #aviso-vivo .ico { width: 9px; height: 9px; }
+        }
         @media (prefers-reduced-motion: reduce) { #aviso-vivo { animation: none; } }
         .notif-item-icon {
             width: 30px;
@@ -1582,7 +1602,13 @@
             #toast.show { transform: none; }
             .toast-boton { min-height: 44px; font-size: 15px; }
         }
-        @media (min-width: 601px) { body.mobile-standalone #toast { bottom: 132px; } }
+        @media (min-width: 601px) {
+            #toast { bottom: 28px; gap: 9px; max-width: 420px; min-height: 40px; padding: 8px 15px 8px 11px; border-radius: 12px; font-size: 13px; font-weight: 500; background: var(--bg-modal); color: var(--text-primary); box-shadow: 0 0 0 1px var(--border), 0 12px 28px -14px rgba(0,0,0,.4); }
+            #toast::before { width: 18px; height: 18px; }
+            #toast.error { background: #C2211F; color: #fff; font-weight: 600; box-shadow: 0 12px 28px -14px rgba(0,0,0,.45); }
+            .toast-boton { min-height: 28px; margin-right: -7px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, currentColor 10%, transparent); }
+            body.mobile-standalone #toast { bottom: 132px; }
+        }
         @media (prefers-reduced-motion: reduce) { #toast, #toast.show { transition: opacity .2s ease; } }
 
         /* ============================================================
