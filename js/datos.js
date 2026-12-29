@@ -61,13 +61,14 @@
 
         // La sesión que Supabase guarda en el dispositivo: permite entrar ya con la copia local, también sin red, y
         // comprobar la sesión después. Sin sesión guardada no se entra, haya red o no.
-        function sesionGuardadaLocal() {
+        const sesionGuardadaLocal = () => sesionGuardada()?.user || null;
+        function sesionGuardada() {
             try {
                 for (const k of Object.keys(localStorage)) {
                     if (!/^sb-.+-auth-token$/.test(k)) continue;
                     const s = JSON.parse(localStorage.getItem(k) || 'null');
-                    const u = s?.user || s?.currentSession?.user;
-                    if (u?.id) return u;
+                    if (s?.user?.id) return s;
+                    if (s?.currentSession?.user?.id) return s.currentSession;
                 }
             } catch (_) { /* sin almacenamiento */ }
             return null;
@@ -94,6 +95,7 @@
             if (uid) await borrarCopiaLocal(uid);
         }
         async function borrarCopiaLocal(uid) {
+            if (equipoAjeno()) return;
             try {
                 const db = await copiaDb();
                 await new Promise((ok, mal) => {
@@ -131,6 +133,7 @@
         // la nube). Una sola conexión para toda la sesión: abrir una por guardado era lo que más fácil la bloqueaba.
         let copiaDbAbierta = null;
         function copiaDb() {
+            if (equipoAjeno()) return Promise.reject(new Error('en un ordenador ajeno no hay copia'));
             if (copiaDbAbierta) return copiaDbAbierta;
             copiaDbAbierta = new Promise((ok, mal) => {
                 const tope = setTimeout(() => mal(new Error('IndexedDB no responde')), 2500);
@@ -152,6 +155,7 @@
         }
 
         async function leerCopiaLocal(uid) {
+            if (equipoAjeno()) return null;
             try {
                 const db = await copiaDb();
                 return await new Promise((ok, mal) => {
@@ -192,7 +196,7 @@
         }
 
         async function guardarCopiaLocal() {
-            if (!copiaUid || !datosBase) return;
+            if (!copiaUid || !datosBase || equipoAjeno()) return;
             const uid = copiaUid;
             try {
                 const db = await copiaDb();
@@ -739,6 +743,8 @@
             // Sin red, el cambio se queda en la copia del dispositivo y se
             // da por guardado: se subirá al volver la conexión.
             const attempt = saveChain.then(empezar, empezar).catch(async e => {
+                // En un ordenador ajeno no hay copia que lo guarde: se dice que no se ha guardado y se reintenta al volver la red.
+                if (equipoAjeno()) { if (esErrorDeRed(e)) copiaPendiente = true; throw e; }
                 // Sesión cerrada desde otro dispositivo (cerrar sesión era global hasta el 17-12): lo cambiado se queda en
                 // la copia como pendiente y se sube al volver a entrar, como sin red. Antes cada cambio fallaba sin más.
                 if (copiaUid && datosBase && e?.sinSesion) {

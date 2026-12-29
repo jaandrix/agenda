@@ -277,6 +277,7 @@ function renderProfesorado() {
             </div>
         </div>
         <div id="profe-pendientes">${renderPendientesProfe()}</div>
+        ${p.curso?.fin && p.curso.fin < todayISO() && p.clases.some(c => c.alumnos?.length) ? `<p class="profe-aviso">El curso ha acabado y siguen aquí los datos de tus alumnos. <button class="profe-enlace" onclick="openBorrarAlumnosProfe()">borrarlos, sin tocar el temario.</button></p>` : ''}
         <div class="profe-pestanas">${[['cuadrante', 'cuadrante.'], ['horario', 'horario semanal.']].map(([k, t]) => `<button class="profe-chip ${profeVista === k ? 'activa' : ''}" onclick="profeVista='${k}';profeIrAHoy=${k === 'cuadrante'};render()">${t}</button>`).join('')}<button class="profe-chip profe-chip-ocultar ${profeVista === 'horario' ? 'oculto' : ''}" onclick="profeAlternarCompleto()" title="Ver cada tarea entera o solo sus primeras palabras">${profeCompleto ? 'resumir tareas.' : 'ver títulos completos.'}</button><button class="profe-chip ${p.ocultarPendientes ? 'activa' : ''}" onclick="profeAlternarPendientes()" title="Esconde las tareas que no pudiste dar y el aviso">${p.ocultarPendientes ? 'ver lo pendiente.' : 'ocultar lo pendiente.'}</button></div>
         ${profeVista === 'horario' ? renderHorarioSemanalProfe() : profeGrande ? `<div class="profe-grande-aviso">El cuadrante está abierto en pantalla grande. <button class="profe-chip" onclick="cerrarProfeGrande()">volver aquí.</button></div>` : cuadrante}
         ${renderMisClasesProfe()}

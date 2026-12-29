@@ -216,14 +216,16 @@ test('una operación mal formada no frena a las demás, no deja nada a medias y 
         const filas = [{ id: '1', op: { tipo: 'proyecto', accion: 'crear', titulo: 'roto', tareas: 'una,dos' } }, { id: '2', op: { tipo: 'editar_evento', id: 'no-existe', cambios: { title: 'x' } } }, { id: '3', op: { tipo: 'tarea', titulo: 'buena' } }, { id: '4', op: { tipo: 'enlace' } }, { id: '5', op: { tipo: 'posicion', accion: 'operacion', cuenta: 'Fantasma', activo: {} } }];
         globalThis.__sb = { from: () => ({ select: () => ({ order: async () => ({ data: filas, error: null }) }), delete: () => ({ in: async (c, ids) => { __borradas.push(...ids); return { error: null }; } }) }) }`);
     await run(`(() => { const sb = __sb; return eval('(' + aplicarBandejaConector + ')')(); })()`);
+    assert.deepEqual(JSON.parse(run('JSON.stringify(bandejaPendiente.map(f => f.id))')), ['5'], 'las inversiones esperan');
+    assert.equal(run('__borradas.length'), 4, 'ninguna se queda atascada en el servidor');
+    assert.match(run('__aviso'), /sin aplicar/);
+    await run(`(() => { const sb = __sb; return eval('(' + validarBandeja + ')')(['5']); })()`);
     assert.ok(run(`T('ia_3')`), 'la buena se aplica');
     assert.equal(run(`entries.some(e => e.title === 'roto')`), false);
     assert.equal(run(`financeProfile.investmentAccounts.some(c => c.name === 'Fantasma')`), false, 'ni la cuenta a medias');
     const lineas = Object.fromEntries(run('JSON.stringify(registroConector)') ? JSON.parse(run('JSON.stringify(registroConector)')).map(l => [l.id, l]) : []);
     for (const id of ['ia_1', 'ia_2', 'ia_5']) { assert.equal(lineas[id]?.origen, 'fallido', id); assert.match(lineas[id].resumen, /^no se ha podido aplicar/); assert.equal(lineas[id].deshacer, null); }
     assert.equal(lineas.ia_3.origen, 'auto');
-    assert.equal(run('__borradas.length'), 5, 'ninguna se queda atascada en el servidor');
-    assert.match(run('__aviso'), /sin aplicar/);
 });
 
 test('lo dicho a Siri que falla queda como tarea', () => {

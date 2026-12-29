@@ -247,6 +247,7 @@
         }
 
         async function pushNotificationsStatus() {
+            if (equipoAjeno()) return 'ajeno';
             if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
             if (typeof Notification === 'undefined') return 'unsupported';
             if (Notification.permission === 'denied') return 'denied';
@@ -259,6 +260,7 @@
         }
 
         async function enablePushNotifications(permisoPedido) {
+            if (equipoAjeno()) { showToast('En un ordenador que no es tuyo no se activan los avisos', true); return false; }
             if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
                 showToast('Este navegador no soporta notificaciones push', true);
                 return false;
@@ -427,6 +429,7 @@
                 const iosSinInstalar = /iPhone|iPad|iPod/.test(navigator.userAgent) && !isMobileStandaloneMode();
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${iosSinInstalar ? 'En el iPhone, las notificaciones solo funcionan con Bitácora añadida a la pantalla de inicio: Compartir → «Añadir a pantalla de inicio», y ábrela desde ese icono.' : 'Este navegador no soporta notificaciones push.'}</div>`;
             }
+            if (status === 'ajeno') return '<div style="font-size:12.5px;color:var(--text-secondary)">En un ordenador que no es tuyo no se pueden activar.</div>';
             if (status === 'denied') {
                 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
                 return `<div style="font-size:12.5px;color:var(--text-secondary)">${ios ? 'Bloqueadas en el iPhone: ve a Ajustes del iPhone → Notificaciones → Bitácora y activa «Permitir notificaciones». Después vuelve aquí.' : 'Bloqueadas desde los ajustes del navegador/sistema: actívalas ahí para poder usarlas aquí.'}</div>`;
@@ -566,7 +569,7 @@
 
         // Palabras con las que se encuentra cada ajuste en el buscador, además de su título y su texto.
         const AJUSTES_CLAVES = {
-            'tu cuenta.': 'gratis beta tester código app iphone android tienda',
+            'tu cuenta.': 'gratis app iphone android tienda',
             'invita a un amigo.': 'invitar amigo código enlace recomendar tema amigos oliva',
             'tus datos.': 'exportar importar copia seguridad semanales restaurar json backup ics calendario',
             'qué quieres ver.': 'apartados menú perfil estudiante trabajador opcional ocultar mostrar',
@@ -696,9 +699,13 @@
                                 <button class="btn-secondary" style="width:auto" onclick="openEventsImportModal()">importar calendario.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias semanales.</button>
                             </div>`)}
-                        ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
+                        ${bloqueAjuste('settings-sesiones-section', 'sesiones', 'tus sesiones.', equipoAjeno() ? 'Has entrado como «este no es mi ordenador.»: al cerrar esta ventana, aquí no queda nada. Si vas a dejarla abierta, cierra la sesión.' : 'Si entraste en un móvil o un ordenador que ya no usas, ciérrala allí sin salir de aquí.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary" style="width:auto" onclick="cerrarSesionEnLosDemas(this)">cerrar sesión en los demás dispositivos.</button>
+                            </div>`)}
+                        ${bloqueAjuste('settings-dos-pasos-section', 'sesiones', 'verificación en dos pasos.', 'Un código de tu móvil al entrar, además de la contraseña. Es opcional.', `
+                            <div class="ajuste-botones">
+                                <button class="btn-secondary" style="width:auto" onclick="openDosPasos()">verla o activarla.</button>
                             </div>`)}
                     </div>
 
@@ -824,7 +831,7 @@
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        // La sección «tu cuenta.» de Ajustes: la web gratis y el código de beta tester.
+        // La sección «tu cuenta.» de Ajustes: la web gratis.
         async function loadSettingsSubscriptionInfo() {
             loadInvitarAjustes().catch(e => console.error(e));
             loadCorreoSemanalAjustes().catch(e => console.error(e));
@@ -833,7 +840,6 @@
             body.innerHTML = `<div class="settings-subscription-card settings-subscription-card-legado">
                 <div class="settings-subscription-status">Gratis, con todo</div>
                 <div class="settings-subscription-note">La web de Bitácora es gratis y con todas las funciones. Las apps de iPhone y Android se compran una vez en su tienda.</div>
-                <div class="ajuste-botones" style="margin-top:12px"><input id="codigo-beta" class="modal-input" style="max-width:220px;margin:0" placeholder="código de beta tester" aria-label="código de beta tester" autocomplete="off"><button class="btn-secondary" style="width:auto" onclick="canjearCodigoBeta()">canjear.</button></div>
             </div>`;
         }
 
@@ -951,17 +957,6 @@ async function cambiarAjusteAdmin(clave, valor) {
     servicios.admin = { ...ajustesAdmin(), [clave]: valor };
     repintarTrasModal();
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
-}
-
-async function canjearCodigoBeta() {
-    const codigo = document.getElementById('codigo-beta')?.value.trim();
-    if (!codigo) return;
-    const { data, error } = await sb.rpc('canjear_codigo_beta', { p_codigo: codigo });
-    if (error) { console.error(error); showToast('No se pudo canjear el código', true); return; }
-    if (data === 'ok') {
-        const insignia = document.getElementById('beta-insignia'); if (insignia) insignia.hidden = false;
-        showCenteredMessage('Ya eres beta tester de Bitácora');
-    } else showToast(data === 'caducado' ? 'Ese código ya no se puede canjear' : 'Ese código no es válido', true);
 }
 
         // Prueba de pantalla completa en el iPhone (viewport-fit=cover), solo en este dispositivo: la franja de arriba solo
