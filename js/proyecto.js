@@ -251,10 +251,17 @@ function proyectoFase(fid, accion) {
     if (accion === 'hecha') p.fases[i].hecha = !p.fases[i].hecha;
     else if (accion === 'subir' && i > 0) [p.fases[i - 1], p.fases[i]] = [p.fases[i], p.fases[i - 1]];
     else if (accion === 'quitar') {
-        if (!confirm('¿Quitar esta fase? Sus tareas se quedan, sin fase.')) return;
-        p.tareas.forEach(t => { if (t.faseId === fid) t.faseId = null; });
-        p.fases.splice(i, 1);
+        proyectoQuitarFase(fid);
+        return;
     }
+    guardarProyecto(p);
+}
+// Sus tareas se quedan, sin fase.
+function proyectoQuitarFase(fid) {
+    const p = proyectoActual();
+    if (!p) return;
+    p.tareas.forEach(t => { if (t.faseId === fid) t.faseId = null; });
+    p.fases = p.fases.filter(f => f.id !== fid);
     guardarProyecto(p);
 }
 

@@ -531,7 +531,6 @@
         }
 
         async function deleteFinanceCustomAccount(id) {
-            if (!confirm('¿Eliminar esta cuenta?')) return;
             financeProfile.customAccounts = (financeProfile.customAccounts || []).filter(a => a.id !== id);
             // Quita también esa cuenta de cualquier línea de la gráfica que la usara.
             financeProfile.chartSeries = (financeProfile.chartSeries || [])
@@ -1233,11 +1232,10 @@
         }
 
         async function deleteBudgetHistoryMonth(month) {
-            if (!confirm('¿Eliminar este registro del historial? No se puede deshacer.')) return;
             financeProfile.budgetHistory = (financeProfile.budgetHistory || []).filter(h => h.month !== month);
             const el = document.getElementById('longterm-planning-section');
             if (el) el.outerHTML = renderBudgetPlanningSection();
-            try { await saveData(); showToast('Registro eliminado'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // -- Cuentas de inversión --
@@ -1289,11 +1287,10 @@
         }
 
         async function deleteInvestmentAccount(id) {
-            if (!confirm('¿Eliminar esta cuenta de inversión? Se perderá su historial de aportaciones. No se puede deshacer.')) return;
             financeProfile.investmentAccounts = (financeProfile.investmentAccounts || []).filter(a => a.id !== id);
             syncInvestedTotal();
             openLongTermModal();
-            try { await saveData(); showToast('Cuenta eliminada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // Mismo ritual que el antiguo "una vez al mes": aportación + valor
@@ -1363,7 +1360,7 @@
         let financeGuardando = false;
         async function commitFinanceChange(mutar, { ok, error = 'No se pudo guardar. Todo sigue como estaba.', boton } = {}) {
             if (financeGuardando) return false;
-            const foto = { financePro: structuredClone(financePro), financeProfile: structuredClone(financeProfile), entries: structuredClone(entries) };
+            const foto = { financePro: structuredClone(financePro), financeProfile: structuredClone(financeProfile), entries: structuredClone(entries), papelera };
             financeGuardando = true;
             if (boton) boton.disabled = true;
             let resultado;
@@ -1375,7 +1372,7 @@
                 await saveData();
             } catch (e) {
                 console.error(e);
-                financePro = foto.financePro; financeProfile = foto.financeProfile; entries = foto.entries;
+                financePro = foto.financePro; financeProfile = foto.financeProfile; entries = foto.entries; papelera = foto.papelera;
                 if (typeof filteredEntries !== 'undefined') filteredEntries = [...entries];
                 invalidarCachesDerivadas();
                 showToast(error, true);

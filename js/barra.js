@@ -103,7 +103,14 @@ function barraAbrirTarea(id, fecha) {
     const k = fecha ? Math.round((new Date(fecha + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 864e5) : null;
     if (k !== null && k >= 0 && k <= 2) { plannerDayOffset = k; openAddPlannerItem(id); }
     else if (fecha) showDayEntries(fecha);
-    else switchView('planner');
+    else { switchView('planner'); setTimeout(() => barraSenalar(id), 150); }
+}
+function barraSenalar(id) {
+    const fila = document.querySelector(`${mobileStandaloneActive ? '#mobile-shell' : '#content'} [onclick*="'${CSS.escape(id)}'"]`)?.closest('.m-libro-fila, .m-fila, .planner-backlog-row, li') || document.querySelector(`${mobileStandaloneActive ? '#mobile-shell' : '#content'} [onclick*="'${CSS.escape(id)}'"]`);
+    if (!fila) return;
+    fila.scrollIntoView({ block: 'center' });
+    fila.classList.add('recien-buscada');
+    setTimeout(() => fila.classList.remove('recien-buscada'), 1600);
 }
 
 function barraCandidatos(rango) {
@@ -174,7 +181,7 @@ function barraCandidatos(rango) {
         (s.assignments || []).forEach(x => x.date && anadir({ tipo: 'examen', fecha: x.date, hora: x.time || '', titulo: `entrega: ${x.title || 'trabajo'} (${s.name})`, texto: norm(`entrega trabajo ${x.title} ${s.name}`), abrir: () => typeof openSubjectDetail === 'function' ? openSubjectDetail(s.id) : switchView('studies') }));
     });
     (financePro.transactions || []).forEach(t => t.date && t.type !== 'transfer' && anadir({ tipo: 'gasto', fecha: t.date, hora: t.hora || '', titulo: t.note || t.bankNote || 'movimiento', importe: (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), texto: norm([t.note, t.bankNote, financeProCategoryById(t.category)?.name].join(' ')), abrir: () => typeof openFinanceProTransactionModal === 'function' ? openFinanceProTransactionModal(t.id) : switchView('finances') }));
-    (notes || []).forEach(n => (n.content || n.title) && anadir({ tipo: 'nota', fecha: n.date || '', hora: '', titulo: n.title || n.content.split('\n').find(l => l.trim()) || 'nota', texto: norm(`${n.title || ''} ${n.content || ''}`), abrir: () => { switchView('notes'); if (typeof openReadNote === 'function') openReadNote(n.id); } }));
+    (notes || []).forEach(n => (n.content || n.title) && anadir({ tipo: 'nota', fecha: n.date || '', hora: '', titulo: n.title || (cartaCerrada(n) ? 'carta con llave' : n.content.split('\n').find(l => l.trim())) || 'nota', texto: norm(`${n.title || ''} ${cartaCerrada(n) ? 'carta' : n.content || ''}`), abrir: () => { switchView('notes'); if (typeof openReadNote === 'function') openReadNote(n.id); } }));
     return out;
 }
 
@@ -513,4 +520,62 @@ function barraEnfocar() {
     if (!caja.classList.contains('fija')) caja.classList.add('invocada');
     e.focus();
     return true;
+}
+
+// ---- buscar en el móvil (28-12) ----
+// La hoja que se abre desde el menú. Junta los dos buscadores del ordenador: el de la barra (fechas, sinónimos, movimientos,
+// tareas) y el de Intro (apartados, documentos, enlaces, lo de dentro de los viajes...). Tocar un resultado abre esa cosa.
+let buscarLista = [], buscarEspera = 0;
+function openBuscar(texto = '') {
+    openSheet({ mode: 'detalle', clase: 'hoja-buscar', content: `
+        <div class="modal-title">buscar.<button class="modal-close" onclick="closeModal()" aria-label="Cerrar"><i class="ico ico-x" aria-hidden="true"></i></button></div>
+        <input id="buscar-texto" class="modal-input" type="search" enterkeyhint="search" autocomplete="off" value="${escapeHtml(texto)}" placeholder="dentista, cena con marta, gastos de mayo..." aria-label="Qué buscas" oninput="clearTimeout(buscarEspera);buscarEspera=setTimeout(pintarBuscar,180)" onkeydown="if(event.key==='Enter'){event.preventDefault();clearTimeout(buscarEspera);pintarBuscar();this.blur()}">
+        <div id="buscar-lista" class="buscar-lista" aria-live="polite"></div>` });
+    pintarBuscar();
+    enfocarSiTeclado(() => document.getElementById('buscar-texto'));
+}
+function buscarEnTodo(consulta) {
+    const q = consulta.replace(BARRA_BUSCAR_RE, '').trim(), plano = apuntarNorm(q);
+    if (plano.length < 2) return [];
+    const r = responderPregunta(consulta), lista = [];
+    if (r) lista.push({ grupo: 'respuesta.', titulo: r.texto, abrir: () => abrirDePaleta({ kind: 'respuesta', respuesta: r }) });
+    const apartados = [...paletteItemsFor('nav'), ...NAV_SUBSECTIONS.filter(s => apartadoVisible(s.view)).map(s => ({ ...s, kind: 'nav-sub' }))].filter(i => apuntarNorm(i.text).includes(plano));
+    apartados.slice(0, 4).forEach(i => lista.push({ grupo: 'apartados.', titulo: i.text.toLowerCase(), pie: i.kind === 'nav-sub' ? NAV_VIEW_LABELS[i.view].toLowerCase() : '', vista: i.view, abrir: () => abrirDePaleta(i) }));
+    const cosas = barraBuscar(q).lista;
+    // «cita» o «entrega» filtran por tipo: lo que lleva esas palabras tal cual también sale («pedir cita en el taller»).
+    const clave = c => `${c.tipo}|${c.fecha}|${c.titulo}`, ya = new Set(cosas.map(clave));
+    cosas.push(...barraCandidatosGuardados(null).filter(c => c.texto.includes(plano) && !ya.has(clave(c))).slice(0, 20));
+    const dichos = new Set(cosas.map(c => apuntarNorm(c.titulo)));
+    cosas.forEach(c => lista.push({ ...c, grupo: 'lo tuyo.' }));
+    const CLASE = { note: 'nota', subject: 'asignatura', document: 'documento', link: 'enlace', collectible: 'coleccionable', friend: 'amigo' };
+    searchEntriesForPalette(plano).forEach(i => {
+        const e = i.kind === 'entry' ? entradaPorId(i.id) : null;
+        if (dichos.has(apuntarNorm(i.text)) || (e && isCalendarLogEntry(e))) return;
+        lista.push({ grupo: 'lo tuyo.', titulo: i.text, pie: e ? (TYPE_LABELS[e.type] || '').toLowerCase() : CLASE[i.kind] || '', vista: e ? ENTRY_TYPE_DESTINATION[e.type]?.view : { note: 'notes', subject: 'studies', document: 'documents', link: 'links', collectible: 'collectibles', friend: 'friends' }[i.kind] || 'travels', abrir: () => abrirDePaleta(i) });
+    });
+    return lista;
+}
+function pintarBuscar() {
+    const campo = document.getElementById('buscar-texto'), caja = document.getElementById('buscar-lista');
+    if (!campo || !caja) return;
+    buscarLista = buscarEnTodo(campo.value);
+    if (!buscarLista.length) {
+        caja.innerHTML = `<div class="buscar-vacio">${campo.value.trim().length < 2 ? 'Busca en tu calendario, tareas, movimientos, notas, ocio, viajes y documentos. Vale poner cuándo: «cena la semana pasada».' : 'Nada con eso. Prueba con otra palabra o sin fecha.'}</div>`;
+        return;
+    }
+    let grupo = '';
+    caja.innerHTML = buscarLista.map((c, i) => {
+        const cab = c.grupo !== grupo ? `<div class="buscar-grupo">${grupo = c.grupo}</div>` : '';
+        const icono = c.vista ? navIcono(c.vista === 'calendar' ? 'inicio' : c.vista) : c.tipo ? APUNTAR_ICONOS[APUNTAR_ICONO_DE[c.tipo] || 'tarea'] : '';
+        const pie = c.tipo ? (c.fecha ? apuntarFechaTexto(c.fecha) + (c.hora ? ' ' + c.hora : '') : 'sin fecha') : c.pie || '';
+        return `${cab}<button type="button" class="buscar-fila ${c.hecha ? 'hecha' : ''}" onclick="buscarAbrir(${i})">
+            ${icono ? `<i class="barra-item-ico">${icono}</i>` : ''}<span class="buscar-cuerpo"><span class="buscar-tit">${escapeHtml(c.titulo)}</span>${pie ? `<small>${escapeHtml(pie)}</small>` : ''}</span>
+            ${c.importe != null ? `<b class="buscar-imp">${c.importe < 0 ? '−' : '+'}${financeMoney(Math.abs(c.importe))}</b>` : ''}</button>`;
+    }).join('');
+}
+function buscarAbrir(i) {
+    const c = buscarLista[i];
+    if (!c) return;
+    closeModal();
+    c.abrir();
 }

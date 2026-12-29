@@ -351,7 +351,7 @@ function suscripcionCobroVisto(id) {
 
 function suscripcionBorrar(id) {
     const e = entries.find(x => x.id === id);
-    if (!e || !confirm(`¿Borrar ${e.title} de la lista? Los gastos ya apuntados se quedan.`)) return;
+    if (!e) return;
     return suscripcionGuardar(id, () => { entries = entries.filter(x => x.id !== id); });
 }
 

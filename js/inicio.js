@@ -41,8 +41,10 @@
                 cuandoEsteOcioso(aplicarBandejaConector, 4000);
                 cuandoEsteOcioso(actualizarAnalisisIA, 7000);
                 cuandoEsteOcioso(revisarCumplesRegalo, 9000);
+                papeleraLimpiar();
                 compartidoDesdeUrl();
                 setTimeout(despensaDesdeUrl, 1200);
+                setTimeout(apuntarRecibido, 600);
                 if (/[?&]semana\b/.test(location.search)) {
                     history.replaceState(null, '', location.pathname);
                     setTimeout(openResumenSemana, 900);

@@ -432,7 +432,6 @@
         }
 
         async function deleteCollectible(id) {
-            if (!confirm('¿Eliminar este coleccionable?')) return;
             collectibles = collectibles.filter(c => c.id !== id);
             if (currentView === 'collectibles') render();
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }

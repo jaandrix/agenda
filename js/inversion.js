@@ -687,11 +687,10 @@
         }
 
         function borrarInvInteres(accId, intId) {
-            if (!confirm('¿Borrar este interés? Se restará del valor de ese mes.')) return;
             commitFinanceChange(() => {
                 const acc = invCuenta(accId);
                 if (!acc || !invQuitarInteres(acc, intId)) return false;
-            }, { ok: () => { invPintarPrecios(); showToast('Interés borrado'); } });
+            }, { ok: () => { invPintarPrecios(); } });
         }
 
         function invPosicionesHtml(acc) {
@@ -868,7 +867,6 @@
         }
 
         function borrarInvOperacion(accId, posId, opId) {
-            if (!confirm('¿Borrar esta operación?')) return;
             commitFinanceChange(() => {
                 const p = (invCuenta(accId)?.posiciones || []).find(x => x.id === posId);
                 if (!p) return false;
@@ -878,7 +876,6 @@
         }
 
         function borrarInvPosicion(accId, posId) {
-            if (!confirm('¿Eliminar esta posición con todas sus operaciones? No borra nada de tus movimientos.')) return;
             commitFinanceChange(() => {
                 const acc = invCuenta(accId);
                 if (!acc) return false;

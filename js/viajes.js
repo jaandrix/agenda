@@ -198,14 +198,12 @@
         }
 
         async function deleteTripFromManager(id) {
-            if (!confirm('¿Eliminar este viaje? Se perderán sus lugares, itinerario, documentos y listas.')) return;
             entries = entries.filter(e => e.id !== id);
             filteredEntries = [...entries];
             window._openTripId = null;
             render();
             try {
                 await saveData();
-                showToast('Viaje eliminado');
             } catch (err) {
                 console.error('Error eliminando el viaje en Supabase:', err);
                 showToast('No se pudo eliminar en la nube. Revisa tu conexión.', true);
@@ -799,7 +797,6 @@
             showToast('Lista creada');
         }
         async function deleteTripList(tripId, listId) {
-            if (!confirm('¿Eliminar esta lista?')) return;
             const t = getTrip(tripId); if (!t) return;
             t.listas = (t.listas || []).filter(l => l.id !== listId);
             try { await saveData(); } catch (e) { console.error(e); }

@@ -13,7 +13,7 @@ enum ContratoDatos {
         "collectibleCategories", "collectibles", "dayPlanner", "recurringTasks", "dailyEffort",
         "studies", "links", "linkCategories", "blurFinances", "pedidos", "hansei", "apartadosConfig",
         "perfilLaboral", "perfilPersonal", "profesorado", "agendaLaboral", "centroCarrera", "listaCompra", "estudiar", "avisoDiarioVisto",
-        "apuntesRecientes", "calendarioFeedVersion", "bienvenida", "servicios", "listasPanorama",
+        "apuntesRecientes", "calendarioFeedVersion", "bienvenida", "servicios", "listasPanorama", "papelera",
         // claves-fin
     ]
 

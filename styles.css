@@ -4327,6 +4327,14 @@ body.mobile-standalone #mobile-shell {
     overflow-x:hidden; overscroll-behavior:none; touch-action:pan-x pan-y;
 }
 body.mobile-standalone { overflow:hidden; overscroll-behavior:none; }
+/* En el navegador del teléfono, lo mismo pero se puede ampliar con los dedos. Con el zoom permitido, Safari amplía solo al
+   tocar un campo con letra de menos de 16 px. */
+.app-navegador body.mobile-standalone :is(#mobile-shell, .modal-overlay, .modal-sheet) { touch-action:pan-x pan-y pinch-zoom; }
+.app-navegador body.mobile-standalone :is(#mobile-shell, #modal-container) :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { font-size:16px !important; }
+.app-navegador body.mobile-standalone #instalar-iphone { bottom:138px; }
+.app-navegador body.mobile-standalone .instalar-iphone-flecha { display:none; }
+/* La franja del ejemplo tapaba el final del menú. */
+body.m-menu-abierto #ejemplo-franja { display:none; }
 body.mobile-standalone.m-menu-abierto #mobile-shell { overflow:hidden; }
 
 .m-app { min-height:100dvh; padding:0 20px calc(150px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box; color:var(--text-primary); }
@@ -6893,6 +6901,36 @@ body.mobile-standalone .modal-label, body.pwa .modal-label { font-size:13px; }
 .m-mfila-flecha { width:11px; height:11px; flex-shrink:0; color:var(--text-muted); }
 .m-menu.abierto .m-mtarjeta { animation:mFila .38s var(--ease-out) both; }
 .m-mtarjeta-ajustes { padding-top:6px; }
+.m-menu-mas { margin-top:14px; }
+.m-menu-buscar { display:flex; align-items:center; gap:12px; width:100%; min-height:50px; margin:4px 0 14px; padding:0 16px; box-sizing:border-box; border:1px solid var(--border-strong); border-radius:14px; background:none; color:var(--text-secondary); font:500 16px var(--font-family); text-align:left; cursor:pointer; }
+.buscar-lista { margin-top:10px; }
+.buscar-grupo { padding:12px 2px 4px; font-size:13px; font-weight:700; color:var(--text-secondary); }
+.buscar-fila { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 2px; border:0; border-bottom:1px solid var(--border); background:none; color:var(--text-primary); font-family:var(--font-family); text-align:left; cursor:pointer; }
+.buscar-fila .nav-ico { width:16px; height:16px; display:block; }
+.buscar-cuerpo { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.buscar-tit { font-size:16px; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
+.buscar-cuerpo small { font-size:13px; color:var(--text-secondary); }
+.buscar-fila.hecha .buscar-tit { text-decoration:line-through; color:var(--text-secondary); }
+.buscar-imp { flex:none; font-size:14px; font-variant-numeric:tabular-nums; }
+.buscar-vacio { padding:18px 2px; font-size:15px; line-height:1.5; color:var(--text-secondary); }
+:is(body.mobile-standalone, body.pwa) .modal-sheet.hoja-buscar { height:calc((100dvh - var(--safe-top) - 24px - var(--teclado, 0px)) / var(--m-zoom, 1)); max-height:none !important; box-sizing:border-box; }
+.importar-fila { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+.importar-fila input { flex:none; width:20px; height:20px; margin:1px 0 0; }
+.importar-fila span { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.importar-fila b { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+.importar-fila small { font-size:13px; color:var(--text-secondary); overflow-wrap:anywhere; }
+.papelera-fila { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--border); }
+.papelera-fila > span { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.papelera-fila b { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+.papelera-fila small { font-size:13px; color:var(--text-secondary); }
+.papelera-fila .btn-secondary { flex:none; width:auto; margin:0; }
+.recien-buscada { background:color-mix(in srgb, var(--m-acento) 14%, transparent); border-radius:10px; }
+.m-mfila-par { display:flex; align-items:center; position:relative; }
+.m-mfila-par .m-mfila { flex:1; min-width:0; }
+:is(.m-mfila, .m-mfila-par) + .m-mfila-par::before, .m-mfila-par + .m-mfila::before { content:''; position:absolute; top:0; left:62px; right:0; height:1px; background:var(--border); }
+.m-mfila-par .m-mfila-flecha { display:none; }
+.m-mfila-mover { display:grid; place-items:center; width:52px; height:52px; flex-shrink:0; padding:0; border:0; background:none; color:var(--text-primary); font-size:15px; cursor:pointer; }
+.m-mfila-resto { font-size:14px; font-weight:600; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
 .m-mopcion { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; font-size:15px; font-weight:600; color:var(--text-primary); }
 .m-segmento { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--bg-card-hover); }
 .m-segmento button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 10px; border:0; border-radius:8px; background:none; color:var(--text-secondary); font-family:var(--font-family); font-weight:700; cursor:pointer; }
@@ -7151,7 +7189,7 @@ body.acuarela #fab { background:var(--m-acento); }
 /* Lo que el navegador pinta solo, con la tinta de Bitácora. */
 ::selection { background:color-mix(in srgb, var(--m-acento) 34%, transparent); color:var(--text-primary); }
 input, textarea, [contenteditable] { caret-color:var(--m-acento); }
-:root { accent-color:var(--m-acento); }
+:root, body { accent-color:var(--m-acento); }
 :focus-visible { outline:2px solid var(--m-acento); outline-offset:2px; }
 * { scrollbar-color:color-mix(in srgb, var(--text-primary) 22%, transparent) transparent; scrollbar-width:thin; }
 a { text-underline-offset:3px; }

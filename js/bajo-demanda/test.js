@@ -171,7 +171,7 @@ function guardarNuevoTest() {
 
 function borrarTest(id) {
     const t = datosTests().find(x => x.id === id);
-    if (!t || !confirm(`¿Borrar el test «${t.titulo}»? Las partidas ya creadas siguen abiertas.`)) return;
+    if (!t) return;
     datosEstudiar().tests = datosTests().filter(x => x.id !== id);
     render();
     guardarEstudiar();

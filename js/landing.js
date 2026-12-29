@@ -232,6 +232,12 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'papelera de 30 días', para: 'todos.', texto: 'Borrar ya no pregunta: se va al momento, con «deshacer.» en el aviso, y se queda 30 días en Ajustes por si lo echas de menos.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'la app entera en el navegador del móvil', para: 'quien entra desde el teléfono sin instalarla.', texto: 'La misma versión que instalada, con su barra de abajo y su menú. Si prefieres la de antes, está al final del menú.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'buscar en todo desde el móvil', para: 'todos.', texto: 'Arriba del menú: eventos, tareas, notas, movimientos y apartados, y también preguntas sobre tus datos.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'cuéntame tu semana', para: 'quien crea su cuenta.', texto: 'La bienvenida te deja escribir lo que tienes estos días y lo coloca en su sitio. El menú empieza corto y crece cuando quieras.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'traer tareas de Todoist y TickTick', para: 'quien viene de otra app de tareas.', texto: 'Sube el CSV, mira lo que entra y elige. Repetirlo no duplica nada.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'compartir a Bitácora desde Android', para: 'quien la tiene instalada en un Android.', texto: 'Comparte un texto o un enlace desde otra app y se abre en apuntar., listo para revisarlo.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'el anuario', para: 'quien quiere guardar su año.', texto: 'Tu año en un PDF para leer o imprimir: planes, viajes, libros, películas, rutinas y estudios. Tú eliges qué entra; el dinero y las notas empiezan apagados.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'tu gente', para: 'quien quiere cuidar a su gente.', texto: 'En Social, una ficha por persona con su cumpleaños, los planes que habéis hecho, las cuentas pendientes, tus notas y las ideas de regalo. Privada: solo la ves tú.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'la cena, según el día', para: 'quien planifica las comidas.', texto: 'En la planificación de la Despensa, junto a cada día, lo que ya tienes: un plan por la noche, una clase que acaba tarde, un turno, un viaje o una comida fuera.' },
