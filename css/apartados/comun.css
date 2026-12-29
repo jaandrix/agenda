@@ -1097,7 +1097,7 @@
 .cocina-reloj b { font-size: 30px; font-variant-numeric: tabular-nums; }
 .cocina-reloj span { flex: 1; font-size: 13px; color: var(--text-secondary); }
 .cocina-pie { position: sticky; bottom: 0; display: flex; gap: 10px; margin-top: auto; padding: 12px 0; background: var(--bg-card); }
-.cocina .cocina-pie button { position: static; flex: 1; min-height: 54px; margin: 0; }
+.cocina .cocina-pie button { position: static !important; flex: 1; min-height: 54px; margin: 0 !important; box-shadow: none !important; }
 @media (max-width: 720px) { .cocina { min-height: calc(100dvh / var(--m-zoom, 1) - 150px); } }
 .cocina-pie button:disabled { opacity: .4; }
 
