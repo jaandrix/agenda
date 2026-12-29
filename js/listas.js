@@ -178,7 +178,7 @@
                 <button type="button" class="lst-check${n.hecha ? ' on' : ''}" role="checkbox" aria-checked="${!!n.hecha}" aria-label="hecha" onclick="listaMarcar(this)"></button>
                 <span class="lst-texto" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="tarea" data-ph="escribe." onkeydown="listaTecla(event)" oninput="listaEscribir(this)" onblur="listaSoltarTexto(this)" onpaste="listaPegar(event)">${escapeHtml(n.texto || '')}</span>
                 ${cuenta}
-                ${n.hecha ? '' : enHoy.has(n.id) ? '<span class="lst-en-hoy">en hoy.</span>' : '<button type="button" class="lst-boton lst-hoy" title="llevar a hoy en el planificador" onclick="listaAHoy(this)">→ hoy</button>'}
+                ${n.hecha ? '' : enHoy.has(n.id) ? '<span class="lst-en-hoy">en hoy.</span>' : '<button type="button" class="lst-boton lst-hoy" title="llevar a hoy en el planificador" onclick="listaAHoy(this)"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>'}
                 ${nivel < LISTAS_NIVELES - 1 ? '<button type="button" class="lst-boton lst-sub" aria-label="añadir subtarea" title="añadir subtarea" onclick="listaNuevaSubtarea(this)"><i class="ico ico-mas" aria-hidden="true"></i></button>' : ''}
                 <button type="button" class="lst-boton lst-borrar" aria-label="borrar tarea" onclick="listaBorrarTarea(this)"><i class="ico ico-x" aria-hidden="true"></i></button>
                 <span class="lst-herr" onpointerdown="event.preventDefault()">
@@ -187,7 +187,7 @@
                     <button type="button" onclick="listaHerr(this, 'subir')">subir.</button>
                     <button type="button" onclick="listaHerr(this, 'bajar')">bajar.</button>
                     ${nivel < LISTAS_NIVELES - 1 ? '<button type="button" onclick="listaNuevaSubtarea(this)">+ subtarea.</button>' : ''}
-                    ${n.hecha || enHoy.has(n.id) ? '' : '<button type="button" onclick="listaAHoy(this)">→ hoy.</button>'}
+                    ${n.hecha || enHoy.has(n.id) ? '' : '<button type="button" onclick="listaAHoy(this)"><i class="ico ico-der" aria-hidden="true"></i> hoy.</button>'}
                     <button type="button" class="peligro" onclick="listaBorrarTarea(this)">borrar.</button>
                 </span>
             </div>`;

@@ -89,7 +89,7 @@
             const tarjeta = n => {
                 const extracto = cartaCerrada(n) ? cartaTexto(n) : extractoNota(n.content);
                 return `
-                    <div class="note-card ${n.title ? '' : 'sin-titulo'} ${n.date === hoy ? 'note-card-hoy' : ''}" onclick="openReadNote('${n.id}')">
+                    <div class="note-card ${n.title ? '' : 'sin-titulo'} ${n.date === hoy ? 'note-card-hoy' : ''}" role="button" tabindex="0" onclick="openReadNote('${n.id}')">
                         <div class="note-card-fecha">${notaCuando(n)}</div>
                         <div class="note-card-title">${n.title ? escapeHtml(n.title) : cartaCerrada(n) ? 'carta con llave.' : 'sin título.'}</div>
                         ${extracto ? `<div class="note-card-extracto">${escapeHtml(extracto)}</div>` : ''}
@@ -317,9 +317,9 @@
         function renderGoals() {
             const goals = entries.filter(e => e.type === 'goal');
             const groups = [
-                { key: 'short', label: 'Corto plazo' },
-                { key: 'medium', label: 'Medio plazo' },
-                { key: 'long', label: 'Largo plazo' }
+                { key: 'short', label: 'corto plazo.' },
+                { key: 'medium', label: 'medio plazo.' },
+                { key: 'long', label: 'largo plazo.' }
             ];
 
             if (!goals.length) {
@@ -383,7 +383,7 @@
                             <div class="entry-color-dot" style="background:${colorTema(color)};margin-top:6px"></div>
                             <div class="entry-info">
                                 <div class="entry-title">${escapeHtml(e.title)}</div>
-                                <div class="entry-meta">${tags} ${e.notes ? ', ' + linkifyText(e.notes) : ''}</div>
+                                <div class="entry-meta">${tags} ${e.notes ? linkifyText(e.notes) : ''}</div>
                                 ${pct !== null ? `
                                     <div class="progress-bar-bg" style="margin-top:8px;max-width:260px"><div class="progress-bar-fill" style="width:${pct}%;background:var(--c-2563eb)"></div></div>
                                     <div style="font-size:11px;color:var(--text-secondary);margin-top:3px">${goalNumber(e.currentValue)} / ${goalNumber(e.targetValue)} ${escapeHtml(e.unit || '')}, ${pct}%</div>

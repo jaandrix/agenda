@@ -112,7 +112,7 @@
                 const hayConexion = items.length > 0;
                 return `
                 <div class="etiquetas-vista">
-                    <button class="etiquetas-volver" onclick="window._selectedTag=null;render()">← etiquetas.</button>
+                    <button class="etiquetas-volver" onclick="window._selectedTag=null;render()"><i class="ico ico-izq" aria-hidden="true"></i> etiquetas.</button>
                     <div class="etiqueta-cabecera">
                         <div>
                             <div class="etiqueta-nombre">#${escapeHtml(tag)}</div>
@@ -584,7 +584,7 @@
             'solucionador de errores.': 'corregir arreglar fallo títulos inglés ocio finanzas calendario estudios viajes notas despensa exportar apartado archivo corrección',
             'modo desarrollador.': 'oculto desarrollador',
             'tus sesiones.': 'cerrar sesión dispositivos otros móvil iphone navegador sesiones',
-            'zona de riesgo.': 'borrar eliminar cuenta cerrar sesión dispositivos',
+            'cerrar sesión y borrar la cuenta.': 'zona de riesgo borrar eliminar cuenta cerrar sesión dispositivos',
         };
 
         // scope 'others' revoca los refresh tokens de las demás sesiones y deja la de aquí; las otras salen cuando les
@@ -771,9 +771,9 @@
                             <div class="ajuste-texto" style="margin-top:8px"><b>créditos.</b> Visor y editor de PDF con pdf.js y pdf-lib, inspirado en Cota PDF (licencia MIT).</div>`)}
                     </div>
                     </div>
-                    <div class="ajustes-seccion" data-grupo="riesgo"><div class="ajustes-grupo" id="ajg-riesgo">zona de riesgo.</div>
+                    <div class="ajustes-seccion" data-grupo="riesgo"><div class="ajustes-grupo" id="ajg-riesgo">riesgo.</div>
                     <div class="ajustes-rejilla">
-                        ${bloqueAjuste('settings-danger-section', 'riesgo', 'zona de riesgo.', 'Cerrar tu sesión en todos los dispositivos, o borrar tu cuenta y todo lo que hay en ella para siempre.', `
+                        ${bloqueAjuste('settings-danger-section', 'riesgo', 'cerrar sesión y borrar la cuenta.', 'Cerrar tu sesión en todos los dispositivos, o borrar tu cuenta y todo lo que hay en ella para siempre.', `
                             <div class="ajuste-botones">
                                 <button class="btn-secondary ajuste-peligro" style="width:auto" onclick="handleLogoutAllDevices()">cerrar sesión en todas partes.</button>
                                 <button class="btn-secondary ajuste-peligro" style="width:auto" onclick="openEliminarCuenta()">eliminar mi cuenta.</button>

@@ -1060,7 +1060,7 @@
                 const cada = Math.max(1, Math.ceil(inicios.length / (movil ? 5 : 9)));
                 const meses = inicios.filter((_, j) => j % cada === 0).map(({ d, i }) => {
                     const cx = x(i) + (i === 0 ? 0 : 0);
-                    return cx > 14 && cx < iw - 14 ? `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle">${MESES[Number(d.f.slice(5, 7)) - 1]}</text>` : '';
+                    return cx > 14 && cx < iw - 2 ? `<text x="${Math.min(cx, iw - 14).toFixed(1)}" y="${H - 6}" text-anchor="middle">${MESES[Number(d.f.slice(5, 7)) - 1]}</text>` : '';
                 }).join('');
                 el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true"${dibuja ? ` style="--fin-llevaba:${Math.round(llevaba)}ms"` : ''}>
                     <line x1="0" x2="${iw}" y1="${y(serie[0].v).toFixed(1)}" y2="${y(serie[0].v).toFixed(1)}" class="fin-base"/>
@@ -1132,8 +1132,8 @@
         }
 
         function financeProPctLabel(pct) {
-            if (pct === null || !Number.isFinite(pct)) return '—';
-            return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+            if (pct === null || !Number.isFinite(pct)) return 'sin datos';
+            return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1).replace('.', ',')} %`;
         }
 
         function financeProStatsData() {
@@ -1178,26 +1178,26 @@
                     <div class="finance-stats-card">
                         <div class="finance-stats-label">Gastos este mes</div>
                         <div class="finance-stats-value finance-negative">${financeMoney(s.curTotals.expense)}</div>
-                        <div class="finance-stats-sub">${financeProPctLabel(expVsPrev)} vs mes anterior, ${financeProPctLabel(expVsAvg)} vs media (6m)</div>
+                        <div class="finance-stats-sub">${financeProPctLabel(expVsPrev)} que el mes pasado, ${financeProPctLabel(expVsAvg)} que tu media</div>
                     </div>
                     <div class="finance-stats-card">
                         <div class="finance-stats-label">Ingresos este mes</div>
                         <div class="finance-stats-value finance-positive">${financeMoney(s.curTotals.income)}</div>
-                        <div class="finance-stats-sub">${financeProPctLabel(incVsPrev)} vs mes anterior, ${financeProPctLabel(incVsAvg)} vs media (6m)</div>
+                        <div class="finance-stats-sub">${financeProPctLabel(incVsPrev)} que el mes pasado, ${financeProPctLabel(incVsAvg)} que tu media</div>
                     </div>
                     <div class="finance-stats-card">
                         <div class="finance-stats-label">Evolución del saldo</div>
                         <div class="finance-stats-value">${financeProPctLabel(s.pctVsPrevMonth)}</div>
-                        <div class="finance-stats-sub">vs mes anterior, ${financeProPctLabel(s.pctSinceStart)} desde el primer registro</div>
+                        <div class="finance-stats-sub">este mes, ${financeProPctLabel(s.pctSinceStart)} desde el primer registro</div>
                     </div>
                     <div class="finance-stats-card">
                         <div class="finance-stats-label">Tasa de ahorro</div>
-                        <div class="finance-stats-value">${s.savingsRate === null ? '—' : financeProPctLabel(s.savingsRate)}</div>
+                        <div class="finance-stats-value">${s.savingsRate === null ? 'sin datos' : financeProPctLabel(s.savingsRate)}</div>
                         <div class="finance-stats-sub">de lo ingresado este mes que no se ha gastado</div>
                     </div>
                     <div class="finance-stats-card" style="grid-column:1/-1">
                         <div class="finance-stats-label">Categoría con más gasto este mes</div>
-                        <div class="finance-stats-value">${topCatObj ? escapeHtml(topCatObj.name) : (s.topCat === '_none' ? 'Sin categoría' : '—')}</div>
+                        <div class="finance-stats-value">${topCatObj ? escapeHtml(topCatObj.name) : (s.topCat === '_none' ? 'Sin categoría' : 'ninguna')}</div>
                         <div class="finance-stats-sub">${s.topAmt ? financeMoney(s.topAmt) + ' este mes' : 'Sin gastos registrados todavía'}</div>
                     </div>
                 </div>
@@ -1211,20 +1211,6 @@
         // ============================================================
         // Las cuentas en filas: antes eran tres tarjetas con su minigráfica en verde azulado, azul y morado fijos, que
         // repetían lo que ya cuenta la gráfica de arriba y no salían del tema.
-        function renderFinanceProCuentasFilas() {
-            const visibles = financeProCuentas().filter(k => !financePro.accounts[k]?.oculta || Math.abs(financeProAccountBalance(k)) >= 0.005);
-            return `<div class="finance-panel fin-cuentas">${visibles.map(k => {
-                const nombre = financePro.accounts[k]?.name || k;
-                return `<div class="fin-cuenta">
-                    <span class="fin-cuenta-icono" aria-hidden="true">${financeProCuentaIcono(k)}</span>
-                    <span class="fin-cuenta-nombre">${escapeHtml(nombre.toLowerCase())}.</span>
-                    <span class="fin-cuenta-saldo">${financeMoney(financeProAccountBalance(k))}</span>
-                    <button class="vista-icono-btn" title="ajustar el saldo de ${escapeHtml(nombre)}" aria-label="ajustar el saldo de ${escapeHtml(nombre)}" onclick="openFinanceProBalanceAdjustModal('${jsAttr(k)}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
-                    <button class="vista-icono-btn" title="movimiento en ${escapeHtml(nombre)}" aria-label="movimiento en ${escapeHtml(nombre)}" onclick="openFinanceProTransactionModal(null,'${jsAttr(k)}')"><i class='ico ico-mas' aria-hidden=true></i></button>
-                </div>`;
-            }).join('')}</div>`;
-        }
-
         // Modificar saldo: el usuario pone el saldo real de la cuenta y se
         // crea un único movimiento "Ajuste de saldo" con la diferencia, en
         // vez de tener que editar el saldo inicial (que desplazaría todo el
@@ -1373,7 +1359,7 @@
             if (!deltas.length) return null;
             const avgDelta = deltas.reduce((s, d) => s + d, 0) / deltas.length;
             const target = financeTargetTotal();
-            if (target <= 0) return { text: 'Define un objetivo (botón "✎ Objetivo") para ver tu previsión automática.' };
+            if (target <= 0) return { text: 'Pon un objetivo (botón «objetivo.») para ver tu previsión automática.' };
             const remaining = target - patrimonioOperativo();
             if (remaining <= 0) return { text: 'Objetivo alcanzado.' };
             if (avgDelta <= 0) return { text: `A tu ritmo actual (${financeMoney(avgDelta)}/mes de media) no te acercas al objetivo: te faltan ${financeMoney(remaining)}.` };
@@ -1544,13 +1530,14 @@
             const barW = 34, gap = (W - barW * data.length) / (data.length + 1);
             const bars = data.map((d, i) => {
                 const x = gap + i * (barW + gap);
-                const h = Math.max(6, (Math.abs(d.net) / maxAbs) * maxBarH);
+                const h = Math.max(2, (Math.abs(d.net) / maxAbs) * maxBarH);
                 const y = d.net >= 0 ? baseY - h : baseY;
-                const rx = barW / 2;
+                const rx = 4;
                 const label = FINANCE_PRO_MONTH_NAMES[Number(d.month.slice(5, 7)) - 1].slice(0, 3);
                 return `
                     <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="${rx}" fill="var(--text-primary)" opacity="${d.net >= 0 ? '1' : '.45'}"/>
-                    <text x="${(x + barW / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-muted)">${label}</text>`;
+                    <text x="${(x + barW / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--text-secondary)">${label.toLowerCase()}</text>
+                    <text x="${(x + barW / 2).toFixed(1)}" y="${(d.net >= 0 ? y - 6 : y + h + 13).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-primary)">${financeMoney(d.net).replace(/,\d\d/, '')}</text>`;
             }).join('');
             return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:400px;margin:0 auto">
                 <line x1="0" y1="${baseY}" x2="${W}" y2="${baseY}" stroke="var(--border)" stroke-width="1"/>
@@ -2238,10 +2225,7 @@
             if (financeTab === 'movimientos') return renderFinanceProIncidencias() + renderFinanceProTxSection();
             if (financeTab === 'planificacion') return `
                 ${renderFinanceBudgetUnifiedPanel()}
-                ${renderFinancePlanRow()}
-                <div class="finance-dashboard-foot-actions" style="margin-top:20px">
-                    <button class="finance-oneoff-btn" onclick="openFinanceHistoryCorrectionModal()"><i class='ico ico-lapiz' aria-hidden=true></i> corregir registros.</button>
-                </div>`;
+                ${renderFinancePlanRow()}`;
             return `
                 ${renderFinanceProChartPanel()}
                 ${renderFinanzasPatrimonio()}
@@ -3174,7 +3158,7 @@
                 <div id="new-cat-icon-picker">${renderFinanceProIconPicker()}</div>
                 <div class="modal-label">Color</div>
                 <div id="new-cat-color-picker">${renderFinanceProColorPicker()}</div>
-                <button class="btn-modal-primary" style="margin-top:10px" onclick="addFinanceProCategory()">+ Añadir categoría</button>
+                <button class="btn-modal-primary" style="margin-top:10px" onclick="addFinanceProCategory()">añadir categoría.</button>
                 <button class="m-enlace" style="display:block;margin:12px auto 0" onclick="openDividirCategoria()">dividir una categoría.</button>
                 <button class="m-enlace" style="display:block;margin:6px auto 0" onclick="openImportarCategorias()">importar categorías.</button>
             `);
@@ -3196,7 +3180,7 @@
             const row = c => `<div class="finance-budget-row" style="cursor:default">
                 <div class="finance-budget-row-head" style="align-items:center">
                     <span style="display:flex;align-items:center;gap:8px;color:var(--text-primary)">${financeProCategoryBadge(c)}${escapeHtml(c.name)}</span>
-                    <button class="btn-secondary" style="width:auto;padding:2px 8px;font-size:11px;color:var(--c-dc2626)" onclick="deleteFinanceProCategory('${c.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                    <button class="vista-icono-btn" title="borrar la categoría" aria-label="borrar ${escapeHtml(c.name)}" onclick="deleteFinanceProCategory('${c.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>
             </div>`;
             const expense = financePro.categories.filter(c => c.type === 'expense');
@@ -4490,7 +4474,7 @@
             <div style="flex:1;min-width:260px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                     <div style="font-weight:700;font-size:14px">${icon} ${label}</div>
-                    ${type === 'subscription' ? `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openGestorSuscripciones()">gestionar.</button>` : `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openNewEntry('${type}')">+ Añadir</button>`}
+                    ${type === 'subscription' ? `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openGestorSuscripciones()">gestionar.</button>` : `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openNewEntry('${type}')">+ añadir.</button>`}
                 </div>
                 <div class="card" style="margin-bottom:12px">
                     <div class="card-title">${active.some(e => cobroDe(e).cada > 1) ? 'Media al mes' : 'Total mensual'}</div>

@@ -368,7 +368,7 @@
 
         function openAddSubject() {
             showModal(`
-                <div class="modal-title">+ Asignatura</div>
+                <div class="modal-title">nueva asignatura</div>
                 <div class="modal-label">Nombre</div>
                 <input id="subject-name" class="modal-input" placeholder="Ej: Cálculo I">
                 <div class="modal-label">Color</div>

@@ -134,14 +134,14 @@
             showModal(`<div class="inv-ficha">
                 <div class="inv-cab">
                     <div class="modal-title">${escapeHtml(c.nombre.toLowerCase())}.</div>
-                    <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                    <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>
                 <div class="inv-cifras">
                     <div><span>saldo conjunto.</span><b>${financeMoney(saldo)}</b><small>${escapeHtml(nombres)}</small></div>
                     <div><span>en tu patrimonio.</span><b>${financeMoney(miParte)}</b><small>${modo === 'total' ? '100 % del saldo' : modo === 'mitad' ? '50 % del saldo' : modo === 'oculto' ? 'oculto' : (yo?.porcentaje || 0) + ' %'}</small></div>
                 </div>
                 <div class="inv-ajustes">
-                    <select class="inv-ajuste" onchange="conjuntaCambiarModo('${jsAttr(c.id)}',this.value)" aria-label="Cómo cuenta en tu patrimonio">
+                    <select class="modal-input" onchange="conjuntaCambiarModo('${jsAttr(c.id)}',this.value)" aria-label="Cómo cuenta en tu patrimonio">
                         <option value="total" ${modo === 'total' ? 'selected' : ''}>sumar 100 % en mi patrimonio</option>
                         <option value="mitad" ${modo === 'mitad' ? 'selected' : ''}>sumar 50 % (mi mitad)</option>
                         <option value="oculto" ${modo === 'oculto' ? 'selected' : ''}>no sumar en mi patrimonio</option>

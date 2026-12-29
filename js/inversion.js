@@ -6,7 +6,7 @@
         // ============================================================
         let invFichaCuenta = null;
         let invFichaMes = null;
-        const INV_HORIZONTES = [5, 10, 15, 20, 25];
+        let invAjustesAbiertos = false;
         const INV_EXTRA = 50;
 
         // A qué cuenta de inversión va un movimiento (auditoría F-12): la que diga el propio movimiento
@@ -153,46 +153,130 @@
             return r === 0 ? inicial + mensual * meses : inicial * f + mensual * (f - 1) / r;
         }
 
-        function invProyeccionHtml(d) {
-            const R = invRentabilidadSupuesta();
-            const A = d.ultimaAportacion, P = d.valor;
-            const total = 25 * 12;
-            const puntos = n => ({ base: invFuturo(P, A, R, n), mas: invFuturo(P, A + INV_EXTRA, R, n), puesto: P + A * n });
-            const serie = []; for (let n = 0; n <= total; n += 3) serie.push({ n, ...puntos(n) });
-            const max = Math.max(1, ...serie.map(s => s.mas));
-            const W = 600, H = 220, x = n => n / total * W, y = v => H - v / max * H;
-            const camino = clave => serie.map((s, i) => `${i ? 'L' : 'M'}${x(s.n).toFixed(1)},${y(s[clave]).toFixed(1)}`).join(' ');
-            const filas = INV_HORIZONTES.map(a => ({ a, ...puntos(a * 12) }));
-            return `
-                <div class="inv-proy-cab">
-                    <p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes (tu media de los últimos meses, o el plan de tus posiciones) desde los <b>${financeMoney(P)}</b> de hoy, con un <label class="inv-tasa"><input type="number" step="0.5" min="-20" max="30" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> anual.</p>
-                    <div class="inv-leyenda"><span><i class="base"></i>si mantienes el ritmo.</span><span><i class="mas"></i>con ${INV_EXTRA}\u00a0€ más al mes.</span><span><i class="puesto"></i>lo que pones tú.</span></div>
-                </div>
-                <div class="inv-graf">
-                    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Proyección a 25 años: ${financeMoney(filas[4].base)} manteniendo el ritmo, ${financeMoney(filas[4].mas)} con ${INV_EXTRA}\u00a0€ más al mes.">
-                        <path class="area" d="${camino('mas')} L${W},${H} L0,${H} Z"/>
-                        <path class="puesto" d="${camino('puesto')}"/>
-                        <path class="base" d="${camino('base')}"/>
-                        <path class="mas" d="${camino('mas')}"/>
-                        ${INV_HORIZONTES.map(a => `<line class="marca" x1="${x(a * 12)}" x2="${x(a * 12)}" y1="0" y2="${H}"/>`).join('')}
-                    </svg>
-                    ${INV_HORIZONTES.map(a => `<span class="inv-graf-anio" style="left:${(x(a * 12) / W * 100).toFixed(1)}%">${a} años</span>`).join('')}
-                </div>
-                <table class="inv-tabla inv-tabla-proy">
-                    <thead><tr><th>dentro de.</th><th>pones tú.</th><th>si mantienes el ritmo.</th><th>con ${INV_EXTRA}\u00a0€ más.</th><th>diferencia.</th></tr></thead>
-                    <tbody>${filas.map(f => `<tr><td>${f.a} años</td><td>${financeMoney(f.puesto)}</td><td><b>${financeMoney(f.base)}</b></td><td><b>${financeMoney(f.mas)}</b></td><td class="inv-dif">+${financeMoney(f.mas - f.base)}</td></tr>`).join('')}</tbody>
-                </table>`;
+        // Qué clase de cuenta es, que decide lo que tiene sentido enseñar (29-12): bitcoin salía con una línea suave al 6 %
+        // durante 25 años, como si fuera un plazo fijo. «volatil»: criptomonedas o acciones sueltas pesan un 30 % o más, o el
+        // riesgo es alto; nada de previsiones, solo dónde estás y qué pasaría si el precio se mueve. «remunerada»: rinde
+        // intereses. «fondo»: lo diversificado, lo único que se proyecta, y siempre como un margen, no como una línea.
+        function invCaracter(acc) {
+            const pos = (acc.posiciones || []).filter(p => (p.operaciones || []).length);
+            if (pos.length) {
+                const peso = l => l.reduce((s, p) => { const d = invPosicionDatos(p); return s + (d.valor === null ? d.coste : d.valor); }, 0);
+                const total = peso(pos);
+                if (total > 0 && peso(pos.filter(p => p.tipo === 'cripto' || p.tipo === 'accion')) / total >= .3) return 'volatil';
+            }
+            if (acc.esEmergencia || (Number(acc.tae) > 0 && !pos.length)) return 'remunerada';
+            return acc.riesgo === 'alto' ? 'volatil' : 'fondo';
+        }
+        // El riesgo que se enseña: con criptomonedas o acciones sueltas es alto, diga lo que diga el ajuste.
+        function invRiesgo(acc) { return (acc.posiciones || []).length && invCaracter(acc) === 'volatil' ? 'alto' : acc.riesgo; }
+
+        function invSigno(v, texto) { return `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${texto}`; }
+        function invClase(v) { return v > 0.004 ? 'inv-sube' : v < -0.004 ? 'inv-baja' : ''; }
+
+        // Cómo ha ido de verdad: el valor día a día si tiene precio de mercado, o mes a mes, y lo que has puesto, a trazos.
+        function invHistoriaPuntos(acc, d) {
+            const dias = Object.keys(acc.diario || {}).sort();
+            if (dias.length >= 5) {
+                const tras = invTraspasos(acc).map(t => [t.date, (t.type === 'income' ? -1 : 1) * Math.abs(Number(t.amount) || 0)]);
+                const ops = (acc.posiciones || []).flatMap(p => (p.operaciones || []).map(o => [o.fecha, (o.tipo === 'venta' ? -1 : 1) * o.cantidad * o.precio + (Number(o.comision) || 0)]));
+                const mov = tras.length ? tras : ops;
+                return dias.slice(-365).map(f => ({ f, valor: Number(acc.diario[f]) || 0, puesto: mov.filter(([x]) => x <= f).reduce((s, [, v]) => s + v, 0) }));
+            }
+            return d.meses.filter(m => m.value !== null).map(m => ({ f: m.c.month + '-28', valor: m.value, puesto: m.aportado, mes: true }));
+        }
+        function invHistoriaHtml(acc, d) {
+            const p = invHistoriaPuntos(acc, d);
+            if (p.length < 3) return '';
+            const todos = p.flatMap(x => [x.valor, x.puesto]).filter(v => v > 0);
+            let min = Math.min(...todos), max = Math.max(...todos);
+            const aire = Math.max((max - min) * .12, max * .01);
+            min = Math.max(0, min - aire); max += aire;
+            const W = 640, H = 170, x = i => i / (p.length - 1) * W, y = v => H - (Math.max(min, v) - min) / (max - min) * H;
+            const camino = k => p.map((q, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(q[k]).toFixed(1)}`).join('');
+            const nombre = q => q.mes ? financeMonthLabel(q.f.slice(0, 7)).toLowerCase().replace(/ de (\d)/, ' $1') : invFechaCorta(q.f);
+            const alto = p.reduce((a, b) => b.valor > a.valor ? b : a), bajo = p.reduce((a, b) => b.valor < a.valor ? b : a);
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>cómo ha ido.</h3><div class="inv-leyenda"><span><i></i>lo que vale.</span><span><i class="puesto"></i>lo que has puesto.</span></div></div>
+                <div class="inv-graf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Valor de la cuenta desde ${nombre(p[0])}: el más alto, ${financeMoney(alto.valor)}; el más bajo, ${financeMoney(bajo.valor)}.">
+                    <path class="puesto" d="${camino('puesto')}"/><path class="base" d="${camino('valor')}"/></svg></div>
+                <div class="inv-graf-pie"><span>${nombre(p[0])}</span><span>entre ${financeMoney(bajo.valor)} y ${financeMoney(alto.valor)}.</span><span>${nombre(p[p.length - 1])}</span></div>
+            </section>`;
         }
 
-        function invFichaHtml(acc) {
-            const d = invDatos(acc);
+        // Para lo que sube y baja mucho: cuánto tendrías si el precio se mueve, en vez de una previsión que nadie puede hacer.
+        function invEscenariosHtml(acc, d) {
+            if (!(d.valor > 0) || !(d.aportado > 0)) return '';
+            const pos = (acc.posiciones || []).filter(p => (p.operaciones || []).length);
+            const cripto = pos.some(p => p.tipo === 'cripto');
+            const efectivo = invValorConPosiciones(acc)?.efectivo || 0, expuesto = d.valor - efectivo;
+            const casos = (cripto ? [-70, -30, 0, 30, 70] : [-50, -20, 0, 20, 50]).map(pct => { const v = efectivo + expuesto * (1 + pct / 100); return { pct, v, g: v - d.aportado }; });
+            const max = casos[4].v;
+            const uno = pos.length === 1 ? pos[0] : null, u = uno && invPosicionDatos(uno);
+            const nombre = uno ? escapeHtml((uno.nombre || uno.simbolo || '').toLowerCase()) : '';
+            const empate = u && u.precio && u.cantidad > 0 && Math.abs(u.medio - u.precio.eur) / u.precio.eur > .001
+                ? (u.medio > u.precio.eur ? `Para recuperar lo que te costó, ${nombre} tendría que subir a <b>${financeMoney(u.medio)}</b> (${invPct((u.medio / u.precio.eur - 1) * 100)}).`
+                    : `Ganas mientras ${nombre} esté por encima de <b>${financeMoney(u.medio)}</b>, tu coste medio: hoy está un ${Math.abs((1 - u.medio / u.precio.eur) * 100).toFixed(1).replace('.', ',')} % más arriba.`) : '';
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>si el precio se mueve.</h3></div>
+                <div class="inv-casos">${casos.map(c => `<div class="inv-caso ${c.pct ? '' : 'hoy'}"><span>${c.pct ? invPct(c.pct, 0) : 'hoy.'}</span><i><u style="width:${(c.v / max * 100).toFixed(1)}%"></u></i><b>${financeMoney(c.v)}</b><em class="${invClase(c.g)}">${invSigno(c.g, financeMoney(Math.abs(c.g)))}</em></div>`).join('')}</div>
+                <p class="inv-texto">${empate} ${cripto ? 'Caídas así ya han pasado: bitcoin perdió más del 70 % desde su máximo en 2018 y en 2022.' : ''} No es una previsión: nadie sabe hacia dónde irá.</p>
+            </section>`;
+        }
+
+        // Solo para lo diversificado y con aportaciones regulares: un margen entre ir peor y mejor, no una línea segura.
+        const INV_MARGEN = 3;
+        function invTasa(acc) { const v = Number(acc.rentabilidad); return acc.rentabilidad !== undefined && acc.rentabilidad !== '' && isFinite(v) ? v : invRentabilidadSupuesta(); }
+        function invProyeccionHtml(acc, d) {
+            const R = invTasa(acc), A = d.ultimaAportacion, P = d.valor;
+            const plazos = acc.horizonte === 'medio' ? [1, 3, 5, 10] : [5, 10, 20, 25], total = plazos[3] * 12;
+            const en = n => ({ peor: invFuturo(P, A, R - INV_MARGEN, n), base: invFuturo(P, A, R, n), mejor: invFuturo(P, A, R + INV_MARGEN, n), puesto: P + A * n });
+            const serie = []; for (let n = 0; n <= total; n += 3) serie.push({ n, ...en(n) });
+            const max = Math.max(1, ...serie.map(s => s.mejor));
+            const W = 640, H = 190, x = n => n / total * W, y = v => H - Math.max(0, v) / max * H;
+            const linea = (k, l = serie) => l.map(s => `${x(s.n).toFixed(1)},${y(s[k]).toFixed(1)}`).join('L');
+            const filas = plazos.map(a => ({ a, ...en(a * 12) }));
+            return `<p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes, ${(acc.posiciones || []).some(p => p.plan?.aportacion) ? 'lo que dice tu plan' : 'tu media de los últimos meses'}, y con un <label class="inv-tasa"><input type="number" step="0.5" min="-10" max="15" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> al año. La franja va ${INV_MARGEN} puntos por debajo y por encima.</p>
+                <div class="inv-graf alta"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Dentro de ${plazos[3]} años, entre ${financeMoney(filas[3].peor)} y ${financeMoney(filas[3].mejor)}.">
+                    <path class="franja" d="M${linea('mejor')}L${linea('peor', [...serie].reverse())}Z"/>
+                    <path class="puesto" d="M${linea('puesto')}"/><path class="base" d="M${linea('base')}"/></svg></div>
+                <div class="inv-graf-pie"><span>hoy</span><span>dentro de ${plazos[3]} años</span></div>
+                <div class="inv-tabla-caja"><table class="inv-tabla inv-tabla-proy">
+                    <thead><tr><th>dentro de.</th><th>pones tú.</th><th>si va peor.</th><th>al ${String(R).replace('.', ',')} %.</th><th>si va mejor.</th></tr></thead>
+                    <tbody>${filas.map(f => `<tr><td>${f.a} ${f.a === 1 ? 'año' : 'años'}</td><td>${financeMoney(f.puesto)}</td><td>${financeMoney(f.peor)}</td><td><b>${financeMoney(f.base)}</b></td><td>${financeMoney(f.mejor)}</td></tr>`).join('')}</tbody>
+                </table></div>
+                <p class="inv-texto">Es una suposición, no una previsión, y no descuenta la inflación. Con ${INV_EXTRA} € más al mes, dentro de ${plazos[1]} años serían unos ${financeMoney(invFuturo(P, A + INV_EXTRA, R, plazos[1] * 12) - filas[1].base)} más.</p>`;
+        }
+
+        // Lo que importa de cada clase de cuenta, en una fila de datos.
+        function invClavesHtml(acc, d, caracter) {
+            const claves = [];
+            const pos = (acc.posiciones || []).filter(p => (p.operaciones || []).length);
+            const u = pos.length === 1 ? invPosicionDatos(pos[0]) : null;
+            const conDatos = d.meses.filter(m => m.rent !== null).length - 1;
+            if (caracter === 'remunerada') {
+                const tae = Number(acc.tae) || 0;
+                if (tae) claves.push(['tae.', `${String(tae).replace('.', ',')} %`], ['al mes, ya con retención.', `unos ${financeMoney(d.valor * tae / 1200 * .81)}`]);
+                if (acc.esEmergencia && typeof saludColchones === 'function') { try { const k = saludColchones(); if (k.esencialesMes && k.cubre) claves.push(['tu fondo cubre.', `${String(k.cubre).replace('.', ',')} ${k.cubre === 1 ? 'mes' : 'meses'} de gastos`]); } catch (e) { /* sin gastos suficientes */ } }
+            } else if (u) {
+                claves.push(['tienes.', `${u.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 8 })} ${escapeHtml(pos[0].simbolo || '')}`], ['te costó de media.', financeMoney(u.medio)]);
+                if (u.precio) claves.push(['precio ahora.', financeMoney(u.precio.eur)]);
+                if (u.precio && u.precio.cambio24h !== null && u.precio.cambio24h !== undefined) claves.push(['hoy.', invPct(u.precio.cambio24h, 2), invClase(u.precio.cambio24h)]);
+            } else {
+                claves.push(['has puesto.', financeMoney(d.aportado)]);
+                if (d.ultimaAportacion > 0) claves.push(['aportas al mes.', financeMoney(d.ultimaAportacion)]);
+                if (conDatos >= 3) claves.push(['media al mes.', invPct(d.media, 2), invClase(d.media)]);
+                if (conDatos >= 12) claves.push(['al año.', invPct(d.anual), invClase(d.anual)]);
+            }
+            return claves.length ? `<dl class="inv-claves">${claves.map(([t, v, c]) => `<div><dt>${t}</dt><dd class="${c || ''}">${v}</dd></div>`).join('')}</dl>` : '';
+        }
+
+        function invMesHtml(acc, d) {
             const hoy = financeMonthKey();
             const mes = invFichaMes || hoy;
             const existe = (acc.contributions || []).find(c => c.month === mes);
             const anterior = [...(acc.contributions || [])].filter(c => c.month < mes).sort((a, b) => b.month.localeCompare(a.month))[0];
             const heredado = !existe && anterior;
-            const porMes = invTraspasosPorMes(acc);
-            const movMes = porMes[mes];
+            const movMes = invTraspasosPorMes(acc)[mes];
             const aportacion = movMes ? movMes.suma : existe ? Number(existe.amount) || 0 : anterior ? Number(anterior.amount) || 0 : '';
             const distinto = movMes && existe?.guardado && Math.abs((Number(existe.amount) || 0) - movMes.suma) > 0.005;
             // El valor no se hereda: traer el del mes anterior ya escrito hacía que se guardara sin cambiarlo (pasó en
@@ -203,63 +287,80 @@
                 : existe?.desdeCorreo ? 'rellenado con el correo del banco y tus movimientos: revísalo y guárdalo.'
                 : existe?.deMovimientos ? 'aportación de tus movimientos: falta el valor de la cuenta.'
                 : existe ? 'apuntado.' : heredado ? `sin guardar: trae lo de ${financeMonthLabel(anterior.month).toLowerCase()}.` : 'sin guardar.';
-            const meses = [...d.meses].reverse();
-            const opcionesMes = [...new Set([hoy, ...meses.map(m => m.c.month)])].sort().reverse();
-            return `<div class="inv-ficha">
-                <div class="inv-cab">
-                    <div class="modal-title">${escapeHtml(acc.name)}.</div>
-                    <div class="inv-cab-acciones">
-                        <button class="vista-btn" title="Abre Claude con la tarea escrita: revisa los correos del banco y apunta los meses que falten" onclick="abrirTareaClaude('inversion')">revisar con claude.</button>
-                        <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
-                    </div>
-                </div>
-                <div class="inv-cifras">
-                    <div><span>vale hoy.</span><b>${financeMoney(d.valor)}</b></div>
-                    <div><span>has aportado.</span><b>${financeMoney(d.aportado)}</b></div>
-                    <div><span>ganancia acumulada.</span><b class="${d.ganancia < 0 ? 'finance-negative' : ''}">${d.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(d.ganancia))}</b><small>lo que ha puesto el fondo, no tú.</small></div>
-                    <div><span>rentabilidad acumulada.</span><b class="${d.acumulada < 0 ? 'finance-negative' : ''}">${invPct(d.acumulada, 2)}</b><small>sobre todo lo aportado.</small></div>
-                    <div><span>media al mes.</span><b>${invPct(d.media, 2)}</b><small>${d.anual === null ? '' : `${invPct(d.anual)} al año`}</small></div>
-                </div>
-
-                ${invAjustesHtml(acc)}
-                ${invPosicionesHtml(acc)}
-                ${invInteresesHtml(acc)}
-                ${invValorConPosiciones(acc) ? '' : `<section class="inv-bloque inv-mes">
+            const opcionesMes = [...new Set([hoy, mes, ...d.meses.map(m => m.c.month)])].sort().reverse();
+            return `<section class="inv-bloque inv-mes">
                     <div class="inv-bloque-cab"><h3>el mes.</h3>
-                        <select class="inv-mes-sel" onchange="invFichaMes=this.value;invRepintar()" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
+                        <select class="modal-input inv-mes-sel" onchange="invFichaMes=this.value;invRepintar()" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
                     </div>
                     <div class="inv-mes-campos">
-                        <label><span>aportación del mes.</span><input id="inv-aportacion" class="modal-input" type="number" min="0" step="0.01" value="${aportacion}" placeholder="0,00" ${movMes ? 'readonly title="Sale de tus movimientos de este mes"' : ''}></label>
-                        <label><span>valor de la cuenta.</span><input id="inv-valor" class="modal-input" type="number" min="0" step="0.01" value="${valor}" placeholder="tu saldo total hoy"></label>
+                        <label><span class="modal-label">aportación del mes (€)</span><input id="inv-aportacion" class="modal-input" type="number" min="0" step="0.01" value="${aportacion}" placeholder="0,00" ${movMes ? 'readonly title="Sale de tus movimientos de este mes"' : ''}></label>
+                        <label><span class="modal-label">valor de la cuenta (€)</span><input id="inv-valor" class="modal-input" type="number" min="0" step="0.01" value="${valor}" placeholder="tu saldo total hoy"></label>
                         <button class="btn-modal-primary" onclick="invGuardarMes()">guardar.</button>
                     </div>
                     ${movMes ? `<div class="inv-traspasos"><span>de tus movimientos.</span>${movMes.lista.map(t => `<span>${invFechaCorta(t.date)} ${t.type === 'income' ? '−' : ''}${financeMoney(Math.abs(Number(t.amount) || 0))}</span>`).join('')}${movMes.lista.length > 1 ? `<b>${financeMoney(movMes.suma)} en total.</b>` : ''}</div>` : ''}
                     ${distinto ? `<div class="inv-aviso">Guardaste ${financeMoney(Number(existe.amount) || 0)} de aportación, pero tus movimientos de este mes suman ${financeMoney(movMes.suma)}. <button class="vista-btn" onclick="invUsarMovimientos('${mes}')">usar ${financeMoney(movMes.suma)}.</button></div>` : ''}
-                    ${ref ? `<div class="inv-referencia">${ref.texto}${ref.valor !== null && Math.abs(ref.valor - Number(valor || 0)) > 0.5 ? ` <button class="vista-btn" onclick="document.getElementById('inv-valor').value='${ref.valor.toFixed(2)}'">usar ${financeMoney(ref.valor)}.</button>` : ''}</div>` : ''}
+                    ${ref && !existe?.guardado ? `<div class="inv-referencia"><span>${ref.texto}</span>${ref.valor !== null && Math.abs(ref.valor - Number(valor || 0)) > 0.5 ? `<button class="vista-btn" onclick="document.getElementById('inv-valor').value='${ref.valor.toFixed(2)}'">usar ${financeMoney(ref.valor)}.</button>` : ''}</div>` : ''}
                     <div class="inv-estado ${existe?.guardado && !distinto ? 'ok' : ''}">${escapeHtml(estado)}${existe?.correo ? ` Según el correo, la cartera valía ${financeMoney(existe.correo.valor)}${existe.value !== undefined && Number(existe.value) - Number(existe.correo.valor) > 0.5 ? `: ${financeMoney(Number(existe.value) - Number(existe.correo.valor))} esperan a invertirse` : ''}.` : ''}</div>
-                </section>`}
+                </section>`;
+        }
 
-                <section class="inv-bloque">
-                    <div class="inv-bloque-cab"><h3>si mantienes el ritmo.</h3></div>
-                    <div id="inv-proy">${invProyeccionHtml(d)}</div>
-                </section>
+        function invHistoricoHtml(acc, d) {
+            const meses = [...d.meses].reverse(), auto = !!invValorConPosiciones(acc);
+            if (!meses.length || (auto && meses.length < 2)) return '';
+            const mes = invFichaMes || financeMonthKey(), porMes = invTraspasosPorMes(acc);
+            const cartera = meses.some(m => m.c.correo), rent = meses.some(m => m.rent !== null && m !== d.meses[0]);
+            const origen = c => c.guardado ? 'guardado por ti' : c.deCotizacion ? 'del mercado' : c.desdeCorreo ? 'del correo' : c.deMovimientos ? 'de tus movimientos' : 'a mano';
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>mes a mes.</h3>${auto ? '' : '<span class="inv-sub">pulsa un mes para corregirlo.</span>'}</div>
+                <div class="inv-tabla-caja"><table class="inv-tabla inv-tabla-meses">
+                    <thead><tr><th>mes.</th><th>aportas.</th><th>valor.</th><th>ganancia total.</th>${rent ? '<th>ese mes.</th>' : ''}${cartera ? '<th>cartera.</th>' : ''}</tr></thead>
+                    <tbody>${meses.map(m => `<tr class="${m.c.month === mes && !auto ? 'actual' : ''}" ${auto ? '' : `onclick="invFichaMes='${m.c.month}';invRepintar();document.querySelector('.inv-mes')?.scrollIntoView({block:'center'})"`} title="${origen(m.c)}">
+                        <td>${escapeHtml(financeMonthLabel(m.c.month).toLowerCase().replace(/ de (\d)/, ' $1'))}</td>
+                        <td class="${porMes[m.c.month] && Math.abs(porMes[m.c.month].suma - m.amount) > 0.005 ? 'finance-negative' : ''}" title="${porMes[m.c.month] ? escapeHtml(porMes[m.c.month].lista.map(t => invFechaCorta(t.date) + ' ' + financeMoney(Math.abs(Number(t.amount) || 0))).join(', ')) : ''}">${m.amount ? financeMoney(m.amount) : ''}</td>
+                        <td><b>${m.value === null ? '' : financeMoney(m.value)}</b></td>
+                        <td class="${invClase(m.ganancia)}">${m.ganancia === null ? '' : invSigno(m.ganancia, financeMoney(Math.abs(m.ganancia)))}</td>
+                        ${rent ? `<td class="${m === d.meses[0] ? '' : invClase(m.rent)}">${m.rent === null || m === d.meses[0] ? '' : invPct(m.rent, 2)}</td>` : ''}
+                        ${cartera ? `<td>${m.c.correo ? financeMoney(m.c.correo.valor) : ''}</td>` : ''}
+                    </tr>`).join('')}</tbody>
+                </table></div>
+            </section>`;
+        }
 
-                <section class="inv-bloque">
-                    <div class="inv-bloque-cab"><h3>histórico.</h3><span class="inv-sub">${meses.length} ${meses.length === 1 ? 'mes' : 'meses'}.</span></div>
-                    ${meses.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
-                        <thead><tr><th>mes.</th><th>aportación.</th><th>aportado.</th><th>valor.</th><th>ganancia.</th><th>mes.</th><th>cartera.</th><th></th></tr></thead>
-                        <tbody>${meses.map(m => `<tr class="${m.c.month === mes ? 'actual' : ''}" onclick="invFichaMes='${m.c.month}';invRepintar()" title="Editar ${escapeHtml(financeMonthLabel(m.c.month).toLowerCase())}">
-                            <td>${escapeHtml(financeMonthLabel(m.c.month).toLowerCase())}</td>
-                            <td class="${porMes[m.c.month] && Math.abs(porMes[m.c.month].suma - m.amount) > 0.005 ? 'finance-negative' : ''}" title="${porMes[m.c.month] ? escapeHtml(porMes[m.c.month].lista.map(t => invFechaCorta(t.date) + ' ' + financeMoney(Math.abs(Number(t.amount) || 0))).join(', ')) : ''}">${financeMoney(m.amount)}${porMes[m.c.month] && porMes[m.c.month].lista.length > 1 ? `<small class="inv-veces">${porMes[m.c.month].lista.length} traspasos</small>` : ''}</td>
-                            <td>${financeMoney(m.aportado)}</td>
-                            <td><b>${m.value === null ? '' : financeMoney(m.value)}</b></td>
-                            <td class="${m.ganancia < 0 ? 'finance-negative' : ''}">${m.ganancia === null ? '' : (m.ganancia >= 0 ? '+' : '−') + financeMoney(Math.abs(m.ganancia))}</td>
-                            <td>${m.rent === null || m === d.meses[0] ? '' : invPct(m.rent, 2)}</td>
-                            <td>${m.c.correo ? financeMoney(m.c.correo.valor) : ''}</td>
-                            <td class="inv-origen">${m.c.guardado ? 'guardado.' : m.c.deCotizacion ? 'del mercado.' : m.c.desdeCorreo ? 'del correo.' : m.c.deMovimientos ? 'de movimientos.' : 'a mano.'}</td>
-                        </tr>`).join('')}</tbody>
-                    </table></div>` : '<div class="finance-empty-line">Todavía no hay meses. Apunta el primero arriba.</div>'}
-                </section>
+        function invMenu(boton, id) {
+            const acc = invCuenta(id);
+            if (!acc) return;
+            abrirMenuAcciones(boton, [
+                ['apuntar una compra o venta', () => openInvOperacion(id)],
+                ['apuntar un interés', () => openInvInteres(id)],
+                ['ajustes de la cuenta', () => { invAjustesAbiertos = true; invRepintar(); document.querySelector('.inv-ajustes-caja')?.scrollIntoView({ block: 'center' }); }],
+                ['revisar con claude', () => abrirTareaClaude('inversion')]
+            ]);
+        }
+
+        function invFichaHtml(acc) {
+            const d = invDatos(acc), caracter = invCaracter(acc);
+            const conPosiciones = !!invValorConPosiciones(acc);
+            const vacia = !d.meses.length && !conPosiciones;
+            const proyecta = caracter === 'fondo' && acc.horizonte !== 'corto' && d.ultimaAportacion > 0 && d.valor > 0;
+            return `<div class="inv-ficha">
+                <div class="inv-cab">
+                    <div><div class="modal-title">${escapeHtml(acc.name)}.</div>${invEtiquetas(acc) ? `<p>${escapeHtml(invEtiquetas(acc))}.</p>` : ''}</div>
+                    <div class="inv-cab-acciones">
+                        <button class="vista-icono-btn" title="más acciones" aria-label="más acciones" onclick="invMenu(this,'${jsAttr(acc.id)}')"><i class='ico ico-puntos' aria-hidden=true></i></button>
+                        <button class="modal-close" title="cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                    </div>
+                </div>
+                ${vacia ? `<div class="vista-vacio inv-vacia"><b>esta cuenta está por estrenar.</b><span>Si compras algo concreto (bitcoin, una acción, un etf), apunta la compra y su valor irá al día solo. Si es un fondo o una cuenta, pon cada mes lo que vale.</span><button class="vista-btn principal" onclick="openInvOperacion('${jsAttr(acc.id)}')">apuntar una compra.</button></div>`
+                    : `<div class="inv-valor"><b>${financeMoney(d.valor)}</b><span>${Math.abs(d.ganancia) < .005 ? `lo mismo que has puesto, ${financeMoney(d.aportado)}.` : `<strong class="${invClase(d.ganancia)}">${invSigno(d.ganancia, financeMoney(Math.abs(d.ganancia)))}${d.acumulada === null ? '' : ` (${invPct(d.acumulada)})`}</strong> sobre los ${financeMoney(d.aportado)} que has puesto.`}</span></div>
+                ${invClavesHtml(acc, d, caracter)}`}
+                ${invHistoriaHtml(acc, d)}
+                ${(acc.posiciones || []).length ? invPosicionesHtml(acc) : ''}
+                ${caracter === 'volatil' ? invEscenariosHtml(acc, d) : ''}
+                ${caracter === 'remunerada' || (acc.intereses || []).length ? invInteresesHtml(acc) : ''}
+                ${conPosiciones ? '' : invMesHtml(acc, d)}
+                ${proyecta ? `<section class="inv-bloque"><div class="inv-bloque-cab"><h3>si mantienes el ritmo.</h3></div><div id="inv-proy">${invProyeccionHtml(acc, d)}</div></section>` : ''}
+                ${invHistoricoHtml(acc, d)}
+                ${invAjustesHtml(acc)}
             </div>`;
         }
 
@@ -268,6 +369,7 @@
             if (!acc) return;
             invFichaCuenta = id;
             invFichaMes = financeMonthKey();
+            invAjustesAbiertos = false;
             if (invSincronizarMovimientos()) { syncInvestedTotal(); invalidarCachesDerivadas(); saveData().catch(e => console.error(e)); }
             showModal(invFichaHtml(acc));
             if (typeof modoCapa === 'function') modoCapa('detalle');
@@ -284,9 +386,10 @@
         function invCambiarTasa(v) {
             const n = Number(String(v).replace(',', '.'));
             if (!isFinite(n)) return;
-            financeProfile.inversionRentabilidad = Math.max(-20, Math.min(30, n));
             const acc = invCuenta(invFichaCuenta), caja = document.getElementById('inv-proy');
-            if (acc && caja) caja.innerHTML = invProyeccionHtml(invDatos(acc));
+            if (!acc) return;
+            acc.rentabilidad = Math.max(-10, Math.min(15, n));
+            if (caja) caja.innerHTML = invProyeccionHtml(acc, invDatos(acc));
             clearTimeout(invTasaTemporizador);
             invTasaTemporizador = setTimeout(() => saveData().catch(e => console.error(e)), 800);
         }
@@ -499,24 +602,27 @@
         }
 
         function invEtiquetas(acc) {
-            return [acc.esEmergencia ? 'fondo de emergencia' : '', INV_HORIZONTE[acc.horizonte], INV_RIESGO[acc.riesgo], acc.enPatrimonio === false ? 'fuera del patrimonio' : ''].filter(Boolean).join(', ');
+            return [acc.esEmergencia ? 'fondo de emergencia' : '', INV_HORIZONTE[acc.horizonte], INV_RIESGO[invRiesgo(acc)], acc.enPatrimonio === false ? 'fuera del patrimonio' : ''].filter(Boolean).join(', ');
         }
 
         // ---- en la ficha de la cuenta ----
         function invAjustesHtml(acc) {
-            const sel = (campo, opciones, vacio) => `<select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','${campo}',this.value)" aria-label="${campo}">
+            const id = jsAttr(acc.id);
+            const sel = (campo, opciones, vacio) => `<select class="modal-input" onchange="invCambiarAjuste('${id}','${campo}',this.value)">
                 <option value="">${vacio}</option>${Object.entries(opciones).map(([k, t]) => `<option value="${k}" ${acc[campo] === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-            return `<div class="inv-ajustes">
-                <label class="inv-ajuste-tae">nombre. <input type="text" class="inv-ajuste" maxlength="60" value="${escapeHtml(acc.name || '')}" onchange="invCambiarAjuste('${jsAttr(acc.id)}','nombre',this.value)"></label>
-                <select class="inv-ajuste" onchange="invCambiarAjuste('${jsAttr(acc.id)}','esEmergencia',this.value==='emergencia')" aria-label="tipo de cuenta">
-                    <option value="inversion" ${acc.esEmergencia ? '' : 'selected'}>inversión</option>
-                    <option value="emergencia" ${acc.esEmergencia ? 'selected' : ''}>emergencia</option>
-                </select>
-                ${sel('horizonte', INV_HORIZONTE, 'sin horizonte')}
-                ${sel('riesgo', INV_RIESGO, 'sin riesgo')}
-                <label class="inv-ajuste-tae">tae (%). <input type="number" step="0.01" min="0" max="100" value="${acc.tae != null && acc.tae !== '' ? escapeHtml(String(acc.tae)) : ''}" placeholder="ej. 2,5" onchange="invCambiarAjuste('${jsAttr(acc.id)}','tae',this.value)"></label>
-                ${acc.esEmergencia ? '' : `<label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${jsAttr(acc.id)}','enPatrimonio',this.checked)"> cuenta en tu patrimonio.</label>`}
-            </div>`;
+            const campo = (t, html) => `<label><span class="modal-label">${t}</span>${html}</label>`;
+            return `<details class="inv-bloque inv-ajustes-caja" ${invAjustesAbiertos ? 'open' : ''} ontoggle="invAjustesAbiertos=this.open">
+                <summary><h3>ajustes de la cuenta.</h3><i class='ico ico-der' aria-hidden=true></i></summary>
+                <div class="inv-ajustes">
+                    ${campo('nombre', `<input type="text" class="modal-input" maxlength="60" value="${escapeHtml(acc.name || '')}" onchange="invCambiarAjuste('${id}','nombre',this.value)">`)}
+                    ${campo('para qué es', `<select class="modal-input" onchange="invCambiarAjuste('${id}','esEmergencia',this.value==='emergencia')"><option value="inversion" ${acc.esEmergencia ? '' : 'selected'}>inversión</option><option value="emergencia" ${acc.esEmergencia ? 'selected' : ''}>fondo de emergencia</option></select>`)}
+                    ${campo('plazo', sel('horizonte', INV_HORIZONTE, 'sin plazo'))}
+                    ${campo('riesgo', sel('riesgo', INV_RIESGO, 'sin riesgo'))}
+                    ${campo('tae (%), si da intereses', `<input type="number" class="modal-input" step="0.01" min="0" max="100" value="${acc.tae != null && acc.tae !== '' ? escapeHtml(String(acc.tae)) : ''}" placeholder="2,5" onchange="invCambiarAjuste('${id}','tae',this.value)">`)}
+                    ${acc.esEmergencia ? '' : `<label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${id}','enPatrimonio',this.checked)"><span>cuenta en tu patrimonio.</span></label>`}
+                </div>
+                ${invRiesgo(acc) === 'alto' && acc.riesgo && acc.riesgo !== 'alto' ? `<p class="inv-texto">La tienes como ${INV_RIESGO[acc.riesgo]}, pero lo que hay dentro son ${(acc.posiciones || []).some(p => p.tipo === 'cripto') ? 'criptomonedas' : 'acciones sueltas'}: Bitácora la trata como riesgo alto.</p>` : ''}
+            </details>`;
         }
 
         function invCambiarAjuste(id, campo, valor) {
@@ -624,13 +730,13 @@
                 ${taeTxt}
                 ${lista.length ? `${delAnio.length ? `<p class="inv-texto">En ${anio}: <b>+${financeMoney(totNeto)}</b> netos (${financeMoney(totBruto)} brutos, ${financeMoney(totRet)} de retención).</p>` : ''}
                 <div class="inv-tabla-caja"><table class="inv-tabla">
-                    <thead><tr><th>fecha.</th><th>bruto.</th><th>retención.</th><th>neto.</th><th>nota.</th><th></th></tr></thead>
+                    <thead><tr><th>fecha.</th><th>bruto.</th><th>retención.</th><th>neto.</th>${lista.some(i => i.nota) ? '<th>nota.</th>' : ''}<th></th></tr></thead>
                     <tbody>${lista.map(i => `<tr>
                         <td>${invFechaCorta(i.fecha)} ${i.fecha.slice(0, 4)}</td>
                         <td>${financeMoney(i.bruto)}</td>
                         <td>${financeMoney(i.retencion)}</td>
                         <td><b>+${financeMoney(i.neto)}</b></td>
-                        <td>${escapeHtml(i.nota || '')}</td>
+                        ${lista.some(x => x.nota) ? `<td>${escapeHtml(i.nota || '')}</td>` : ''}
                         <td><button class="vista-icono-btn" aria-label="borrar interés" title="borrar interés" onclick="borrarInvInteres('${jsAttr(acc.id)}','${jsAttr(i.id)}')"><i class='ico ico-x' aria-hidden=true></i></button></td>
                     </tr>`).join('')}</tbody>
                 </table></div>` : '<div class="finance-empty-line">Sin intereses apuntados. Los abonos de intereses suben la ganancia de la cuenta sin contar como ingreso del mes ni como aportación.</div>'}
@@ -698,25 +804,18 @@
             const v = invValorConPosiciones(acc);
             const fecha = p => { const pr = invPrecio(p); return pr ? new Date(pr.en).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
             return `<section class="inv-bloque">
-                <div class="inv-bloque-cab"><h3>posiciones.</h3>
+                <div class="inv-bloque-cab"><h3>${pos.length === 1 ? 'tu posición.' : 'posiciones.'}</h3>
                     <button class="vista-btn" onclick="openInvOperacion('${jsAttr(acc.id)}')"><i class='ico ico-mas' aria-hidden=true></i>compra o venta.</button></div>
-                ${pos.length ? `<div class="inv-tabla-caja"><table class="inv-tabla inv-posiciones">
-                    <thead><tr><th>activo.</th><th>cantidad.</th><th>coste medio.</th><th>precio.</th><th>valor.</th><th>ganancia.</th><th>hoy.</th></tr></thead>
-                    <tbody>${pos.map(p => {
-                        const d = invPosicionDatos(p);
-                        return `<tr onclick="openInvPosicion('${jsAttr(acc.id)}','${jsAttr(p.id)}')" title="Ver sus operaciones y su plan">
-                            <td><b>${escapeHtml(p.nombre || p.simbolo)}</b><small>${escapeHtml([p.simbolo, INV_TIPO[p.tipo]].filter(Boolean).join(', '))}</small></td>
-                            <td>${d.cantidad.toLocaleString('es-ES', { maximumFractionDigits: 8 })}</td>
-                            <td>${financeMoney(d.medio)}</td>
-                            <td>${d.precio ? financeMoney(d.precio.eur) : '<span class="inv-sin">sin precio.</span>'}<small>${escapeHtml(fecha(p))}</small></td>
-                            <td><b>${d.valor === null ? financeMoney(d.coste) : financeMoney(d.valor)}</b></td>
-                            <td class="${d.ganancia < 0 ? 'finance-negative' : ''}">${d.ganancia === null ? '' : `${d.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(d.ganancia))}<small>${invPct(d.pct, 2)}</small>`}</td>
-                            <td class="${d.precio?.cambio24h < 0 ? 'finance-negative' : ''}">${d.precio?.cambio24h === null || d.precio?.cambio24h === undefined ? '' : invPct(d.precio.cambio24h, 2)}</td>
-                        </tr>`;
-                    }).join('')}</tbody>
-                </table></div>
-                ${v ? `<p class="inv-texto">${v.efectivo ? `Más ${financeMoney(v.efectivo)} de efectivo sin invertir en la cuenta. ` : ''}${v.sinPrecio ? 'Lo que no tiene precio cuenta a lo que costó.' : 'Precios de CoinGecko y Yahoo Finance, se ponen al día cada minuto con Finanzas abierta.'}</p>` : ''}`
-                : '<div class="finance-empty-line">Sin posiciones. Si en esta cuenta compras activos concretos (bitcoin, una acción, un ETF), apúntalos y su valor irá al día solo.</div>'}
+                <div class="inv-pos-lista">${pos.map(p => {
+                    const d = invPosicionDatos(p), plan = p.plan || {};
+                    const meta = plan.objetivo > 0 && d.precio ? `objetivo ${financeMoney(plan.objetivo)}, ${d.precio.eur >= plan.objetivo ? 'ya alcanzado' : 'le falta un ' + ((plan.objetivo / d.precio.eur - 1) * 100).toFixed(0) + ' %'}` : '';
+                    return `<button type="button" class="inv-pos-fila" onclick="openInvPosicion('${jsAttr(acc.id)}','${jsAttr(p.id)}')" title="Ver sus operaciones y su plan">
+                        <span class="inv-pos-nombre"><b>${escapeHtml(p.nombre || p.simbolo)}</b><span>${escapeHtml([INV_TIPO[p.tipo], `${(p.operaciones || []).length} ${(p.operaciones || []).length === 1 ? 'operación' : 'operaciones'}`, meta].filter(Boolean).join(', '))}</span></span>
+                        <span class="inv-pos-precio">${d.precio ? `<b>${financeMoney(d.precio.eur)}</b><span class="${invClase(d.precio.cambio24h)}">${d.precio.cambio24h === null || d.precio.cambio24h === undefined ? '' : invPct(d.precio.cambio24h, 2) + ' hoy'}</span>` : '<b>sin precio.</b><span>cuenta a coste</span>'}</span>
+                        <span class="inv-pos-valor"><b>${financeMoney(d.valor === null ? d.coste : d.valor)}</b><span class="${invClase(d.ganancia)}">${d.ganancia === null ? '' : `${invSigno(d.ganancia, financeMoney(Math.abs(d.ganancia)))}`}</span></span>
+                    </button>`;
+                }).join('')}</div>
+                ${v ? `<p class="inv-texto">${v.efectivo ? `Más ${financeMoney(v.efectivo)} sin invertir en la cuenta. ` : ''}${v.sinPrecio ? 'Lo que no tiene precio cuenta a lo que costó.' : `Precio de ${escapeHtml(fecha(pos.find(p => invPrecio(p)) || pos[0]))}; se pone al día cada minuto con Finanzas abierta.`}</p>` : ''}
             </section>`;
         }
 
@@ -906,61 +1005,52 @@
             return { liquido, ahorro, emergenciaCuentas, sumaAhorro: invRedondo(suma(ahorro) + suma(emergenciaCuentas)), inversiones, dentro: suma(inversiones.filter(x => x.acc.enPatrimonio !== false)), fuera: suma(inversiones.filter(x => x.acc.enPatrimonio === false)) };
         }
 
-        function renderFinanzasPatrimonio() {
+        // La misma lista en el escritorio y en el móvil (29-12, captura de Alejandro): una sola línea por cuenta, con el
+        // porcentaje en su columna y a tamaño normal en vez de una coletilla gris debajo del importe. El color de cada grupo
+        // es el de su trozo de la barra, así que la leyenda sobra.
+        function todoTuDineroGrupos() {
             const g = finPatrimonioGrupos();
-            const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
-            const partes = [['líquido', g.liquido, 'liq'], ['apartado', g.sumaAhorro, 'aho'], ['invertido', g.dentro, 'inv'], ['fuera del patrimonio', g.fuera, 'fue']].filter(([, v]) => v > 0);
+            const conj = (typeof cuentasConjuntas !== 'undefined' ? cuentasConjuntas : []).filter(c => !c.archivada);
+            const inv = x => ({ nombre: x.acc.name, valor: x.valor, pct: x.aportado > 0 && Math.abs(x.ganancia) >= .005 ? x.ganancia / x.aportado * 100 : null, clic: `openFichaInversion('${jsAttr(x.acc.id)}')`, titulo: `${invSigno(x.ganancia, financeMoney(Math.abs(x.ganancia)))} sobre lo que has puesto` });
+            const dentro = g.inversiones.filter(x => x.acc.enPatrimonio !== false), fuera = g.inversiones.filter(x => x.acc.enPatrimonio === false);
+            const cuentas = financeProCuentas().filter(k => !financePro.accounts[k]?.oculta || Math.abs(financeProAccountBalance(k)) >= .005);
+            return { g, total: invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera), grupos: [
+                { id: 'liq', nombre: 'líquido', suma: g.liquido, mas: ['nueva cuenta', 'openNuevaCuentaProModal()'], filas: cuentas.map(k => ({ nombre: financePro.accounts[k]?.name || k, valor: financeProAccountBalance(k), cuenta: k })) },
+                ...(conj.length ? [{ id: 'con', nombre: 'conjuntas', suma: typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0, aparte: true, mas: ['nueva cuenta conjunta', 'openNuevaCuentaConjunta()'], filas: conj.map(c => {
+                    const s = conjuntaSaldo(c), p = conjuntaMiParte(c), otros = (c.miembros || []).filter(m => m.user_id !== copiaUid).map(m => m.nombre).join(', ');
+                    return { nombre: c.nombre, valor: p, nota: Math.abs(p - s) >= .01 ? `de ${financeMoney(s)}` : '', titulo: otros ? 'con ' + otros : 'cuenta compartida', clic: `openCuentaConjunta('${jsAttr(c.id)}')` };
+                }) }] : []),
+                { id: 'aho', nombre: 'apartado', suma: g.sumaAhorro, mas: ['nueva cuenta remunerada de emergencia', 'openAddInvestmentAccountModal(true)'], vacio: 'sin dinero apartado.', filas: [...g.ahorro.map(x => ({ ...x, clic: 'openMonthlyFinanceUpdate()', titulo: 'cambiar el saldo' })), ...g.emergenciaCuentas.map(inv)] },
+                { id: 'inv', nombre: 'invertido', suma: g.dentro, mas: ['nueva cuenta de inversión', 'openAddInvestmentAccountModal()'], vacio: 'sin cuentas de inversión.', filas: dentro.map(inv) },
+                ...(fuera.length ? [{ id: 'fue', nombre: 'fuera del patrimonio', suma: g.fuera, filas: fuera.map(inv) }] : []),
+            ] };
+        }
+
+        function todoTuDineroHtml(id, clase) {
+            const { g, total, grupos } = todoTuDineroGrupos();
             if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
-            if (typeof cargarCuentasConjuntas === 'function' && !cuentasConjuntasCargadas) setTimeout(() => cargarCuentasConjuntas(), 0);
-            const conjLista = (typeof cuentasConjuntas !== 'undefined' ? cuentasConjuntas : []).filter(c => !c.archivada);
-            const conjTotal = typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0;
-            const filaInv = x => `<button class="fin-cuenta fin-cuenta-inv" onclick="openFichaInversion('${jsAttr(x.acc.id)}')">
-                        <span class="fin-cuenta-nombre">${escapeHtml(x.acc.name.toLowerCase())}.</span>
-                        <span class="fin-cuenta-saldo">${financeMoney(x.valor)}<small class="${x.ganancia < 0 ? 'finance-negative' : ''}">${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${x.aportado > 0 ? `, ${invPct(x.ganancia / x.aportado * 100)}` : ''}</small></span>
-                    </button>`;
-            return `<section class="fin-patrimonio" id="fin-patrimonio">
-                <div class="fin-pat-cab">
-                    <div><span>todo tu dinero.</span><b>${financeMoney(total)}</b></div>
-                    ${g.fuera ? `<div><span>tu patrimonio.</span><b>${financeMoney(patrimonioOperativo())}</b><small>sin lo que has sacado de él.</small></div>` : ''}
-                </div>
-                ${total > 0 ? `<div class="fin-pat-reparto" role="img" aria-label="${escapeHtml(partes.map(([n, v]) => `${n} ${Math.round(v / total * 100)} %`).join(', '))}">${partes.map(([, v, c]) => `<i class="${c}" style="width:${(v / total * 100).toFixed(2)}%"></i>`).join('')}</div>
-                <div class="fin-pat-leyenda">${partes.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${Math.round(v / total * 100)} %</span>`).join('')}</div>` : ''}
-                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>líquido.</h4><span>${financeMoney(g.liquido)}</span><button class="vista-icono-btn" aria-label="nueva cuenta" title="nueva cuenta" onclick="openNuevaCuentaProModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>${renderFinanceProCuentasFilas()}</div>
-                ${conjLista.length ? `<div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>conjuntas.</h4><span>${financeMoney(conjTotal)}</span><button class="vista-icono-btn" aria-label="nueva cuenta conjunta" title="nueva cuenta conjunta" onclick="openNuevaCuentaConjunta()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
-                    <div class="finance-panel fin-cuentas">${conjLista.map(c => {
-                        const s = conjuntaSaldo(c), p = conjuntaMiParte(c);
-                        const otros = (c.miembros || []).filter(m => m.user_id !== copiaUid).map(m => m.nombre).join(', ');
-                        return `<button class="fin-cuenta fin-cuenta-inv" onclick="openCuentaConjunta('${jsAttr(c.id)}')">
-                            <span class="fin-cuenta-nombre">${escapeHtml(c.nombre.toLowerCase())}.<small>${otros ? 'con ' + escapeHtml(otros) : 'cuenta compartida'}</small></span>
-                            <span class="fin-cuenta-saldo">${financeMoney(p)}${Math.abs(p - s) >= 0.01 ? `<small>de ${financeMoney(s)}</small>` : ''}</span>
-                        </button>`;
-                    }).join('')}</div>
-                </div>` : ''}
-                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>apartado.</h4><span>${financeMoney(g.sumaAhorro)}</span><button class="vista-icono-btn" aria-label="nueva cuenta remunerada de emergencia" title="nueva cuenta remunerada de emergencia" onclick="openAddInvestmentAccountModal(true)"><i class='ico ico-mas' aria-hidden=true></i></button></div>
-                    ${g.ahorro.length || g.emergenciaCuentas.length ? `<div class="finance-panel fin-cuentas">${g.ahorro.map(x => `<button type="button" class="fin-cuenta fin-cuenta-simple fin-cuenta-edit" title="Editar saldo de ${escapeHtml(x.nombre)}" onclick="openMonthlyFinanceUpdate()"><span class="fin-cuenta-nombre">${escapeHtml(x.nombre)}.</span><span class="fin-cuenta-saldo">${financeMoney(x.valor)}</span></button>`).join('')}${g.emergenciaCuentas.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin dinero apartado.</div>'}
-                </div>
-                <div class="fin-pat-grupo"><div class="fin-pat-grupo-cab"><h4>invertido.</h4><span>${financeMoney(invRedondo(g.dentro + g.fuera))}</span><button class="vista-icono-btn" aria-label="nueva cuenta de inversión" title="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button></div>
-                    ${g.inversiones.length ? `<div class="finance-panel fin-cuentas">${g.inversiones.map(filaInv).join('')}</div>` : '<div class="finance-empty-line">Sin cuentas de inversión.</div>'}
-                </div>
+            const trozos = grupos.filter(x => !x.aparte && x.suma > 0);
+            const fila = x => {
+                const cuerpo = `<span class="tud-nombre">${escapeHtml(String(x.nombre).toLowerCase())}.</span>${x.cuenta ? `<span class="tud-acciones">
+                        <button class="vista-icono-btn" title="ajustar el saldo" aria-label="ajustar el saldo de ${escapeHtml(x.nombre)}" onclick="openFinanceProBalanceAdjustModal('${jsAttr(x.cuenta)}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
+                        <button class="vista-icono-btn" title="nuevo movimiento" aria-label="movimiento en ${escapeHtml(x.nombre)}" onclick="openFinanceProTransactionModal(null,'${jsAttr(x.cuenta)}')"><i class='ico ico-mas' aria-hidden=true></i></button></span>` : `<span class="tud-pct ${invClase(x.pct)}">${x.nota || (x.pct === null || x.pct === undefined ? '' : invPct(x.pct))}</span>`}<b class="tud-valor">${financeMoney(x.valor)}</b>`;
+                return x.clic ? `<button type="button" class="tud-fila" onclick="${x.clic}"${x.titulo ? ` title="${escapeHtml(x.titulo)}"` : ''}>${cuerpo}</button>` : `<div class="tud-fila">${cuerpo}</div>`;
+            };
+            return `<section class="${clase}" id="${id}">
+                <div class="tud-cab"><h3>todo tu dinero.</h3><b>${financeMoney(total)}</b>${g.fuera ? `<p>De ahí, <strong>${financeMoney(patrimonioOperativo())}</strong> son tu patrimonio.</p>` : ''}</div>
+                ${total > 0 && trozos.length > 1 ? `<div class="tud-barra" aria-hidden="true">${trozos.map(x => `<i class="${x.id}" style="flex-grow:${x.suma}"></i>`).join('')}</div>` : ''}
+                ${grupos.map(x => `<div class="tud-grupo">
+                    <div class="tud-grupo-cab"><h4><i class="${x.id}" aria-hidden="true"></i>${x.nombre}.</h4>${x.mas ? `<button class="vista-icono-btn" aria-label="${x.mas[0]}" title="${x.mas[0]}" onclick="${x.mas[1]}"><i class='ico ico-mas' aria-hidden=true></i></button>` : ''}<span class="tud-pct">${!x.aparte && total > 0 && x.suma > 0 ? Math.round(x.suma / total * 100) + ' %' : ''}</span><b class="tud-valor">${financeMoney(x.suma)}</b></div>
+                    ${x.filas.length ? x.filas.map(fila).join('') : `<p class="tud-vacio">${x.vacio || ''}</p>`}
+                </div>`).join('')}
             </section>`;
         }
 
-        function renderPatrimonioMovil() {
-            const g = finPatrimonioGrupos();
-            const total = invRedondo(g.liquido + g.sumaAhorro + g.dentro + g.fuera);
-            const fila = (nombre, valor, extra, clic) => `<div class="m-fila ${clic ? 'm-fila-toque' : ''}" ${clic ? `role="button" tabindex="0" onclick="${clic}"` : ''}><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(nombre)}.</div>${extra ? `<div class="m-fila-meta">${escapeHtml(extra)}</div>` : ''}</div><span class="m-fila-cifra">${financeMoney(valor)}</span></div>`;
-            const filaInvMovil = x => fila(x.acc.name.toLowerCase(), x.valor, `${x.ganancia >= 0 ? '+' : '−'}${financeMoney(Math.abs(x.ganancia))}${invEtiquetas(x.acc) ? ', ' + invEtiquetas(x.acc) : ''}${x.vivo ? ', en directo' : ''}`, `openFichaInversion('${jsAttr(x.acc.id)}')`);
-            if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
-            return `<div id="m-patrimonio">
-                <div class="m-bloque-cab"><div class="m-etiqueta">todo tu dinero.</div><span class="m-fila-meta">${financeMoney(total)}</span></div>
-                <div class="m-lista">
-                    ${financeProCuentas().map(k => fila((financePro.accounts[k]?.name || k).toLowerCase(), financeProAccountBalance(k), '', '')).join('')}
-                    ${g.ahorro.map(x => fila(x.nombre, x.valor, 'apartado', '')).join('')}
-                    ${g.emergenciaCuentas.map(filaInvMovil).join('')}
-                    ${g.inversiones.map(filaInvMovil).join('')}
-                </div>
-            </div>`;
+        function renderFinanzasPatrimonio() {
+            if (typeof cargarCuentasConjuntas === 'function' && !cuentasConjuntasCargadas) setTimeout(() => cargarCuentasConjuntas(), 0);
+            return todoTuDineroHtml('fin-patrimonio', 'fin-patrimonio tud');
         }
+        function renderPatrimonioMovil() { return todoTuDineroHtml('m-patrimonio', 'tud m-tud'); }
 
         // ---- resumen fiscal anual (IRPF del ahorro en España: intereses + ventas por método FIFO) ----
         function invIrpfAhorro(base) {
@@ -1041,10 +1131,10 @@
                 <div class="inv-cab">
                     <div class="modal-title">resumen fiscal ${escapeHtml(d.anio)}.</div>
                     <div class="inv-cab-acciones">
-                        <select class="inv-mes-sel" onchange="openResumenFiscal(this.value)" aria-label="Año fiscal">
+                        <select class="modal-input inv-mes-sel" onchange="openResumenFiscal(this.value)" aria-label="Año fiscal">
                             ${d.anios.map(a => `<option value="${escapeHtml(a)}" ${a === d.anio ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
                         </select>
-                        <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                        <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                     </div>
                 </div>
                 <div class="inv-cifras">

@@ -771,7 +771,7 @@
                 : existe && existe.desdeCorreo ? 'rellenado con el correo del banco y tus movimientos: revísalo y guárdalo.'
                 : existe && existe.deMovimientos ? 'aportación de tus movimientos: falta el valor de la cuenta.'
                 : existe ? 'apuntado.' : heredado ? 'sin guardar: trae lo de ' + financeMonthLabel(anterior.month).toLowerCase() + '.' : 'sin guardar.';
-            var R = invRentabilidadSupuesta(), A = d.ultimaAportacion, P = d.valor;
+            var R = invTasa(acc), A = d.ultimaAportacion, P = d.valor;
             var texto = function (h) { return String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); };
             var orden = [hoy].concat(d.meses.map(function (x) { return x.c.month; }));
             var meses = orden.filter(function (x, i) { return orden.indexOf(x) === i; }).sort().reverse();
@@ -785,7 +785,9 @@
                 valorMes: valor, referencia: ref ? { valor: ref.valor, texto: texto(ref.texto) } : null, estado: estado,
                 correo: existe && existe.correo ? Number(existe.correo.valor) || 0 : null,
                 tasa: R, extra: INV_EXTRA, ultimaAportacion: A,
-                proyeccion: INV_HORIZONTES.map(function (a) { var n = a * 12; return { anios: a, puesto: P + A * n, base: invFuturo(P, A, R, n), mas: invFuturo(P, A + INV_EXTRA, R, n) }; }),
+                caracter: invCaracter(acc),
+                // Como en la web: con criptomonedas o acciones, una remunerada o a corto plazo, no se dibuja un futuro.
+                proyeccion: (invCaracter(acc) !== 'fondo' || acc.horizonte === 'corto' ? [] : acc.horizonte === 'medio' ? [1, 3, 5, 10] : [5, 10, 15, 20, 25]).map(function (a) { var n = a * 12; return { anios: a, puesto: P + A * n, base: invFuturo(P, A, R, n), mas: invFuturo(P, A + INV_EXTRA, R, n) }; }),
                 historico: d.meses.slice().reverse().map(function (x, i, l) {
                     return { mes: x.c.month, titulo: financeMonthLabel(x.c.month).toLowerCase(), aportacion: x.amount, aportado: x.aportado, valor: x.value, ganancia: x.ganancia,
                         rent: x === d.meses[0] ? null : x.rent, origen: x.c.guardado ? 'guardado.' : x.c.desdeCorreo ? 'del correo.' : x.c.deMovimientos ? 'de movimientos.' : 'a mano.' };
@@ -827,11 +829,13 @@
                 return true;
             }));
         },
-        inversionTasa: function (v) {
+        inversionTasa: function (v, id) {
             return JSON.stringify(enCopia(function () {
                 var n = Number(String(v).replace(',', '.'));
                 if (!isFinite(n)) throw new Error('Pon un número');
-                financeProfile.inversionRentabilidad = Math.max(-20, Math.min(30, n));
+                n = Math.max(-20, Math.min(30, n));
+                // Cada cuenta lleva la suya, como en la web.
+                if (id) cuentaInv(id).rentabilidad = n; else financeProfile.inversionRentabilidad = n;
                 return true;
             }));
         },

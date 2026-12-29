@@ -232,6 +232,8 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-29', rama: 'finances', nombre: 'inversiones que se entienden', para: 'quien tiene fondos, acciones o criptomonedas.', texto: 'La ficha separa lo que sube y baja de lo que da intereses. Con bitcoin o acciones ya no dibuja un futuro: enseña cómo ha ido, a qué precio recuperas lo puesto y qué pasaría si se mueve. Las cuentas, en una lista más clara, y un aviso cuando una suscripción sube de precio.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'ventanas y apartados más ordenados', para: 'todo el mundo.', texto: 'Las mismas pestañas, tarjetas, títulos y botones en toda la app, y barras de deslizar finas que no estorban. Al ocultar las cifras en Finanzas se tapan todas.' },
     { fecha: '2026-12-29', rama: 'home', nombre: 'modo cocina', para: 'quien cocina con el móvil al lado.', texto: 'La receta paso a paso, en letra grande y sin que se apague la pantalla, con avisos para los minutos que dice cada paso. Y «sacar del congelador» en tu planificador la noche antes.' },
     { fecha: '2026-12-29', rama: 'finances', nombre: 'recibos con su cargo', para: 'quien guarda facturas y tickets.', texto: 'Elige una factura y Bitácora busca su cargo por importe, fecha y nombre. Se lee en tu dispositivo, lo confirmas tú y lo que rechazas no vuelve a salir.' },
     { fecha: '2026-12-29', rama: 'work', nombre: 'un cv que no inventa', para: 'quien adapta su cv con Claude o ChatGPT.', texto: 'Cada frase adaptada va unida a la de tu perfil de la que sale. Lo que no tiene origen o trae cifras nuevas se queda fuera, y puedes volver a la tuya con un toque.' },

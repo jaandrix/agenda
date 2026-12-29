@@ -595,7 +595,7 @@ function renderEstTemario() {
             ${temas.map(t => `<div class="est-tema ${t.hecho ? 'hecho' : ''}">
                 <button class="compra-check ${t.hecho ? 'on' : ''}" onclick="estTemaMarcar('${t.id}')" aria-label="Estudiado"></button>
                 <span>${escapeHtml(t.nombre)}</span>
-                ${t.hecho ? '' : `<button class="est-enlace" onclick="estTemaAHoy('${t.id}')">→ hoy</button>`}
+                ${t.hecho ? '' : `<button class="est-enlace" onclick="estTemaAHoy('${t.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
                 <button class="est-quitar" onclick="estTemaQuitar('${t.id}')" aria-label="Quitar"><i class='ico ico-x' aria-hidden=true></i></button>
             </div>`).join('')}
             <div class="compra-anadir est-tema-anadir">
@@ -719,7 +719,7 @@ function repartoAplicar() {
 function openEstMazo(id) {
     const m = id ? datosEstudiar().mazos.find(x => x.id === id) : null;
     showModal(`
-        <div class="modal-title">${m ? 'mazo.' : '+ mazo.'}</div>
+        <div class="modal-title">${m ? 'mazo.' : 'nuevo mazo.'}</div>
         <div class="modal-label">Nombre</div>
         <input id="est-mazo-nombre" class="modal-input" value="${escapeHtml(m?.nombre || '')}" placeholder="Anatomía, vocabulario de inglés...">
         <div class="modal-label">Asignatura</div>
@@ -800,7 +800,7 @@ function openEstTarjeta(mazoId, id, tipo) {
         huecos: 'Escribe el texto y convierte en hueco lo que quieras recordar: selecciónalo y pulsa «hacer hueco.». Cada hueco se repasa por separado.',
     }[tp];
     showModal(`
-        <div class="modal-title">${t ? 'tarjeta.' : '+ tarjeta.'}</div>
+        <div class="modal-title">${t ? 'tarjeta.' : 'nueva tarjeta.'}</div>
         <div class="profe-dias-elegir">${Object.entries(EST_TIPOS).map(([k, v]) => `<button type="button" class="profe-chip ${k === tp ? 'activa' : ''}" onclick="estCambiarTipo('${mazoId}','${id || ''}','${k}')">${v}</button>`).join('')}</div>
         <div class="est-ayuda">${ayuda}</div>
         <div class="modal-label">${tp === 'huecos' ? 'Texto' : 'Frente'}</div>
@@ -1095,7 +1095,7 @@ function renderEstRepaso() {
     const pendientes = estRepaso.cola.length;
     return `<div class="est-repaso">
         <div class="est-repaso-cab">
-            <button class="est-enlace" onclick="estSalirRepaso()">← salir.</button>
+            <button class="est-enlace" onclick="estSalirRepaso()"><i class="ico ico-izq" aria-hidden="true"></i> salir.</button>
             <span>${escapeHtml(m?.nombre || '')}, quedan ${pendientes}${estFoco ? '' : `, <button class="est-enlace" onclick="abrirEstFoco()" title="La tarjeta sola, a toda la ventana">modo focus.</button>`}</span>
         </div>
         <div class="est-barra"><i style="width:${Math.min(100, estRepaso.hechas / Math.max(1, estRepaso.total) * 100)}%"></i></div>

@@ -219,15 +219,15 @@
 
             const status = tripStatus(t);
             const tabs = [
-                { id: 'resumen', label: 'Resumen' },
-                { id: 'destino', label: 'Destino' },
-                { id: 'reservas', label: 'Reservas', count: t.transportes.length + t.alojamientos.length },
-                { id: 'lugares', label: 'Lugares', count: t.places.length },
-                { id: 'itinerario', label: 'Itinerario', count: t.itinerario.length },
-                { id: 'mapa', label: 'Mapa', count: t.itinerario.filter(i => i.lat && i.lon).length },
-                { id: 'documentos', label: 'Documentos' },
-                { id: 'listas', label: 'Listas', count: t.listas.length },
-                { id: 'gastos', label: 'Gastos', count: financeProGastosDelViaje(t).length },
+                { id: 'resumen', label: 'resumen.' },
+                { id: 'destino', label: 'destino.' },
+                { id: 'reservas', label: 'reservas.', count: t.transportes.length + t.alojamientos.length },
+                { id: 'lugares', label: 'lugares.', count: t.places.length },
+                { id: 'itinerario', label: 'itinerario.', count: t.itinerario.length },
+                { id: 'mapa', label: 'mapa.', count: t.itinerario.filter(i => i.lat && i.lon).length },
+                { id: 'documentos', label: 'documentos.' },
+                { id: 'listas', label: 'listas.', count: t.listas.length },
+                { id: 'gastos', label: 'gastos.', count: financeProGastosDelViaje(t).length },
             ];
 
             let body = '';
@@ -248,16 +248,16 @@
                     <div>
                         <span class="trip-status-badge" style="--badge-color:${colorTema(status.color)}">${status.label}</span>
                         <div class="trip-manager-title">${escapeHtml(t.title)}</div>
-                        <div class="trip-manager-sub">${escapeHtml(t.destination || '')}${t.startDate ? ', ' + escapeHtml(formatTravelRange(t.startDate, t.endDate)) : ''}${financeProGastoViaje(t.id) ? `, ${financeMoney(financeProGastoViaje(t.id))} gastados` : ''}</div>
+                        <div class="trip-manager-sub">${[escapeHtml(t.destination || ''), t.startDate ? escapeHtml(formatTravelRange(t.startDate, t.endDate)) : '', financeProGastoViaje(t.id) ? `${financeMoney(financeProGastoViaje(t.id))} gastados` : ''].filter(Boolean).join(', ')}</div>
                     </div>
                     <div class="trip-manager-botones" style="display:flex;gap:8px;flex-shrink:0">
                         <button class="btn-secondary" style="width:auto" onclick="abrirCompartirViajeModal('${t.id}')">compartir.</button>
-                        <button class="btn-secondary" style="width:auto" onclick="openEditEntry('${t.id}')"><i class='ico ico-lapiz' aria-hidden=true></i> Editar</button>
+                        <button class="btn-secondary" style="width:auto" onclick="openEditEntry('${t.id}')"><i class='ico ico-lapiz' aria-hidden=true></i> editar.</button>
                         <button class="btn-secondary btn-danger-pill" style="width:auto" onclick="deleteTripFromManager('${t.id}')">eliminar.</button>
                     </div>
                 </div>
                 <div class="culture-tabs trip-tabs" style="margin-top:16px">
-                    ${tabs.map(tb => `<button class="culture-tab ${tripManagerTab === tb.id ? 'active' : ''}" onclick="setTripManagerTab('${tb.id}')"><span>${tb.label}</span>${tb.count !== undefined ? `<span class="culture-tab-count">${tb.count}</span>` : ''}</button>`).join('')}
+                    ${tabs.map(tb => `<button class="culture-tab ${tripManagerTab === tb.id ? 'active' : ''}" onclick="setTripManagerTab('${tb.id}')"><span>${tb.label}</span>${tb.count ? `<span class="culture-tab-count">${tb.count}</span>` : ''}</button>`).join('')}
                 </div>
                 <div class="culture-tab-content"><div class="cal-view-anim">${body}</div></div>
             </div>`;
@@ -272,15 +272,15 @@
             const itemsHechos = t.listas.reduce((s, l) => s + (l.items || []).filter(i => i.hecho).length, 0);
             return `
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px">
-                    <div class="card"><div class="card-title">Reservas</div><div class="card-value">${t.transportes.length + t.alojamientos.length}</div></div>
-                    <div class="card"><div class="card-title">Lugares</div><div class="card-value">${t.places.filter(p => p.visitado).length}/${t.places.length}</div></div>
-                    <div class="card"><div class="card-title">Itinerario</div><div class="card-value">${t.itinerario.length}</div></div>
-                    <div class="card"><div class="card-title">Preparativos</div><div class="card-value">${itemsHechos}/${itemsTotal}</div></div>
-                    ${total > 0 ? `<div class="card"><div class="card-title">Gasto total</div><div class="card-value">${total.toLocaleString('es-ES')}\u00a0€</div></div>` : ''}
+                    <div class="card"><div class="card-title">reservas.</div><div class="card-value">${t.transportes.length + t.alojamientos.length}</div></div>
+                    <div class="card"><div class="card-title">lugares.</div><div class="card-value">${t.places.length ? `${t.places.filter(p => p.visitado).length}/${t.places.length}` : 0}</div></div>
+                    <div class="card"><div class="card-title">itinerario.</div><div class="card-value">${t.itinerario.length}</div></div>
+                    <div class="card"><div class="card-title">preparativos.</div><div class="card-value">${itemsTotal ? `${itemsHechos}/${itemsTotal}` : 0}</div></div>
+                    ${total > 0 ? `<div class="card"><div class="card-title">gasto total.</div><div class="card-value">${total.toLocaleString('es-ES')}\u00a0€</div></div>` : ''}
                 </div>
                 ${viajeSePrepara(t) ? `<button class="vista-btn irte-abrir" onclick="openAntesDeIrte('${jsAttr(t.id)}')">antes de irte: lo que coincide con esas fechas.</button>` : ''}
                 ${t.companions ? `<div class="entry-detail-field" style="margin-bottom:12px"><div class="entry-detail-label">Viajé con</div><div class="entry-detail-value">${escapeHtml(t.companions)}</div></div>` : ''}
-                ${t.notes ? `<div class="entry-detail-field"><div class="entry-detail-label">Notas</div><div class="entry-detail-value">${linkifyText(t.notes)}</div></div>` : '<div class="empty-state"><div class="empty-title">sin notas todavía.</div><div class="empty-sub">Pulsa "Editar" arriba para añadir notas generales del viaje.</div></div>'}
+                ${t.notes ? `<div class="entry-detail-field"><div class="entry-detail-label">Notas</div><div class="entry-detail-value">${linkifyText(t.notes)}</div></div>` : '<div class="empty-state"><div class="empty-title">sin notas todavía.</div><div class="empty-sub">Pulsa «editar.» arriba para añadir notas generales del viaje.</div></div>'}
             `;
         }
 
@@ -299,7 +299,7 @@
             return `
                 <div class="viaje-reservas-cabecera">
                     <div class="viaje-reservas-titulo">transportes.</div>
-                    <button class="btn-secondary" style="width:auto" onclick="openAddTransporte('${t.id}')">+ Añadir</button>
+                    <button class="btn-secondary" style="width:auto" onclick="openAddTransporte('${t.id}')">+ añadir.</button>
                 </div>
                 ${transportes.length ? transportes.map(x => `
                     <div class="card viaje-reserva">
@@ -321,7 +321,7 @@
                 `).join('') : '<div class="viaje-reservas-vacio">Sin transportes todavía.</div>'}
                 <div class="viaje-reservas-cabecera" style="margin-top:22px">
                     <div class="viaje-reservas-titulo">alojamiento.</div>
-                    <button class="btn-secondary" style="width:auto" onclick="openAddAlojamiento('${t.id}')">+ Añadir</button>
+                    <button class="btn-secondary" style="width:auto" onclick="openAddAlojamiento('${t.id}')">+ añadir.</button>
                 </div>
                 ${alojamientos.length ? alojamientos.map(x => `
                     <div class="card viaje-reserva">
@@ -420,7 +420,7 @@
             return `
                 <div class="friend-add-row" style="margin-bottom:14px">
                     <input type="text" id="trip-place-input-${t.id}" class="modal-input" style="margin:0" placeholder="Sitio que quieres ver" onkeydown="if(event.key==='Enter'){event.preventDefault();addTripPlace('${t.id}')}">
-                    <button class="btn-secondary" style="width:auto" onclick="addTripPlace('${t.id}')">+ Añadir</button>
+                    <button class="btn-secondary" style="width:auto" onclick="addTripPlace('${t.id}')">+ añadir.</button>
                 </div>
                 ${t.places.length ? t.places.map(p => `
                     <div class="trip-check-row">
@@ -459,7 +459,7 @@
         function renderTripItineraryTab(t) {
             const sorted = [...t.itinerario].sort((a, b) => (a.dia || '').localeCompare(b.dia || '') || (a.hora || '').localeCompare(b.hora || ''));
             return `
-                <button class="btn-modal-primary" style="width:auto;margin-bottom:14px" onclick="openAddItineraryItem('${t.id}')">+ Añadir al itinerario</button>
+                <button class="btn-modal-primary" style="width:auto;margin-bottom:14px" onclick="openAddItineraryItem('${t.id}')">+ añadir al itinerario.</button>
                 ${sorted.length ? sorted.map(it => `
                     <div class="card" style="margin-bottom:10px">
                         <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
@@ -760,7 +760,7 @@
         // ---- Listas (varias, con nombre propio: qué llevar, qué hacer...) ----
         function renderTripListsTab(t) {
             return `
-                <button class="btn-modal-primary" style="width:auto;margin-bottom:14px" onclick="openAddTripList('${t.id}')">+ Nueva lista</button>
+                <button class="btn-modal-primary" style="width:auto;margin-bottom:14px" onclick="openAddTripList('${t.id}')">+ nueva lista.</button>
                 ${t.listas.length ? t.listas.map(l => `
                     <div class="card" style="margin-bottom:14px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -776,7 +776,7 @@
                         `).join('')}
                         <div style="display:flex;gap:8px;margin-top:10px">
                             <input id="trip-list-item-${l.id}" class="modal-input" style="margin:0" placeholder="Añadir elemento" onkeydown="if(event.key==='Enter'){event.preventDefault();addTripListItem('${t.id}','${l.id}')}">
-                            <button class="btn-secondary" style="width:auto" onclick="addTripListItem('${t.id}','${l.id}')">+ Añadir</button>
+                            <button class="btn-secondary" style="width:auto" onclick="addTripListItem('${t.id}','${l.id}')">+ añadir.</button>
                         </div>
                     </div>
                 `).join('') : '<div class="empty-state"><div class="empty-title">ninguna lista todavía.</div><div class="empty-sub">Crea una lista de qué llevar, qué hacer o lo que necesites.</div></div>'}

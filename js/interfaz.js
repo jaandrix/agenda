@@ -444,10 +444,12 @@
         function promptFinancePrivacyThenEnter(afterEnter) {
             window._financePrivacyPromptCallback = afterEnter || null;
             showModal(`
-                <div class="modal-title">Modo privacidad</div>
-                <div class="finance-modal-note" style="margin:4px 0 18px">¿Quieres entrar a Finanzas con el modo privacidad activado (cifras ocultas)?</div>
-                <button class="btn-modal-primary" id="finance-privacy-yes-btn" onclick="answerFinancePrivacyPrompt(true)">sí.</button>
-                <button class="btn-secondary" style="margin-top:10px" onclick="answerFinancePrivacyPrompt(false)">no.</button>
+                <div class="modal-title">¿ocultar las cifras?</div>
+                <p class="finance-modal-note">Finanzas se abre con los importes tapados. Puedes enseñarlos cuando quieras con el ojo.</p>
+                <div class="modal-pareja">
+                    <button class="btn-secondary" onclick="answerFinancePrivacyPrompt(false)">no, enséñalas.</button>
+                    <button class="btn-modal-primary" id="finance-privacy-yes-btn" onclick="answerFinancePrivacyPrompt(true)">sí, ocúltalas.</button>
+                </div>
             `);
             enfocarSiTeclado(() => document.getElementById('finance-privacy-yes-btn'));
         }
@@ -544,7 +546,7 @@
                         <div class="weekly-tasks-title">Tareas semanales</div>
                         <div class="weekly-tasks-week">${formatWeeklyTasksWeek()}</div>
                     </div>
-                    <button class="weekly-tasks-add" type="button" onclick="openWeeklyTaskModal()">+ Tarea</button>
+                    <button class="weekly-tasks-add" type="button" onclick="openWeeklyTaskModal()">+ tarea.</button>
                 </div>
                 <div class="weekly-tasks-list">
                     ${tasks.length ? tasks.map(t => `
@@ -555,7 +557,7 @@
                     `).join('') : `
                         <div class="weekly-tasks-empty">
                             No tienes tareas pendientes esta semana.<br>
-                            Pulsa <strong>+ Tarea</strong> para añadir una.
+                            Pulsa <strong>+ tarea.</strong> para añadir una.
                         </div>
                     `}
                 </div>`;
@@ -572,7 +574,7 @@
 
         function openWeeklyTaskModal() {
             showModal(`
-                <div class="modal-title">+ Tarea semanal</div>
+                <div class="modal-title">nueva tarea semanal</div>
                 <div class="modal-label">¿Qué tienes que hacer?</div>
                 <input id="weekly-task-input" class="modal-input" maxlength="140" placeholder="Ej: Comprar comida para la semana">
                 <button class="btn-modal-primary" onclick="saveWeeklyTask()">añadir tarea.</button>

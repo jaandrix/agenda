@@ -77,12 +77,21 @@
 
         let modalAbridor = null;
 
+        // Todas las hojas con la misma cabecera (29-12): el título y la X en la esquina, aunque quien la abre no
+        // la haya puesto. Las que no se cierran tocando fuera (los pasos de la bienvenida, «una cosa») siguen a su manera.
+        function ordenarHoja(sheet, titulo) {
+            if (!titulo || sheet.querySelector('.bienvenida')) return;
+            if (sheet.querySelector('.modal-close, button[onclick*="closeModal"] .ico-x') || !sheet.parentElement?.hasAttribute('onclick')) return;
+            titulo.insertAdjacentHTML('beforeend', `<button type="button" class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>`);
+        }
+
         function prepararModalAccesible(container) {
             const sheet = container.querySelector('.modal-sheet');
             if (!sheet) return;
             sheet.setAttribute('role', 'dialog');
             sheet.setAttribute('aria-modal', 'true');
             const titulo = sheet.querySelector('.modal-title');
+            ordenarHoja(sheet, titulo);
             if (titulo) {
                 titulo.id ||= 'modal-titulo-activo';
                 const copiaTitulo = titulo.cloneNode(true);
@@ -540,13 +549,15 @@
             setTimeout(() => {
                 const sheet = container.querySelector('.modal-sheet');
                 const field = !ES_TACTIL && sheet?.querySelector(
-                    'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([disabled]), textarea:not([disabled]), select:not([disabled]):not(.selector-nativo)'
+                    'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]):not([type=date]):not([type=time]):not([type=month]):not([disabled]):not([readonly]), textarea:not([disabled])'
                 );
-                // El modal de un día no tiene campos: el foco va a la hoja, para que la X no salga marcada nada más abrir.
-                const primero = field || (sheet?.classList.contains('hoja-dia') ? null : sheet?.querySelector('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'));
-                if (!primero && sheet) sheet.tabIndex = -1;
-                (primero || sheet)?.focus({ preventScroll: true });
-                if (field?.tagName === 'INPUT' && (field.type === 'text' || field.type === '')) field.select?.();
+                if (!sheet || sheet.contains(document.activeElement)) return;
+                // Solo se entra en un campo si la hoja es para escribir. En una de consulta (o si el campo queda abajo o en un
+                // plegable) el foco va a la propia hoja: antes salía marcado un botón o el primer ajuste nada más abrir.
+                const escribir = field && !field.closest('.inv-ficha, details:not([open])') && field.getBoundingClientRect().top - sheet.getBoundingClientRect().top < 340;
+                if (!escribir) sheet.tabIndex = -1;
+                (escribir ? field : sheet).focus({ preventScroll: true });
+                if (escribir && field.tagName === 'INPUT' && (field.type === 'text' || field.type === '')) field.select?.();
             }, 0);
         }
 
@@ -555,6 +566,7 @@
             if (!sheet) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
+                if (sheet.dataset.sucio && !confirm('¿Descartar los cambios?')) return;
                 closeModal();
             } else if (e.key === 'Tab') {
                 const enfocables = [...sheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]):not(.selector-nativo), [tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent || el === document.activeElement);

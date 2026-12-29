@@ -72,7 +72,7 @@
             else if (currentView === 'events') content.innerHTML = renderEvents();
             else if (currentView === 'documents') { content.innerHTML = renderDocuments();
                 loadDocuments(); loadViewerFiles(); }
-            else if (currentView === 'finances') { content.innerHTML = renderFinances();
+            else if (currentView === 'finances') { content.innerHTML = renderFinances(); financeVigilarCifras();
                 financeDibujarGrafica(); }
             else if (currentView === 'tags') content.innerHTML = renderTagsView();
             else if (currentView === 'graph') content.innerHTML = renderGraph();
@@ -288,6 +288,12 @@
             const antes = CAL_NIVEL_ZOOM[calViewMode], despues = CAL_NIVEL_ZOOM[mode];
             const tipo = despues > antes ? 'acercar' : despues < antes ? 'alejar' : 'fundido';
             vtOrigenEnContenido();
+            // Desde el mes, la semana y el día se abren en lo que se está viendo: hoy si es el mes en curso. El último día
+            // pulsado podía ser de otro mes o de hace semanas.
+            if (calViewMode === 'month' && mode !== 'month') {
+                const visto = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`, hoy = todayISO();
+                calSelectedDate = hoy.startsWith(visto) ? hoy : calSelectedDate.startsWith(visto) ? calSelectedDate : `${visto}-01`;
+            }
             conTransicion(tipo, () => { calViewMode = mode; render(); });
         }
 

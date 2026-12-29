@@ -193,7 +193,7 @@
                                 const isPast = offset === 0 && !!it.time && minutos(it) < nowMinutes;
                                 const granate = it === enCurso || (it.arrastrado && !it.done);
                                 if (it.esEvento) return `
-                                <div class="planner-item planner-item-evento ${isPast ? 'pl-pasada' : ''} ${granate ? 'pl-granate' : ''}" onclick="openEntryDetail('${jsAttr(it.id)}')">
+                                <div class="planner-item planner-item-evento ${isPast ? 'pl-pasada' : ''} ${granate ? 'pl-granate' : ''}" role="button" tabindex="0" onclick="openEntryDetail('${jsAttr(it.id)}')">
                                     <div class="planner-item-time">${it.time ? escapeHtml(it.time) : '—'}</div>
                                     <i class="pl-punto pl-punto-evento" style="background:${escapeHtml(colorTema(it.color))}" aria-hidden="true"></i>
                                     <span aria-hidden="true"></span>
@@ -313,14 +313,14 @@
                         <div class="planner-backlog-row-title">${escapeHtml(it.title)}${duracionChip(it)}${plazoChip(it)}</div>
                         ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(it.notes)}</div>` : ''}
                     </div>
-                    ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>`}
+                    ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
                     <button class="planner-item-delete" title="Eliminar" aria-label="Eliminar ${escapeHtml(it.title)}" onclick="deleteBacklogTask('${it.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>`;
         }
 
         function openAddBacklogTask() {
             showModal(`
-                <div class="modal-title">+ Tarea pendiente</div>
+                <div class="modal-title">nueva tarea pendiente</div>
                 <div class="modal-label">Título</div>
                 <input id="backlog-task-title" class="modal-input" type="text" placeholder="¿Qué tienes pendiente?">
                 <div class="modal-label">Notas (opcional)</div>

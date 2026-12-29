@@ -1,0 +1,300 @@
+/* Capas, listas de cuentas y barras de deslizar (29-12). Va la última: lo que manda aquí manda en toda la app.
+   Una hoja se lee siempre igual: título arriba a la izquierda y la X en su esquina; debajo, bloques separados por aire
+   y una raya fina, nunca cajas dentro de cajas; la acción principal abajo. */
+
+/* ---------- Barra de deslizar ----------
+   Con scrollbar-color/width, Chromium dibuja la suya, con flechas y a todo el alto, y mordía la esquina redonda. */
+@supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-primary) 22%, transparent) transparent; }
+}
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+    min-height: 44px; border: 4px solid transparent; border-radius: 8px; background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text-primary) 24%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: color-mix(in srgb, var(--text-primary) 48%, transparent); }
+.modal-sheet::-webkit-scrollbar-track { margin-block: 20px; }
+
+/* ---------- La hoja ---------- */
+#modal-container .modal-sheet:focus, #modal-container .modal-sheet:focus-visible { outline: none; }
+#modal-container .modal-title { align-items: center; }
+#modal-container .modal-close {
+    width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: none; color: var(--text-secondary);
+    transition: background-color .12s ease, color .12s ease;
+}
+#modal-container .modal-title > .modal-close:last-child { margin-right: -8px; }
+#modal-container .modal-close:hover { background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary); }
+#modal-container .modal-close:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
+#modal-container .modal-close .ico { width: 13px; height: 13px; }
+:is(body.mobile-standalone, body.pwa) #modal-container .modal-close { width: 44px; height: 44px; }
+:is(body.mobile-standalone, body.pwa) #modal-container .modal-close .ico { width: 15px; height: 15px; }
+#modal-container .finance-modal-note { font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+/* La acción pegada abajo tapa también el hueco de debajo: al deslizar asomaba el contenido por los dos lados. */
+#modal-container .modal-sheet > .btn-modal-primary:nth-last-child(-n+2) { box-shadow: 0 -10px 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
+#modal-container :is(.btn-modal-primary, .btn-secondary, .btn-modal-danger) { border-radius: 10px; }
+
+#modal-container :is(.finance-empty-line, .finance-empty-state) { font-size: 13px; line-height: 1.5; }
+input:is([type=checkbox], [type=radio]) { accent-color: var(--text-primary); }
+body:not(.mobile-standalone) #finance-pro-tx-modal-body > .btn-modal-primary { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
+
+/* Elegir un archivo: el botón del navegador, como los de la casa. */
+input[type=file] { max-width: 100%; font: 500 13px var(--font-family); color: var(--text-secondary); }
+input[type=file]::file-selector-button {
+    height: 38px; margin-right: 12px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px;
+    background: var(--bg-card); color: var(--text-primary); font: 600 13px var(--font-family); text-transform: lowercase; cursor: pointer;
+}
+input[type=file]::file-selector-button:hover { border-color: var(--text-primary); }
+
+/* ---------- Ficha de una cuenta de inversión ---------- */
+.inv-sube { color: #2F7A4B; }
+.inv-baja { color: #B0342B; }
+body:not(.papel) .inv-sube { color: #8CCBA6; }
+body:not(.papel) .inv-baja { color: #EDA398; }
+.modal-sheet:has(.inv-ficha) { max-width: 760px; width: min(760px, 100%); }
+.inv-ficha { display: flex; flex-direction: column; gap: 0; }
+.inv-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#modal-container .inv-cab .modal-title { margin: 0; line-height: 34px; }
+.inv-cab p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.inv-cab-acciones { display: flex; align-items: center; gap: 2px; margin-right: -8px; }
+.inv-valor { margin-top: 20px; }
+.inv-valor > b { display: block; font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.inv-valor > span { display: block; margin-top: 6px; font-size: 14px; color: var(--text-secondary); }
+.inv-valor strong { font-weight: 700; }
+.inv-claves { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 20px 0 0; }
+.inv-claves dt { font-size: 12.5px; color: var(--text-secondary); }
+.inv-claves dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.inv-vacia { display: flex; flex-direction: column; align-items: center; margin-top: 18px; line-height: 1.5; }
+.inv-bloque { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.inv-bloque-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; min-height: 34px; }
+.inv-bloque-cab h3, .inv-ajustes-caja h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.inv-bloque .vista-btn { height: 34px; padding: 0 12px; font-size: 13px; }
+.inv-sub, .inv-estado { font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.inv-estado.ok { color: var(--text-primary); }
+.inv-texto { margin: 0; max-width: 68ch; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
+.inv-texto b { color: var(--text-primary); }
+.inv-tasa { white-space: nowrap; font-weight: 700; color: var(--text-primary); }
+.inv-tasa input { width: 48px; height: 28px; margin: 0 2px; border: 0; border-radius: 8px; background: var(--bg-input); color: inherit; font: 700 13px var(--font-family); text-align: center; }
+.inv-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--text-secondary); }
+.inv-leyenda span { display: inline-flex; align-items: center; gap: 7px; }
+.inv-leyenda i { width: 16px; border-top: 2px solid var(--azul-stoic, var(--text-primary)); }
+.inv-leyenda i.puesto { border-top: 2px dashed var(--text-secondary); }
+.inv-graf { height: 170px; }
+.inv-graf.alta { height: 200px; }
+.inv-graf svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.inv-graf path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.inv-graf .base { stroke: var(--azul-stoic, var(--text-primary)); stroke-width: 2; }
+.inv-graf .puesto { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.inv-graf .franja { fill: var(--azul-stoic, var(--text-primary)); opacity: .16; }
+.inv-graf-pie { display: flex; justify-content: space-between; gap: 12px; margin-top: -4px; font-size: 12.5px; color: var(--text-secondary); }
+.inv-pos-lista { display: flex; flex-direction: column; margin: 0 -10px; }
+.inv-pos-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); align-items: center; gap: 4px 28px; padding: 10px; border: 0; border-radius: 12px; background: none; color: var(--text-primary); font-family: var(--font-family); text-align: left; cursor: pointer; }
+.inv-pos-fila:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.inv-pos-fila > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inv-pos-fila b { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.inv-pos-fila span span { font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.inv-pos-fila span span.inv-sube { color: #2F7A4B; }
+.inv-pos-fila span span.inv-baja { color: #B0342B; }
+body:not(.papel) .inv-pos-fila span span.inv-sube { color: #8CCBA6; }
+body:not(.papel) .inv-pos-fila span span.inv-baja { color: #EDA398; }
+.inv-pos-precio, .inv-pos-valor { text-align: right; }
+.inv-casos { display: grid; gap: 4px; }
+.inv-caso { display: grid; grid-template-columns: 56px minmax(40px, 1fr) minmax(84px, auto) minmax(92px, auto); align-items: center; gap: 14px; min-height: 32px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.inv-caso > span { color: var(--text-secondary); }
+.inv-caso > i { display: block; }
+.inv-caso u { display: block; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 16%, transparent); }
+.inv-caso.hoy u { background: var(--azul-stoic, var(--text-primary)); }
+.inv-caso b, .inv-caso em { text-align: right; font-style: normal; }
+.inv-caso.hoy > span { color: var(--text-primary); font-weight: 700; }
+.inv-tabla-caja { overflow-x: auto; }
+.inv-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.inv-tabla th { padding: 0 10px 8px; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.inv-tabla td { padding: 9px 10px; border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); text-align: right; white-space: nowrap; }
+.inv-tabla td small { display: block; font-size: 12.5px; color: var(--text-secondary); }
+.inv-tabla :is(th, td):first-child { text-align: left; padding-left: 0; }
+.inv-tabla :is(th, td):last-child { padding-right: 0; }
+.inv-tabla tr[onclick] { cursor: pointer; }
+.inv-tabla tr[onclick]:hover td { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.inv-tabla tr.actual td { font-weight: 700; }
+#modal-container .inv-mes-sel + .selector-btn { flex: 0 0 auto; width: auto; min-height: 34px; margin: 0; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: var(--bg-input); color: var(--text-primary); font: 500 13px var(--font-family); }
+.inv-mes-campos { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+#modal-container .inv-mes-campos .modal-input { margin: 0; }
+#modal-container .inv-mes-campos .btn-modal-primary { width: auto; height: 44px; min-height: 44px; margin: 0; padding: 0 22px; font-size: 14px; }
+.inv-traspasos, .inv-aviso, .inv-referencia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.inv-traspasos span:first-child, .inv-traspasos b, .inv-referencia b { color: var(--text-primary); font-weight: 600; }
+.inv-ficha > .inv-aviso { margin-top: 18px; }
+.inv-aviso { color: var(--text-primary); }
+.inv-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 18px 24px; margin-top: 18px; }
+.inv-cifras > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inv-cifras span, .inv-cifras small { font-size: 12.5px; color: var(--text-secondary); }
+.inv-cifras b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.inv-ajustes-caja > summary { display: flex; align-items: center; justify-content: space-between; min-height: 34px; list-style: none; cursor: pointer; }
+.inv-ajustes-caja > summary::-webkit-details-marker { display: none; }
+.inv-ajustes-caja > summary .ico { width: 12px; height: 12px; color: var(--text-secondary); transition: transform .18s var(--ease-out); }
+.inv-ajustes-caja[open] > summary .ico { transform: rotate(90deg); }
+.inv-ajustes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 14px; }
+#modal-container .inv-ajustes .modal-input { margin: 0; }
+.inv-ajuste-check { display: flex; align-items: center; gap: 10px; align-self: end; min-height: 44px; font-size: 14px; cursor: pointer; }
+.inv-ajustes-caja .inv-texto { margin-top: 12px; }
+.inv-op-elegido { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 4px 0 14px; border-radius: 12px; background: var(--bg-input); }
+.inv-op-elegido b { font-size: 14px; }
+.inv-op-elegido span { flex: 1; font-size: 13px; color: var(--text-secondary); }
+.inv-op-resultados { display: flex; flex-direction: column; margin-top: 6px; }
+.inv-op-resultado { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 12px; border: 0; border-radius: 10px; background: none; color: var(--text-primary); font-family: var(--font-family); text-align: left; cursor: pointer; }
+.inv-op-resultado:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+.inv-op-resultado span { font-size: 13px; color: var(--text-secondary); }
+.inv-ops { display: flex; flex-direction: column; }
+.inv-op-fila { display: grid; grid-template-columns: 74px 66px minmax(0, 1fr) 36px; align-items: center; gap: 8px; min-height: 42px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); font-size: 13.5px; }
+.inv-op-fila > span:first-child { color: var(--text-secondary); }
+@media (max-width: 640px) {
+    .inv-valor > b { font-size: 34px; }
+    .inv-mes-campos, .inv-ajustes { grid-template-columns: 1fr; }
+    #modal-container .inv-mes-campos .btn-modal-primary { width: 100%; height: 48px; }
+    .inv-pos-fila { grid-template-columns: minmax(0, 1fr) auto; }
+    .inv-pos-precio { grid-area: 2 / 1; flex-direction: row !important; align-items: baseline; gap: 8px !important; text-align: left; }
+    .inv-pos-precio b { font-size: 13px; font-weight: 500; }
+    .inv-pos-valor { grid-area: 1 / 2 / span 2; }
+    .inv-caso { grid-template-columns: 50px minmax(24px, 1fr) auto auto; gap: 10px; font-size: 13.5px; }
+    .inv-tabla-proy :is(th, td):nth-child(2) { display: none; }
+}
+
+/* ---------- Todo tu dinero ---------- */
+.tud { --liq: var(--text-primary); --aho: color-mix(in srgb, var(--text-primary) 38%, transparent); --inv: var(--azul-stoic, var(--m-acento)); --fue: color-mix(in srgb, var(--inv) 45%, transparent); }
+.tud i.liq { background: var(--liq); } .tud i.aho { background: var(--aho); } .tud i.inv { background: var(--inv); } .tud i.fue { background: var(--fue); }
+.tud i.con { background: none; box-shadow: inset 0 0 0 2px var(--aho); }
+.tud.fin-patrimonio { padding: 24px 28px 18px; border-radius: 16px; background: var(--bg-card); }
+.tud-cab h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.tud-cab > b { display: block; margin-top: 8px; font-size: 32px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tud-cab p { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
+.tud-cab strong { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tud-barra { display: flex; gap: 3px; height: 10px; margin-top: 18px; }
+.tud-barra i { flex: 1 1 0; min-width: 4px; border-radius: 3px; }
+.tud-grupo { margin-top: 24px; }
+.tud-grupo-cab, .tud-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(84px, auto); align-items: center; column-gap: 10px; }
+.tud-grupo-cab { grid-template-columns: minmax(0, auto) minmax(30px, 1fr) auto minmax(84px, auto); min-height: 32px; }
+.tud-grupo-cab h4 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; font-weight: 700; }
+.tud-grupo-cab h4 i { width: 10px; height: 10px; border-radius: 3px; }
+.tud-grupo-cab .vista-icono-btn { width: 30px; height: 30px; margin-left: -6px; border: 0; }
+.tud-grupo-cab .vista-icono-btn .ico { width: 11px; height: 11px; }
+.tud-grupo-cab .tud-pct { grid-column: 3; }
+.tud-valor { justify-self: end; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tud-pct { font-size: 14px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tud-pct.inv-sube { color: #2F7A4B; } .tud-pct.inv-baja { color: #B0342B; }
+body:not(.papel) .tud-pct.inv-sube { color: #8CCBA6; } body:not(.papel) .tud-pct.inv-baja { color: #EDA398; }
+.tud-fila { box-sizing: border-box; width: calc(100% + 20px); min-height: 42px; margin: 0 -10px; padding: 5px 10px; border: 0; border-radius: 10px; background: none; color: var(--text-primary); font-family: var(--font-family); text-align: left; }
+.tud-fila .tud-valor { font-weight: 500; }
+.tud-fila .tud-nombre { padding-left: 19px; font-size: 14.5px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+button.tud-fila { cursor: pointer; }
+.tud-fila:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.tud-acciones { display: flex; gap: 2px; }
+.tud-acciones .vista-icono-btn { width: 30px; height: 30px; border: 0; }
+.tud-acciones .vista-icono-btn .ico { width: 13px; height: 13px; }
+@media (hover: hover) { .tud-acciones { opacity: 0; } .tud-fila:hover .tud-acciones, .tud-acciones:focus-within { opacity: 1; } }
+.tud-vacio { margin: 0; padding: 4px 0 6px 19px; font-size: 14px; color: var(--text-secondary); }
+.m-tud { margin-top: 22px; }
+.m-tud .tud-fila { min-height: 48px; }
+.m-tud .tud-acciones .vista-icono-btn, .m-tud .tud-grupo-cab .vista-icono-btn { width: 40px; height: 44px; }
+.finance-dashboard.blurred :is(.tud-cab > b, .tud-cab strong, .tud-valor, .tud-pct) { color: transparent !important; background: var(--border); border-radius: 6px; user-select: none; }
+.finance-dashboard.blurred .tud-pct:empty { background: none; }
+
+/* ---------- Avisos ----------
+   El tick de la tarjeta iba a la altura del título y, con una línea debajo, quedaba arriba. */
+@media (min-width: 601px) {
+    #aviso-vivo:not(.con-cosas):has(.aviso-vivo-sub) :is(.aviso-vivo-ico, button) { grid-row: 1 / span 2; align-self: center; }
+    #aviso-vivo:not(.con-cosas) .aviso-vivo-sub { grid-area: 2 / 2; }
+}
+
+/* Dos respuestas del mismo peso, una al lado de la otra. */
+.modal-pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#modal-container .modal-pareja > button { width: 100%; min-height: 46px; margin: 0; font-size: 14px; font-weight: 600; }
+
+/* Campos en fila con su botón: a la misma altura. El margen del campo suelto lo descolocaba. */
+#modal-container :is(.serv-fila-anadir, .planner-hora-fila, [style*="display:flex"]) > :is(.modal-input, .selector-btn) { margin-bottom: 0; }
+#modal-container :is(.serv-fila-anadir, .planner-hora-fila) { align-items: center; margin-bottom: 14px; }
+#modal-container :is(.serv-fila-anadir > button, .planner-hora-fila > button) { min-height: 44px; margin: 0; white-space: nowrap; }
+/* Lo que va detrás de la acción pegada no queda debajo de su sombra. */
+#modal-container .btn-modal-primary ~ * { position: relative; z-index: 3; }
+:is(body.mobile-standalone, body.pwa) .modal-m-editor .btn-modal-primary { box-shadow: 0 0 0 12px var(--bg-modal), 0 -10px 0 12px var(--bg-modal), 0 30px 0 12px var(--bg-modal) !important; }
+/* Una sola tinta para la acción principal: en unas hojas iba en degradado y en otras lisa. */
+body:not(.mobile-standalone) #modal-container .btn-modal-primary:not(.boton-peligro) { background: var(--text-primary); color: var(--bg-card); }
+#modal-container .btn-modal-primary:hover { opacity: .88; }
+#modal-container .m-enlace { min-height: 40px; padding: 8px 12px; border-radius: 10px; text-decoration: none; }
+#modal-container .m-enlace:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary); }
+/* La hoja de un día y las suscripciones llevaban un reborde negro que no tenía ninguna otra. */
+body:not(.mobile-standalone) .modal-sheet.hoja-dia { border: 0; }
+#modal-container .hoja-dia .modal-close .ico { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M14 24 24 14l26 26 26-26 10 10-26 26 26 26-10 10-26-26-26 26-10-10 26-26z'/%3E%3C/svg%3E"); }
+#modal-container .lt-card { border-radius: 14px; }
+#modal-container .longterm-cta { border-radius: 10px; }
+#modal-container .investment-account-name { text-decoration: none; }
+.entry-docs-subir { white-space: nowrap; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+@media (max-width: 600px) {
+    #modal-container [oninput^="financeProApplyTxFilter"] + div { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #modal-container [oninput^="financeProApplyTxFilter"] + div :is(.selector-btn, .selector) { width: 100% !important; min-width: 0; margin: 0 !important; overflow: hidden; }
+}
+
+/* ============================================================
+   COHERENCIA ENTRE APARTADOS (29-12)
+   Una sola forma para lo que hace lo mismo en todas partes: el carril gris con la pestaña elegida encima, los huecos vacíos
+   como una tarjeta más (sin línea de puntos) y las fechas cercanas con un tinte suave en vez de cuadros de color.
+   ============================================================ */
+.compra-listas.est-pestanas, .compra-listas.estudios-pestanas, .compra-pestanas, .social-subtabs, .fin-graf-rango, .vista-seg, .culture-tabs { width: fit-content; max-width: 100%; box-sizing: border-box; gap: 2px !important; padding: 4px !important; border: 0 !important; border-radius: 12px !important; background: color-mix(in srgb, var(--text-primary) 6%, transparent) !important; box-shadow: none; }
+.compra-listas.est-pestanas, .compra-listas.estudios-pestanas, .compra-pestanas { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+:is(.est-pestanas, .estudios-pestanas, .compra-pestanas, .social-subtabs, .fin-graf-rango, .vista-seg, .culture-tabs) > button { flex: 0 0 auto; border: 0 !important; border-radius: 8px !important; background: none !important; color: color-mix(in srgb, var(--text-primary) 40%, var(--text-secondary)) !important; box-shadow: none !important; }
+:is(.est-pestanas, .estudios-pestanas, .compra-pestanas, .social-subtabs, .fin-graf-rango, .vista-seg, .culture-tabs) > :is(button.activa, button.active, button.activo, button[aria-selected="true"], button[aria-pressed="true"]) { background: var(--bg-card) !important; color: var(--text-primary) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .07) !important; }
+:is(.est-pestanas, .estudios-pestanas, .compra-pestanas) > button { padding: 7px 14px; font-size: 13.5px; }
+#mobile-shell :is(.est-pestanas, .estudios-pestanas, .compra-pestanas, .culture-tabs):not(.trip-tabs) { display: flex; width: 100%; }
+#mobile-shell :is(.est-pestanas, .estudios-pestanas, .compra-pestanas) > button { flex: 1 1 auto; padding: 8px 6px; font-size: 13.5px; text-align: center; }
+#mobile-shell .m-generico .culture-tabs.trip-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; }
+.m-generico .culture-barra > .btn-secondary:last-child:nth-child(even) { grid-column: 1 / -1; }
+@media (min-width: 769px) { .culture-barra { flex-wrap: wrap !important; } .culture-barra .culture-tabs { flex-shrink: 0 !important; } .culture-barra .culture-tab { white-space: nowrap; } }
+#mobile-shell .m-pestanas-fin { gap: 2px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+#mobile-shell .m-pestanas-fin button { flex: 1 1 auto; padding: 8px 2px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+#mobile-shell .m-pestanas-fin button.activa { background: var(--bg-card); box-shadow: 0 1px 2px rgba(0, 0, 0, .07); }
+#mobile-shell .fin-graf-rango { display: flex; width: 100%; }
+#mobile-shell .fin-graf-rango > button { flex: 1; }
+#mobile-shell .m-fin-resumen { padding-inline: 0; margin-inline: 0; }
+.finance-dashboard.blurred .cifra { color: transparent !important; background: var(--border); border-radius: 5px; user-select: none; }
+.finance-dashboard.blurred svg .cifra { fill: transparent !important; }
+.finance-dashboard.blurred input[type="number"]:not(:focus) { color: transparent !important; }
+/* Bandeja y ajustes en el móvil: marcos cuadrados con sombra dura y tarjetas negras que no usaba nadie más. */
+:is(.bandeja-conectar, .bandeja-grupo, .bandeja-historial, .bandeja-vacia) { border: 0 !important; border-radius: 16px; box-shadow: none !important; background: var(--bg-card); overflow: hidden; }
+.bandeja-conectar-ejemplos span { border: 0; border-radius: 10px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+:is(.bandeja-btn, .bandeja-grupo-btn) { border-width: 1px; border-radius: 10px; }
+.bandeja-item + .bandeja-item { border-top-width: 1px; }
+.bandeja-contador { border: 0; border-radius: 12px; background: var(--bg-card); font-family: var(--font-family); }
+.bandeja-cabecera { border-bottom: 0; padding-bottom: 0; }
+.bandeja-grupo-n { font-family: var(--font-family); border: 0; }
+.bandeja-buscar { border: 1px solid var(--border) !important; border-radius: 10px !important; }
+#mobile-shell .ajustes-guia { border-radius: 16px; background: var(--m-superficie, var(--bg-card)); color: var(--text-primary); }
+#mobile-shell .ajustes-guia .ajuste-icono { background: color-mix(in srgb, var(--text-primary) 7%, transparent) !important; color: var(--text-primary) !important; }
+#mobile-shell .pano-editar { margin-bottom: 12px; }
+.event-sq-day.event-sq-day-en-3, #content .event-sq-day.event-sq-day-en-3 { background: color-mix(in srgb, #d98a2b 12%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
+.event-sq-day.event-sq-day-en-2, #content .event-sq-day.event-sq-day-en-2 { background: color-mix(in srgb, #d98a2b 22%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
+.event-sq-day.event-sq-day-en-1, #content .event-sq-day.event-sq-day-en-1 { background: color-mix(in srgb, #c2453b 18%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
+.event-sq-day.event-sq-day-en-0, #content .event-sq-day.event-sq-day-en-0 { background: color-mix(in srgb, #c2453b 34%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
+.rutinas-idea { border: 0; background: var(--bg-card); }
+.finance-dashboard .finance-toolbar-row .vista-btn, .finance-dashboard .finance-toolbar-row .vista-btn:hover { border: 0; background: var(--bg-card); color: var(--text-primary); }
+.culture-poster-card, .coll-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+@media (min-width: 769px) { .ajuste .font-option-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Ventana estrecha (tableta, media pantalla): el título centrado pisaba el «?» y la campana, y «acciones.» se cortaba. */
+@media (min-width: 769px) and (max-width: 1020px) {
+    #main-header h1 { position: static !important; transform: none !important; animation: none !important; text-align: left; }
+    #main-header { padding-inline: 24px !important; }
+    #main-header.en-portada { position: relative !important; }
+    .finance-dashboard .fin-cab-superior { flex-wrap: wrap; }
+    .culture-barra .culture-tabs { flex-shrink: 1 !important; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+}
+/* Una cifra oculta se tapa una sola vez: su bloque ya no pinta otro por detrás. */
+.finance-dashboard.blurred :is(.fin-graf-cifra, .fin-graf-delta b, .fin-res-cifra, .fin-res b, .finance-networth-compact-value, .finance-networth-compact-note, .finance-networth-pct-btn, .finance-pro-tx-amount, .finance-pro-tx-month-net, .tud-cab > b, .tud-cab strong, .tud-valor, .tud-pct):has(.cifra) { background: none !important; }
+.finance-dashboard.blurred .finance-networth-compact-note:has(.cifra) { color: var(--text-secondary) !important; }
+
+/* Sobre el carril gris, el texto de la pestaña sin elegir y sus contadores necesitan más tinta que sobre el fondo. */
+#mobile-shell .m-pestanas-fin button:not(.activa), :is(.culture-tabs, .vista-seg) > button .vista-contador, .culture-tab .culture-tab-count, .vista-seg .vista-contador { color: color-mix(in srgb, var(--text-primary) 40%, var(--text-secondary)); }
+.culture-barra .culture-shared-toggle { margin-left: 0 !important; }
+.m-generico .culture-cifras > * { min-width: 0; padding-inline: 12px !important; font-size: 12px; }
+@media (max-width: 600px) { #modal-container [oninput^="financeProApplyTxFilter"] + div .selector-btn { padding-inline: 10px; font-size: 13px; } }

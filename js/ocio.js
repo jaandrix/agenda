@@ -48,7 +48,7 @@
                 ` : ''}
                 ${!cultureSharedMode && cultureTab !== 'lists' ? `<button class="btn-secondary" style="width:auto" onclick="buscarPortadasPestana()">buscar portadas.</button>` : ''}
                 <button class="btn-secondary culture-shared-toggle" style="width:auto" onclick="toggleCultureSharedMode()">
-                    ${cultureSharedMode ? '← mi biblioteca.' : `recomendaciones.${pendientes ? ` (${pendientes})` : ''}`}
+                    ${cultureSharedMode ? '<i class="ico ico-izq" aria-hidden="true"></i> mi biblioteca.' : `recomendaciones.${pendientes ? ` (${pendientes})` : ''}`}
                 </button>
                 </div>
                 <div class="culture-tab-content">
@@ -78,24 +78,24 @@
                 const items = entries.filter(e => (list.entryIds || []).includes(e.id));
                 return `
                 <div>
-                    <button class="btn-secondary" style="width:auto;margin-bottom:12px" onclick="window._selectedCultureList=null;render()">← Volver a Listas</button>
+                    <button class="btn-secondary" style="width:auto;margin-bottom:12px" onclick="window._selectedCultureList=null;render()"><i class="ico ico-izq" aria-hidden="true"></i> listas.</button>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap">
                         <div style="font-size:18px;font-weight:700">${escapeHtml(list.name)} (${items.length})</div>
                         <div style="display:flex;gap:8px">
-                            <button class="finance-oneoff-btn" onclick="openCultureListPicker('${list.id}')">+ Añadir</button>
+                            <button class="finance-oneoff-btn" onclick="openCultureListPicker('${list.id}')">+ añadir.</button>
                             <button class="finance-oneoff-btn" onclick="abrirCompartirListaModal('${list.id}')">compartir.</button>
                             <button class="finance-oneoff-btn" style="color:var(--c-dc2626)" onclick="deleteCultureList('${list.id}')">eliminar lista.</button>
                         </div>
                     </div>
                     ${items.length ? renderMediaCardGrid(items, e => TYPE_LABELS[e.type] || '') : `
-                        <div class="finance-empty-state">Lista vacía. Pulsa <strong>+ Añadir</strong> para meter libros, pelis, series o juegos.</div>
+                        <div class="finance-empty-state">Lista vacía. Pulsa <strong>+ añadir.</strong> para meter libros, pelis, series o juegos.</div>
                     `}
                 </div>`;
             }
 
             return `
             <div>
-                <button class="btn-modal-primary" style="width:auto;margin-bottom:16px" onclick="createCultureList()">+ Nueva lista</button>
+                <button class="btn-modal-primary" style="width:auto;margin-bottom:16px" onclick="createCultureList()">+ nueva lista.</button>
                 ${renderSharedCultureListsSection()}
                 ${cultureLists.length ? `
                     <div style="display:flex;flex-direction:column;gap:2px">
@@ -309,7 +309,7 @@
                             <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">De ${escapeHtml(l.remitente_nombre || 'un amigo')}, ${items.length} elemento${items.length === 1 ? '' : 's'}</div>
                             ${l.nota ? `<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">${linkifyText(l.nota)}</div>` : ''}
                             <div style="display:flex;gap:8px;margin-top:10px">
-                                <button class="btn-modal-primary" style="width:auto" onclick="anadirListaCompartidaAMisListas('${l.id}')">+ Añadir a mis listas</button>
+                                <button class="btn-modal-primary" style="width:auto" onclick="anadirListaCompartidaAMisListas('${l.id}')">+ añadir a mis listas.</button>
                                 <button class="btn-secondary" style="width:auto" onclick="descartarListaCompartida('${l.id}')">descartar.</button>
                             </div>
                         </div>`;
@@ -716,14 +716,14 @@
             // 3.2: «Por leer» llega del escáner del iPhone y «Abandonado» del editor nativo; antes contaban en el total
             // pero no salían en ninguna sección.
             const completed = books.filter(b => b.status === 'Completado');
-            const porLeer = books.filter(b => b.status === 'Por leer');
+            const porLeer = books.filter(b => !['Completado', 'Abandonado', 'Leyendo'].includes(b.status));
             const abandonados = books.filter(b => b.status === 'Abandonado');
             const reading = books.filter(b => b.status === 'Leyendo');
             const cifra = (t, n) => `<div class="card" style="flex:1;padding:10px 12px"><div class="card-title" style="font-size:10px">${t}</div><div class="card-value" style="font-size:17px">${n}</div></div>`;
 
             let html = banner + `<div>
                 <div class="culture-cifras" style="display:flex;gap:10px;margin-bottom:16px">
-                    ${cifra('leyendo.', reading.length)}${porLeer.length ? cifra('por leer.', porLeer.length) : ''}${cifra('completados.', completed.length)}
+                    ${cifra('leyendo.', reading.length)}${porLeer.length ? cifra('por leer.', porLeer.length) : ''}${cifra('hechos.', completed.length)}
                 </div>`;
 
             [['leyendo.', reading], ['por leer.', porLeer], ['completados.', completed], ['abandonados.', abandonados]].forEach(([titulo, lista]) => {
@@ -1132,7 +1132,7 @@
 
             showModal(`
                 <div class="modal-title">Cómo usar Bitácora<button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
-                <button class="guia-ayuda-btn" onclick="openGuia()">guía completa de bitácora. <span>→</span></button>
+                <button class="guia-ayuda-btn" onclick="openGuia()">guía completa de bitácora. <i class='ico ico-der' aria-hidden=true></i></button>
                 <div class="help-section-label" style="color:var(--m-acento)">Movimiento por Bitácora</div>
                 <div class="help-kbd-list">
                     ${movimiento.map(([tecla, texto]) => `
@@ -1225,7 +1225,7 @@
                     ${rec.nota ? detailField('Nota', escapeHtml(rec.nota)) : ''}
                 </div>
                 <div class="entry-detail-actions">
-                    <button class="btn-modal-primary" onclick="anadirRecomendacionABiblioteca('${recId}')">+ Añadir a mi biblioteca</button>
+                    <button class="btn-modal-primary" onclick="anadirRecomendacionABiblioteca('${recId}')">+ añadir a mi biblioteca.</button>
                     <button class="btn-secondary" style="width:auto" onclick="descartarRecomendacion('${recId}')">no me interesa.</button>
                     <button class="btn-secondary" style="width:auto" onclick="closeModal()">cerrar.</button>
                 </div>
@@ -1413,7 +1413,7 @@
                             <div style="font-size:11px;color:var(--text-secondary);margin-top:6px">De ${escapeHtml(v.remitente_nombre || 'un amigo')}</div>
                             ${v.nota ? `<div style="font-size:12px;color:var(--text-secondary);margin-top:4px;font-style:italic">"${escapeHtml(v.nota)}"</div>` : ''}
                             <div style="display:flex;gap:8px;margin-top:10px">
-                                <button class="btn-modal-primary" style="width:auto;padding:6px 12px;font-size:12px" onclick="anadirViajeCompartidoAMisViajes('${v.id}')">+ Añadir a mis viajes</button>
+                                <button class="btn-modal-primary" style="width:auto;padding:6px 12px;font-size:12px" onclick="anadirViajeCompartidoAMisViajes('${v.id}')">+ añadir a mis viajes.</button>
                                 <button class="btn-secondary" style="width:auto;padding:6px 12px;font-size:12px" onclick="descartarViajeCompartido('${v.id}')">descartar.</button>
                             </div>
                         </div>`;

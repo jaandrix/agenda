@@ -296,7 +296,7 @@ function renderGrupoGastos() {
     const t = totalesGrupo(g);
     return `
         <div class="social-grupo-cab">
-            <button class="pedido-btn" onclick="setSocialTab('gastos')">← social.</button>
+            <button class="pedido-btn" onclick="setSocialTab('gastos')"><i class="ico ico-izq" aria-hidden="true"></i> social.</button>
             <button class="pedido-btn" onclick="openGrupoGastos('${g.id}')">editar.</button>
         </div>
         <div class="ajustes-cabecera social-grupo-nombre">

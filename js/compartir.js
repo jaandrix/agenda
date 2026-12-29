@@ -159,8 +159,8 @@ function compartidoItems(c) {
     return [...m.values()];
 }
 
-function compartidoResumen(c) {
-    if (!c) return 'Cargando...';
+function compartidoResumen(c, id) {
+    if (!c) return compartidosFallidos.has(id) ? 'No se ha podido comprobar. Ábrelo para reintentarlo.' : 'Cargando...';
     if (c.tipo === 'quedada') {
         const v = compartidoVotos(c, 'voto');
         if (c.cierre) { const o = c.datos.opciones[c.cierre.opcion]; return o ? `Decidido: ${servFecha(o.fecha)}${o.hora ? `, ${o.hora}` : ''}.` : 'Decidido.'; }
@@ -174,9 +174,10 @@ function compartidoResumen(c) {
     return 'Solo lectura.';
 }
 
+const compartidosFallidos = new Set();
 async function cargarCompartido(id) {
-    try { compartidoCache[id] = await compartirPedir({ accion: 'ver', id }); }
-    catch (e) { if (e.status === 404) compartidoCache[id] = { id, borrado: true }; }
+    try { compartidoCache[id] = await compartirPedir({ accion: 'ver', id }); compartidosFallidos.delete(id); }
+    catch (e) { if (e.status === 404) compartidoCache[id] = { id, borrado: true }; else compartidosFallidos.add(id); }
     return compartidoCache[id];
 }
 
@@ -238,7 +239,7 @@ function pintarCompartido(id, recien) {
     const html = `
         <div id="cmpt-${id}">
             <div class="modal-title">${escapeHtml((fila?.titulo || c?.datos?.titulo || 'compartido').toLowerCase())}.</div>
-            <p class="finance-modal-note" style="margin-top:0">${recien ? 'Listo. Mándalo por WhatsApp o donde quieras: se abre sin cuenta ni app.' : escapeHtml(compartidoResumen(c))}</p>
+            <p class="finance-modal-note" style="margin-top:0">${recien ? 'Listo. Mándalo por WhatsApp o donde quieras: se abre sin cuenta ni app.' : escapeHtml(compartidoResumen(c, id))}</p>
             <div class="conector-url cmpt-url"><code>${escapeHtml(url)}</code></div>
             <div class="cmpt-botones">
                 <button class="btn-modal-primary" onclick="compartirEnviar('${id}')">enviar.</button>
@@ -343,7 +344,7 @@ function renderEnlacesSocial() {
 
 function compartidosFilas() {
     return compartidosLista().map(c => `
-                <button class="cmpt-mio" onclick="openCompartido('${c.id}')"><span class="cmpt-tipo">${COMPARTIR_TIPOS[c.tipo] || ''}</span><b>${escapeHtml(c.titulo || 'Sin nombre')}</b><small>${escapeHtml(compartidoCache[c.id]?.borrado ? 'Ya no existe.' : compartidoResumen(compartidoCache[c.id]))}</small></button>`).join('');
+                <button class="cmpt-mio" onclick="openCompartido('${c.id}')"><span class="cmpt-tipo">${COMPARTIR_TIPOS[c.tipo] || ''}</span><b>${escapeHtml(c.titulo || 'Sin nombre')}</b><small>${escapeHtml(compartidoCache[c.id]?.borrado ? 'Ya no existe.' : compartidoResumen(compartidoCache[c.id], c.id))}</small></button>`).join('');
 }
 
 function compartirElegirLista() {

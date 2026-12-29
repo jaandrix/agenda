@@ -322,8 +322,8 @@
             const meses = Object.keys(porMes).sort().reverse();
             showModal(`<div class="inv-ficha">
                 <div class="inv-cab">
-                    <div class="modal-title">rentabilidades (all time).</div>
-                    <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                    <div class="modal-title">rentabilidades desde el principio.</div>
+                    <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                 </div>
                 <div class="inv-cifras">
                     <div><span>valor actual.</span><b>${financeMoney(totVal)}</b></div>
@@ -333,7 +333,7 @@
                 <section class="inv-bloque">
                     <div class="inv-bloque-cab"><h3>resumen por activo.</h3></div>
                     ${rents.length ? `<div class="inv-tabla-caja"><table class="inv-tabla">
-                        <thead><tr><th>activo.</th><th>valor.</th><th>mes.</th><th>año.</th><th>all time.</th><th>ganancia.</th></tr></thead>
+                        <thead><tr><th>activo.</th><th>valor.</th><th>mes.</th><th>año.</th><th>total.</th><th>ganancia.</th></tr></thead>
                         <tbody>${rents.map(r => `<tr onclick="openFichaInversion('${jsAttr(r.ficha)}')" style="cursor:pointer">
                             <td><b>${escapeHtml(r.nombre)}.</b><small>${escapeHtml(r.sub)}</small></td>
                             <td><b>${financeMoney(r.valor)}</b></td>
@@ -347,7 +347,7 @@
                 ${meses.length ? `<section class="inv-bloque">
                     <div class="inv-bloque-cab"><h3>registro mensual.</h3><span class="inv-sub">${meses.length} ${meses.length === 1 ? 'mes' : 'meses'}.</span></div>
                     <div class="inv-tabla-caja"><table class="inv-tabla">
-                        <thead><tr><th>mes.</th><th>activo.</th><th>valor.</th><th>ganancia.</th><th>mes.</th></tr></thead>
+                        <thead><tr><th>mes.</th><th>activo.</th><th>valor.</th><th>ganancia.</th><th>ese mes.</th></tr></thead>
                         <tbody>${meses.flatMap(mk => porMes[mk].map(x => `<tr>
                             <td>${escapeHtml(financeMonthLabel(mk).toLowerCase())}</td>
                             <td>${escapeHtml(x.nombre)}.</td>

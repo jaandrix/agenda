@@ -227,7 +227,7 @@
 
         function renderSuscripcionesDetectadas() {
             const lista = asistSuscripcionesDetectadas();
-            const siguenCobrando = renderAvisosCobroTrasBaja();
+            const siguenCobrando = renderAvisosCobroTrasBaja() + renderAvisosSubida();
             if (!lista.length && !siguenCobrando) return '';
             return `<div class="asist-suscripciones">${siguenCobrando}${lista.slice(0, 3).map(s => `
                 <div class="asist-suscripcion">

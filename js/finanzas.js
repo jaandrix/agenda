@@ -206,6 +206,34 @@
             return `<div class="finance-panel-head-icon"><div class="finance-metric-icon ${iconClass}" style="width:32px;height:32px;margin:0">${iconSvg}</div><div><div class="finance-kicker">${escapeHtml(kicker)}</div><h3>${escapeHtml(title)}</h3></div></div>`;
         }
 
+        // Con las cifras ocultas se tapa cualquier importe o porcentaje que se pinte, esté donde esté. Antes se iban
+        // añadiendo clases a una lista y cada pantalla nueva dejaba alguno a la vista.
+        const FINANCE_CIFRA = /[+\-−]?\s?\d[\d.,]*\s?(?:€|%)/;
+        function financeTaparCifras(raiz) {
+            const nodos = [], paso = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+            while (paso.nextNode()) { const n = paso.currentNode; if (FINANCE_CIFRA.test(n.nodeValue) && !n.parentElement.closest('.cifra, option, script, style')) nodos.push(n); }
+            nodos.forEach(n => {
+                if (n.parentElement.closest('svg')) { n.parentElement.classList.add('cifra'); return; }
+                const partes = n.nodeValue.split(new RegExp(`(${FINANCE_CIFRA.source})`)), trozo = document.createDocumentFragment();
+                partes.forEach((p, i) => {
+                    if (!p) return;
+                    if (i % 2 === 0) { trozo.append(p); return; }
+                    const s = document.createElement('span'); s.className = 'cifra'; s.textContent = p; trozo.append(s);
+                });
+                n.replaceWith(trozo);
+            });
+        }
+        let financeVigia = null;
+        function financeVigilarCifras() {
+            financeVigia?.disconnect();
+            const dash = document.querySelector('.finance-dashboard');
+            if (!dash || !blurFinances) return;
+            const mirar = () => financeVigia.observe(dash, { childList: true, subtree: true, characterData: true });
+            financeVigia = new MutationObserver(() => { financeVigia.disconnect(); financeTaparCifras(dash); mirar(); });
+            financeTaparCifras(dash);
+            mirar();
+        }
+
         // Cambia solo la clase "blurred" y el icono del botón sobre el DOM ya
         // pintado (en vez de volver a llamar a render(), que sustituiría
         // todo el contenido y perdería la animación de transición del blur).
@@ -214,6 +242,7 @@
             const dash = document.querySelector('.finance-dashboard');
             if (dash) {
                 dash.classList.toggle('blurred', blurFinances);
+                financeVigilarCifras();
                 const btn = dash.querySelector('.finance-blur-toggle');
                 if (btn) {
                     btn.title = blurFinances ? 'Mostrar cifras' : 'Ocultar cifras';
@@ -402,7 +431,7 @@
         function openFinanceSavingsGoalModal(id) {
             const goal = id ? (financeProfile.savingsGoals || []).find(g => g.id === id) : null;
             showModal(`
-                <div class="modal-title">${goal ? 'Editar meta' : '+ Meta de ahorro'}</div>
+                <div class="modal-title">${goal ? 'Editar meta' : 'nueva meta de ahorro'}</div>
                 <div class="modal-label">Nombre</div>
                 <input id="savings-goal-name" class="modal-input" value="${goal ? escapeHtml(goal.name) : ''}" placeholder="Ej: Viaje a Japón">
                 <div class="modal-label">Objetivo (€)</div>
@@ -467,7 +496,7 @@
                 <div class="modal-label" style="margin-top:14px">Nueva cuenta</div>
                 <input id="finance-new-account-name" class="modal-input" placeholder="Nombre">
                 <input id="finance-new-account-balance" class="modal-input" type="number" step="0.01" placeholder="Saldo inicial (€)">
-                <button class="btn-modal-primary" onclick="addFinanceCustomAccount()">+ Añadir cuenta</button>
+                <button class="btn-modal-primary" onclick="addFinanceCustomAccount()">+ añadir cuenta.</button>
             `);
         }
 
@@ -604,7 +633,7 @@
                 <div class="modal-title">Actualización guardada</div>
                 <div style="text-align:center;padding:12px 0">
                     <div style="font-size:12px;color:var(--text-secondary)">Patrimonio operativo</div>
-                    <div style="font-size:24px;font-weight:700;margin:8px 0">${financeMoney(before)} → ${financeMoney(after)}</div>
+                    <div style="font-size:24px;font-weight:700;margin:8px 0">De ${financeMoney(before)} a ${financeMoney(after)}</div>
                     <div style="font-size:15px;font-weight:600;color:${delta >= 0 ? 'var(--c-10b981)' : 'var(--c-dc2626)'}">${delta >= 0 ? '+' : ''}${financeMoney(delta)} este mes</div>
                 </div>
                 <button class="btn-modal-primary" onclick="closeModal()">aceptar.</button>
@@ -841,16 +870,16 @@
                 <div class="longterm-modal-head">
                     <div class="longterm-modal-title">largo plazo.</div>
                     <div class="longterm-modal-head-actions">
-                        <button class="lt-icon-circle" title="Nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()">+</button>
-                        <button class="lt-icon-circle" title="Cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
+                        <button class="vista-icono-btn" title="Nueva cuenta de inversión" aria-label="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button>
+                        <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
                     </div>
                 </div>
 
                 <div class="longterm-grid">
-                    <div class="lt-card lt-card-ring">
-                        <div class="lt-ring" style="--pct:${pctAssigned}"><div class="lt-ring-value">${pctAssigned}%</div></div>
-                        <div class="lt-card-title">Sueldo asignado</div>
-                        <div class="lt-card-sub">${escapeHtml(financeMonthLabel(month))}</div>
+                    <div class="lt-card lt-card-number">
+                        <div class="lt-card-number-value">${pctAssigned} %</div>
+                        <div class="lt-card-title">sueldo asignado.</div>
+                        <div class="lt-card-sub">${escapeHtml(financeMonthLabel(month).toLowerCase())}.</div>
                     </div>
                     <div class="lt-card lt-card-number">
                         <div class="lt-card-number-value">${financeMoney(stats.valorActual)}</div>
@@ -877,7 +906,7 @@
                     <div id="longterm-accounts-list">
                         ${stats.cuentas ? (financeProfile.investmentAccounts || []).map(a => renderInvestmentAccountRow(a)).join('') : '<div class="finance-empty-line" style="margin:8px 0">Todavía no tienes ninguna cuenta.</div>'}
                     </div>
-                    <button class="finance-oneoff-btn" style="margin-top:8px" onclick="openAddInvestmentAccountModal()">+ Nueva cuenta</button>
+                    <button class="finance-oneoff-btn" style="margin-top:8px" onclick="openAddInvestmentAccountModal()">+ nueva cuenta.</button>
                 </div>
 
                 ${stats.totalAportado ? `
@@ -911,7 +940,7 @@
                 <div id="wishlist-list">
                     ${items.length ? items.map(it => renderWishlistRow(it, available)).join('') : '<div class="finance-empty-line" style="margin:8px 0">Todavía no has añadido nada: apunta aquí lo que te gustaría comprarte más adelante.</div>'}
                 </div>
-                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addWishlistItem()">+ Añadir deseo</button>
+                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addWishlistItem()">+ añadir deseo.</button>
             </div>`;
         }
 
@@ -922,7 +951,7 @@
             <div class="wishlist-row">
                 <input class="modal-input wishlist-label" value="${escapeHtml(item.title || '')}" placeholder="Ej. Auriculares, viaje, videoconsola..." oninput="updateWishlistItem('${item.id}','title',this.value,false)" onchange="updateWishlistItem('${item.id}','title',this.value,true)">
                 <input class="modal-input wishlist-price" type="number" min="0" step="0.01" value="${item.price || ''}" placeholder="0.00" oninput="updateWishlistItem('${item.id}','price',this.value,false)" onchange="updateWishlistItem('${item.id}','price',this.value,true)">
-                <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" title="${affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento'}">${affordable ? '✓' : '✕'}</span>
+                <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" title="${affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento'}"><i class="ico ${affordable ? 'ico-ok' : 'ico-x'}" aria-hidden="true"></i></span>
                 <button class="doc-action-delete-btn" title="Eliminar" onclick="removeWishlistItem('${item.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                 <small id="wishlist-horas-${item.id}" class="wishlist-horas">${wishlistHoras(price)}</small>
             </div>`;
@@ -939,7 +968,7 @@
             const affordable = price > 0 && wishlistAvailableSavings() >= price;
             badge.className = 'wishlist-badge ' + (affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no');
             badge.title = affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento';
-            badge.textContent = affordable ? '✓' : '✕';
+            badge.innerHTML = `<i class="ico ${affordable ? 'ico-ok' : 'ico-x'}" aria-hidden="true"></i>`;
             const horas = document.getElementById('wishlist-horas-' + id);
             if (horas) horas.textContent = wishlistHoras(price);
         }
@@ -1015,7 +1044,7 @@
                 <div class="modal-label">aportaciones:</div>
                 <input id="budget-contributions-input" class="modal-input" type="number" min="0" step="0.01" value="${plan.contributions || ''}" placeholder="0.00" oninput="updateBudgetContributions(this.value,false)" onchange="updateBudgetContributions(this.value,true)">
                 <div id="budget-allocations-list">${renderBudgetAllocationsList()}</div>
-                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addBudgetAllocation()">+ Añadir casilla</button>
+                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addBudgetAllocation()">+ añadir casilla.</button>
                 <div id="budget-remaining-bar">${renderBudgetRemainingBar()}</div>
                 <button class="longterm-cta" onclick="recordBudgetMonth()">grabar datos.</button>
             </div>`;
@@ -1164,7 +1193,7 @@
             const month = longtermViewMonth || financeMonthKey();
             const plan = getBudgetPlanForMonth(month);
             if (!plan.allocations.length && !plan.salary && !plan.contributions) { showToast('Añade el sueldo, las aportaciones o al menos una casilla antes de grabar', true); return; }
-            if (!confirm(`¿Grabar la planificación de ${financeMonthLabel(month)}? Pasará al historial: podrás reabrirla con ✎ si hace falta.`)) return;
+            if (!confirm(`¿Grabar la planificación de ${financeMonthLabel(month)}? Pasará al historial: podrás reabrirla si hace falta.`)) return;
             const actuals = {};
             plan.allocations.forEach(a => {
                 // financeProCategorySpend ya descuenta devoluciones/reembolsos
@@ -1260,7 +1289,7 @@
 
         function openAddInvestmentAccountModal(esEmergenciaDefecto) {
             showModal(`
-                <div class="modal-title">${esEmergenciaDefecto ? '+ nueva cuenta remunerada.' : '+ nueva cuenta de inversión.'}</div>
+                <div class="modal-title">${esEmergenciaDefecto ? 'nueva cuenta remunerada.' : 'nueva cuenta de inversión.'}</div>
                 <div class="modal-label">Nombre</div>
                 <input id="inv-acc-name" class="modal-input" placeholder="${esEmergenciaDefecto ? 'Ej. Trade Republic (Emergencia), MyInvestor remunerada...' : 'Ej. Fondo indexado MSCI World, MyInvestor...'}">
                 <div class="modal-label">Tipo</div>

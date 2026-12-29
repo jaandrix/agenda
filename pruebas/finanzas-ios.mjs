@@ -262,6 +262,9 @@ test('objetivo, inversión desde y ficha de inversión en el iPhone', () => {
     assert.equal(d.aportacion, 100, 'hereda la aportación del mes anterior');
     assert.equal(d.valorMes, null, 'el valor no se hereda');
     assert.equal(d.proyeccion.length, 5);
+    const btc = JSON.parse(run(`(() => { const a = invCuenta('inv1'); a.riesgo = 'alto'; const s = __fin.inversionDatos('inv1', ''); delete a.riesgo; return s; })()`));
+    assert.equal(btc.caracter, 'volatil');
+    assert.deepEqual(btc.proyeccion, [], 'lo que sube y baja no lleva proyección');
     assert.throws(() => run(`__fin.inversionGuardarMes('inv1', '${mes}', '100', '')`), /valor de la cuenta/);
     const g = JSON.parse(run(`__fin.inversionGuardarMes('inv1', '${mes}', '100', '1180,5')`));
     const acc = g.cambios.perfil.investmentAccounts[0];

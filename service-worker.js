@@ -69,7 +69,7 @@ async function guardarCopia(request, response, url, propio) {
     await cache.put(request, response);
     // De un archivo propio con versión solo se queda la última: las copias viejas se borran.
     if (propio && url.searchParams.has('v')) {
-        for (const vieja of await cache.keys()) {
+        for (const vieja of await cache.keys(request, { ignoreSearch: true })) {
             const u = new URL(vieja.url);
             if (u.pathname === url.pathname && u.origin === url.origin && u.searchParams.get('v') !== url.searchParams.get('v')) await cache.delete(vieja);
         }

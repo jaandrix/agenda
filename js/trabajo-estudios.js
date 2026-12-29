@@ -674,16 +674,16 @@
 
                 <div class="studies-actions-row studies-actions-row-center">
                     <div class="studies-actions-stack">
-                        <button class="btn-modal-primary studies-inline-add-btn btn-accent-blue" onclick="openAddSubject()">+ asignatura</button>
-                        <button class="btn-modal-primary studies-inline-add-btn" onclick="openAddQuickNote()">+ nota rápida</button>
-                        <button class="btn-modal-primary studies-inline-add-btn" onclick="openQuickNotesList()">notas rápidas${(studies.quickNotes || []).length ? ` (${studies.quickNotes.length})` : ''}</button>
+                        <button class="btn-modal-primary studies-inline-add-btn btn-accent-blue" onclick="openAddSubject()">+ asignatura.</button>
+                        <button class="btn-modal-primary studies-inline-add-btn" onclick="openAddQuickNote()">+ nota rápida.</button>
+                        <button class="btn-modal-primary studies-inline-add-btn" onclick="openQuickNotesList()">notas rápidas.${(studies.quickNotes || []).length ? ` ${studies.quickNotes.length}` : ''}</button>
                         <button class="btn-modal-primary studies-inline-add-btn" onclick="openCalendarioEntregas()">calendario de entregas.</button>
                         ${typeof classroomDisponible === 'function' && classroomDisponible() ? `<button class="btn-modal-primary studies-inline-add-btn" onclick="openClassroom()">classroom.</button>` : ''}
                     </div>
                 </div>
 
                 <section class="studies-section" id="studies-subjects-section">
-                    <h3>Asignaturas${apartadoVisible('universidad') && cuatriActual() ? ` <button class="studies-uni-link" onclick="switchView('universidad')">${nombreCuatri(cuatriActual(), true)} ver la carrera →</button>` : ''}</h3>
+                    <h3>asignaturas.${apartadoVisible('universidad') && cuatriActual() ? ` <button class="studies-uni-link" onclick="switchView('universidad')">${nombreCuatri(cuatriActual(), true)} ver la carrera. <i class="ico ico-der" aria-hidden="true"></i></button>` : ''}</h3>
                     ${asignaturasEnCurso().length ? `<div class="studies-subjects-list">${asignaturasEnCurso().map((s, i, l) => renderSubjectRow(s, i, l.length)).join('')}</div>` : '<div class="finance-empty-line">Aún no has añadido ninguna asignatura.</div>'}
                 </section>
 

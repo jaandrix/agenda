@@ -148,6 +148,7 @@ struct DatosInversion: Decodable, Equatable {
     let referencia: Ref?
     let correo: Double?
     let tasa, extra, ultimaAportacion: Double
+    let caracter: String
     let proyeccion: [Proy]
     let historico: [Hist]
 }
@@ -266,6 +267,13 @@ struct FichaInversionView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             } header: { Text("el mes.") }
 
+            if d.caracter == "volatil" {
+                Section {
+                    Text("Con criptomonedas o acciones nadie sabe a dónde irá el precio, así que aquí no hay proyección: lo que cuenta es lo que has puesto y lo que vale hoy.")
+                        .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                } header: { Text("sube y baja.") }
+            }
+            if !d.proyeccion.isEmpty {
             Section {
                 HStack {
                     Text("rentabilidad anual supuesta.")
@@ -287,6 +295,7 @@ struct FichaInversionView: View {
                     }
                 }
             } header: { Text("si mantienes el ritmo.") }
+            }
 
             FichaFondoSeccion(id: id)
 
@@ -362,7 +371,7 @@ struct FichaInversionView: View {
     }
 
     private func cambiarTasa() async {
-        do { _ = try await escribirFinanzas(c, "inversionTasa", [tasa]); await cargar(mes) }
+        do { _ = try await escribirFinanzas(c, "inversionTasa", [tasa, id]); await cargar(mes) }
         catch { aviso = mensajeMotor(error, "no se pudo guardar.") }
     }
 }

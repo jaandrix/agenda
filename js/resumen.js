@@ -40,7 +40,7 @@
             <div class="card" style="margin-bottom:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                     <div class="card-title">Hoy (${doneCount}/${totalCount})</div>
-                    <button class="btn-secondary" style="width:auto;padding:2px 10px;font-size:11px" onclick="switchView('planner')">ver planificador.</button>
+                    <button class="btn-secondary" style="width:auto;padding:6px 12px;font-size:12.5px;white-space:nowrap" onclick="switchView('planner')">ver planificador.</button>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:2px">
                     ${plannerToday.map(it => `
@@ -51,7 +51,7 @@
                     ${dueToday.map(t => `
                         <label class="weekly-task-row">
                             <input class="weekly-task-check" type="checkbox" ${t.completadas?.[today] ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${t.id}')">
-                            <span class="weekly-task-text" style="${t.completadas?.[today] ? 'text-decoration:line-through;opacity:0.6' : ''}">↻ ${escapeHtml(t.texto)}</span>
+                            <span class="weekly-task-text" style="${t.completadas?.[today] ? 'text-decoration:line-through;opacity:0.6' : ''}"><i class='ico ico-repetir' aria-hidden=true></i> ${escapeHtml(t.texto)}</span>
                         </label>`).join('')}
                     ${weekly.map(t => `
                         <label class="weekly-task-row">

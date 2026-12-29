@@ -430,7 +430,7 @@ Calendario:
                 : `<div class="events-empty-note">Sin eventos próximos${hayFiltro ? ' con este filtro.' : '.'}</div>`;
 
             if (past.length) {
-                html += `<button class="events-past-toggle" onclick="toggleEventsShowPast()">${eventsShowPast ? 'Ocultar pasados' : `Mostrar pasados (${past.length})`}</button>`;
+                html += `<button class="events-past-toggle" onclick="toggleEventsShowPast()">${eventsShowPast ? 'ocultar los pasados.' : `ver los pasados. ${past.length}`}</button>`;
                 if (eventsShowPast) html += renderEventsMonthColumns(past, { reverse: true });
             }
             return html;

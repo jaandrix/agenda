@@ -1441,6 +1441,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const pagina = document.querySelector('#mobile-shell .m-pagina');
             if (!pagina || currentView !== 'calendar') { render(); return; }
             pagina.innerHTML = renderMobileInicio();
+            mobileZonas.pagina = null;
             mobileCentrarCarrusel();
             if (date === antes) return;
             pagina.style.setProperty('--m-dx', date > antes ? '18px' : '-18px');
@@ -1456,7 +1457,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             try { localStorage.setItem('bitacora_m_ver_mes', mobileVerMes ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
             if (mobileVerMes && mobileDiaSel) { const d = new Date(mobileDiaSel + 'T12:00:00'); mobileMes = { y: d.getFullYear(), m: d.getMonth() }; }
             const pagina = document.querySelector('#mobile-shell .m-pagina');
-            if (pagina) pagina.innerHTML = renderMobileInicio(mobileVerMes);
+            if (pagina) { pagina.innerHTML = renderMobileInicio(mobileVerMes); mobileZonas.pagina = null; }
             mobileCentrarCarrusel();
         }
 
@@ -1791,7 +1792,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-lista">${(todas ? lista : lista.slice(0, 1)).map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
                         <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
-                        ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)">→ hoy</button>`}
+                        ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarPendiente('${it.id}', this)" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>
             </div>`;
@@ -2013,7 +2014,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${backlog.length ? `<div class="m-lista">${backlog.map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
                         <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
-                        <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')">→ hoy</button>
+                        <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
                 ${backlogBotonHechas('m-mini m-backlog-hechas')}
@@ -2204,8 +2205,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const fechaCorta = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MOBILE_MESES[d.getMonth()].slice(0, 3)}`; };
             const subEstudios = clasesHoy.length ? `${clasesHoy.length === 1 ? 'una clase' : `${clasesHoy.length} clases`} hoy.` : entregas.length ? `${entregas.length === 1 ? 'una entrega' : `${entregas.length} entregas`} por delante.` : ex ? `examen ${eventCountdownLabel(ex.date).toLowerCase()}.` : 'sin exámenes a la vista.';
             return `${renderMobileCabecera('estudios', subEstudios)}
-                <button class="m-boton m-boton-ancho" onclick="openCalendarioEntregas()">calendario de entregas.</button>
                 ${pestanasEstudios('studies')}
+                <button class="m-boton m-boton-ancho" style="margin-bottom:14px" onclick="openCalendarioEntregas()">calendario de entregas.</button>
                 ${ex ? `
                 <div class="m-destacado">
                     <div class="m-destacado-cifra">${dias === 0 ? 'hoy' : dias}</div>
@@ -3575,6 +3576,13 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         let conRaton = false, enfocadoConRaton = null;
         document.addEventListener('pointerdown', () => { conRaton = true; }, true);
         document.addEventListener('keydown', () => { conRaton = false; }, true);
+        // Las filas que se pulsan con role=button responden también a Enter y a espacio.
+        document.addEventListener('keydown', e => {
+            const el = e.target;
+            if ((e.key !== 'Enter' && e.key !== ' ') || el?.getAttribute?.('role') !== 'button' || el.tagName === 'BUTTON' || el.hasAttribute('onkeydown') || el.dataset.calDate || !el.onclick) return;
+            e.preventDefault(); e.stopPropagation();
+            el.click();
+        }, true);
         document.addEventListener('focusin', e => { enfocadoConRaton = conRaton ? e.target : null; }, true);
         function focoEnControl() {
             const el = document.activeElement;

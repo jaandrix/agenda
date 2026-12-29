@@ -278,6 +278,30 @@ function suscripcionFechaCorta(iso) {
     return new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
 }
 
+// El último cargo que el banco ha confirmado, si ha venido más caro que lo apuntado. Solo cuenta lo conciliado con el
+// extracto; de más del doble no se dice nada, porque suele ser otra cosa.
+function suscripcionSubida(e) {
+    if (e.type !== 'subscription' || e.active === false) return null;
+    const { importe } = cobroDe(e);
+    const t = (financePro.transactions || []).filter(x => x.type === 'expense' && x.recurringEntryId === e.id && x.conciliado && !x.manual && x.date)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const nuevo = Number(t?.amount) || 0;
+    if (!importe || nuevo < importe * 1.01 + .05 || nuevo > importe * 2 || e.subidaVista === nuevo) return null;
+    return { antes: importe, ahora: nuevo, fecha: t.date, alAno: (nuevo - importe) * 12 / cobroDe(e).cada };
+}
+function suscripcionPonerSubida(id) {
+    return suscripcionGuardar(id, e => { const s = suscripcionSubida(e); if (!s) return false; cobroPoner(e, { ...cobroDe(e), importe: s.ahora }); });
+}
+function suscripcionSubidaVista(id) {
+    return suscripcionGuardar(id, e => { const s = suscripcionSubida(e); if (!s) return false; e.subidaVista = s.ahora; });
+}
+function renderAvisosSubida() {
+    return entries.map(e => [e, suscripcionSubida(e)]).filter(([, s]) => s).map(([e, s]) => `<div class="asist-suscripcion">
+            <div><b>${escapeHtml(e.title)} ha subido.</b><span>De ${financeMoney(s.antes)} a ${financeMoney(s.ahora)} en el cargo del ${suscripcionFechaCorta(s.fecha)}: ${financeMoney(s.alAno)} más al año.</span></div>
+            <div class="asist-suscripcion-botones"><button class="pedido-btn" onclick="suscripcionPonerSubida('${jsAttr(e.id)}')">poner el precio nuevo.</button><button class="pedido-btn" onclick="suscripcionSubidaVista('${jsAttr(e.id)}')">ya lo sé.</button></div>
+        </div>`).join('');
+}
+
 function renderAvisosCobroTrasBaja() {
     return entries.filter(e => e.type === 'subscription').map(e => {
         const cobros = suscripcionCobrosTrasBaja(e);

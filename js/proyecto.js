@@ -210,7 +210,7 @@ function openProyectoTarea(tid) {
         <div class="modal-label">Notas</div>
         <textarea id="pt-notas" class="modal-input" rows="3">${escapeHtml(t.notas || '')}</textarea>
         <button class="btn-modal-primary" onclick="guardarProyectoTarea('${tid}')">guardar.</button>
-        <button class="btn-secondary" style="margin-top:8px" onclick="closeModal();proyectoAHoy('${p.id}','${tid}')">→ hoy.</button>
+        <button class="btn-secondary" style="margin-top:8px" onclick="closeModal();proyectoAHoy('${p.id}','${tid}')"><i class="ico ico-der" aria-hidden="true"></i> hoy.</button>
         <button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="borrarProyectoTarea('${tid}')">eliminar tarea.</button>
     `);
 }
@@ -292,7 +292,7 @@ function renderProyectoTarea(p, t) {
     return `<div class="proy-tarea estado-${t.estado}">
         <button class="proy-estado" onclick="proyectoCambiarEstado('${t.id}')" aria-label="Cambiar estado: ${PROYECTO_ESTADOS[t.estado]}" title="${PROYECTO_ESTADOS[t.estado]}"></button>
         <button class="proy-tarea-txt" onclick="openProyectoTarea('${t.id}')"><b>${escapeHtml(t.texto)}</b>${t.fecha || t.notas ? `<span class="${vencida ? 'vencida' : ''}">${[t.fecha ? proyectoFechaCorta(t.fecha) : '', t.notas ? 'con notas' : ''].filter(Boolean).join(', ')}</span>` : ''}</button>
-        ${t.estado !== 'hecha' ? `<button class="proy-icono ${sig?.id === t.id ? 'on' : ''}" onclick="proyectoMarcarSiguiente('${t.id}')" title="Siguiente paso" aria-label="Marcar como siguiente paso">★</button><button class="proy-hoy" onclick="proyectoAHoy('${p.id}','${t.id}')">→ hoy</button>` : ''}
+        ${t.estado !== 'hecha' ? `<button class="proy-icono ${sig?.id === t.id ? 'on' : ''}" onclick="proyectoMarcarSiguiente('${t.id}')" title="Siguiente paso" aria-label="Marcar como siguiente paso">★</button><button class="proy-hoy" onclick="proyectoAHoy('${p.id}','${t.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>` : ''}
     </div>`;
 }
 
@@ -307,7 +307,7 @@ function renderProyectoResumen(p) {
         <div class="proy-bloque proy-siguiente">
             <div class="proy-etiqueta">siguiente paso.</div>
             ${sig ? `<div class="proy-siguiente-txt">${escapeHtml(sig.texto)}</div>
-                <div class="proy-botones"><button class="btn-modal-primary" onclick="proyectoSiguienteHecho()">hecho.</button><button class="btn-secondary" onclick="proyectoAHoy('${p.id}','${sig.id}')">→ hoy.</button></div>`
+                <div class="proy-botones"><button class="btn-modal-primary" onclick="proyectoSiguienteHecho()">hecho.</button><button class="btn-secondary" onclick="proyectoAHoy('${p.id}','${sig.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy.</button></div>`
                 : `<div class="proy-siguiente-txt proy-vacio">${total ? 'Todo hecho. Apunta lo siguiente en tareas.' : 'Escribe la primera tarea: la más pequeña que te haga avanzar.'}</div>
                 <div class="proy-botones"><button class="btn-secondary" onclick="proyectoPestana='tareas';render()">+ tarea.</button></div>`}
         </div>
@@ -505,7 +505,7 @@ function renderGestorProyecto(p) {
     const pestanas = [['resumen', 'resumen.'], ['tareas', `tareas.${p.tareas.length ? ` <small>${p.tareas.filter(t => t.estado !== 'hecha').length}</small>` : ''}`], ['fases', `fases.${p.fases.length ? ` <small>${p.fases.length}</small>` : ''}`], ['diario', 'diario.']];
     const cuerpo = proyectoPestana === 'tareas' ? renderProyectoTareas(p) : proyectoPestana === 'fases' ? renderProyectoFases(p) : proyectoPestana === 'diario' ? renderProyectoDiario(p) : renderProyectoResumen(p);
     return `<div class="proy">
-        <button class="est-enlace" onclick="cerrarProyecto()">← proyectos.</button>
+        <button class="est-enlace" onclick="cerrarProyecto()"><i class="ico ico-izq" aria-hidden="true"></i> proyectos.</button>
         <div class="proy-cab">
             <div>
                 <div class="proy-titulo">${escapeHtml(p.title)}</div>
@@ -530,7 +530,7 @@ function renderSiguientesPasos() {
         <div class="planner-backlog-head"><div class="planner-backlog-title">siguientes pasos.</div></div>
         ${filas.map(({ p, t }) => `<div class="planner-backlog-row">
             <div class="planner-backlog-row-body" onclick="abrirProyecto('${p.id}')" style="cursor:pointer"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div><div class="planner-backlog-row-notes">${escapeHtml(p.title)}</div></div>
-            ${hoy.some(it => it.proyectoTareaId === t.id) ? '<span class="proy-en-hoy">en hoy.</span>' : `<button class="proy-hoy" onclick="proyectoAHoy('${p.id}','${t.id}')">→ hoy</button>`}
+            ${hoy.some(it => it.proyectoTareaId === t.id) ? '<span class="proy-en-hoy">en hoy.</span>' : `<button class="proy-hoy" onclick="proyectoAHoy('${p.id}','${t.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
         </div>`).join('')}
     </div>`;
 }

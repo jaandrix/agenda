@@ -48,7 +48,7 @@ const GUIA_IA_CUENTA = `## Cuenta y beta abierta
 - **Verificación en dos pasos (opcional):** Ajustes → cuenta → «verificación en dos pasos.». Hace falta una app de códigos (Contraseñas del iPhone, Google Authenticator, Authy...). Al activarla se cierra la sesión en los demás dispositivos y se enseña una clave que hay que guardar fuera del móvil: con ella se recupera el código en otro móvil. Sin móvil y sin clave, se quita desde otro dispositivo que siga abierto o se escribe a soporte@appbitacora.es.
 - **En un ordenador que no es tuyo:** marca «este no es mi ordenador.» al entrar; al cerrar la ventana no queda nada.
 - **Llevarse los datos:** Ajustes → «tus datos.» → «exportar.» (un archivo JSON con todo). Finanzas tiene además su propio «exportar.» en texto, pensado para pegárselo a una IA.
-- **Borrar la cuenta:** Ajustes → zona de riesgo → «eliminar mi cuenta.». Es definitivo.
+- **Borrar la cuenta:** Ajustes → riesgo → «eliminar mi cuenta.». Es definitivo.
 - **Cerrar sesión en todos los dispositivos:** Ajustes → «cerrar sesión en todas partes.».`;
 
 const GUIA_IA_PRIMEROS = `## Primeros pasos (para alguien que empieza)

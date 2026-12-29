@@ -91,7 +91,7 @@
     body:not(.mobile-standalone) .year-cal-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
 
     /* ---------- Botones ---------- */
-    body:not(.mobile-standalone) .btn-modal-primary { border-radius: 14px; transition: opacity .15s ease, transform .2s var(--ease-out); }
+    body:not(.mobile-standalone) .btn-modal-primary { border-radius: 10px; transition: opacity .15s ease, transform .2s var(--ease-out); }
     body:not(.mobile-standalone) .btn-modal-primary:active { transform: scale(.98); }
     /* .btn-acento trae fondo de tinta y letra clara: con este fondo encima se quedaba la letra sin contraste. */
     body:not(.mobile-standalone) .btn-secondary:where(:not(.btn-acento)) { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
@@ -315,7 +315,7 @@
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .cal-sem-mas { background: none; color: var(--text-secondary); }
-    .cal-sem-cuerpo { max-height: max(360px, calc(100vh - 360px)); overflow-y: auto; border-top: 1px solid var(--border); margin: 0 -12px; padding: 0 12px; scrollbar-width: thin; }
+    .cal-sem-cuerpo { max-height: max(360px, calc(100vh - 360px)); overflow-y: auto; border-top: 1px solid var(--border); margin: 0 -12px; padding: 0 12px; }
     .cal-sem-rejilla { position: relative; margin: 10px 0 12px; }
     .cal-sem-horas { position: relative; }
     .cal-sem-horas span { position: absolute; right: 10px; transform: translateY(-50%); font-size: var(--fs-mini); color: var(--text-muted); font-variant-numeric: tabular-nums; }

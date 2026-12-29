@@ -65,7 +65,7 @@
                     ${tasks.length?`<div class="project-roadmap">${tasks.map((task,i)=>`
                         <label class="project-roadmap-item" onclick="event.stopPropagation()">
                             <input type="checkbox" class="project-roadmap-checkbox" ${task.done?'checked':''} onchange="toggleProjectTask('${entry.id}',${i})">
-                            <span class="project-roadmap-check ${task.done?'done':''}">${task.done?'✓':i+1}</span>
+                            <span class="project-roadmap-check ${task.done?'done':''}">${task.done?'<i class="ico ico-ok" aria-hidden="true"></i>':i+1}</span>
                             <span class="project-roadmap-text ${task.done?'done':''}">${escapeHtml(task.text)}</span>
                         </label>`).join('')}</div>`:'<span class="entry-detail-value">Sin hitos todavía.</span>'}</div>`;
                 const features=Array.isArray(entry.features)?entry.features:[];
@@ -108,7 +108,7 @@
                 if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
                 fields+=`<div class="entry-detail-field work-docs-section" style="grid-column:1/-1">
                     <div class="entry-detail-label">Documentos (contratos, nóminas...)</div>
-                    <button class="btn-secondary" style="width:auto;margin-bottom:10px" onclick="document.getElementById('work-doc-input-${entry.id}').click()">+ Subir documento</button>
+                    <button class="btn-secondary" style="width:auto;margin-bottom:10px" onclick="document.getElementById('work-doc-input-${entry.id}').click()">+ subir documento.</button>
                     <input type="file" id="work-doc-input-${entry.id}" accept="application/pdf" style="display:none" onchange="handleWorkDocUpload(event,'${entry.id}')">
                     <div id="work-doc-list-${entry.id}">Cargando documentos...</div>
                 </div>`;
@@ -483,7 +483,7 @@
                     <div id="expenses-list">
                         ${expenses.map((exp, i) => renderExpenseRow(exp, i)).join('')}
                     </div>
-                    <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ Añadir gasto</button>
+                    <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ añadir gasto.</button>
                     <div id="expenses-total">Total: ${expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0).toLocaleString('es-ES')}\u00a0€</div>
                     <div class="modal-label">Notas</div>
                     <textarea id="modal-notes" class="modal-input" rows="2">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>

@@ -18,7 +18,8 @@ const PROFE_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const PROFE_LETRAS = ['', 'L', 'M', 'X', 'J', 'V', 'S'];
 const PROFE_COLORES = ['#e07a3f', '#3f7be0', '#3a9e64', '#c94f7c', '#8a63d2', '#cf9f22', '#2aa5a0', '#8b6f55'];
 let profeDesde = null;
-let profeSemanas = 0;
+// Cuatro semanas al entrar: el curso entero son miles de casillas y tardaba en abrirse. Sigue a un toque.
+let profeSemanas = 4;
 let profeIrAHoy = false;
 let profeVista = 'cuadrante';
 let profePendAbierto = null;
@@ -240,7 +241,7 @@ function renderProfesorado() {
                 <span class="profe-rango">${profeFecha(dias[0])} – ${profeFecha(dias[dias.length - 1])}</span>
                 ${profeSemanas ? `<button class="cal-nav-arrow" onclick="profeMover(1)" aria-label="Después"><i class='ico ico-der' aria-hidden=true></i></button>` : ''}
                 <div class="profe-nav-der">
-                    ${[[1, '1 semana'], [2, '2 semanas'], [4, '4 semanas'], [0, 'todo el curso']].map(([n, t]) => `<button class="profe-chip ${profeSemanas === n ? 'activa' : ''}" onclick="profeSemanas=${n};profeIrAHoy=${n === 0};render()">${t}</button>`).join('')}
+                    ${[[1, '1 semana.'], [2, '2 semanas.'], [4, '4 semanas.'], [0, 'todo el curso.']].map(([n, t]) => `<button class="profe-chip ${profeSemanas === n ? 'activa' : ''}" onclick="profeSemanas=${n};profeIrAHoy=${n === 0};render()">${t}</button>`).join('')}
                     <button class="profe-chip" onclick="profeDesde=null;profeIrAHoy=true;render()">hoy.</button>
                     ${profeGrande ? '' : '<button class="profe-chip profe-chip-grande" onclick="abrirProfeGrande()" title="El cuadrante a toda la ventana, sin nada más">pantalla grande.</button>'}
                 </div>

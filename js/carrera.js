@@ -66,7 +66,7 @@ function renderCarrera() {
         <header class="lab-cab">
             <div>
                 <div class="lab-sobre">agente de carrera.</div>
-                <div class="lab-mes">tu búsqueda de empleo</div>
+                <div class="lab-mes">tu búsqueda de empleo.</div>
             </div>
             <div class="lab-controles">
                 ${pestanas.map(([k, t]) => `<button class="lab-btn ${carreraPestana === k ? 'lab-btn-principal' : ''}" onclick="carreraIr('${k}')">${t}</button>`).join('')}

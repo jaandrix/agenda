@@ -346,7 +346,7 @@ function renderAlumnoProfe(c) {
     const deberes = c.deberes.filter(d => d.entrega <= isoLocal(new Date()));
     const entregados = deberes.filter(d => d.entregados?.[a.id]).length;
     return `
-        <button class="pedido-btn" style="margin-bottom:12px" onclick="profeFicha.alumno=null;repintarFichaProfe()">← cuaderno.</button>
+        <button class="pedido-btn" style="margin-bottom:12px" onclick="profeFicha.alumno=null;repintarFichaProfe()"><i class="ico ico-izq" aria-hidden="true"></i> cuaderno.</button>
         <div class="profe-alumno-cab"><b>${escapeHtml(a.nombre)}</b><span class="profe-alumno-media ${media !== null && media < 5 ? 'suspenso' : ''}">${profeNotaTexto(media)}</span></div>
         <div class="profe-ficha-cifras">
             ${porPeriodo.map(([k, m]) => `<div class="${m < 5 ? 'mal' : ''}"><b>${profeNotaTexto(m)}</b><small>${k}ª evaluación</small></div>`).join('')}

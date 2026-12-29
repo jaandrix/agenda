@@ -215,7 +215,7 @@
 
         function openAddCollectible() {
             showModal(`
-                <div class="modal-title">+ Coleccionable</div>
+                <div class="modal-title">nuevo coleccionable</div>
                 <div class="modal-label">Nombre</div>
                 <input id="collectible-name" class="modal-input" type="text" placeholder="Ej: Carta Charizard 1ª edición">
                 <div class="modal-label">Categoría</div>
@@ -439,7 +439,7 @@
 
         function openAddCollectibleCategory() {
             showModal(`
-                <div class="modal-title">+ Categoría de coleccionables</div>
+                <div class="modal-title">nueva categoría</div>
                 <div class="modal-label">Nombre de la categoría</div>
                 <input id="collectible-category-name" class="modal-input" type="text" placeholder="Ej: Figuras, Vinilos, Cómics...">
                 <button class="btn-modal-primary" onclick="saveNewCollectibleCategory()">añadir categoría.</button>

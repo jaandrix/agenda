@@ -115,7 +115,7 @@ function renderBienvenidaPaso() {
         <div class="bienvenida-progreso">${BIENVENIDA_PASOS.map((_, i) => `<span class="${i <= bienvenidaPaso ? 'hecho' : ''}"></span>`).join('')}</div>
         <div class="bienvenida-cuerpo">${cuerpo}</div>
         <div class="bienvenida-nav">
-            ${bienvenidaPaso ? '<button class="btn-secondary" onclick="bienvenidaIr(-1)">← atrás.</button>' : '<button class="bienvenida-saltar" onclick="terminarBienvenida()">saltar.</button>'}
+            ${bienvenidaPaso ? '<button class="btn-secondary" onclick="bienvenidaIr(-1)"><i class="ico ico-izq" aria-hidden="true"></i> atrás.</button>' : '<button class="bienvenida-saltar" onclick="terminarBienvenida()">saltar.</button>'}
             <button class="btn-modal-primary" id="bv-seguir" onclick="${paso === 'semana' ? 'bienvenidaApuntar()' : ultimo ? 'terminarBienvenida()' : 'bienvenidaIr(1)'}">${ultimo ? 'empezar.' : 'siguiente →'}</button>
         </div>`;
 }

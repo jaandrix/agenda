@@ -1297,3 +1297,33 @@ test('cambiar el nombre de una cuenta de inversión conserva sus aportaciones y 
     assert.equal(r.aportado, 130);
     assert.equal(r.campo, true);
 });
+
+test('inversiones: bitcoin no lleva proyección, un fondo sí y una cuenta con interés es remunerada', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        __vaciar();
+        const op = { fecha: '2026-12-01', tipo: 'compra', cantidad: 1, precio: 100, comision: 0 };
+        const cuenta = (id, x) => ({ id, name: id, contributions: [{ month: '2026-11', amount: 100, value: 100 }, { month: '2026-12', amount: 100, value: 205 }], horizonte: 'largo', riesgo: 'bajo', ...x });
+        financeProfile.investmentAccounts = [
+            cuenta('btc', { posiciones: [{ id: 'p', tipo: 'cripto', fuente: 'coingecko', idPrecio: 'bitcoin', nombre: 'Bitcoin', simbolo: 'BTC', operaciones: [op] }] }),
+            cuenta('fondo', {}), cuenta('hucha', { tae: 2 })];
+        return JSON.stringify(financeProfile.investmentAccounts.map(a => ({ c: invCaracter(a), riesgo: invRiesgo(a), futuro: invFichaHtml(a).includes('si mantienes'), mueve: invFichaHtml(a).includes('si el precio se mueve') })));
+    })()`));
+    assert.deepEqual(r.map(x => x.c), ['volatil', 'fondo', 'remunerada']);
+    assert.equal(r[0].riesgo, 'alto', 'el ajuste decía bajo');
+    assert.equal(r[0].futuro, false);
+    assert.equal(r[0].mueve, true);
+    assert.equal(r[1].mueve, false);
+});
+
+test('suscripción que sube de precio: avisa con el cargo del banco y no con el apuntado por la app', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`(() => {
+        __vaciar();
+        entries = [{ id: 's1', type: 'subscription', title: 'Netflix', amount: 12.99, renewalDay: 1, active: true }];
+        const s = x => { financePro.transactions = [{ id: 't', date: '2026-12-01', type: 'expense', account: 'bancos', recurringEntryId: 's1', amount: 14.99, conciliado: true, ...x }]; return suscripcionSubida(entries[0]); };
+        return JSON.stringify([s({}), s({ conciliado: false }), s({ amount: 12.99 }), s({ amount: 60 })]);
+    })()`));
+    assert.equal(Math.round(r[0].alAno * 100), 2400);
+    assert.deepEqual(r.slice(1), [null, null, null]);
+});

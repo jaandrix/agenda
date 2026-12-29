@@ -1113,7 +1113,8 @@
             if (currentView === 'culture') {
                 type = ({ books: 'book', series: 'series', movies: 'movie', games: 'game' })[cultureTab] || 'book';
             } else if (currentView === 'travels') {
-                type = travelPlacesTab === 'places' ? 'place' : 'travel';
+                // La vista ya tiene su «nuevo viaje.»: arriba solo hace falta para apuntar un lugar.
+                type = travelPlacesTab === 'places' ? 'place' : null;
             }
             if (type) {
                 btn.style.display = 'flex';
@@ -1361,7 +1362,7 @@
             return `<div class="font-option-list">${FONT_OPTIONS.map(f => `
                 <div class="font-option-row${f.id === current ? ' font-option-row-active' : ''}" onclick="setFontPref('${f.id}')">
                     <div class="font-option-preview" style="font-family:${f.stack}">${escapeHtml(f.label)}</div>
-                    <div class="font-option-check">${f.id === current ? '✓' : ''}</div>
+                    <div class="font-option-check">${f.id === current ? '<i class="ico ico-ok" aria-hidden="true"></i>' : ''}</div>
                 </div>`).join('')}</div>`;
         }
 

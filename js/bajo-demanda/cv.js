@@ -149,7 +149,7 @@ function renderCvPaso() {
         <div class="cv-pregunta">${pregunta}</div>
         ${cuerpo}
         <div class="cv-nav">
-            ${cvPaso ? '<button class="btn-secondary" onclick="cvIr(-1)">← atrás.</button>' : '<span></span>'}
+            ${cvPaso ? '<button class="btn-secondary" onclick="cvIr(-1)"><i class="ico ico-izq" aria-hidden="true"></i> atrás.</button>' : '<span></span>'}
             ${ultimo ? '<button class="btn-modal-primary" onclick="guardarYGenerarCv()">descargar pdf.</button>' : '<button class="btn-modal-primary" onclick="cvIr(1)">siguiente →</button>'}
         </div>`;
 }
