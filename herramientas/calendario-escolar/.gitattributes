@@ -1,0 +1,2 @@
+# El .ics lleva CRLF por norma (RFC 5545): que git no lo cambie.
+*.ics -text

@@ -68,7 +68,7 @@
                 // muestra igual, con instrucciones manuales.
                 setTimeout(function () { if (!pwaDeferredPrompt) showPwaInstallButton('manual'); }, 1200);
 
-                if ('serviceWorker' in navigator) {
+                if ('serviceWorker' in navigator && !(window.bitacoraAjeno && window.bitacoraAjeno.activo())) {
                     window.addEventListener('load', function () {
                         navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(function () {});
                         // Comprueba si hay una versión nueva del propio service-worker.js

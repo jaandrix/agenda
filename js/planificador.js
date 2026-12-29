@@ -1358,10 +1358,11 @@
             const t = document.getElementById('toast');
             if (!t) { showToast(msg); return; }
             window._toastDeshacerFn = alDeshacer;
-            t.innerHTML = `${escapeHtml(msg)} <button type="button" style="margin-left:10px;border:0;background:rgba(255,255,255,.18);color:inherit;font-family:inherit;font-size:12px;font-weight:600;padding:3px 9px;border-radius:8px;cursor:pointer" onclick="ejecutarToastDeshacer()">deshacer.</button>`;
+            t.innerHTML = `${escapeHtml(msg)} <button type="button" class="toast-boton" onclick="ejecutarToastDeshacer()">deshacer.</button>`;
             t.setAttribute('role', 'status');
             t.setAttribute('aria-live', 'polite');
             t.className = 'show';
+            toastBajoTarjeta(t);
             clearTimeout(t._timer);
             t._timer = setTimeout(() => { t.classList.remove('show'); window._toastDeshacerFn = null; }, 6500);
         }

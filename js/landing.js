@@ -228,13 +228,20 @@ aplicarPortadaPerfil();
 // ------------------------------------------------------------
 //  ACTUALIZACIONES (landing): lo nuevo de Bitácora, apartado a
 //  apartado, con su rama y para quién es. Al añadir un apartado o algo
-//  grande, se apunta aquí arriba del todo.
+//  grande, se apunta aquí arriba del todo y se rehace /novedades/ con
+//  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
     { fecha: '2026-12-28', rama: 'todos', nombre: 'el anuario', para: 'quien quiere guardar su año.', texto: 'Tu año en un PDF para leer o imprimir: planes, viajes, libros, películas, rutinas y estudios. Tú eliges qué entra; el dinero y las notas empiezan apagados.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'tu gente', para: 'quien quiere cuidar a su gente.', texto: 'En Social, una ficha por persona con su cumpleaños, los planes que habéis hecho, las cuentas pendientes, tus notas y las ideas de regalo. Privada: solo la ves tú.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'la cena, según el día', para: 'quien planifica las comidas.', texto: 'En la planificación de la Despensa, junto a cada día, lo que ya tienes: un plan por la noche, una clase que acaba tarde, un turno, un viaje o una comida fuera.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'antes de irte', para: 'quien se va de viaje.', texto: 'En la ficha del viaje, todo lo que ya tenías apuntado para esas fechas: clases, turnos, exámenes, tareas, cobros, platos y paquetes. No mueve nada; lo decides tú.' },
+    { fecha: '2026-12-28', rama: 'work', nombre: 'alumnos con iniciales y borrado de fin de curso', para: 'quien da clase.', texto: 'Al añadir alumnos puedes dejar solo sus iniciales con un botón y, al acabar el curso, borrar sus datos de una vez sin perder el temario.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'verificación en dos pasos', para: 'quien quiere más seguridad al entrar.', texto: 'En Ajustes, cuenta, puedes pedir un código de tu móvil además de la contraseña. Es opcional y se quita cuando quieras.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'este no es mi ordenador', para: 'quien entra desde clase, el trabajo o una biblioteca.', texto: 'Marca la casilla al entrar y, al cerrar la ventana, en ese ordenador no queda ni la sesión ni tus datos.' },
+    { fecha: '2026-12-28', rama: 'todos', nombre: 'enlaces de la ia: solo lectura y un año de vida', para: 'quien usa Claude o ChatGPT con su bitácora.', texto: 'En Ajustes, conexiones, «+ enlace de solo lectura» deja que una IA consulte tu bitácora sin poder tocar nada. Los enlaces duran un año: te avisamos con un mes y se renuevan con un botón, sin volver a pegarlos. Y las inversiones y todo lo que quite algo esperan tu visto bueno en la bandeja.' },
+    { fecha: '2026-12-28', rama: 'finances', nombre: 'en qué se te va el dinero, sin cuenta', para: 'quien quiere mirar su extracto sin apuntarse a nada.', texto: 'Una página abierta donde eliges el extracto de tu banco (CSV o Excel) y ves en qué gastas por categoría, comercio y mes. Se lee en tu navegador con el mismo importador de la app: no se envía ni se guarda. Está al pie de la portada.' },
+    { fecha: '2026-12-28', rama: 'school', nombre: 'qué nota necesito y calendario escolar', para: 'quien estudia, da clase o tiene hijos en el cole.', texto: 'Dos páginas abiertas, sin cuenta: una calcula la nota que te hace falta en lo que queda, con pesos y mínimos; la otra te da el calendario escolar de Zaragoza para el móvil. Están al pie de la portada.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'avisos dentro de la app', para: 'todos.', texto: 'La campana junta lo de hoy, lo pendiente y lo de tus amigos, dice cuántos no has visto y deja quitarlos. Y cuando un evento está a punto de empezar, sale una tarjeta arriba.' },
     { fecha: '2026-12-28', rama: 'home', nombre: 'medias estrellas y valorar sin abrir', para: 'quien apunta libros, series, películas o juegos.', texto: 'Pasa el ratón por una tarjeta de Ocio y ponle nota ahí mismo, de medio en medio punto.' },
     { fecha: '2026-12-28', rama: 'todos', nombre: 'eventos que se repiten y con varios avisos', para: 'quien tiene clases, turnos o citas fijas.', texto: 'Un evento puede repetirse cada día, semana, mes o año, con hora de fin. Al cambiarlo eliges si es solo ese día o toda la serie. Los avisos se eligen por evento, de «a la hora» a una semana antes, y al guardar te dice si se pisa con otro.' },
@@ -279,7 +286,7 @@ const NOVEDADES = [
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una guía para tu ia', para: 'quien quiere sacarle todo el partido.', texto: 'En Ajustes y en la guía: descarga un archivo con todo Bitácora y pásaselo a ChatGPT, Claude o Gemini. Te enseña a hacer cualquier cosa paso a paso y te ayuda si algo no te funciona.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'una gráfica de dinero nueva', para: 'quien lleva sus finanzas.', texto: 'Tu patrimonio día a día, con cuánto ha cambiado en el periodo y dónde empezaste. Pasa el dedo para ver cualquier día. Y el historial de tus presupuestos, mes a mes.' },
     { fecha: '2026-10-24', rama: 'todos', nombre: 'enlaces, viajes, panorama y asignaturas, renovados', para: 'todos.', texto: 'Enlaces con buscador y favoritos; Viajes con tu próximo viaje arriba y pestañas; Panorama con tarjetas que enseñan lo que hay dentro; y la ficha de cada asignatura con próximas entregas y tu progreso.' },
-    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: tu amigo tiene 30 días de prueba en vez de 14 y, cuando entra, los dos desbloqueáis el tema «oliva.».' },
+    { fecha: '2026-10-23', rama: 'todos', nombre: 'invita a un amigo', para: 'quien quiere compartir bitácora.', texto: 'En Ajustes → cuenta tienes tu código y tu enlace: cuando entra, los dos desbloqueáis el tema «oliva.».' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'todas tus tareas en el inicio del móvil', para: 'quien se organiza desde el móvil.', texto: 'El inicio enseña también las tareas sin día, con su «→ hoy». Lo que marcas como hecho se queda a la vista media hora, por si fue sin querer, y luego se va; «ver las hechas.» lo trae de vuelta.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'tu mes, en una tarjeta', para: 'quien quiere enseñar su mes.', texto: 'En Panorama → «tu mes.», una imagen vertical con tus planes, viajes, lecturas, tareas y rutinas del mes, lista para stories. Quitas lo que no quieras enseñar antes de guardarla.' },
     { fecha: '2026-10-23', rama: 'todos', nombre: 'ajustes, con buscador', para: 'todos.', texto: 'Ajustes tiene un buscador y un índice arriba, y los grupos están más ordenados. Desde Ayuda puedes poner (o quitar) la semana de ejemplo.' },
@@ -330,35 +337,6 @@ const NOVEDADES = [
 ];
 
 // Se pintan las primeras y el resto al pedirlas: pintar todo el histórico de una vez hacía lenta la apertura.
-function novedadesFilas(desde, hasta) {
-    const mes = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-    let ultimoMes = desde ? mes(NOVEDADES[desde - 1].fecha) : '';
-    return NOVEDADES.slice(desde, hasta).map(n => {
-        const m = mes(n.fecha);
-        const cab = m !== ultimoMes ? `<div class="novedades-mes">${m}.</div>` : '';
-        ultimoMes = m;
-        return `${cab}<article class="novedad">
-            <div class="novedad-cab"><span class="novedad-nuevo">nuevo en bitácora.</span><span class="novedad-rama">bitácora<b>#${n.rama}</b></span></div>
-            <h3>${n.nombre}.</h3>
-            <p>${n.texto}</p>
-            <div class="novedad-para">para ${n.para}</div>
-        </article>`;
-    }).join('');
-}
-// Novedades es una sección de la portada: se pintan las seis últimas al cargar y el resto con «ver anteriores.».
-function pintarNovedades() {
-    const lista = document.getElementById('l3-nov-lista');
-    if (!lista || lista.children.length) return;
-    lista.innerHTML = novedadesFilas(0, 6);
-    if (NOVEDADES.length <= 6) lista.nextElementSibling?.remove();
-}
-function novedadesMas(btn) {
-    const caja = btn.previousElementSibling;
-    const n = caja.querySelectorAll('.novedad').length;
-    caja.insertAdjacentHTML('beforeend', novedadesFilas(n, n + 20));
-    if (n + 20 >= NOVEDADES.length) btn.remove();
-}
-
 // ============================================================
 //  PORTADA v3: el cuaderno con separadores. La frase del separador
 //  abierto pasa por el intérprete real de «apuntar.» (js/apuntar.js, que
@@ -653,7 +631,6 @@ function novedadesMas(btn) {
             { duration: 560, delay: retraso + j * 80, easing: sube, fill: 'backwards' }));
     }
     // La barra de arriba (y «novedades.» del pie) bajan deslizando hasta su sección.
-    pintarNovedades();
     document.querySelectorAll('.l3-top-nav a[href^="#"], .l3-pie a[href^="#"]').forEach(a => a.addEventListener('click', e => {
         const destino = document.querySelector(a.getAttribute('href'));
         if (!destino) return;
@@ -772,49 +749,6 @@ function novedadesMas(btn) {
         b.addEventListener('click', cambiar);
     });
 
-    // Tu ia: cuatro pasos. Si la sección cabe en la pantalla, se queda fija y el scroll los recorre (la raya de
-    // cada paso se llena al bajar); si no, avanzan solos al verla. Los pasos también se tocan.
-    const IA_FRASES = ['primero, se lo pides a tu ia.', 'llega a tu bitácora sola.', 'lo de tu dinero, lo validas tú.', 'y queda en su sitio.'];
-    const iaPista = document.getElementById('l3-ia');
-    const iaCaja = iaPista?.querySelector('.l3-ia');
-    const iaBotones = [...document.querySelectorAll('.l3-ia-guia button')];
-    let iaPaso = 0, iaTocado = false, iaFija = false;
-    window.l3Ia = function (n) {
-        if (n === iaPaso) return;
-        iaPaso = n;
-        document.getElementById('l3-ia-frag').dataset.paso = n;
-        const h = document.getElementById('l3-ia-t');
-        h.textContent = IA_FRASES[n];
-        if (!reducido) h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-        iaBotones.forEach((b, i) => { b.classList.toggle('on', i === n); b.classList.toggle('hecho', i < n); b.setAttribute('aria-selected', String(i === n)); });
-    };
-    function iaMedir() {
-        if (!iaPista || !iaCaja) return;
-        const alto = iaCaja.offsetHeight;
-        iaFija = !reducido && innerWidth >= 900 && alto < innerHeight - 24;
-        iaPista.classList.toggle('fija', iaFija);
-        iaPista.style.height = iaFija ? (alto + innerHeight * 1.8) + 'px' : '';
-        iaCaja.style.top = iaFija ? Math.max(0, (innerHeight - alto) / 2) + 'px' : '';
-    }
-    function iaScroll() {
-        if (!iaFija) return;
-        const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-        const p = Math.max(0, Math.min(.9999, (Number.parseFloat(iaCaja.style.top) - r.top) / recorrido));
-        const n = Math.floor(p * 4);
-        l3Ia(n);
-        iaBotones.forEach((b, i) => b.style.setProperty('--lleno', i < n ? 1 : i === n ? (p * 4 - n).toFixed(3) : 0));
-    }
-    iaBotones.forEach((b, i) => b.addEventListener('click', () => {
-        iaTocado = true;
-        if (iaFija) {
-            const r = iaPista.getBoundingClientRect(), recorrido = r.height - iaCaja.offsetHeight;
-            scrollTo({ top: scrollY + r.top - Number.parseFloat(iaCaja.style.top) + recorrido * (i + .5) / 4, behavior: reducido ? 'auto' : 'smooth' });
-        } else l3Ia(i);
-    }));
-    iaMedir();
-    addEventListener('resize', iaMedir);
-    addEventListener('scroll', iaScroll, { passive: true });
-
     // Cierre: el correo viaja a la pantalla de alta
     window.l3Alta = function (e) {
         e.preventDefault();
@@ -836,8 +770,8 @@ function novedadesMas(btn) {
 
     // Entradas escalonadas al llegar
     const entran = document.querySelectorAll('.l3-entra, .l3-banda');
-    document.querySelectorAll('.l3-dia, .l3-ia').forEach(s => {
-        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-ia-frag, .l3-cta')].forEach((el, i) => {
+    document.querySelectorAll('.l3-dia').forEach(s => {
+        [...s.querySelectorAll('h2, p, .l3-dia-plato, .l3-dia-tabs, .l3-dia-acciones, .l3-cta')].forEach((el, i) => {
             el.classList.add('l3-entra');
             el.style.setProperty('--d', (i * 70) + 'ms');
         });
@@ -850,10 +784,6 @@ function novedadesMas(btn) {
             if (!e.isIntersecting) return;
             e.target.classList.add('visto');
             io.unobserve(e.target);
-            if (e.target.classList.contains('l3-ia-frag') && !iaTocado && !iaFija) {
-                let n = 0;
-                const t = setInterval(() => { if (iaTocado || iaFija || n >= 3) return clearInterval(t); n++; l3Ia(n); }, 2400);
-            }
         }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
         todas.forEach(el => io.observe(el));
     }
@@ -881,4 +811,36 @@ function novedadesMas(btn) {
             }
         });
     }, { passive: true });
+})();
+
+// Al acercarse a crear la cuenta o a entrar (ratón, foco o dedo; también al ir a escribir el correo del cierre) se
+// adelanta la descarga de los archivos de la app, que es casi todo lo que se espera después de pulsar. La lista sale del
+// propio /app/, así no hay que mantenerla. No se hace con el ahorro de datos puesto, con una red muy lenta ni si el
+// service worker ya los tiene guardados.
+(function () {
+    const red = navigator.connection;
+    let hecho = false;
+    async function adelantarApp() {
+        if (hecho || red?.saveData || /2g/.test(red?.effectiveType || '') || navigator.serviceWorker?.controller) return;
+        hecho = true;
+        try {
+            const html = await (await fetch('/app/')).text();
+            const enlaza = document.createElement('link').relList?.supports?.('prefetch');
+            new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[src][defer], link[rel="stylesheet"][href], link[rel="preload"][href]').forEach(el => {
+                // Contra la raíz: /app/ lleva <base href="/">.
+                const url = new URL(el.getAttribute('src') || el.getAttribute('href'), location.origin + '/').href;
+                const cors = el.hasAttribute('crossorigin');
+                // Safari no conoce prefetch: ahí se piden sin más y quedan en su caché.
+                if (!enlaza) { fetch(url, cors ? { credentials: 'same-origin' } : { mode: 'no-cors' }).catch(() => { }); return; }
+                const l = document.createElement('link');
+                l.rel = 'prefetch';
+                l.as = el.localName === 'script' ? 'script' : el.getAttribute('as') || 'style';
+                if (cors) l.crossOrigin = 'anonymous';
+                l.href = url;
+                document.head.append(l);
+            });
+        } catch (e) { hecho = false; }
+    }
+    document.querySelectorAll('.l3-cta, .l3-top-entrar, .l3-hueco').forEach(el => ['pointerenter', 'focusin', 'touchstart'].forEach(t =>
+        el.addEventListener(t, adelantarApp, { passive: true })));
 })();

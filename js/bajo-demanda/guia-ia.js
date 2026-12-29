@@ -44,7 +44,9 @@ Ideas clave para entenderla:
 const GUIA_IA_CUENTA = `## Cuenta y beta abierta
 
 - **Crear cuenta:** en appbitacora.es, con correo y contraseña (mínimo 8 caracteres; Bitácora rechaza contraseñas que han aparecido en filtraciones conocidas).
-- **Beta abierta:** Bitácora es gratis y con todas las funciones, sin tarjeta. Los beta testers (quien ya tenía cuenta al abrir la beta, el 27 de octubre de 2026, y quien pone su código de beta tester en Ajustes → «tu cuenta.») la tendrán gratis y completa mientras la app exista. No hay nada que pagar ni ninguna pantalla de pago.
+- **Beta abierta:** Bitácora es gratis y con todas las funciones, sin tarjeta. Los beta testers (quien ya tenía cuenta al abrir la beta, el 27 de octubre de 2026) la tendrán gratis y completa mientras la app exista. No hay nada que pagar ni ninguna pantalla de pago.
+- **Verificación en dos pasos (opcional):** Ajustes → cuenta → «verificación en dos pasos.». Hace falta una app de códigos (Contraseñas del iPhone, Google Authenticator, Authy...). Al activarla se cierra la sesión en los demás dispositivos y se enseña una clave que hay que guardar fuera del móvil: con ella se recupera el código en otro móvil. Sin móvil y sin clave, se quita desde otro dispositivo que siga abierto o se escribe a soporte@appbitacora.es.
+- **En un ordenador que no es tuyo:** marca «este no es mi ordenador.» al entrar; al cerrar la ventana no queda nada.
 - **Llevarse los datos:** Ajustes → «tus datos.» → «exportar.» (un archivo JSON con todo). Finanzas tiene además su propio «exportar.» en texto, pensado para pegárselo a una IA.
 - **Borrar la cuenta:** Ajustes → zona de riesgo → «eliminar mi cuenta.». Es definitivo.
 - **Cerrar sesión en todos los dispositivos:** Ajustes → «cerrar sesión en todas partes.».`;
@@ -151,7 +153,7 @@ const GUIA_IA_RECETAS = [
         'Ajustes → «claude y chatgpt.» → crea el enlace para Claude o para ChatGPT y cópialo. Solo se enseña una vez y es tu llave: no lo compartas.',
         'En Claude: Ajustes → Conectores → Añadir conector personalizado → nómbralo «Bitácora» y pega el enlace. En ChatGPT, añádelo como conector en la configuración de conectores o aplicaciones.',
         'En un chat, activa Bitácora en las herramientas y pide, por ejemplo: «¿qué tengo esta semana?» o «apunta este ticket» (con la foto).',
-        'El dinero y los borrados esperan tu visto bueno en «bandeja ia.»; lo demás se aplica solo y se puede deshacer desde ahí.',
+        'El dinero, las inversiones y todo lo que quite algo esperan tu visto bueno en «bandeja ia.»; lo demás se aplica solo y se puede deshacer desde ahí.',
     ]],
     ['Activar las notificaciones', [
         'En el iPhone, primero instala la app (Safari → Compartir → «Añadir a pantalla de inicio») y ábrela desde su icono.',
@@ -278,7 +280,7 @@ const GUIA_IA_PROBLEMAS = [
     ['Claude o ChatGPT no hacen lo que pido', [
         'Comprueba que Bitácora está activada en las herramientas de ese chat.',
         'Si hay funciones nuevas, abre un chat nuevo para que las vea.',
-        'Los gastos, ingresos, extractos y borrados no se aplican hasta que los valides en «bandeja ia.».',
+        'Los gastos, ingresos, extractos, inversiones y todo lo que quite algo no se aplican hasta que los valides en «bandeja ia.».',
         'Si perdiste el enlace o crees que alguien lo tiene, revócalo en Ajustes y crea otro.',
     ]],
     ['En el iPhone, al tocar un campo no sale el teclado', [
@@ -303,7 +305,7 @@ const GUIA_IA_ATAJOS = `## Atajos de teclado (ordenador)
 const GUIA_IA_GLOSARIO = [
     ['entrada', 'Cualquier cosa guardada con su tipo: evento, viaje, libro, objetivo, cumpleaños, documento…'],
     ['apuntar', 'La captura rápida que entiende frases normales y decide qué crear.'],
-    ['bandeja', 'Donde esperan tu visto bueno los cambios de dinero y los borrados que pide una IA, con el historial de todo lo que han hecho (y su deshacer).'],
+    ['bandeja', 'Donde esperan tu visto bueno los cambios de dinero, de inversiones y los borrados que pide una IA, con el historial de todo lo que han hecho (y su deshacer).'],
     ['conector', 'El enlace que deja a Claude o ChatGPT leer tu Bitácora y apuntar cosas en ella.'],
     ['planificador', 'Tu día hora a hora; cada día empieza a las 4:00.'],
     ['tareas pendientes', 'Tareas sin día ni hora, para pasarlas a hoy cuando toque.'],
