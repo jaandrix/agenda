@@ -232,7 +232,6 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
-    { fecha: '2026-12-29', rama: 'finances', nombre: 'tus cuentas, comparadas', para: 'quien reparte su dinero en varias cuentas.', texto: 'La gráfica de Finanzas dibuja una línea por cuenta, cada una de su color. Pasa el dedo para ver qué había en cada una y pulsa su nombre para quitarla o ponerla.' },
     { fecha: '2026-12-29', rama: 'finances', nombre: 'inversiones que se entienden', para: 'quien tiene fondos, acciones o criptomonedas.', texto: 'La ficha separa lo que sube y baja de lo que da intereses. Con bitcoin o acciones ya no dibuja un futuro: enseña cómo ha ido, a qué precio recuperas lo puesto y qué pasaría si se mueve. Las cuentas, en una lista más clara, y un aviso cuando una suscripción sube de precio.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'ventanas y apartados más ordenados', para: 'todo el mundo.', texto: 'Las mismas pestañas, tarjetas, títulos y botones en toda la app, y barras de deslizar finas que no estorban. Al ocultar las cifras en Finanzas se tapan todas.' },
     { fecha: '2026-12-29', rama: 'home', nombre: 'modo cocina', para: 'quien cocina con el móvil al lado.', texto: 'La receta paso a paso, en letra grande y sin que se apague la pantalla, con avisos para los minutos que dice cada paso. Y «sacar del congelador» en tu planificador la noche antes.' },

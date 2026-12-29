@@ -1327,33 +1327,3 @@ test('suscripción que sube de precio: avisa con el cargo del banco y no con el 
     assert.equal(Math.round(r[0].alAno * 100), 2400);
     assert.deepEqual(r.slice(1), [null, null, null]);
 });
-
-test('gráfica: una línea por cuenta que suma el total, con color fijo y sin las que no tienen dinero', () => {
-    const { run } = cargarApp();
-    const r = JSON.parse(run(`(() => {
-        __vaciar();
-        const hoyOrig = todayISO; todayISO = () => '2026-12-14';
-        financePro.accounts = { efectivo: { name: 'Efectivo', balance0: 0 }, bancos: { name: 'Banco', balance0: 1000 }, online: { name: 'Online', balance0: 100 } };
-        financePro.transactions = [
-            { id: 'a', date: '2026-11-10', account: 'bancos', type: 'expense', amount: 50 },
-            { id: 'b', date: '2026-12-01', account: 'bancos', type: 'transfer', transferTo: 'online', amount: 200 }];
-        financeProfile.emergency = 0; financeProfile.history = [];
-        financeProfile.investmentAccounts = [{ id: 'f', name: 'Fondo', contributions: [{ month: '2026-12', amount: 300, value: 305 }] }];
-        invalidarCachesDerivadas();
-        const total = financeSerieDiaria(null, false), l = financeLineasCuentas(total.length);
-        const cuadra = total.every((d, i) => Math.abs(l.filter(x => x.id[0] === 'c').reduce((s, x) => s + x.v[i], 0) - d.v) < 0.005);
-        financeGrafSeleccion = { cuentas: ['online'], emergencia: false, inv: ['f'] };
-        const elegidas = financeLineasCuentas(total.length).map(x => [x.id, x.color]);
-        financeGrafSeleccion = null;
-        financeProfile.investmentAccounts = Array.from({ length: 9 }, (_, i) => ({ id: 'n' + i, name: 'N' + i, contributions: [{ month: '2026-12', amount: 10, value: 10 }] }));
-        invalidarCachesDerivadas();
-        const muchas = financeLineasCuentas(total.length), otras = muchas[muchas.length - 1];
-        todayISO = hoyOrig;
-        return JSON.stringify({ ids: l.map(x => [x.id, x.color, x.v[x.v.length - 1]]), cuadra, elegidas, n: muchas.length, otras: [otras.id, otras.v[otras.v.length - 1]] });
-    })()`));
-    assert.deepEqual(r.ids, [['c:bancos', 1, 750], ['c:online', 2, 300], ['i:f', 3, 305]]);
-    assert.equal(r.cuadra, true);
-    assert.deepEqual(r.elegidas, [['c:online', 2], ['i:f', 3]]);
-    assert.equal(r.n, 8);
-    assert.deepEqual(r.otras, ['otras', 40]);
-});
