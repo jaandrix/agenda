@@ -43,7 +43,7 @@ function anuarioDatos(anio) {
     poner('planes', 'mes a mes.', anuCuenta(total, 'plan', 'planes'), planes.map(p => ({ ...p, meta: anuDia(p.dia) + (p.veces > 1 ? `, ${anuVeces(p.veces)} en el mes` : '') })), { cifra: total });
 
     poner('viajes', 'los viajes.', '', mios.filter(e => e.type === 'travel' && e.startDate && e.startDate <= hoy && (del(e.startDate) || del(e.endDate))).sort((a, b) => a.startDate.localeCompare(b.startDate)).map(t => ({
-        id: t.id, texto: t.title || t.destination || 'viaje', meta: formatTravelRange(t.startDate, t.endDate),
+        id: t.id, dia: t.startDate, texto: t.title || t.destination || 'viaje', meta: formatTravelRange(t.startDate, t.endDate),
         detalle: [t.destination && t.destination !== t.title ? t.destination : '', t.companions ? `con ${t.companions}` : '', (t.places || []).filter(p => p.visitado).map(p => p.nombre).filter(Boolean).join(', ')].filter(Boolean),
     })));
 
@@ -51,7 +51,10 @@ function anuarioDatos(anio) {
     const fechaOcio = e => e.endDate || (e.type === 'movie' ? e.date : '');
     poner('ocio', 'lo que leíste, viste y jugaste.', '', mios.filter(e => OCIO[e.type] && del(fechaOcio(e)) && fechaOcio(e) <= hoy)
         .sort((a, b) => Object.keys(OCIO).indexOf(a.type) - Object.keys(OCIO).indexOf(b.type) || fechaOcio(a).localeCompare(fechaOcio(b)))
-        .map(e => { const n = notaOcio(e); return { id: e.id, texto: e.title || 'sin título', seccion: OCIO[e.type], meta: [anuDia(fechaOcio(e)), n ? `${String(n).replace('.', ',')} de 5` : ''].filter(Boolean).join(', '), detalle: [e.author].filter(Boolean), nota: n }; }));
+        .map(e => { const n = notaOcio(e); return { id: e.id, dia: fechaOcio(e), nota: n, texto: e.title || 'sin título', seccion: OCIO[e.type], meta: [anuDia(fechaOcio(e)), n ? `${String(n).replace('.', ',')} de 5` : ''].filter(Boolean).join(', '), detalle: [e.author].filter(Boolean), nota: n }; }));
+
+    const islas = grupos.filter(g => g.clave === 'viajes' || g.clave === 'ocio').reduce((t, g) => t + g.items.length, 0);
+    if (islas > 2) poner('carta', 'la carta náutica.', 'cada viaje, libro, película, serie y juego, una isla', [], { cifra: islas, soloCifra: true });
 
     const dias = Object.entries(dailyEffort || {}).filter(([d, v]) => del(d) && v);
     poner('esfuerzo', 'tus días, del 1 al 5.', anuCuenta(dias.length, 'día valorado', 'días valorados'), [], { cifra: dias.length, dias: Object.fromEntries(dias) });
@@ -91,6 +94,29 @@ function anuElegidos(grupos) {
         const items = g.items.filter(i => !q.has('item:' + i.id));
         return { ...g, items, cifra: g.clave === 'planes' ? items.reduce((t, i) => t + (i.veces || 1), 0) : g.cifra };
     }).filter(g => g.items.length || (g.cifra && !g.items.length && g.clave !== 'planes'));
+}
+
+// ---------- la carta náutica ----------
+// La forma de cada isla sale de su título: el mismo libro dibuja siempre la misma, en este año y en cualquier otro.
+function anuAzar(semilla) {
+    let h = 2166136261;
+    for (const c of String(semilla).trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+    return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function anuIsla(titulo, radio) {
+    const r = anuAzar(titulo), ondas = [2, 3, 4, 5, 7, 11].map(k => ({ k, a: r() * .42 / Math.sqrt(k), f: r() * Math.PI * 2 })), chata = .62 + r() * .3, giro = r() * Math.PI, n = 64;
+    const crudo = Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, d = 1 + ondas.reduce((s, o) => s + o.a * Math.sin(o.k * t + o.f), 0), x = Math.cos(t) * d, y = Math.sin(t) * d * chata; return [x * Math.cos(giro) - y * Math.sin(giro), x * Math.sin(giro) + y * Math.cos(giro)]; });
+    const lejos = Math.max(...crudo.map(([x, y]) => Math.hypot(x, y)));
+    return crudo.map(([x, y]) => [x / lejos * radio, y / lejos * radio]);
+}
+const ANU_ISLAS = 15;
+function anuCarta(grupos) {
+    return grupos.filter(g => g.clave === 'viajes' || g.clave === 'ocio').flatMap(g => g.items.map(i => ({ texto: i.texto, dia: i.dia, tipo: g.clave === 'viajes' ? 'viaje' : i.seccion.replace('.', '').replace(/s$/, ''), radio: g.clave === 'viajes' ? 10 : i.nota ? 5 + i.nota * .8 : 7 }))).sort((a, b) => a.dia.localeCompare(b.dia));
+}
+// Tres por fila, de ida y vuelta, para que la ruta del año se siga con el dedo.
+function anuSitios(islas, x, y, ancho, alto) {
+    const filas = Math.ceil(islas.length / 3), paso = Math.min(alto / Math.max(filas, 1), 40);
+    return islas.map((s, i) => { const f = Math.floor(i / 3), c = f % 2 ? 2 - i % 3 : i % 3, r = anuAzar(s.texto + s.dia); return { ...s, x: x + ancho / 6 * (c * 2 + 1) + (r() - .5) * 7, y: y + paso * f + 12 + r() * 4 }; });
 }
 
 // ---------- elegir ----------
@@ -287,6 +313,31 @@ async function componerAnuario(anio, grupos, nombre, avance) {
         }
         p.letra('normal', 8.5, A.suave);
         for (const l of p.lineas(`Cada punto es un día; cuanto más grande, más alto lo valoraste. ${dias.resumen[0].toUpperCase()}${dias.resumen.slice(1)}.`, W)) { y += 4.6; p.texto(l, A.x, y); }
+    }
+    const islas = de('carta') ? anuCarta(grupos) : [];
+    const porHoja = Math.ceil(islas.length / Math.ceil(islas.length / ANU_ISLAS));
+    for (let i = 0; i < islas.length; i += porHoja) {
+        if (i) await nueva(); else await titular(de('carta').titulo);
+        const sitios = anuSitios(islas.slice(i, i + porHoja), A.x, y, W, A.abajo - y);
+        const costa = (s, escala, modo) => { const f = anuIsla(s.texto, s.radio * escala); doc.lines(f.map((q, k) => { const z = f[(k + 1) % f.length]; return [z[0] - q[0], z[1] - q[1]]; }), s.x + f[0][0], s.y + f[0][1], [1, 1], modo, true); };
+        doc.setDrawColor(203, 214, 226); doc.setLineWidth(.15);
+        for (const s of sitios) for (const k of [1.42, 1.2]) costa(s, k, 'S');
+        doc.setDrawColor(...A.acento); doc.setLineWidth(.25); doc.setLineDashPattern([1.2, 1.2], 0);
+        sitios.slice(1).forEach((s, k) => doc.line(sitios[k].x, sitios[k].y, s.x, s.y));
+        doc.setLineDashPattern([], 0);
+        for (const s of sitios) {
+            doc.setDrawColor(...A.tinta); doc.setLineWidth(.3); doc.setFillColor(236, 229, 213); costa(s, 1, 'FD');
+            doc.setDrawColor(190, 178, 150); doc.setLineWidth(.15); costa(s, .62, 'S'); costa(s, .3, 'S');
+        }
+        for (const s of sitios) {
+            p.letra('bold', 7); const ls = p.lineas(s.texto, 33), dos = ls.slice(0, 2); if (ls.length > 2) dos[1] = dos[1].replace(/[\s,.]*$/, '') + '...';
+            const dato = `${s.tipo}, ${anuDia(s.dia)}`; p.letra('normal', 6.5, A.suave); const wd = p.ancho(dato); p.letra('bold', 7);
+            const wt = Math.max(wd, ...dos.map(p.ancho)), y0 = s.y + s.radio + 1;
+            doc.setFillColor(255, 255, 255); doc.rect(s.x - wt / 2 - 1, y0, wt + 2, dos.length * 3 + 3.6, 'F');
+            dos.forEach((l, k) => p.texto(l, s.x - p.ancho(l) / 2, y0 + 2.6 + k * 3));
+            p.letra('normal', 6.5, A.suave); p.texto(dato, s.x - wd / 2, y0 + 2.6 + dos.length * 3);
+        }
+        y = A.abajo;
     }
     const viajes = de('viajes');
     if (viajes) { await titular(viajes.titulo); for (const v of viajes.items) { await cabe(16); p.letra('bold', 13); for (const l of p.lineas(v.texto, W)) { await cabe(6.5); p.letra('bold', 13); p.texto(l, A.x, y + 4.5); y += 6.5; } for (const d of [v.meta, ...v.detalle]) { p.letra('normal', 9.5, A.suave); for (const l of p.lineas(d, W)) { await cabe(5); p.letra('normal', 9.5, A.suave); p.texto(l, A.x, y + 3.2); y += 5; } } y += 3; raya(y); y += 5; } }

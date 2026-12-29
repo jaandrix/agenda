@@ -160,10 +160,39 @@ function openOfertaCarrera(id) {
         <div class="car-ficha-botones">
             ${o.enlace ? `<a class="btn-secondary" href="${escapeHtml(o.enlace)}" target="_blank" rel="noopener noreferrer">ver la oferta.</a>` : ''}
             <button class="btn-secondary" onclick="carreraPdfCv('${jsAttr(o.id)}')"><i class='ico ico-bajar' aria-hidden=true></i> cv para esta oferta.</button>
+            ${o.cv ? `<button class="btn-secondary" onclick="openCvComprobar('${jsAttr(o.id)}')">comprobar el cv.</button>` : ''}
             ${o.carta ? `<button class="btn-secondary" onclick="carreraPdfCarta('${jsAttr(o.id)}')"><i class='ico ico-bajar' aria-hidden=true></i> carta.</button>` : ''}
         </div>
         <button class="btn-secondary car-quitar" onclick="quitarOfertaCarrera('${jsAttr(o.id)}')">quitar esta oferta.</button>
     `);
+}
+
+// Cada frase adaptada, junto a la de tu perfil de la que sale: con un toque vuelve la tuya.
+function openCvComprobar(id) {
+    const o = datosCarrera().ofertas.find(x => x.id === id);
+    if (!o?.cv) return;
+    const i = jsAttr(id), empleos = o.cv.empleos || [];
+    showModal(`
+        <div class="modal-title">comprobar el cv.</div>
+        <p class="finance-modal-note" style="margin-top:0">Lo adaptado para «${escapeHtml(o.titulo || 'esta oferta')}», con la frase de tu perfil de la que sale. Si alguna dice más de lo que hiciste, deja la tuya.</p>
+        ${o.cv.titular || o.cv.resumen ? `<div class="letra-fila"><div class="letra-que">${escapeHtml(o.cv.titular || 'resumen')}</div><p class="letra-cita">${escapeHtml(o.cv.resumen || '')}</p><p class="letra-cita">El titular y el resumen los ha redactado la IA: léelos enteros.</p><div class="letra-pie"><button class="btn-secondary" onclick="cvQuitarResumen('${i}')">usar los míos.</button></div></div>` : ''}
+        ${empleos.map((e, n) => { const w = entries.find(x => x.id === e.id); return `<div class="modal-label">${escapeHtml(w?.position || w?.title || 'empleo')}</div>${(e.frases || []).map((f, k) => `<div class="letra-fila"><div class="letra-que">${escapeHtml(f.propia ? f.original : f.texto)}</div>${f.texto === f.original ? '<p class="letra-cita">Tal como está en tu perfil.</p>' : `<p class="letra-cita">${f.propia ? 'Adaptada' : 'En tu perfil'}: «${escapeHtml(f.propia ? f.texto : f.original)}»</p><div class="letra-pie"><button class="btn-secondary" onclick="cvFrasePropia('${i}',${n},${k})">${f.propia ? 'usar la adaptada.' : 'usar la mía.'}</button></div>`}</div>`).join('') || '<p class="finance-modal-note">Esta versión es de antes de guardar el origen de cada frase. Pídele a Claude que rehaga el cv de esta oferta para comprobarlo.</p>'}`; }).join('')}
+        <button class="btn-modal-primary" style="margin-top:16px" onclick="openOfertaCarrera('${i}')">hecho.</button>`);
+}
+function cvFrasePropia(id, n, k) {
+    const e = datosCarrera().ofertas.find(x => x.id === id)?.cv?.empleos?.[n], f = e?.frases?.[k];
+    if (!f) return;
+    f.propia = !f.propia;
+    ['funciones', 'logros'].forEach(de => { e[de] = e.frases.filter(x => x.de === de).map(x => x.propia ? x.original : x.texto).join('\n'); });
+    openCvComprobar(id);
+    guardarCentroCarrera();
+}
+function cvQuitarResumen(id) {
+    const cv = datosCarrera().ofertas.find(x => x.id === id)?.cv;
+    if (!cv) return;
+    delete cv.titular; delete cv.resumen;
+    openCvComprobar(id);
+    guardarCentroCarrera('El CV llevará tu titular y tu resumen');
 }
 
 function estadoOfertaCarrera(id, estado, desdeFila = false) {

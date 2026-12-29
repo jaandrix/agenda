@@ -232,6 +232,10 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-29', rama: 'home', nombre: 'modo cocina', para: 'quien cocina con el móvil al lado.', texto: 'La receta paso a paso, en letra grande y sin que se apague la pantalla, con avisos para los minutos que dice cada paso. Y «sacar del congelador» en tu planificador la noche antes.' },
+    { fecha: '2026-12-29', rama: 'finances', nombre: 'recibos con su cargo', para: 'quien guarda facturas y tickets.', texto: 'Elige una factura y Bitácora busca su cargo por importe, fecha y nombre. Se lee en tu dispositivo, lo confirmas tú y lo que rechazas no vuelve a salir.' },
+    { fecha: '2026-12-29', rama: 'work', nombre: 'un cv que no inventa', para: 'quien adapta su cv con Claude o ChatGPT.', texto: 'Cada frase adaptada va unida a la de tu perfil de la que sale. Lo que no tiene origen o trae cifras nuevas se queda fuera, y puedes volver a la tuya con un toque.' },
+    { fecha: '2026-12-29', rama: 'todos', nombre: 'la carta náutica de tu año', para: 'quien guarda su año en el anuario.', texto: 'Cada viaje, libro, película, serie y juego es una isla con su propia forma, en el orden en que llegaste a ella.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'presentar con el móvil de mando', para: 'quien expone en clase o en una reunión.', texto: 'Abre appbitacora.es/p en cualquier ordenador, lee el código con el móvil y elige la presentación. El móvil pasa las diapositivas y te enseña tus notas; en el ordenador no entras en tu cuenta ni queda nada.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'Claude sube archivos', para: 'quien usa Claude o ChatGPT con su bitácora.', texto: 'Presentaciones, PDF, imágenes o documentos llegan a Documentos desde la conversación, listos para abrir o presentar.' },
     { fecha: '2026-12-29', rama: 'todos', nombre: 'la letra pequeña', para: 'quien firma contratos, seguros o alquileres.', texto: 'Preavisos, renovaciones y permanencias, cada uno con la frase exacta del documento. Tú los compruebas antes de que pasen al calendario.' },

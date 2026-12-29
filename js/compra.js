@@ -425,7 +425,26 @@ function borrarCompraHistorial(id) {
     guardarCompra();
 }
 
+// «sacar del congelador» la noche antes de un plato que lo pide. Se crea una vez por fecha: si la borras, no vuelve; si
+// el plato cambia de día, va detrás; si se quita, desaparece.
+function compraDescongelar() {
+    const tareas = {}, dias = dayPlanner.days || (dayPlanner.days = {});
+    Object.entries(dias).forEach(([f, l]) => (l || []).forEach(t => { if (String(t.id).startsWith('desc_')) tareas[t.id] = f; }));
+    const quitar = id => { if (tareas[id]) dias[tareas[id]] = dias[tareas[id]].filter(t => t.id !== id || t.done); delete tareas[id]; };
+    const vivos = new Set();
+    Object.entries(datosCompra().plan).forEach(([fecha, platos]) => platos.forEach(p => {
+        const id = 'desc_' + p.id, marca = p.descongelar ? `${fecha}|${p.descongelar}` : '';
+        if (marca) vivos.add(id);
+        if ((p.descTarea || '') === marca) return;
+        quitar(id);
+        const noche = compraSumarDias(fecha, -1);
+        if (marca && noche >= todayISO()) (dias[noche] = dias[noche] || []).push({ id, time: '21:00', title: `sacar del congelador: ${p.descongelar}`, notes: `Para ${p.nombre}, mañana.`, done: false });
+        if (marca) p.descTarea = marca; else delete p.descTarea;
+    }));
+    Object.keys(tareas).forEach(id => { if (!vivos.has(id)) quitar(id); });
+}
 async function guardarCompra() {
+    compraDescongelar();
     try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
 }
 
@@ -785,7 +804,8 @@ function openReceta(id) {
         }).join('') || '<div class="compra-hist-vacio">Sin ingredientes.</div>'}
         ${r.pasos ? `<div class="compra-seccion-titulo" style="margin-top:16px">cómo se hace.</div><div class="compra-receta-pasos">${escapeHtml(r.pasos).replace(/\n/g, '<br>')}</div>` : ''}
         ${r.notas ? `<div class="compra-seccion-titulo" style="margin-top:16px">notas.</div><div class="compra-receta-pasos">${escapeHtml(r.notas).replace(/\n/g, '<br>')}</div>` : ''}
-        <button class="btn-modal-primary" style="margin-top:16px" onclick="recetaALaLista('${r.id}');closeModal()">añadir a la lista lo que falte.</button>
+        ${r.pasos ? `<button class="btn-modal-primary" style="margin-top:16px" onclick="openCocina('${jsAttr(r.id)}')">cocinar.</button>` : ''}
+        <button class="${r.pasos ? 'btn-secondary' : 'btn-modal-primary'}" style="margin-top:${r.pasos ? 8 : 16}px" onclick="recetaALaLista('${r.id}');closeModal()">añadir a la lista lo que falte.</button>
         <div class="compra-receta-acciones">
             <button class="btn-secondary" onclick="openEditarReceta('${r.id}')">editar.</button>
             <button class="btn-secondary" style="color:var(--c-dc2626)" onclick="borrarReceta('${r.id}')">borrar.</button>
@@ -1050,6 +1070,8 @@ function openPlato(fecha, id) {
         <div class="modal-label">ingredientes <small style="font-weight:500;color:var(--text-secondary)">(uno por línea; si eliges una receta, salen los suyos)</small></div>
         <textarea id="plato-ingredientes" class="modal-input" rows="5" placeholder="lentejas\nchorizo\n2 zanahorias">${escapeHtml(p ? compraIngredientesTexto({ ingredientes: compraIngredientesPlato(p) }) : '')}</textarea>
         ${habituales.length ? `<div class="compra-receta-sugeridas"><span>de tus compras:</span>${habituales.map(t => `<button type="button" class="profe-chip" onclick="platoAnadirIngrediente('${jsAttr(t)}')">+ ${escapeHtml(t)}</button>`).join('')}</div>` : ''}
+        <div class="modal-label">sacar del congelador la noche antes <small style="font-weight:500;color:var(--text-secondary)">(te lo apunta en el planificador)</small></div>
+        <input id="plato-descongelar" class="modal-input" value="${escapeHtml(p?.descongelar || '')}" placeholder="Nada, o qué: el pollo, las gambas...">
         <button class="btn-modal-primary" style="margin-top:14px" onclick="guardarPlato('${fecha}'${p ? `,'${jsAttr(p.id)}'` : ''})">guardar.</button>
         ${p ? `<button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="borrarPlato('${fecha}','${jsAttr(p.id)}')">quitar el plato.</button>` : ''}
     `);
@@ -1086,6 +1108,7 @@ function guardarPlato(fecha, id) {
         nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1),
         recetaId: igualQueReceta ? receta.id : undefined,
         ingredientes,
+        descongelar: document.getElementById('plato-descongelar')?.value.trim().slice(0, 80) || undefined,
     };
     const elegida = document.getElementById('plato-fecha')?.value;
     const destino = /^\d{4}-\d{2}-\d{2}$/.test(elegida || '') ? elegida : fecha;
@@ -1115,7 +1138,7 @@ function compraPlanRepetir() {
     dias.forEach(f => {
         const antes = d.plan[compraSumarDias(f, -7)] || [];
         if (!antes.length) return;
-        d.plan[f] = [...(d.plan[f] || []), ...antes.map(p => ({ ...JSON.parse(JSON.stringify(p)), id: 'plato_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) }))];
+        d.plan[f] = [...(d.plan[f] || []), ...antes.map(p => ({ ...JSON.parse(JSON.stringify(p)), descTarea: undefined, id: 'plato_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) }))];
         n += antes.length;
     });
     render();

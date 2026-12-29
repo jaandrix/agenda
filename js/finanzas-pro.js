@@ -322,6 +322,7 @@
                     if (d <= 3 && d < mejorDias) { mejor = t; mejorDias = d; }
                 });
                 if (!mejor) return;
+                if (b.recibo && !mejor.recibo) mejor.recibo = b.recibo;
                 Object.assign(mejor, { date: b.date, account: cuenta, bankNote: b.bankNote ?? b.note, conciliado: true, pendiente: b.pendiente || undefined, hora: b.hora ?? mejor.hora, orden: b.orden ?? mejor.orden });
                 if (!mejor.category && b.category && !mejor.ahorro) mejor.category = b.category;
                 if (mejor.category || mejor.ahorro) mejor.needsReview = false;
@@ -2258,6 +2259,7 @@
                 ['cuentas y saldos iniciales.', openFinanceProAccountsSettings],
                 ['categorías.', openFinanceProCategoriesModal],
                 ['reglas de importación.', openFinanceProRulesModal],
+                ['recibos.', () => openRecibos()],
                 ['resumen fiscal.', () => openResumenFiscal()],
                 ...(document.body.classList.contains('dev-mode') && typeof openNuevaCuentaConjunta === 'function' ? [['cuentas conjuntas.', openNuevaCuentaConjunta]] : []),
                 ['corregir registros.', openFinanceHistoryCorrectionModal],
@@ -2928,7 +2930,8 @@
                 ${edSec('más.', `
                 ${renderFinanceProMarcasTx(d)}
                 <div class="modal-label">nota, si quieres</div>
-                <input class="modal-input" value="${escapeHtml(d.note || '')}" oninput="window._financeProTxDraft.note=this.value" placeholder="Cena con amigos">`)}
+                <input class="modal-input" value="${escapeHtml(d.note || '')}" oninput="window._financeProTxDraft.note=this.value" placeholder="Cena con amigos">
+                ${window._financeProTxEditId && d.type !== 'transfer' ? `<div class="modal-label">recibo</div>${d.recibo ? `<button type="button" class="btn-secondary" onclick="reciboAbrir('${jsAttr(window._financeProTxEditId)}')">abrir el recibo.</button><button type="button" class="btn-secondary" style="margin-top:8px" onclick="reciboQuitar('${jsAttr(window._financeProTxEditId)}')">separar el recibo.</button>` : `<button type="button" class="btn-secondary" onclick="openRecibos('${jsAttr(window._financeProTxEditId)}')">añadir su recibo.</button>`}` : ''}`)}
                 <button class="btn-modal-primary" style="margin-top:6px" onclick="saveFinanceProTransaction(this)">guardar.</button>
                 ${window._financeProTxEditId ? `<button class="btn-secondary" style="margin-top:8px;color:var(--c-dc2626)" onclick="deleteFinanceProTransaction('${window._financeProTxEditId}')">eliminar movimiento.</button>` : ''}
             `;
@@ -2968,7 +2971,7 @@
             // cargo automático, ya conciliado con el banco...): si se
             // perdiera, la próxima importación lo duplicaría.
             const prev = financePro.transactions.find(t => t.id === entry.id);
-            if (prev) ['manual', 'recurringEntryId', 'cicloMes', 'programadoId', 'conciliado', 'bankNote', 'pendiente', 'noDuplicadoDe', 'claveImport', 'ajuste', 'orden'].forEach(k => { if (prev[k] !== undefined) entry[k] = prev[k]; });
+            if (prev) ['manual', 'recurringEntryId', 'cicloMes', 'programadoId', 'conciliado', 'bankNote', 'pendiente', 'noDuplicadoDe', 'claveImport', 'ajuste', 'orden', 'recibo', 'reciboNo'].forEach(k => { if (prev[k] !== undefined) entry[k] = prev[k]; });
             else entry.manual = true;
             // Si a un movimiento importado se le cambia la nota, el concepto
             // del banco se guarda aparte: con él se reconoce al reimportar y
@@ -2994,6 +2997,17 @@
             if (window._financeProTxReturnToAll) openFinanceProAllTxModal(); else closeModal();
             window._financeProTxReturnToAll = false;
             repintarTrasModal();
+        }
+
+        function reciboAbrir(id) {
+            const n = String(financePro.transactions.find(t => t.id === id)?.recibo || '');
+            if (/\.pdf$/i.test(n)) openPdfViewer(n); else if (n) downloadDocument(n);
+        }
+        // Separarlo no borra el archivo: sigue en Documentos.
+        async function reciboQuitar(id) {
+            if (!await commitFinanceChange(() => { const t = financePro.transactions.find(x => x.id === id); if (!t) return false; delete t.recibo; }, { ok: 'Separado. El archivo sigue en Documentos' })) return;
+            delete window._financeProTxDraft.recibo;
+            document.getElementById('finance-pro-tx-modal-body').innerHTML = renderFinanceProTxModalBody();
         }
 
         async function deleteFinanceProTransaction(id) {

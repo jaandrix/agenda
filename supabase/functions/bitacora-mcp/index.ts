@@ -1240,7 +1240,7 @@ const HERRAMIENTAS = [
     {
         name: 'editar_movimiento',
         description: 'Corrige un movimiento: categoría, concepto, importe, fecha, cuenta o tipo. Sirve para categorizar los que están por revisar y para reclasificar lo que el banco trajo como gasto o ingreso y era un traspaso entre cuentas (tipo traspaso con a_cuenta), un ahorro (tipo ahorro/sacar_ahorro; con fondo_emergencia=true suma o resta en el fondo manual) o una aportación/retirada de una cuenta de inversión o remunerada (tipo inversion/sacar_inversion con cuenta_inversion; también sirve para enlazar a una cuenta de inversión un sacar_ahorro ya apuntado). Busca antes su id con movimientos. Espera validación en la bandeja.',
-        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string' }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string' } }, required: ['id'] },
+        inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: ['gasto', 'ingreso', 'traspaso', 'ahorro', 'sacar_ahorro', 'inversion', 'sacar_inversion'] }, a_cuenta: { type: 'string' }, cuenta_inversion: { type: 'string', description: 'inversion y sacar_inversion: nombre o id de la cuenta de inversión' }, fondo_emergencia: { type: 'boolean' }, categoria: { type: 'string' }, concepto: { type: 'string' }, importe: { type: 'number' }, fecha: { type: 'string' }, cuenta: { type: 'string' }, recibo: { type: 'string', description: 'Nombre del archivo de Documentos (el que devuelve subir_archivo) que es la factura o el ticket de este movimiento' } }, required: ['id'] },
     },
     {
         name: 'envio',
@@ -1773,7 +1773,7 @@ const HERRAMIENTAS = [
                         titulo: { type: 'string' }, empresa: { type: 'string' }, enlace: { type: 'string', description: 'URL de la oferta' }, ubicacion: { type: 'string' },
                         perfil: { type: 'string', description: 'Nombre del perfil con el que encaja' },
                         encaje: { type: 'string', description: 'Por qué encaja y qué pide que no tenga el usuario, breve' },
-                        cv: { type: 'object', description: 'CV enfocado a esta oferta: reordena y destaca lo real, nunca inventa', properties: { titular: { type: 'string' }, resumen: { type: 'string' }, habilidades: { type: 'array', items: { type: 'string' } }, empleos: { type: 'array', items: { type: 'object', properties: { id: { type: 'string', description: 'id del empleo (apartado carrera)' }, funciones: { type: 'string' }, logros: { type: 'string', description: 'Un logro por línea' } }, required: ['id'] } } } },
+                        cv: { type: 'object', description: 'CV enfocado a esta oferta: reordena y destaca lo real, nunca inventa', properties: { titular: { type: 'string' }, resumen: { type: 'string' }, habilidades: { type: 'array', items: { type: 'string' } }, empleos: { type: 'array', items: { type: 'object', properties: { id: { type: 'string', description: 'id del empleo (apartado carrera)' }, frases: { type: 'array', description: 'Lo que se cuenta de este empleo, en orden. Cada frase adaptada lleva la frase del perfil de la que sale', items: { type: 'object', properties: { texto: { type: 'string', description: 'La frase, adaptada a la oferta, sin añadir hechos ni cifras' }, original: { type: 'string', description: 'La frase EXACTA de funciones, logros o notas de ese empleo (apartado carrera)' } }, required: ['texto', 'original'] } } }, required: ['id'] } } } },
                         carta: { type: 'string', description: 'Carta de presentación completa (saludo, 3 o 4 párrafos separados por una línea en blanco, despedida y firma)' },
                     },
                     required: ['titulo'],
@@ -1899,6 +1899,49 @@ function categoriaPorNombre(data: any, nombre: string, tipo: string) {
 // Van directos al almacén de Documentos (<uid>/, y los HTML en <uid>/viewer/), con el mismo nombre que les pone la app.
 // Lo que se manda por partes o con enlace espera en <uid>/subidas/<id>/ y solo pasa a Documentos entero y comprobado.
 // El servidor nunca baja nada de una dirección que le den: sería una puerta a la red interna.
+// Un CV adaptado que no inventa: cada frase tiene que salir de una frase real del perfil y no puede traer cifras que allí
+// no están. Lo que no cumple se queda fuera y el CV usa la original. Devuelve también qué se ha quitado y por qué.
+function cvFiel(cv: any, data: any) {
+    const txt = (v: any, max = 1200) => String(v ?? '').trim().slice(0, max);
+    const limpio = (v: any) => norm(v).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const cifras = (v: any) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map(n => n.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'));
+    const frases = (v: any) => String(v || '').split(/\n|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/).map(x => x.replace(/^\s*[-•*–]\s*/, '').trim()).filter(Boolean);
+    const fuera: string[] = [], pl = data.perfilLaboral || {}, trabajos = (data.entries || []).filter((e: any) => e?.type === 'work');
+    const nuevas = (v: any, base: any) => { const b = new Set(cifras(base)); return cifras(v).filter(n => !b.has(n)); };
+    const todo = JSON.stringify([pl, trabajos.map((w: any) => [w.position, w.title, w.company, w.startDate, w.endDate, w.cvFunciones, w.cvAprendido, w.logros, w.cvHabilidades, w.notes]), (data.studies?.subjects || []).map((s: any) => s.name)]);
+    const libre = (k: string, max: number) => {
+        const v = txt(cv[k], max), n = nuevas(v, todo);
+        if (!n.length) return v;
+        fuera.push(`el ${k}: trae ${n.join(', ')}, que no está en su perfil`);
+        return '';
+    };
+    const sabe = ` ${limpio(todo)} `;
+    const habilidades = (Array.isArray(cv.habilidades) ? cv.habilidades : []).map((h: any) => txt(h, 80)).filter(Boolean).slice(0, 30).filter((h: string) => {
+        const ok = limpio(h) ? sabe.includes(` ${limpio(h)} `) : todo.includes(h);
+        if (!ok) fuera.push(`la habilidad «${h}»: no aparece en su perfil`);
+        return ok;
+    });
+    const empleos = (Array.isArray(cv.empleos) ? cv.empleos : []).slice(0, 20).map((e: any) => {
+        const w = trabajos.find((x: any) => x.id === e?.id);
+        if (!w) { if (e?.id) fuera.push(`el empleo «${txt(e.id, 80)}»: no existe`); return null; }
+        const base = [...frases(w.cvFunciones).map(t => ({ t, de: 'funciones' })), ...[w.cvAprendido || w.logros, w.notes].flatMap(frases).map(t => ({ t, de: 'logros' }))];
+        // La forma antigua (funciones y logros en texto) solo vale si repite las frases tal cual.
+        const pedidas = Array.isArray(e.frases) ? e.frases : [...frases(e.funciones), ...frases(e.logros)].map(t => ({ texto: t, original: t }));
+        const buenas = pedidas.slice(0, 30).map((f: any) => {
+            const texto = txt(f?.texto, 400), o = limpio(f?.original);
+            if (!texto) return null;
+            const b = o && (base.find(x => limpio(x.t) === o) || (o.length >= 12 ? base.find(x => limpio(x.t).includes(o)) : null));
+            if (!b) { fuera.push(`«${texto.slice(0, 90)}»: su original no está en ese empleo`); return null; }
+            const n = nuevas(texto, b.t);
+            if (n.length) { fuera.push(`«${texto.slice(0, 90)}»: trae ${n.join(', ')}, que no está en la frase original`); return null; }
+            return { texto, original: b.t, de: b.de };
+        }).filter(Boolean);
+        const de = (k: string) => buenas.filter((f: any) => f.de === k).map((f: any) => f.texto).join('\n');
+        return buenas.length ? { id: w.id, frases: buenas, funciones: de('funciones'), logros: de('logros') } : null;
+    }).filter(Boolean);
+    return { cv: { titular: libre('titular', 160), resumen: libre('resumen', 1200), habilidades, empleos }, fuera: fuera.slice(0, 20) };
+}
+
 const ARCHIVO_TIPOS: Record<string, string> = {
     html: 'text/html', htm: 'text/html', pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', svg: 'image/svg+xml',
     png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -2196,6 +2239,12 @@ async function llamar(userId: string, nombre: string, a: any, escribe = true) {
             if (esFecha(a.fecha)) cambios.date = a.fecha;
             const ctaEdit = resolverCuenta(data, a.cuenta);
             if (ctaEdit) cambios.account = ctaEdit;
+            if (a.recibo) {
+                const recibo = String(a.recibo).trim();
+                const { data: hay } = /[\\/]/.test(recibo) ? { data: [] } : await sb.storage.from('documents').list(userId, { search: recibo, limit: 20 });
+                if (!(hay || []).some((f: any) => f.name === recibo)) throw new Error(`No hay ningún archivo «${recibo}» en Documentos. Súbelo antes con subir_archivo y usa el nombre que devuelve.`);
+                cambios.recibo = recibo;
+            }
             if (!Object.keys(cambios).length) throw new Error('No hay nada que cambiar');
             await encolar(userId, { tipo: 'editar_movimiento', id: t.id, cambios, ...extra, ...(a.tipo ? { tipoNuevo: a.tipo } : {}), cuando: new Date().toISOString(), resumen: `${t.note || t.bankNote || 'movimiento'} (${euros(Number(t.amount) || 0)})` });
             return `Corrección propuesta para «${t.note || t.bankNote || ''}» del ${t.date}${a.tipo ? ', pasa a ' + a.tipo.replace('_', ' ') + (cambios.transferTo ? ' hacia ' + (data.financePro?.accounts?.[cambios.transferTo]?.name || cambios.transferTo) : '') + (extra.emergencia ? `, fondo de emergencia ${extra.emergencia > 0 ? '+' : '−'}${euros(Math.abs(extra.emergencia))}` : '') : ''}${cambios.category ? ', categoría ' + nombreCategoria(data, cambios.category) : ''}.${PENDIENTE}`;
@@ -2936,6 +2985,7 @@ async function llamar(userId: string, nombre: string, a: any, escribe = true) {
                     'Cómo hacer cada encargo (para ti, no lo enseñes): lee siempre antes apartado carrera. Nunca inventes experiencia, títulos ni datos: un CV adaptado solo elige, ordena y enfoca lo que ya hay; si falta algo, pregúntalo. '
                     + '0: guarda un perfil por camino profesional con accion=perfil (y quita los que sobren). Si faltan preferencias, pregúntalas y guárdalas con accion=preferencias. '
                     + '1: busca en la web ofertas actuales que encajen con las preferencias y los perfiles; guarda cada una con accion=oferta (enlace real, encaje breve, perfil) y, si el usuario lo quiere, con su cv y su carta. '
+                    + 'En cv.empleos cada frase lleva en original la frase exacta del perfil de la que sale: sin ella, o con cifras que no están en ella, no se guarda. '
                     + '2, 4 y 5: busca en la web y guarda el resultado con accion=informe (tipo contactos, mercado o formacion), con enlaces a las fuentes; de contactos, solo perfiles públicos y profesionales. '
                     + '3: con accion=oferta, rellena cv (usa los id de empleos de apartado carrera) y carta; el usuario descarga los PDF desde Bitácora. '
                     + '6: si puedes crear tareas programadas, crea una que repita el encargo 1 con la frecuencia que pida; si no, explícale cómo hacerlo.',
@@ -2963,15 +3013,12 @@ async function llamar(userId: string, nombre: string, a: any, escribe = true) {
                 const o = a.oferta || {};
                 if (!txt(o.titulo, 160)) throw new Error('Falta el título de la oferta');
                 const enlace = /^https?:\/\//i.test(txt(o.enlace, 600)) ? txt(o.enlace, 600) : '';
-                const cv = o.cv && typeof o.cv === 'object' ? {
-                    titular: txt(o.cv.titular, 160), resumen: txt(o.cv.resumen, 1200), habilidades: lista(o.cv.habilidades),
-                    empleos: (Array.isArray(o.cv.empleos) ? o.cv.empleos : []).filter((e: any) => e?.id).slice(0, 20).map((e: any) => ({ id: txt(e.id, 80), funciones: txt(e.funciones, 800), logros: txt(e.logros, 1200) })),
-                } : undefined;
+                const { cv, fuera } = o.cv && typeof o.cv === 'object' ? cvFiel(o.cv, data) : { cv: undefined, fuera: [] };
                 const oferta: any = { titulo: txt(o.titulo, 160), empresa: txt(o.empresa, 120), enlace, ubicacion: txt(o.ubicacion, 120), perfil: txt(o.perfil, 60), encaje: txt(o.encaje, 1500) };
                 if (cv) oferta.cv = cv;
                 if (txt(o.carta)) oferta.carta = txt(o.carta, 6000);
                 await encolar(userId, { tipo: 'carrera', accion: 'oferta', oferta });
-                return `Oferta «${oferta.titulo}»${oferta.empresa ? ' (' + oferta.empresa + ')' : ''} guardada${cv ? ' con su CV' : ''}${oferta.carta ? ' y su carta' : ''}. Va a Empleo → agente de carrera.${SOLO}`;
+                return `Oferta «${oferta.titulo}»${oferta.empresa ? ' (' + oferta.empresa + ')' : ''} guardada${cv ? ' con su CV' : ''}${oferta.carta ? ' y su carta' : ''}. Va a Empleo → agente de carrera.${SOLO}${fuera.length ? `\n\nSe ha quedado fuera, y en su lugar va lo que ya dice su CV:\n${fuera.map((f: string) => '- ' + f).join('\n')}\nCuéntaselo al usuario. Si quieres corregirlo, manda la oferta otra vez con la frase exacta de su perfil en original; si es algo cierto que falta en su perfil, que lo añada él en Empleo → «crear mi cv.».` : ''}`;
             }
             if (a.accion === 'oferta_editar' || a.accion === 'quitar_oferta') {
                 const q = norm(a.id).trim();

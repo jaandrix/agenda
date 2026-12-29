@@ -75,3 +75,15 @@ test('las tres letras del PDF están donde las pide', () => {
     const codigo = leer('js/bajo-demanda/anuario.js');
     for (const f of ['Regular', 'SemiBold', 'ExtraBold']) { assert.ok(codigo.includes(`'${f}'`)); assert.ok(statSync(new URL(`../css/fuentes/Poppins-${f}.ttf`, import.meta.url)).size > 1e5); }
 });
+
+test('la carta náutica: tres cosas o más, siempre la misma isla y dentro de la hoja', () => {
+    const libro = n => ({ id: 'l' + n, type: 'book', title: 'Libro ' + n, endDate: `2026-0${n}-10`, rating: n });
+    preparar({ entradas: [libro(1), libro(2)] }); assert.equal(datos().carta, undefined);
+    preparar({ entradas: [libro(3), libro(1), libro(2), { id: 'v', type: 'travel', title: 'Viena', startDate: '2026-02-01', endDate: '2026-02-04' }] });
+    assert.equal(datos().carta.cifra, 4);
+    assert.deepEqual(j('anuCarta(anuarioDatos(2026)).map(i => i.tipo + i.texto)'), ['libroLibro 1', 'viajeViena', 'libroLibro 2', 'libroLibro 3']);
+    assert.deepEqual(j(`anuIsla('Dune', 8)`), j(`anuIsla(' dune', 8)`)); assert.notDeepEqual(j(`anuIsla('Dune', 8)`), j(`anuIsla('Emma', 8)`));
+    assert.ok(j(`anuIsla('Dune', 8)`).every(([x, y]) => Math.hypot(x, y) <= 8.001));
+    const s = j(`anuSitios(Array.from({ length: 15 }, (_, i) => ({ texto: 'n' + i, dia: '2026-01-01', radio: 10 })), 17, 40, 114, 148)`);
+    assert.ok(s.every(i => i.x > 17 && i.x < 131 && i.y > 40 && i.y + 10 < 188), JSON.stringify(s));
+});

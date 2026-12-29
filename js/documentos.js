@@ -265,6 +265,7 @@
                 const toPath = `${user.id}/${newName}`;
                 const { error } = await sb.storage.from('documents').move(fromPath, toPath);
                 if (error) throw error;
+                await documentoCambiado(oldName, newName);
                 showToast('Nombre actualizado');
                 await loadDocuments();
             } catch (e) {
@@ -287,6 +288,15 @@
             }
         }
 
+        // Los recibos de Finanzas y las fichas apuntan al archivo por su nombre.
+        async function documentoCambiado(viejo, nuevo) {
+            const txs = financePro.transactions.filter(t => t.recibo === viejo), fichas = entries.filter(e => e.type === 'document' && e.archivo === viejo);
+            if (!txs.length && !fichas.length) return;
+            txs.forEach(t => { if (nuevo) t.recibo = nuevo; else delete t.recibo; });
+            fichas.forEach(f => { if (nuevo) f.archivo = nuevo; else delete f.archivo; });
+            await saveData();
+        }
+
         async function deleteDocument(name) {
             if (!confirm('¿Eliminar este documento? No se puede deshacer.')) return;
             try {
@@ -295,6 +305,7 @@
                 const path = `${user.id}/${name}`;
                 const { error } = await sb.storage.from('documents').remove([path]);
                 if (error) throw error;
+                await documentoCambiado(name, '');
                 showToast('Documento eliminado');
                 await loadDocuments();
             } catch (e) {

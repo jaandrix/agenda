@@ -817,6 +817,8 @@
                     if (i < 0) return null;
                     const item = dia.splice(i, 1)[0];
                     if (!dia.length) delete d.plan[op.fecha];
+                    delete item.descTarea;
+                    compraDescongelar();
                     return linea('compra', `quitado «${corto(item.nombre)}» del ${financeDateLabelShort(op.fecha)}.`, { accion: 'plato_reponer', fecha: op.fecha, item, i });
                 }
                 if (Object.values(d.plan).some(dia => (dia || []).some(x => x.id === ref))) return null;
@@ -1498,7 +1500,7 @@
                     if (op.clase === 'ahorro') return { tipo: op.type === 'income' ? 'vuelta de un ahorro' : 'ahorro', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.emergencia ? ', fondo de emergencia' : ''}` };
                     if (op.clase === 'inversion') return { tipo: op.type === 'income' ? 'retirada de inversión' : 'aportación a inversión', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.cuentaInversionNombre ? (op.type === 'income' ? ' desde ' : ' a ') + op.cuentaInversionNombre : ''}` };
                     return { tipo: op.type === 'income' ? 'nuevo ingreso' : 'nuevo gasto', texto: `${financeMoney(op.importe)}, ${op.concepto || 'sin concepto'}`, meta: `${fecha(op.fecha)}, ${financePro.accounts[op.cuenta]?.name || op.cuenta}${op.categoria ? ', ' + (financeProCategoryById(op.categoria)?.name || '').toLowerCase() : ', sin categoría'}` };
-                case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [op.tipoNuevo ? `pasa a ${String(op.tipoNuevo).replace('_', ' ')}${c.transferTo ? ' a ' + (financePro.accounts[c.transferTo]?.name || c.transferTo) : ''}${op.emergencia ? ', fondo de emergencia' : ''}` : '', c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
+                case 'editar_movimiento': return { tipo: 'corregir movimiento', texto: `«${op.resumen}»`, meta: [op.tipoNuevo ? `pasa a ${String(op.tipoNuevo).replace('_', ' ')}${c.transferTo ? ' a ' + (financePro.accounts[c.transferTo]?.name || c.transferTo) : ''}${op.emergencia ? ', fondo de emergencia' : ''}` : '', c.category ? 'categoría ' + (financeProCategoryById(c.category)?.name || '').toLowerCase() : '', c.note ? `concepto «${c.note}»` : '', c.recibo ? `recibo «${String(c.recibo).replace(/^\d{10,}_/, '')}»` : '', c.amount ? financeMoney(c.amount) : '', c.date ? fecha(c.date) : '', c.account ? financePro.accounts[c.account]?.name : ''].filter(Boolean).join(', ') };
                 case 'importar': {
                     const lineas = String(op.csv || '').split(/\r?\n/).filter(l => l.trim());
                     return { tipo: 'importar extracto', texto: `${lineas.length - 1} filas`, meta: op.cuenta ? financePro.accounts[op.cuenta]?.name || op.cuenta : 'última cuenta usada', detalle: lineas.slice(0, 6).join('\n') + (lineas.length > 6 ? '\n…' : '') };

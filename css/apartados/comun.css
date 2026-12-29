@@ -1082,6 +1082,41 @@
 .letra-pie button { width: auto; }
 .letra-hecha .letra-que, .letra-hecha .letra-cita { opacity: .6; }
 
+/* Modo cocina (js/bajo-demanda/cocina.js): para leerlo desde la encimera. */
+.cocina { display: flex; flex-direction: column; gap: 22px; min-height: min(62vh, 560px); }
+.cocina-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 14px; color: var(--text-secondary); }
+.cocina-cab b { color: var(--text-primary); }
+.cocina-paso { margin: 0; font-size: clamp(25px, 6.4vw, 36px); font-weight: 600; line-height: 1.32; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.cocina-tiempos { display: flex; flex-wrap: wrap; gap: 8px; }
+.cocina-tiempos button { width: auto; min-height: 48px; margin: 0; }
+.cocina-ingredientes button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text-primary); font-family: var(--font-family); font-size: 19px; text-align: left; cursor: pointer; }
+.cocina-ingredientes i { box-sizing: border-box; flex: none; width: 22px; height: 22px; border: 2px solid var(--text-secondary); border-radius: 50%; }
+.cocina-ingredientes .listo { color: var(--text-secondary); text-decoration: line-through; }
+.cocina-ingredientes .listo i { background: currentColor; }
+.cocina-reloj { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.cocina-reloj b { font-size: 30px; font-variant-numeric: tabular-nums; }
+.cocina-reloj span { flex: 1; font-size: 13px; color: var(--text-secondary); }
+.cocina-pie { position: sticky; bottom: 0; display: flex; gap: 10px; margin-top: auto; padding: 12px 0; background: var(--bg-card); }
+.cocina .cocina-pie button { position: static; flex: 1; min-height: 54px; margin: 0; }
+@media (max-width: 720px) { .cocina { min-height: calc(100dvh / var(--m-zoom, 1) - 150px); } }
+.cocina-pie button:disabled { opacity: .4; }
+
+/* Recibos (js/bajo-demanda/recibos.js) */
+.recibo-elegir { display: block; box-sizing: border-box; text-align: center; cursor: pointer; margin-bottom: 10px; }
+.recibo-elegir input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.recibo-elegir:focus-within { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.recibo-fila { padding: 16px 0; border-bottom: 1px solid var(--border); }
+#recibos .modal-label { margin-top: 22px; }
+.recibo-nombre { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.recibo-opcion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.recibo-opcion span, .recibo-hecho, .recibo-cargo { display: flex; flex: 1 1 180px; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.recibo-opcion small, .recibo-hecho small, .recibo-cargo small { font-size: 12.5px; color: var(--text-secondary); }
+.recibo-opcion button { width: auto; margin: 0; }
+.recibo-importe { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+.recibo-importe .modal-input { margin: 0; }
+.recibo-importe button { width: auto; margin: 0; }
+.recibo-hecho { width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text-primary); font-family: var(--font-family); text-align: left; cursor: pointer; }
+
 /* Presentar (js/bajo-demanda/presentar.js): elegir dónde, la presentación aquí mismo y el mando. */
 .pres-elegir { display: grid; gap: 8px; }
 .pres-elegir button { display: grid; gap: 3px; width: 100%; padding: 14px 16px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); font-family: var(--font-family); text-align: left; cursor: pointer; }
