@@ -77,7 +77,7 @@
                     <div class="emp-titulo" style="font-size:20px;font-weight:700;color:var(--text-primary)">Empleo</div>
                     <div class="emp-acciones" style="display:flex;gap:8px;flex-wrap:wrap">
                         <button class="btn-secondary btn-acento" style="width:auto" onclick="openWorkImportModal()">importar vida laboral.</button>
-                        <button class="btn-secondary" style="width:auto" onclick="generateWorkResumePDF()"><i class='ico ico-bajar' aria-hidden=true></i> Descargar resumen (PDF)</button>
+                        <button class="btn-secondary" style="width:auto" onclick="generateWorkResumePDF()"><i class='ico ico-bajar' aria-hidden=true></i> descargar resumen en pdf.</button>
                         <button class="btn-modal-primary" style="width:auto;margin:0" onclick="openCv()">crear mi cv.</button>
                     </div>
                 </div>

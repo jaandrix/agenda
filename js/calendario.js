@@ -72,7 +72,7 @@
             else if (currentView === 'events') content.innerHTML = renderEvents();
             else if (currentView === 'documents') { content.innerHTML = renderDocuments();
                 loadDocuments(); loadViewerFiles(); }
-            else if (currentView === 'finances') { content.innerHTML = renderFinances(); financeVigilarCifras();
+            else if (currentView === 'finances') { content.innerHTML = renderFinances();
                 financeDibujarGrafica(); }
             else if (currentView === 'tags') content.innerHTML = renderTagsView();
             else if (currentView === 'graph') content.innerHTML = renderGraph();
@@ -102,8 +102,7 @@
             updateAddButton();
             updateFabIcon();
 
-
-            renderMobileShell();
+            if (mobileStandaloneActive) renderMobileShell(); else financeVigilarCifras();
         }
 
         // ============================================================
@@ -1145,6 +1144,13 @@
             });
         }
 
+        // Con las tareas escondidas en el calendario, un día con tareas no está vacío: se dice y se pueden ver ahí mismo.
+        function calDiaVacio(iso) {
+            const n = calVerTareas() || !Array.isArray(dayPlanner.days?.[iso]) ? 0 : dayPlanner.days[iso].filter(t => t && !t.done).length;
+            return n ? `<div class="empty-state"><div class="empty-title">sin eventos.</div><div class="empty-sub">Tienes ${n} ${n === 1 ? 'tarea pendiente' : 'tareas pendientes'} en el planificador.</div><button class="vista-btn" style="margin-top:12px" onclick="calPrefPoner({ tareas: true })">ver las tareas aquí.</button></div>`
+                : '<div class="empty-state"><div class="empty-title">nada por aquí todavía.</div><div class="empty-sub">No hay nada registrado este día.</div></div>';
+        }
+
         function renderCalDay() {
             const dateObj = new Date(calSelectedDate + 'T12:00:00');
             const dateLabel = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1156,7 +1162,7 @@
                 <span class="cal-day-title" style="font-size:15px;font-weight:600;color:var(--text-primary);text-transform:capitalize">${dateLabel}</span>
                 <button class="cal-nav-arrow" onclick="changeDay(1)" aria-label="Día siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
-            <div class="vt-interior">${body || '<div class="empty-state"><div class="empty-title">nada por aquí todavía.</div><div class="empty-sub">No hay nada registrado este día.</div></div>'}</div>`;
+            <div class="vt-interior">${body || calDiaVacio(calSelectedDate)}</div>`;
         }
 
         // Evento es negro por defecto: en los temas oscuros sus puntos

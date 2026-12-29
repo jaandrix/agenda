@@ -1116,9 +1116,9 @@
                 // La vista ya tiene su «nuevo viaje.»: arriba solo hace falta para apuntar un lugar.
                 type = travelPlacesTab === 'places' ? 'place' : null;
             }
-            if (type) {
+            if (type || currentView === 'habits') {
                 btn.style.display = 'flex';
-                btn.onclick = () => openNewEntry(type);
+                btn.onclick = () => currentView === 'habits' ? openAddHabit() : openNewEntry(type);
             } else {
                 btn.style.display = 'none';
             }

@@ -176,7 +176,7 @@ function compartidoResumen(c, id) {
 
 const compartidosFallidos = new Set();
 async function cargarCompartido(id) {
-    try { compartidoCache[id] = await compartirPedir({ accion: 'ver', id }); compartidosFallidos.delete(id); }
+    try { compartidoCache[id] = await Promise.race([compartirPedir({ accion: 'ver', id }), new Promise((_, no) => setTimeout(no, 12000, new Error('tarda demasiado')))]); compartidosFallidos.delete(id); }
     catch (e) { if (e.status === 404) compartidoCache[id] = { id, borrado: true }; else compartidosFallidos.add(id); }
     return compartidoCache[id];
 }
@@ -323,12 +323,9 @@ function renderEnlacesSocial() {
     const faltan = l.filter(c => !compartidoCache[c.id]);
     if (faltan.length && !compartidosCargando) {
         compartidosCargando = true;
-        Promise.all(faltan.slice(0, 20).map(c => cargarCompartido(c.id))).finally(() => {
-            compartidosCargando = false;
-            // Solo cambian los resúmenes de la lista: se cambian por dentro, sin repintar Social.
-            const lista = document.getElementById('cmpt-mios');
-            if (lista) lista.innerHTML = compartidosFilas();
-        });
+        // Solo cambian los resúmenes de la lista: se cambian por dentro, según llega cada uno y sin repintar Social.
+        const poner = () => { const lista = document.getElementById('cmpt-mios'); if (lista) lista.innerHTML = compartidosFilas(); };
+        Promise.all(faltan.slice(0, 20).map(c => cargarCompartido(c.id).finally(poner))).finally(() => { compartidosCargando = false; });
     }
     return `
         <div class="ajustes-rejilla">

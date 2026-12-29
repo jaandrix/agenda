@@ -251,6 +251,7 @@
         // trozo de texto, no al final del elemento, porque muchos títulos
         // llevan dentro el botón de cerrar. Los que ya acaban en signo de
         // puntuación, o son el nombre de una entrada, se dejan como están.
+        const conPunto = t => String(t ?? '').trim().replace(/([^?:.!…)»"])$/, '$1.');
         function puntoFinalTitulo(t) {
             if (t.dataset.punto || t.classList.contains('modal-title-contenido')) return;
             t.dataset.punto = '1';
@@ -319,7 +320,7 @@
                 sel.selectedIndex = Number(b.dataset.indice);
                 sel.dispatchEvent(new Event('change', { bubbles: true }));
                 cerrarSelector();
-                btn.focus();
+                if (btn.isConnected) btn.focus({ preventScroll: true });
             });
             // Intro y Escape no deben llegar a los atajos globales (abrir el
             // buscador, cerrar el modal) mientras el panel está abierto.
@@ -330,7 +331,7 @@
                     e.preventDefault();
                     const sig = e.key === 'ArrowDown' ? Math.min(opciones.length - 1, actual + 1) : Math.max(0, actual - 1);
                     opciones[sig]?.focus();
-                } else if (e.key === 'Escape') { e.preventDefault(); cerrarSelector(); btn.focus(); }
+                } else if (e.key === 'Escape') { e.preventDefault(); cerrarSelector(); btn.focus({ preventScroll: true }); }
                 else if (e.key === 'Tab') cerrarSelector();
                 if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
             });

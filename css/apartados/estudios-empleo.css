@@ -42,9 +42,9 @@
     body:not(.mobile-standalone) .studies-view .studies-subject-row,
     body:not(.mobile-standalone) .studies-view .studies-subject-row.studies-subject-row-lastrow {
         background: var(--bg-card); border: 0; border-radius: 16px; padding: 18px 20px;
-        transition: transform .25s var(--ease-suave), opacity .15s ease;
+        transition: transform .25s var(--ease-suave), background-color .15s ease;
     }
-    body:not(.mobile-standalone) .studies-view .studies-subject-row:hover { opacity: 1; background: var(--bg-card); transform: translateY(0); }
+    body:not(.mobile-standalone) .studies-view .studies-subject-row:hover { opacity: 1; background: var(--bg-card-hover); transform: none; }
     body:not(.mobile-standalone) .studies-view .studies-subject-row:active { transform: scale(.985); }
     body:not(.mobile-standalone) .studies-view .studies-subject-index { font-size: var(--fs-titulo); width: 30px; color: var(--text-muted); font-weight: 600; }
 

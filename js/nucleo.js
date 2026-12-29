@@ -1244,6 +1244,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             mobilePlegarTitulo(shell);
             if (paginaNueva) mobileSeguirSello(shell);
             mobileCentrarCarrusel();
+            financeVigilarCifras();
             if (!shell.dataset.plegado) {
                 shell.dataset.plegado = '1';
                 shell.addEventListener('scroll', () => mobilePlegarTitulo(shell), { passive: true });
@@ -1403,10 +1404,10 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // Título en dos tonos, a lo cartel: el nombre del apartado en grande
         // y debajo, en gris, el dato que más importa ahora mismo. El tamaño
         // se ajusta al largo del título para que "coleccionables." quepa.
-        function renderMobileCabecera(titulo, sub) {
+        function renderMobileCabecera(titulo, sub, boton = '') {
             const t = titulo.toLowerCase() + '.';
             return `<header class="m-cab">
-                <h1 class="m-titulo" style="--largo:${Math.max(t.length, 7)}">${escapeHtml(t)}</h1>
+                <h1 class="m-titulo" style="--largo:${Math.max(t.length, 7)}">${escapeHtml(t)}</h1>${boton}
                 ${sub ? `<div class="m-sub">${sub}</div>` : ''}
             </header>`;
         }
@@ -1791,7 +1792,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${todas ? `<button class="m-mini m-pend-anadir" onclick="openAddBacklogTask()">+ añadir.</button>` : ''}
                 <div class="m-lista">${(todas ? lista : lista.slice(0, 1)).map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(notaLegible(it.notes))}</div>` : ''}</div>
                         ${it.done || !todas ? '' : `<button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}').then(renderMobileShell)"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="mobileMarcarPendiente('${it.id}', this)" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>
@@ -1816,7 +1817,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
 
         function renderMobileFilaTarea(it, offset) {
             const subs = Array.isArray(it.subtasks) ? it.subtasks : [];
-            const meta = [it.arrastrado && !it.done ? 'de ayer' : '', subs.length ? `${subs.filter(s => s.done).length}/${subs.length} subtareas` : '', it.notes || ''].filter(Boolean).map(escapeHtml).join(', ');
+            const meta = [it.arrastrado && !it.done ? 'de ayer' : '', subs.length ? `${subs.filter(s => s.done).length}/${subs.length} subtareas` : '', notaLegible(it.notes)].filter(Boolean).map(escapeHtml).join(', ');
             return `<div class="m-fila ${it.done ? 'hecha' : ''} ${it.arrastrado && !it.done ? 'arrastrada' : ''} ${it.prioridad ? `prioridad-${it.prioridad}` : ''}">
                 <span class="m-fila-hora">${escapeHtml(it.time || '—')}</span>
                 <div class="m-fila-cuerpo" onclick="mobileTareaAcciones('${it.id}', ${offset})"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}</div>
@@ -1883,7 +1884,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const subs = Array.isArray(it.subtasks) ? it.subtasks : [];
             showModal(`
                 <div class="modal-title">${escapeHtml(it.title)}</div>
-                ${it.notes ? `<div class="finance-modal-note" style="margin-bottom:12px">${escapeHtml(it.notes)}</div>` : ''}
+                ${it.notes ? `<div class="finance-modal-note" style="margin-bottom:12px">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
                 ${subs.length ? `<div class="m-modal-subtareas">${subs.map(st => `
                     <label class="planner-subtask-row"><input type="checkbox" ${st.done ? 'checked' : ''} onchange="togglePlannerSubtaskDone('${it.id}','${st.id}',${offset});renderMobileShell()"><span class="${st.done ? 'done' : ''}">${escapeHtml(st.text)}</span></label>`).join('')}</div>` : ''}
                 <button class="btn-modal-primary" onclick="openAddPlannerItem('${it.id}', ${offset})">editar.</button>
@@ -2013,7 +2014,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-bloque-cab"><div class="m-etiqueta">pendientes sin día.</div><button class="m-mini" onclick="openAddBacklogTask()">+ añadir.</button></div>
                 ${backlog.length ? `<div class="m-lista">${backlog.map(it => `
                     <div class="m-fila ${it.done ? 'hecha' : ''}">
-                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(it.notes)}</div>` : ''}</div>
+                        <div class="m-fila-cuerpo"><div class="m-fila-titulo">${typeof prioEtiqueta === 'function' ? prioEtiqueta(it.prioridad) : ''}${escapeHtml(it.title)}${duracionChip(it)}${typeof plazoChip === 'function' ? plazoChip(it) : ''}</div>${it.notes ? `<div class="m-fila-meta">${escapeHtml(notaLegible(it.notes))}</div>` : ''}</div>
                         <button class="m-mini" onclick="scheduleBacklogTaskToday('${it.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>
                         <button class="m-check ${it.done ? 'on' : ''}" onclick="toggleBacklogTaskDone('${it.id}')" aria-label="Marcar hecha"></button>
                     </div>`).join('')}</div>` : `<div class="m-vacio m-vacio-peque">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : dayPlanner.backlog.length ? 'todo hecho.' : 'sin pendientes.'}</div>`}
@@ -2113,7 +2114,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const ahora = new Date();
             const tab = ['resumen', 'cuentas', 'movimientos', 'planificacion'].includes(financeTab) ? financeTab : 'cuentas';
             const pestanas = `<div class="m-pestanas m-pestanas-fin" role="tablist">${[['cuentas', 'cuentas.'], ['planificacion', 'planificación.'], ['movimientos', 'movimientos.'], ['resumen', 'resumen.']].map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'activa' : ''}" onclick="mobileFinPestana('${k}')">${t}</button>`).join('')}</div>`;
-            const cab = `${renderMobileCabecera('finanzas', `${MOBILE_MESES[ahora.getMonth()]}.`)}${pestanas}`;
+            const cab = `${renderMobileCabecera('finanzas', `${MOBILE_MESES[ahora.getMonth()]}.`, `<button class="m-ojo" onclick="toggleBlurFinances()" aria-pressed="${blurFinances}" aria-label="${blurFinances ? 'Mostrar las cifras' : 'Ocultar las cifras'}">${blurFinances ? FINANCE_EYE_OFF_ICON : FINANCE_EYE_ICON}</button>`)}${pestanas}`;
 
             if (tab === 'movimientos') {
                 const todos = financeProOrdenados();
@@ -3883,8 +3884,15 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         //  VISTA "AMIGOS"
         // ------------------------------------------------------------
         async function loadFriendsViewData() {
-            await Promise.all([cargarCodigoAmigo(), cargarAmigos(), cargarNombrePublico(), cargarSolicitudesAmistad(), cargarGruposGastos(), cargarEventosCompartidos()]);
-            if (currentView === 'friends') pintarSocial();
+            // Social espera a todo para pintar una vez, pero no más de 5 s: antes, una sola consulta lenta dejaba «Cargando...» en todo.
+            const todo = Promise.all([cargarCodigoAmigo(), cargarAmigos(), cargarNombrePublico(), cargarSolicitudesAmistad(), cargarGruposGastos(), cargarEventosCompartidos()]);
+            const pintar = () => { if (currentView === 'friends') pintarSocial(); };
+            const limite = ms => new Promise(ok => setTimeout(ok, ms, 'tarde'));
+            if (await Promise.race([todo, limite(5000)]) === 'tarde') {
+                pintar();
+                if (await Promise.race([todo, limite(10000)]) === 'tarde' && !socialCargado) { socialFallido = true; pintar(); await todo; socialFallido = false; }
+            }
+            pintar();
         }
 
         async function cargarSolicitudesAmistad() {

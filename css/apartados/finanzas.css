@@ -87,6 +87,7 @@
     .finance-dashboard .pres-guardar { border-top: 0; }
     .finance-dashboard .pres .pres-acciones .vista-btn { border: 0; background: var(--text-primary); color: var(--bg-card); box-shadow: none; }
     .finance-dashboard .pres .pres-acciones .vista-btn:hover { opacity: .85; }
+    .finance-dashboard .pres .pres-acciones .vista-btn.secundario { background: var(--bg-input); color: var(--text-primary); }
     .finance-dashboard .pres-compromiso-icono { background: none; }
 
     /* Atajos de largo plazo, metas, fondo...: tarjetas blancas en rejilla, todas iguales */
@@ -173,7 +174,10 @@
     .finance-dashboard .fin-linea.fin-dibuja ~ .fin-fin-halo { opacity: 0; animation: fin-aparece .2s ease calc(1150ms - var(--fin-llevaba, 0ms)) forwards; }
     @keyframes fin-dibuja { to { stroke-dashoffset: 0; } }
     @keyframes fin-aparece { to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .finance-dashboard .fin-linea.fin-dibuja { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+        .finance-dashboard .fin-linea.fin-dibuja { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+        .finance-dashboard .fin-linea.fin-dibuja ~ :is(.fin-fin, .fin-fin-halo) { animation: none; opacity: 1; }
+    }
 
     /* Escala de letra única (--fs-*, css/escritorio.css) */
     .finance-dashboard .fin-graf-delta, .finance-dashboard .pres-cifra span, .finance-dashboard .pres-cifra small, .finance-dashboard .pres-mes, .finance-dashboard .fin-res-sub, .finance-dashboard .fin-res-nota, .finance-dashboard .fin-res-pie, .finance-dashboard .finance-pro-tx-month-summary-legend, .finance-dashboard .fin-res-barra b, .finance-dashboard .fin-res-ahorro-fila, .finance-dashboard .fin-res-lineas div { font-size: var(--fs-sub); }

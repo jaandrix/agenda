@@ -274,7 +274,6 @@
     body:not(.mobile-standalone) .bandeja-conectar-pasos { font-size: var(--fs-sub); }
     body:not(.mobile-standalone) .bandeja .vista-btn, body:not(.mobile-standalone) .bandeja-conectar button { box-shadow: none !important; border-radius: 10px !important; }
 }
-}
 
 @media (min-width: 769px) {
     /* Las notas de los modales (eliminar lista y demás) iban a 10 px y la
@@ -318,7 +317,7 @@
     .cal-sem-cuerpo { max-height: max(360px, calc(100vh - 360px)); overflow-y: auto; border-top: 1px solid var(--border); margin: 0 -12px; padding: 0 12px; }
     .cal-sem-rejilla { position: relative; margin: 10px 0 12px; }
     .cal-sem-horas { position: relative; }
-    .cal-sem-horas span { position: absolute; right: 10px; transform: translateY(-50%); font-size: var(--fs-mini); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .cal-sem-horas span { position: absolute; right: 10px; transform: translateY(-50%); font-size: var(--fs-mini); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
     .cal-sem-horas span:first-child { transform: none; }
     .cal-sem-col {
         position: relative; cursor: pointer;
@@ -338,7 +337,7 @@
     .cal-sem-chip { background: color-mix(in srgb, var(--c, var(--text-primary)) var(--pastel, 100%), var(--bg-card)); }
     .cal-sem-ev:active { transform: scale(.98); }
     .cal-sem-ev b { display: flex; align-items: center; gap: 6px; font-size: var(--fs-mini); font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cal-sem-ev span { font-size: 10.5px; color: color-mix(in srgb, var(--text-primary) 62%, transparent); white-space: nowrap; }
+    .cal-sem-ev span { font-size: 11.5px; color: color-mix(in srgb, var(--text-primary) 76%, transparent); white-space: nowrap; }
     .cal-sem-ev.corta { flex-direction: row; align-items: center; gap: 6px; padding-block: 2px; }
     .cal-sem-ev.corta span { padding-left: 0; }
     .cal-sem-ahora { position: absolute; left: -4px; right: 0; height: 2px; margin-top: -1px; background: var(--ahora); border-radius: 2px; pointer-events: none; z-index: 2; }

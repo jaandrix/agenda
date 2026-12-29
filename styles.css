@@ -76,15 +76,15 @@
             --accent: #161514;
             --accent-contrast: #F2EFE9;
             --badge-pending-bg: #DDD8CE;
-            --badge-progress-bg: #F6C4B0;
+            --badge-progress-bg: #E8CDD1;
             --badge-done-bg: #161514;
             --badge-done-text: #F2EFE9;
             --shadow: 0 6px 24px rgba(22,21,20,0.08);
             /* En escritorio, un teja más apagado que el de la versión
                móvil (--m-acento): en pantallas grandes, el vivo cansaba. */
             --teja: #8A2233;
-            --teja-honda: #B4502F;
-            --teja-suave: #EFCDBE;
+            --teja-honda: #6E1A29;
+            --teja-suave: #EAD3D6;
             --m-acento: #8A2233;
             --m-sobre-acento: #FFFFFF;
             --m-punto: #D2CCC1;
@@ -102,7 +102,7 @@
             --border-strong: #D8D2C4;
             --text-primary: #302f2c;
             --text-secondary: #736F63;
-            --text-muted: #777267;
+            --text-muted: #6F6A5F;
             --accent: #302f2c;
             --accent-contrast: #FAF8F5;
             --badge-pending-bg: #F1EEE8;
@@ -2294,8 +2294,6 @@
     display:flex; align-items:center; gap:4px;
 }
 .entry-detail-external:hover { color:#60a5fa; }
-.entry-detail-title-with-external { padding-right:130px; }
-@media(max-width:600px){ .entry-detail-external{ position:static; margin-top:12px; } .entry-detail-title-with-external{ padding-right:0; } }
         .entry-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:16px; }
         .entry-detail-field { padding:12px 14px; border:1px solid var(--border); border-radius:16px; background:var(--bg-card); }
         .entry-detail-label { font-size:10px; text-transform:lowercase; letter-spacing:0; color:var(--text-secondary); margin-bottom:5px; font-weight:600; }
@@ -3315,7 +3313,7 @@ body.papel {
 .pattern-bar-fill.on { background:var(--text-primary); }
 .pattern-bar-value { flex:0 0 64px; text-align:right; font-size:12px; font-weight:600; color:var(--text-primary); font-variant-numeric:tabular-nums; }
 .pattern-foot { font-size:11px; color:var(--text-secondary); margin-top:8px; }
-.home-launcher-badge { margin-left:auto; font-size:11px; font-weight:700; color:var(--text-secondary); background:var(--bg-card); border:1px solid var(--border); border-radius:999px; padding:3px 9px; flex-shrink:0; }
+.home-launcher-badge { margin-left:auto; font-size:11px; font-weight:700; color:var(--text-secondary); background:var(--bg-card); border:1px solid var(--border); border-radius:7px; padding:3px 9px; flex-shrink:0; }
 
 /* Cuando un .finance-panel (pensado para vivir dentro de la rejilla del
    dashboard) se muestra directamente como contenido de un popup, se le
@@ -4661,7 +4659,7 @@ body.mobile-standalone :is(#mobile-shell, #modal-container) .pulsado:not(.m-chec
    progreso); el texto y los fondos de lectura se quedan en piedra.
    ============================================================ */
 body.acuarela .home-launcher-row .home-launcher-icon { border-color:transparent; }
-body.acuarela .home-launcher-row:nth-child(3n+1) .home-launcher-icon { background:var(--teja); color:var(--text-primary); }
+body.acuarela .home-launcher-row:nth-child(3n+1) .home-launcher-icon { background:var(--teja); color:#fff; }
 body.acuarela .home-launcher-row:nth-child(3n+2) .home-launcher-icon { background:var(--text-primary); color:var(--bg-card); }
 body.acuarela .home-launcher-row:nth-child(3n+3) .home-launcher-icon { background:var(--bg-card-hover); color:var(--text-primary); }
 body.acuarela .event-sq-icon { background:var(--bg-card-hover); color:var(--text-primary); }
@@ -4671,7 +4669,7 @@ body.acuarela .event-hero-icon { background:rgba(255,255,255,.4); }
 body.acuarela .habit-dot.on, body.acuarela .pattern-bar-fill.on { background:var(--teja); }
 body.acuarela .lt-card { background:#ECE7DF; }
 body.acuarela .modal-overlay { background:rgba(22,21,20,.34); }
-body.acuarela #fab { color:var(--text-primary); }
+body.acuarela #fab { color:#fff; }
 body.acuarela .cal-month-cell.is-today { background:var(--teja); border-color:var(--teja); }
 body.acuarela .cal-week-col.is-today .cal-week-col-num { color:var(--teja); }
 
@@ -5501,7 +5499,7 @@ body.acuarela .ajustes-guia .ajuste-icono { background:var(--teja); color:var(--
 .hansei-pasada b { color:var(--text-primary); }
 .hansei-pasada-semana { margin-bottom:4px; font-size:11.5px; font-weight:700; color:var(--text-secondary); }
 .objetivo-metodo-marcas { display:flex; gap:5px; margin-top:6px; }
-.objetivo-metodo-marcas span { padding:2px 8px; border-radius:999px; border:1px solid var(--border); font-size:10.5px; font-weight:700; color:var(--text-secondary); }
+.objetivo-metodo-marcas span { padding:2px 8px; border-radius:7px; border:1px solid var(--border); font-size:10.5px; font-weight:700; color:var(--text-secondary); }
 body.acuarela .mandala-centro, body.acuarela .pilar-centro { background:var(--teja); color:var(--text-primary); }
 body.acuarela .metodo-kaizen-check.on, body.acuarela .metodo-kaizen-dias span.on { background:var(--teja); border-color:var(--teja); }
 @media (max-width:900px) {
@@ -7863,7 +7861,7 @@ body.papel.oliva #sidebar {
 body.mobile-standalone.oliva, body.pwa.oliva { --m-superficie:#EFF1E8; --m-punto:#DDE4CE; }
 body.mobile-standalone.oliva .m-tabbar {
     background:#536039; border-color:#536039;
-    --text-primary:#FFFEFA; --text-secondary:#DDE4CE; --text-muted:#AEB79C;
+    --text-primary:#FFFEFA; --text-secondary:#DDE4CE; --text-muted:#DDE4CE;
 }
 body.mobile-standalone.oliva .m-tab-mas { background:#667447; color:#FFFEFA; border-color:#FFFEFA; }
 body.mobile-standalone.oliva .m-tab-letra { background:#DDE4CE; color:#536039; }
@@ -9680,7 +9678,7 @@ body.portada .landing-topbar { background: rgba(7, 8, 11, .92); }
 }
 #login-screen #login-box { color:#12233A; }
 #login-screen #login-box input { color:#12233A; }
-#login-screen #login-box button { background:#8A2233; color:#F4F5F2; border-radius:999px; font-weight:600; }
+#login-screen #login-box button { background:#8A2233; color:#F4F5F2; border-radius:10px; font-weight:600; }
 #login-screen #login-box button:hover { background:#771C2B; }
 #login-screen .login-marca { background:#C9D4E6; color:#12233A; border-radius:0 18px 18px 0; }
 #login-screen .lf-palo { background:#12233A; }

@@ -210,7 +210,7 @@
                                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="togglePlannerItemDone('${it.id}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
                                     <div class="planner-item-body">
                                         <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}${duracionChip(it)}${plazoChip(it)}</div>
-                                        ${it.notes ? `<div class="planner-item-notes">${escapeHtml(it.notes)}</div>` : ''}
+                                        ${it.notes ? `<div class="planner-item-notes">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
                                         ${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}
                                         ${renderPlannerSubtasks(it, offset)}
                                     </div>
@@ -311,7 +311,7 @@
                     <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="toggleBacklogTaskDone('${it.id}')" aria-label="${escapeHtml(it.title)}: hecha">
                     <div class="planner-backlog-row-body">
                         <div class="planner-backlog-row-title">${escapeHtml(it.title)}${duracionChip(it)}${plazoChip(it)}</div>
-                        ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(it.notes)}</div>` : ''}
+                        ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
                     </div>
                     ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
                     <button class="planner-item-delete" title="Eliminar" aria-label="Eliminar ${escapeHtml(it.title)}" onclick="deleteBacklogTask('${it.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
@@ -886,11 +886,11 @@
                 if (t.sinAmontonar && !(t.desdeCompletada && t.frecuencia === 'intervalo')) detalle += ', sin amontonar';
                 return `
                     <div class="friend-list-item">
-                        <span class="friend-list-name" style="${t.activo ? '' : 'opacity:.5;text-decoration:line-through'}">${escapeHtml(t.texto)} <span style="color:var(--text-secondary);font-weight:400">— ${detalle}</span></span>
+                        <span class="friend-list-name" style="${t.activo ? '' : 'opacity:.5;text-decoration:line-through'}">${escapeHtml(t.texto)} <span style="color:var(--text-secondary);font-weight:400">${detalle}</span></span>
                         <span style="display:flex;gap:6px;flex-wrap:wrap">
                             <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="pasarRecurrenteARutina('${t.id}')">pasar a rutina.</button>
                             <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="editarRecurrente('${t.id}')">editar.</button>
-                            <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="toggleRecurringTaskActiveState('${t.id}')">${t.activo ? 'Pausar' : 'Reactivar'}</button>
+                            <button class="btn-secondary" style="padding:4px 10px;font-size:11px" onclick="toggleRecurringTaskActiveState('${t.id}')">${t.activo ? 'pausar.' : 'reactivar.'}</button>
                             <button class="friend-remove-btn" title="Eliminar" onclick="deleteRecurringTask('${t.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                         </span>
                     </div>`;
@@ -1228,7 +1228,6 @@
             <div class="rutinas">
                 <div class="rutinas-cab">
                     <div class="rutinas-sub" id="rutinas-sub">${r.total ? `${r.hechas} de ${r.total} hoy.` : ''}</div>
-                    <button class="btn-modal-primary" style="width:auto" onclick="openAddHabit()">+ rutina.</button>
                 </div>
                 ${renderRutinasCuerpo()}
             </div>`;

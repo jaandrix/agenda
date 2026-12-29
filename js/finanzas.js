@@ -203,18 +203,19 @@
         // las tarjetas de cuentas, para que cada panel de Finanzas se
         // identifique de un vistazo (gráfica, previsión, inversión, metas).
         function financePanelHeadIcon(iconSvg, iconClass, kicker, title) {
-            return `<div class="finance-panel-head-icon"><div class="finance-metric-icon ${iconClass}" style="width:32px;height:32px;margin:0">${iconSvg}</div><div><div class="finance-kicker">${escapeHtml(kicker)}</div><h3>${escapeHtml(title)}</h3></div></div>`;
+            return `<div class="finance-panel-head-icon"><div class="finance-metric-icon ${iconClass}" style="width:32px;height:32px;margin:0">${iconSvg}</div><div><h3>${escapeHtml(title)}</h3><div class="finance-kicker">${escapeHtml(kicker)}</div></div></div>`;
         }
 
         // Con las cifras ocultas se tapa cualquier importe o porcentaje que se pinte, esté donde esté. Antes se iban
         // añadiendo clases a una lista y cada pantalla nueva dejaba alguno a la vista.
         const FINANCE_CIFRA = /[+\-−]?\s?\d[\d.,]*\s?(?:€|%)/;
-        function financeTaparCifras(raiz) {
+        const FINANCE_EUROS = /[+\-−]?\s?\d[\d.,]*\s?€/;
+        function financeTaparCifras(raiz, cifra = FINANCE_CIFRA) {
             const nodos = [], paso = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
-            while (paso.nextNode()) { const n = paso.currentNode; if (FINANCE_CIFRA.test(n.nodeValue) && !n.parentElement.closest('.cifra, option, script, style')) nodos.push(n); }
+            while (paso.nextNode()) { const n = paso.currentNode; if (cifra.test(n.nodeValue) && !n.parentElement.closest('.cifra, option, script, style, textarea')) nodos.push(n); }
             nodos.forEach(n => {
                 if (n.parentElement.closest('svg')) { n.parentElement.classList.add('cifra'); return; }
-                const partes = n.nodeValue.split(new RegExp(`(${FINANCE_CIFRA.source})`)), trozo = document.createDocumentFragment();
+                const partes = n.nodeValue.split(new RegExp(`(${cifra.source})`)), trozo = document.createDocumentFragment();
                 partes.forEach((p, i) => {
                     if (!p) return;
                     if (i % 2 === 0) { trozo.append(p); return; }
@@ -223,14 +224,27 @@
                 n.replaceWith(trozo);
             });
         }
+        // Se vigila Finanzas entera (también sus ventanas y la versión móvil) y, fuera de ella, el dinero de Panorama y del
+        // inicio del móvil. Se llama al acabar cada pintado: al salir de Finanzas deja de mirar.
         let financeVigia = null;
         function financeVigilarCifras() {
             financeVigia?.disconnect();
-            const dash = document.querySelector('.finance-dashboard');
-            if (!dash || !blurFinances) return;
-            const mirar = () => financeVigia.observe(dash, { childList: true, subtree: true, characterData: true });
-            financeVigia = new MutationObserver(() => { financeVigia.disconnect(); financeTaparCifras(dash); mirar(); });
-            financeTaparCifras(dash);
+            financeVigia = null;
+            document.body.classList.toggle('cifras-ocultas', blurFinances);
+            if (!blurFinances) return;
+            const enFinanzas = currentView === 'finances', movil = mobileStandaloneActive;
+            if (!enFinanzas && currentView !== 'home' && !(movil && currentView === 'calendar')) return;
+            const cifra = enFinanzas ? FINANCE_CIFRA : FINANCE_EUROS;
+            const raices = [document.getElementById(movil ? 'mobile-shell' : 'content'), enFinanzas && document.getElementById('modal-container')].filter(Boolean);
+            const mirar = () => raices.forEach(r => financeVigia.observe(r, { childList: true, subtree: true, characterData: true }));
+            financeVigia = new MutationObserver(cambios => {
+                const tocados = new Set();
+                cambios.forEach(c => { if (c.type === 'characterData') tocados.add(c.target.parentElement); else if (c.addedNodes.length) tocados.add(c.target); });
+                financeVigia.disconnect();
+                tocados.forEach(n => { if (n?.isConnected) financeTaparCifras(n, cifra); });
+                mirar();
+            });
+            raices.forEach(r => financeTaparCifras(r, cifra));
             mirar();
         }
 
@@ -325,8 +339,8 @@
             showModal(`
                 <div class="modal-title">Gastos recurrentes</div>
                 <div class="finance-recurring-modal-cols">
-                    ${renderRecurringColumn('subscription','Suscripciones','↻')}
-                    ${renderRecurringColumn('fixed_expense','Gastos fijos','■')}
+                    ${renderRecurringColumn('subscription','Suscripciones',"<i class='ico ico-repetir' aria-hidden=true></i>")}
+                    ${renderRecurringColumn('fixed_expense','Gastos fijos',"<i class='ico ico-lista' aria-hidden=true></i>")}
                 </div>
                 <button class="btn-secondary" style="width:auto;margin-top:16px" onclick="closeModal()">cerrar.</button>
             `);

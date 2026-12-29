@@ -19,7 +19,7 @@ function abrirTuGente() {
     cargarBajoDemanda('gente').then(() => { socialGente = true; pintarSocial(); document.getElementById('social')?.scrollIntoView({ block: 'start' }); }, () => showToast(navigator.onLine === false ? 'Sin conexión: esto aún no está guardado en el dispositivo.' : 'No se pudo abrir. Inténtalo otra vez.', true));
 }
 let eventosCompartidosRecibidos = [];
-let socialCargado = false;
+let socialCargado = false, socialFallido = false;
 
 async function cargarGruposGastos() {
     try {
@@ -210,7 +210,7 @@ function renderFriendsView() {
 }
 
 function renderListaGrupos() {
-    if (!socialCargado) return '<div class="ajuste-cargando">Cargando...</div>';
+    if (!socialCargado) return socialFallido ? '<div class="ajuste-cargando">No se han podido cargar tus gastos compartidos. <button class="vista-btn" onclick="socialFallido=false;pintarSocial();loadFriendsViewData()">reintentar.</button></div>' : '<div class="ajuste-cargando">Cargando...</div>';
     return `
         <div class="ajustes-rejilla">
             ${gruposGastos.map(g => {

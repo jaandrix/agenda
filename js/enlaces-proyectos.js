@@ -417,10 +417,10 @@
         function renderSubjectDetailModal(s) {
             const hasProfessor = !!(s.professor && s.professor.trim());
             return `
-                <div class="subject-detail-modal asignatura" role="dialog" aria-modal="true" aria-labelledby="asig-titulo">
+                <div class="subject-detail-modal asignatura">
                     <div class="asig-cab">
                         <div class="asig-cab-txt">
-                            <div class="modal-title asig-titulo" id="asig-titulo" tabindex="-1">${escapeHtml(s.name)}.</div>
+                            <div class="modal-title asig-titulo" id="asig-titulo" tabindex="-1">${escapeHtml(conPunto(s.name))}</div>
                             <div class="subject-detail-prof ${hasProfessor ? '' : 'subject-detail-prof-empty'}" onclick="editSubjectProfessor('${s.id}')">${hasProfessor ? escapeHtml(s.professor) : 'añadir nombre del profesor.'}</div>
                             <div class="asig-cifras" id="asig-cifras-${s.id}">${renderAsignaturaCifras(s)}</div>
                         </div>

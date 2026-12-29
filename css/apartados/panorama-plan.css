@@ -34,7 +34,7 @@
     .pano.pano-res .pano-tarea, .pano.pano-res .pano-lt-fila, .pano.pano-res .pano-prox {
         padding: 8px 0; border-bottom: 0; font-size: var(--fs-cuerpo);
     }
-    .pano.pano-res .pano-hora { font-size: var(--fs-mini); color: var(--text-muted); }
+    .pano.pano-res .pano-hora { font-size: var(--fs-mini); color: var(--text-secondary); }
     .pano.pano-res .pano-vacio, .pano.pano-res .pano-resto { font-size: var(--fs-sub); color: var(--text-muted); }
     .pano.pano-res .pano-dia-fila { background: none; border-radius: 0; }
     .pano.pano-res .pano-tl-fila i, .pano.pano-res .pano-dia-fila i, .pano.pano-res .pano-dia-fila i.ev, .pano.pano-res .pano-lt-fila i { opacity: .3; }
@@ -43,7 +43,7 @@
     .pano.pano-res .pano-manana { margin-top: 10px; padding-top: 0; border-top: 0; }
     .pano.pano-res .pano-manana > b { font-size: var(--fs-sub); font-weight: 600; color: var(--text-secondary); margin-bottom: 0; }
     .pano.pano-res .pano-tipo { border: 0; padding: 0; color: var(--text-muted); }
-    .pano.pano-res .pano-fecha small { color: var(--text-muted); }
+    .pano.pano-res .pano-fecha small { color: var(--text-secondary); }
 
     /* Cifras: solo donde la cifra es el contenido (dinero, rutinas, viaje, revisión). */
     .pano.pano-res .pano-cifras { gap: 6px 28px; padding-top: 6px; border-top: 0; }

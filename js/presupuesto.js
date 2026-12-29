@@ -85,7 +85,7 @@ function renderFinanceBudgetUnifiedPanel() {
     const acciones = editando ? '' : recorded
         ? `<button class="vista-btn" onclick="presupuestoReabrir()">reabrir mes.</button>`
         : vacio ? `<button class="vista-btn" onclick="enterFinanceBudgetEdit()"><i class='ico ico-lapiz' aria-hidden=true></i> crear planificación.</button>`
-        : `<button class="vista-btn" onclick="enterFinanceBudgetEdit()"><i class='ico ico-lapiz' aria-hidden=true></i> editar planificación.</button><button class="vista-btn" onclick="presupuestoCerrarMes()">cerrar mes.</button>`;
+        : `<button class="vista-btn" onclick="enterFinanceBudgetEdit()"><i class='ico ico-lapiz' aria-hidden=true></i> editar planificación.</button><button class="vista-btn secundario" onclick="presupuestoCerrarMes()">cerrar mes.</button>`;
     return `<section class="finance-panel pres" id="pres-panel" aria-label="presupuesto del mes">
         <div class="pres-cab">
             <div>
@@ -143,7 +143,7 @@ function renderFinanceBudgetRows(m) {
         <div class="pres-tabla-cab" aria-hidden="true"><span>categoría.</span><span>plan.</span><span>este mes.</span><span></span><span>estado.</span></div>
         ${m.categories.map(c => {
             const cat = financeProCategoryById(c.categoryId);
-            const sub = [c.refunded > 0 ? `${financeMoney(c.refunded)} devueltos` : '', `el mes pasado gastaste ${financeMoney(c.lastMonth)}`, c.allocations.length > 1 ? `${c.allocations.length} casillas` : ''].filter(Boolean).join(', ');
+            const sub = [c.refunded > 0 ? `${financeMoney(c.refunded)} devueltos` : '', c.lastMonth > 0 ? `el mes pasado gastaste ${financeMoney(c.lastMonth)}` : '', c.allocations.length > 1 ? `${c.allocations.length} casillas` : ''].filter(Boolean).join(', ');
             return `<div class="pres-fila ${c.status}">
                 <div class="pres-fila-cat">${financeProCategoryBadge(cat, 'pres-icono')}<span><b>${escapeHtml(c.name)}</b>${sub ? `<small>${sub}.</small>` : ''}</span></div>
                 <div class="pres-fila-plan"><small>plan. </small>${financeMoney(c.planned)}</div>

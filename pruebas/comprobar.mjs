@@ -109,6 +109,10 @@ const versionSubida = (git('show', 'origin/main:app/index.html').stdout ? git('s
 // Un «:has(...) > *» se revisa entero en cada cambio de la página: uno solo costaba 130 ms por cambio, en cualquier pantalla (28-12).
 for (const f of ['styles.css', ...git('ls-files', 'css').stdout.trim().split('\n').filter(x => x.endsWith('.css'))]) {
     const css = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Una llave de más anula sin avisar la regla siguiente (pasó en comun.css, 29-12).
+    let nivel = 0; const limpio = css.replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
+    for (const c of limpio) { if (c === '{') nivel++; else if (c === '}' && --nivel < 0) break; }
+    if (nivel) fallos.push(`${f}: las llaves no cuadran (${nivel < 0 ? 'sobra una de cierre' : 'falta cerrar'})`);
     for (const trozo of css.split('{')) {
         const sel = trozo.slice(Math.max(trozo.lastIndexOf('}'), trozo.lastIndexOf(';')) + 1).trim();
         if (sel.includes(':has(') && (sel.endsWith('> *') || /> :not\([^()]*\)$/.test(sel))) fallos.push(`${f}: «${sel.slice(0, 90)}» acaba en cualquier elemento después de :has(); usa una clase`);

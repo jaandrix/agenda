@@ -383,7 +383,7 @@
                             <div class="entry-color-dot" style="background:${colorTema(color)};margin-top:6px"></div>
                             <div class="entry-info">
                                 <div class="entry-title">${escapeHtml(e.title)}</div>
-                                <div class="entry-meta">${tags} ${e.notes ? linkifyText(e.notes) : ''}</div>
+                                <div class="entry-meta">${tags} ${e.notes ? linkifyText(e.notes.replace(/^[\s,;]+/, '')) : ''}</div>
                                 ${pct !== null ? `
                                     <div class="progress-bar-bg" style="margin-top:8px;max-width:260px"><div class="progress-bar-fill" style="width:${pct}%;background:var(--c-2563eb)"></div></div>
                                     <div style="font-size:11px;color:var(--text-secondary);margin-top:3px">${goalNumber(e.currentValue)} / ${goalNumber(e.targetValue)} ${escapeHtml(e.unit || '')}, ${pct}%</div>

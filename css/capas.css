@@ -52,6 +52,7 @@ input[type=file]::file-selector-button:hover { border-color: var(--text-primary)
 .inv-sube { color: #2F7A4B; }
 .inv-baja { color: #B0342B; }
 body:not(.papel) .inv-sube { color: #8CCBA6; }
+body.pizarra :is(.inv-sube, .inv-pos-fila span span.inv-sube, .tud-pct.inv-sube) { color: #225C38; }
 body:not(.papel) .inv-baja { color: #EDA398; }
 .modal-sheet:has(.inv-ficha) { max-width: 760px; width: min(760px, 100%); }
 .inv-ficha { display: flex; flex-direction: column; gap: 0; }
@@ -108,7 +109,16 @@ body:not(.papel) .inv-pos-fila span span.inv-baja { color: #EDA398; }
 .inv-caso.hoy u { background: var(--azul-stoic, var(--text-primary)); }
 .inv-caso b, .inv-caso em { text-align: right; font-style: normal; }
 .inv-caso.hoy > span { color: var(--text-primary); font-weight: 700; }
-.inv-tabla-caja { overflow-x: auto; }
+/* Si la tabla no cabe, una sombra en el borde por el que sigue. */
+.inv-tabla-caja { overflow-x: auto; background: linear-gradient(to right, var(--bg-modal) 40%, transparent) 0 0 / 32px 100% no-repeat local, linear-gradient(to left, var(--bg-modal) 40%, transparent) 100% 0 / 32px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) 0 0 / 10px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--text-primary) 16%, transparent), transparent) 100% 0 / 10px 100% no-repeat scroll; }
+.inv-mes-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(.inv-mes, .inv-ajustes-caja) { scroll-margin-top: 84px; }
+.inv-senal { animation: invSenal 1.4s ease-out; border-radius: 12px; }
+@keyframes invSenal { 0%, 35% { background-color: color-mix(in srgb, var(--azul-stoic, var(--text-primary)) 14%, transparent); } 100% { background-color: transparent; } }
+.inv-graf { position: relative; touch-action: pan-y; cursor: crosshair; }
+.inv-graf-raya { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-primary); opacity: .45; pointer-events: none; }
+.inv-graf-pie b { color: var(--text-primary); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .inv-senal { animation: none; } }
 .inv-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .inv-tabla th { padding: 0 10px 8px; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .inv-tabla td { padding: 9px 10px; border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); text-align: right; white-space: nowrap; }
@@ -257,8 +267,9 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 #mobile-shell .fin-graf-rango { display: flex; width: 100%; }
 #mobile-shell .fin-graf-rango > button { flex: 1; }
 #mobile-shell .m-fin-resumen { padding-inline: 0; margin-inline: 0; }
-.finance-dashboard.blurred .cifra { color: transparent !important; background: var(--border); border-radius: 5px; user-select: none; }
-.finance-dashboard.blurred svg .cifra { fill: transparent !important; }
+body.cifras-ocultas .cifra { color: transparent !important; background: var(--border); border-radius: 5px; user-select: none; }
+body.cifras-ocultas #modal-container input[type="number"][value]:not([value=""]):not(:focus) { color: transparent !important; }
+body.cifras-ocultas svg .cifra { fill: transparent !important; }
 .finance-dashboard.blurred input[type="number"]:not(:focus) { color: transparent !important; }
 /* Bandeja y ajustes en el móvil: marcos cuadrados con sombra dura y tarjetas negras que no usaba nadie más. */
 :is(.bandeja-conectar, .bandeja-grupo, .bandeja-historial, .bandeja-vacia) { border: 0 !important; border-radius: 16px; box-shadow: none !important; background: var(--bg-card); overflow: hidden; }
@@ -277,7 +288,8 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .event-sq-day.event-sq-day-en-1, #content .event-sq-day.event-sq-day-en-1 { background: color-mix(in srgb, #c2453b 18%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
 .event-sq-day.event-sq-day-en-0, #content .event-sq-day.event-sq-day-en-0 { background: color-mix(in srgb, #c2453b 34%, var(--bg-card)); color: var(--text-primary); border-color: transparent; }
 .rutinas-idea { border: 0; background: var(--bg-card); }
-.finance-dashboard .finance-toolbar-row .vista-btn, .finance-dashboard .finance-toolbar-row .vista-btn:hover { border: 0; background: var(--bg-card); color: var(--text-primary); }
+.finance-dashboard .finance-toolbar-row .vista-btn { border: 0; background: var(--bg-card); color: var(--text-primary); }
+.finance-dashboard .finance-toolbar-row .vista-btn:hover { border: 0; background: color-mix(in srgb, var(--text-primary) 8%, var(--bg-card)); color: var(--text-primary); }
 .coll-card { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 @media (min-width: 769px) { .ajuste .font-option-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
@@ -323,3 +335,10 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; }
     .culture-raiz .culture-barra > .btn-secondary { padding-inline: 10px; }
 }
 @media (min-width: 1160px) and (max-width: 1300px) { .culture-raiz .culture-barra .culture-tab { padding-inline: 8px; gap: 3px; } .culture-raiz .culture-barra .culture-tab-count { margin-left: 2px; } .culture-raiz .culture-barra > .btn-secondary { padding-inline: 7px; font-size: 12px; } }
+
+/* Finanzas en el móvil: el ojo de ocultar cifras, a la altura del título. */
+.m-cab { position: relative; }
+.m-ojo { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); }
+/* El enlace de una ficha, debajo del título: arriba a la derecha está la X. */
+#modal-container .entry-detail-card .entry-detail-external { position: static; display: inline-flex; margin: 6px 0 0 -8px; padding: 4px 8px; }
+#inv-proy .inv-graf-pie { margin: 6px 0 18px; }

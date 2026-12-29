@@ -80,7 +80,8 @@
     #content div.con-metas .entry-item { background: var(--bg-card); border: 0; border-radius: 16px; padding: 16px 18px; margin-bottom: 10px; }
     #content div.con-metas .entry-item:hover { background: var(--bg-card-hover); }
     #content div.con-metas .entry-actions .delete { color: var(--text-muted); opacity: 0; transition: opacity .15s ease, color .15s ease; }
-    #content div.con-metas .entry-item:hover .entry-actions .delete { opacity: 1; }
+    #content div.con-metas .entry-item:is(:hover, :focus-within) .entry-actions .delete { opacity: 1; }
+    @media (hover: none) { #content div.con-metas .entry-actions .delete { opacity: 1; } }
     #content div.con-metas .entry-actions .delete:hover { color: var(--text-primary); }
     #content :is(#projects-kanban-board, #goals-kanban-board) { gap: 16px; }
     #content :is(#projects-kanban-board, #goals-kanban-board) .kanban-column { background: none; padding: 0; border-color: transparent; }

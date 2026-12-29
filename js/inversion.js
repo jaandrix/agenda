@@ -184,6 +184,24 @@
             }
             return d.meses.filter(m => m.value !== null).map(m => ({ f: m.c.month + '-28', valor: m.value, puesto: m.aportado, mes: true }));
         }
+        // Leer un punto de la gráfica pasando el dedo o el ratón: la fecha y las cifras salen en el pie.
+        const invPuntosAttr = l => escapeHtml(JSON.stringify(l.map(([x, a, b]) => [Math.round(x * 1000) / 1000, a, b])));
+        function invGrafLeer(el, ev) {
+            const pie = el.nextElementSibling, r = el.getBoundingClientRect(), donde = (ev.clientX - r.left) / r.width;
+            el._puntos = el._puntos || JSON.parse(el.dataset.puntos);
+            const p = el._puntos.reduce((a, b) => Math.abs(b[0] - donde) < Math.abs(a[0] - donde) ? b : a);
+            if (el._pie === undefined) el._pie = pie.innerHTML;
+            let raya = el.querySelector('.inv-graf-raya');
+            if (!raya) { raya = document.createElement('i'); raya.className = 'inv-graf-raya'; el.append(raya); }
+            raya.style.left = `${p[0] * 100}%`;
+            pie.innerHTML = `<span><b>${escapeHtml(p[1])}</b></span><span>${escapeHtml(p[2])}.</span>`;
+        }
+        function invGrafSoltar(el) {
+            if (el._pie === undefined) return;
+            el.nextElementSibling.innerHTML = el._pie;
+            el._pie = undefined;
+            el.querySelector('.inv-graf-raya')?.remove();
+        }
         function invHistoriaHtml(acc, d) {
             const p = invHistoriaPuntos(acc, d);
             if (p.length < 3) return '';
@@ -197,7 +215,7 @@
             const alto = p.reduce((a, b) => b.valor > a.valor ? b : a), bajo = p.reduce((a, b) => b.valor < a.valor ? b : a);
             return `<section class="inv-bloque">
                 <div class="inv-bloque-cab"><h3>cómo ha ido.</h3><div class="inv-leyenda"><span><i></i>lo que vale.</span><span><i class="puesto"></i>lo que has puesto.</span></div></div>
-                <div class="inv-graf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Valor de la cuenta desde ${nombre(p[0])}: el más alto, ${financeMoney(alto.valor)}; el más bajo, ${financeMoney(bajo.valor)}.">
+                <div class="inv-graf" data-puntos="${invPuntosAttr(p.map((q, i) => [x(i) / W, nombre(q), `vale ${financeMoney(q.valor)}, puesto ${financeMoney(q.puesto)}`]))}" onpointermove="invGrafLeer(this, event)" onpointerdown="invGrafLeer(this, event)" onpointerleave="invGrafSoltar(this)"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Valor de la cuenta desde ${nombre(p[0])}: el más alto, ${financeMoney(alto.valor)}; el más bajo, ${financeMoney(bajo.valor)}.">
                     <path class="puesto" d="${camino('puesto')}"/><path class="base" d="${camino('valor')}"/></svg></div>
                 <div class="inv-graf-pie"><span>${nombre(p[0])}</span><span>entre ${financeMoney(bajo.valor)} y ${financeMoney(alto.valor)}.</span><span>${nombre(p[p.length - 1])}</span></div>
             </section>`;
@@ -236,7 +254,7 @@
             const linea = (k, l = serie) => l.map(s => `${x(s.n).toFixed(1)},${y(s[k]).toFixed(1)}`).join('L');
             const filas = plazos.map(a => ({ a, ...en(a * 12) }));
             return `<p class="inv-texto">Aportando <b>${financeMoney(A)}</b> al mes, ${(acc.posiciones || []).some(p => p.plan?.aportacion) ? 'lo que dice tu plan' : 'tu media de los últimos meses'}, y con un <label class="inv-tasa"><input type="number" step="0.5" min="-10" max="15" value="${R}" onchange="invCambiarTasa(this.value)" aria-label="Rentabilidad anual supuesta"> %</label> al año. La franja va ${INV_MARGEN} puntos por debajo y por encima.</p>
-                <div class="inv-graf alta"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Dentro de ${plazos[3]} años, entre ${financeMoney(filas[3].peor)} y ${financeMoney(filas[3].mejor)}.">
+                <div class="inv-graf alta" data-puntos="${invPuntosAttr(serie.filter(s => s.n % 12 === 0).map(s => [s.n / total, s.n ? `en ${s.n / 12} ${s.n === 12 ? 'año' : 'años'}` : 'hoy', `entre ${financeMoney(s.peor)} y ${financeMoney(s.mejor)}`]))}" onpointermove="invGrafLeer(this, event)" onpointerdown="invGrafLeer(this, event)" onpointerleave="invGrafSoltar(this)"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Dentro de ${plazos[3]} años, entre ${financeMoney(filas[3].peor)} y ${financeMoney(filas[3].mejor)}.">
                     <path class="franja" d="M${linea('mejor')}L${linea('peor', [...serie].reverse())}Z"/>
                     <path class="puesto" d="M${linea('puesto')}"/><path class="base" d="M${linea('base')}"/></svg></div>
                 <div class="inv-graf-pie"><span>hoy</span><span>dentro de ${plazos[3]} años</span></div>
@@ -290,7 +308,7 @@
             const opcionesMes = [...new Set([hoy, mes, ...d.meses.map(m => m.c.month)])].sort().reverse();
             return `<section class="inv-bloque inv-mes">
                     <div class="inv-bloque-cab"><h3>el mes.</h3>
-                        <select class="modal-input inv-mes-sel" onchange="invFichaMes=this.value;invRepintar()" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
+                        <select class="modal-input inv-mes-sel" onchange="invElegirMes(this.value)" aria-label="Mes">${opcionesMes.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m).toLowerCase())}</option>`).join('')}</select>
                     </div>
                     <div class="inv-mes-campos">
                         <label><span class="modal-label">aportación del mes (€)</span><input id="inv-aportacion" class="modal-input" type="number" min="0" step="0.01" value="${aportacion}" placeholder="0,00" ${movMes ? 'readonly title="Sale de tus movimientos de este mes"' : ''}></label>
@@ -314,8 +332,8 @@
                 <div class="inv-bloque-cab"><h3>mes a mes.</h3>${auto ? '' : '<span class="inv-sub">pulsa un mes para corregirlo.</span>'}</div>
                 <div class="inv-tabla-caja"><table class="inv-tabla inv-tabla-meses">
                     <thead><tr><th>mes.</th><th>aportas.</th><th>valor.</th><th>ganancia total.</th>${rent ? '<th>ese mes.</th>' : ''}${cartera ? '<th>cartera.</th>' : ''}</tr></thead>
-                    <tbody>${meses.map(m => `<tr class="${m.c.month === mes && !auto ? 'actual' : ''}" ${auto ? '' : `onclick="invFichaMes='${m.c.month}';invRepintar();document.querySelector('.inv-mes')?.scrollIntoView({block:'center'})"`} title="${origen(m.c)}">
-                        <td>${escapeHtml(financeMonthLabel(m.c.month).toLowerCase().replace(/ de (\d)/, ' $1'))}</td>
+                    <tbody>${meses.map(m => `<tr class="${m.c.month === mes && !auto ? 'actual' : ''}" ${auto ? '' : `onclick="invElegirMes('${m.c.month}', true)" data-mes="${m.c.month}"`} title="${origen(m.c)}">
+                        <td>${auto ? invMesCorto(m.c.month) : `<button type="button" class="inv-mes-btn">${invMesCorto(m.c.month)}</button>`}</td>
                         <td class="${porMes[m.c.month] && Math.abs(porMes[m.c.month].suma - m.amount) > 0.005 ? 'finance-negative' : ''}" title="${porMes[m.c.month] ? escapeHtml(porMes[m.c.month].lista.map(t => invFechaCorta(t.date) + ' ' + financeMoney(Math.abs(Number(t.amount) || 0))).join(', ')) : ''}">${m.amount ? financeMoney(m.amount) : ''}</td>
                         <td><b>${m.value === null ? '' : financeMoney(m.value)}</b></td>
                         <td class="${invClase(m.ganancia)}">${m.ganancia === null ? '' : invSigno(m.ganancia, financeMoney(Math.abs(m.ganancia)))}</td>
@@ -332,7 +350,7 @@
             abrirMenuAcciones(boton, [
                 ['apuntar una compra o venta', () => openInvOperacion(id)],
                 ['apuntar un interés', () => openInvInteres(id)],
-                ['ajustes de la cuenta', () => { invAjustesAbiertos = true; invRepintar(); document.querySelector('.inv-ajustes-caja')?.scrollIntoView({ block: 'center' }); }],
+                ['ajustes de la cuenta', () => { invAjustesAbiertos = true; invRepintar(); invLlevarA('.inv-ajustes-caja'); }],
                 ['revisar con claude', () => abrirTareaClaude('inversion')]
             ]);
         }
@@ -342,9 +360,9 @@
             const conPosiciones = !!invValorConPosiciones(acc);
             const vacia = !d.meses.length && !conPosiciones;
             const proyecta = caracter === 'fondo' && acc.horizonte !== 'corto' && d.ultimaAportacion > 0 && d.valor > 0;
-            return `<div class="inv-ficha">
+            return `<div class="inv-ficha" data-inv-cuenta="${escapeHtml(acc.id)}">
                 <div class="inv-cab">
-                    <div><div class="modal-title">${escapeHtml(acc.name)}.</div>${invEtiquetas(acc) ? `<p>${escapeHtml(invEtiquetas(acc))}.</p>` : ''}</div>
+                    <div><div class="modal-title">${escapeHtml(conPunto(acc.name))}</div>${invEtiquetas(acc) ? `<p>${escapeHtml(invEtiquetas(acc))}.</p>` : ''}</div>
                     <div class="inv-cab-acciones">
                         <button class="vista-icono-btn" title="más acciones" aria-label="más acciones" onclick="invMenu(this,'${jsAttr(acc.id)}')"><i class='ico ico-puntos' aria-hidden=true></i></button>
                         <button class="modal-close" title="cerrar" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
@@ -364,22 +382,60 @@
             </div>`;
         }
 
-        function openFichaInversion(id) {
+        function openFichaInversion(id, mes) {
             const acc = invCuenta(id);
             if (!acc) return;
             invFichaCuenta = id;
-            invFichaMes = financeMonthKey();
+            invFichaMes = mes || financeMonthKey();
             invAjustesAbiertos = false;
             if (invSincronizarMovimientos()) { syncInvestedTotal(); invalidarCachesDerivadas(); saveData().catch(e => console.error(e)); }
             showModal(invFichaHtml(acc));
             if (typeof modoCapa === 'function') modoCapa('detalle');
+            if (mes && mes !== financeMonthKey()) trasAbrirModal(() => invLlevarA('.inv-mes'));
         }
 
+        // Otras hojas (rentabilidades, resumen fiscal, cuentas conjuntas) comparten el estilo .inv-ficha: la de una cuenta
+        // se reconoce por data-inv-cuenta. Sin eso, el repaso de precios de cada minuto las cambiaba por la última cuenta.
+        const invFichaAbierta = () => document.querySelector('#modal-container .inv-ficha[data-inv-cuenta]');
         function invRepintar() {
-            const acc = invCuenta(invFichaCuenta);
-            const caja = document.querySelector('#modal-container .inv-ficha');
+            const acc = invCuenta(invFichaCuenta), caja = invFichaAbierta();
             if (!acc || !caja) return;
             caja.outerHTML = invFichaHtml(acc);
+        }
+
+        // Algo a medias en la ficha: un campo con el foco o con un valor distinto del que se pintó.
+        function invFichaOcupada(caja) {
+            return caja.contains(document.activeElement) && document.activeElement.matches('input, textarea, .selector-btn')
+                || !!selectorAbierto || [...caja.querySelectorAll('input:not([type=checkbox]):not([type=radio])')].some(i => i.value !== i.defaultValue);
+        }
+
+        const invMesCorto = mes => escapeHtml(financeMonthLabel(mes).toLowerCase().replace(/ de (\d)/, ' $1'));
+
+        // Cambiar de mes solo rehace el bloque del mes: con la ficha entera repintada, la hoja saltaba a cualquier sitio.
+        function invElegirMes(mes, llevar) {
+            const acc = invCuenta(invFichaCuenta), caja = invFichaAbierta(), bloque = caja?.querySelector('.inv-mes');
+            if (!acc || !bloque) return;
+            invFichaMes = mes;
+            const enSelector = bloque.contains(document.activeElement) || !!selectorAbierto;
+            bloque.outerHTML = invMesHtml(acc, invDatos(acc));
+            caja.querySelectorAll('.inv-tabla-meses tr[data-mes]').forEach(f => f.classList.toggle('actual', f.dataset.mes === mes));
+            // El desplegable propio sustituye al nativo justo después de pintar.
+            requestAnimationFrame(() => {
+                if (enSelector) caja.querySelector('.inv-mes .selector-btn')?.focus({ preventScroll: true });
+                if (!llevar) return;
+                invLlevarA('.inv-mes');
+                if (!ES_TACTIL) caja.querySelector('#inv-valor')?.focus({ preventScroll: true });
+            });
+        }
+
+        // Sube la hoja hasta un bloque y lo deja entero, justo debajo de la cabecera, con un tinte breve para encontrarlo.
+        function invLlevarA(selector) {
+            const el = document.querySelector('#modal-container ' + selector);
+            if (!el) return;
+            el.scrollIntoView({ block: 'start', behavior: vtReducido() ? 'auto' : 'smooth' });
+            el.classList.remove('inv-senal');
+            void el.offsetWidth;
+            el.classList.add('inv-senal');
         }
 
         let invTasaTemporizador = null;
@@ -589,7 +645,7 @@
         }
         // Solo con Finanzas a la vista y la app en primer plano: los precios no se piden en segundo plano.
         if (!window._invPreciosTimer) window._invPreciosTimer = setInterval(() => {
-            if (document.visibilityState === 'visible' && (currentView === 'finances' || document.querySelector('#modal-container .inv-ficha'))) invActualizarPrecios();
+            if (document.visibilityState === 'visible' && (currentView === 'finances' || invFichaAbierta())) invActualizarPrecios();
         }, 60000);
 
         // Repinta solo lo que enseña precios: el panel de patrimonio y la ficha abierta.
@@ -598,7 +654,8 @@
             if (panel) panel.outerHTML = renderFinanzasPatrimonio();
             const panelMovil = document.getElementById('m-patrimonio');
             if (panelMovil) panelMovil.outerHTML = renderPatrimonioMovil();
-            if (document.querySelector('#modal-container .inv-ficha')) invRepintar();
+            const ficha = invFichaAbierta();
+            if (ficha && !invFichaOcupada(ficha)) invRepintar();
         }
 
         function invEtiquetas(acc) {

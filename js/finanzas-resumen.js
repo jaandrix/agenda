@@ -317,7 +317,7 @@
             const porMes = {};
             rents.forEach(r => (r.meses || []).forEach(m => {
                 if (!porMes[m.mes]) porMes[m.mes] = [];
-                porMes[m.mes].push({ nombre: r.nombre, valor: m.valor, ganancia: m.ganancia, rent: m.rent });
+                porMes[m.mes].push({ nombre: r.nombre, ficha: r.ficha, valor: m.valor, ganancia: m.ganancia, rent: m.rent });
             }));
             const meses = Object.keys(porMes).sort().reverse();
             showModal(`<div class="inv-ficha">
@@ -348,7 +348,7 @@
                     <div class="inv-bloque-cab"><h3>registro mensual.</h3><span class="inv-sub">${meses.length} ${meses.length === 1 ? 'mes' : 'meses'}.</span></div>
                     <div class="inv-tabla-caja"><table class="inv-tabla">
                         <thead><tr><th>mes.</th><th>activo.</th><th>valor.</th><th>ganancia.</th><th>ese mes.</th></tr></thead>
-                        <tbody>${meses.flatMap(mk => porMes[mk].map(x => `<tr>
+                        <tbody>${meses.flatMap(mk => porMes[mk].map(x => `<tr${x.ficha ? ` onclick="openFichaInversion('${jsAttr(x.ficha)}','${mk}')"` : ''}>
                             <td>${escapeHtml(financeMonthLabel(mk).toLowerCase())}</td>
                             <td>${escapeHtml(x.nombre)}.</td>
                             <td>${x.valor === null ? '' : financeMoney(x.valor)}</td>

@@ -219,3 +219,20 @@ test('la fila «avisos» del menú dice cuántos hay sin ver', async () => {
     });
     assert.ok(r.sin > 0); assert.equal(r.antes, String(r.sin)); assert.equal(r.despues, '');
 });
+
+test('con las cifras ocultas no queda ningún importe a la vista, tampoco en las ventanas, y el ojo las devuelve', async () => {
+    const r = await tel(async () => {
+        const t = ms => new Promise(ok => setTimeout(ok, ms));
+        const vistos = raiz => { const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) { const x = w.currentNode, p = x.parentElement; if (/\d\s?€/.test(x.nodeValue) && !p.closest('option, script') && (p.closest('svg') ? getComputedStyle(p).fill : getComputedStyle(p).color) !== 'rgba(0, 0, 0, 0)') l.push(x.nodeValue.trim()); } return l; };
+        closeModal(); await t(400);
+        blurFinances = true; currentView = 'finances'; const fuera = [];
+        for (const p of ['cuentas', 'movimientos', 'planificacion', 'resumen']) { financeTab = p; render(); await t(150); fuera.push(...vistos(document.getElementById('mobile-shell'))); }
+        openFinanceProAllTxModal(); await t(400);
+        const ventana = vistos(document.getElementById('modal-container')), tapadas = document.querySelectorAll('#modal-container .cifra').length;
+        closeModal(); await t(400);
+        document.querySelector('.m-ojo').click(); await t(200);
+        return { fuera, ventana, tapadas, ocultas: document.body.classList.contains('cifras-ocultas'), blur: blurFinances };
+    });
+    assert.deepEqual([r.fuera, r.ventana, r.ocultas, r.blur], [[], [], false, false]);
+    assert.ok(r.tapadas > 0);
+});
