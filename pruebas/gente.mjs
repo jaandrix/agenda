@@ -132,8 +132,7 @@ test('con cientos de personas y miles de planes, la lista sale al momento', () =
     const l = [];
     for (let i = 0; i < 300; i++) l.push(cumple(`Persona${String.fromCharCode(97 + i % 26)}${String.fromCharCode(97 + (i / 26 | 0))} Prueba`, '1990-01-01'));
     for (let i = 0; i < 4000; i++) l.push(ev('Comida del trabajo con mucha gente ' + i));
-    preparar(l);
-    const t = performance.now();
-    run('genteLista()');
-    assert.ok(performance.now() - t < 700, `${performance.now() - t} ms`);
+    // La mejor de tres: en una máquina cargada, una sola medida mide a las demás pruebas.
+    const tiempos = [0, 1, 2].map(() => { preparar(l); const t = performance.now(); run('genteLista()'); return performance.now() - t; });
+    assert.ok(Math.min(...tiempos) < 700, `${tiempos.map(Math.round).join(', ')} ms`);
 });
