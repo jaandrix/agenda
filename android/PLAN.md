@@ -9,9 +9,9 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 - **Proyecto:** `compileSdk` y `targetSdk` 36, minSdk 26, AGP 8.13.2, Gradle 8.14.3, Kotlin 2.2.21, Compose BOM 2025.12.01.
   Sin `gradlew`: Android Studio usa `gradle/wrapper/gradle-wrapper.properties` y el CI, `gradle/actions/setup-gradle`.
-- **CI (`.github/workflows/android.yml`), dos trabajos:** `compilar` (pruebas unitarias y APK, artefacto
+- **CI (`.github/workflows/android.yml`), tres trabajos:** `compilar` (pruebas unitarias y APK, artefacto
   `Bitacora-android-debug-apk`) y `recorrido` (la app entera en un emulador con API 36 contra una nube de mentira y datos
-  inventados, `RecorridoTest`; deja las capturas en `capturas-android`). Sin firma de Play todavía.
+  inventados, `RecorridoTest`; deja las capturas en `capturas-android-<API>`). Sin firma de Play todavía.
 - **Acceso:** correo y contraseña, código de dos pasos si la cuenta lo tiene (la sesión no se guarda hasta que el código
   vale), errores en claro, y salir cierra solo este móvil y borra su copia. Un 403 suelto del servidor ya no echa de la
   cuenta; una renovación rechazada sí, y conserva lo que quedara por subir.
@@ -34,13 +34,33 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - **Se empezó por plan, apuntar y el menú (bloques A y G, y parte de F)** y no por Finanzas, aunque el orden alfabético de los
   bloques la pusiera antes: son lo que más se usa, y el resto de apartados cuelga del menú. Los bloques eran independientes.
 
+### Fase 2 (0.4.0, 30-12-2026)
+
+- **Arreglo de la 0.3.0:** en Android 11 y anteriores, los números enteros se leían con una función que allí no existe. El CI pasa
+  ahora la comprobación `NewApi` (trabajo `compatible`) y el recorrido también en un emulador con API 30.
+- **Rutinas y notas (C y D)**, antes que Finanzas porque eran cortas y se usan a diario.
+- **Finanzas (B):** `nucleo/MotorFinanzas` ejecuta los archivos de Finanzas de la web en un WebView oculto, sin red, para que las
+  cifras sean las mismas; lo que se escribe pasa por operaciones y el dinero nunca por `Double`. Cuentas, movimientos con
+  editor y traspasos, planificación y resumen; ocultar cifras.
+- **Eventos (E):** apartado, ficha, editor (categoría, repetición, avisos), series (solo ese día o todas) y entradas con QR.
+- **Avisos (F):** `datos/Avisos.kt` decide cuáles tocan y `nucleo/ProgramadorAvisos.kt` los pone. Hay una sola alarma, la del
+  siguiente; la lista está en `avisos.json` y se rehace al cambiar el documento, al encender el móvil y al cambiar la hora. «Recordarme» en las tareas suena siempre; los
+  de eventos se encienden en cada móvil, porque quien ya recibe los de la web los tendría dos veces.
+  Los avisos que manda el servidor (resumen de la mañana, documentos, envíos...) no llegan a esta app: harían falta FCM y una
+  cuenta de Firebase, que decide Alejandro.
+- **Ajustes (F):** perfil, apartados opcionales, apariencia, avisos automáticos, cumpleaños y bloqueo con huella, cara o PIN
+  (`nucleo/Huella.kt`). Con el bloqueo puesto, la app no se ve en recientes y los widgets no enseñan nada.
+- **Widgets (H, `widgets/Widgets.kt`):** «hoy.», «la semana.» y «apuntar rápido.» (gasto, ingreso o lo que sea). Con `RemoteViews`
+  y no con Glance: son tres dibujos sencillos y se ahorra una biblioteca. Leen la copia local, sin red: enseñan lo último que
+  la app sincronizó.
+
 ### Lo que no hace todavía
 
-- Avisos en el móvil («recordarme») y bloqueo con huella.
+- Finanzas: importar extractos, editar el presupuesto, fichas de inversión, salud y objetivo. Están en la web.
+- Eventos: los partidos de tus equipos y «valorar» lo de Ocio.
 - Pausar y borrar una recurrente, y convertir una tarea en recurrente.
-- Crear y editar eventos desde el calendario (se crean con «apuntar.»).
 - Deshacer un apunte hecho desde la web: se deshace en la web.
-- Colocar los apartados o elegir cuáles se ven: se hace en la web y aquí se respeta.
+- Sincronizar con la app cerrada (avisos y widgets usan lo último que se bajó al abrirla).
 
 ## Reglas para cada bloque
 
@@ -54,38 +74,10 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-1. Finanzas (B). 2. Rutinas (C). 3. Notas (D). 4. Eventos con editor (E). 5. Ajustes y avisos (F). 6. Widgets (H).
-7. El resto de apartados del iPhone (estudios, documentos, objetivos, despensa, social), y 8. publicación (I), cuando
-Alejandro lo pida. Los bloques son independientes y se pueden repartir.
+1. Estudios. 2. Documentos. 3. Objetivos. 4. Despensa. 5. Social. Después, publicación, cuando Alejandro lo pida. Son
+independientes y se pueden repartir; la referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
 
-### B. Finanzas
-Referencia: `Features/Finanzas/*` (FinanzasView, LecturaFinanzas, EditorMovimientoView, PresupuestoView, HojasFinanzas,
-ModelosFinanzas), `Core/Money/Dinero.swift`. Saldos (`saldoLiquido`, `patrimonioOperativo`, `activosTotales`),
-movimientos, alta y edición (`crearMovimiento`, `editarMovimiento`, `borrarMovimiento`, `crearTraspaso`). El dinero
-nunca pasa por `Double`: `BigDecimal` en texto, como `Dinero.swift`.
-
-### C. Rutinas
-Referencia: `Features/Rutinas/RutinasView.swift`, `RutinasRecurrentesOp.swift`. Lista por momento del día, semana de
-bolitas, racha, `marcarRutina` (y `objetivoDia`/`cuentas` de la 3.5).
-
-### D. Notas
-Referencia: `Features/Notas/NotasView.swift`. Lista, búsqueda, crear (`crearNota`, `anadirANota`) y editar.
-
-### E. Eventos con editor y selector de categoría
-Referencia: `Features/Eventos/EventosView.swift`, `FichaEventoView.swift`, `PiezasEventos.swift` (TonoEventos, pasteles por
-categoría y cercanía), `Features/Calendario/EditorEventoView.swift`. Apartado de eventos, ficha, editor
-(`guardarEvento`, `parcharEvento`, `borrarEntrada`) con el selector de categoría (`CategoriaEvento.lista` y las
-subcategorías de deportes, con sus símbolos ya en `res/drawable`).
-
-### F. Ajustes y avisos
-Referencia: `Features/Ajustes/AjustesView.swift`, `AjustesPaginas.swift`. Apartados visibles (`ponerApartado`, `ponerPerfil`),
-bloqueo con huella y avisos locales de eventos y tareas («recordarme»), con el permiso de Android 13. El menú, la apariencia y
-salir ya están.
-
-### H. Widgets
-Referencia: `ios/BitacoraApp/BitacoraWidgets`. Con Jetpack Glance: «hoy.» (pendientes y lo siguiente) y la semana,
-leyendo la copia local (`AlmacenLocal`), sin red propia.
-
-### I. Publicación (cuando Alejandro lo pida)
+### Publicación (cuando Alejandro lo pida)
 Firma de release (keystore en secretos de GitHub), `bundleRelease`, ficha de Play, icono definitivo (hoy es una «b.»
 vectorial provisional en `res/drawable/ic_launcher_foreground.xml`).
+La ficha tendrá que declarar para qué se usan las alarmas exactas (`USE_EXACT_ALARM`): avisar de eventos de un calendario.
