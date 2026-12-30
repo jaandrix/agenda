@@ -41,7 +41,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.appbitacora.app.datos.Apartados
+import es.appbitacora.app.datos.EventoDia
 import es.appbitacora.app.datos.FichaNota
+import es.appbitacora.app.datos.Ids
+import es.appbitacora.app.pantallas.eventos.EditorEvento
+import es.appbitacora.app.pantallas.eventos.EventoAbierto
+import es.appbitacora.app.pantallas.eventos.EventosPantalla
+import es.appbitacora.app.pantallas.eventos.FichaAbierta
+import es.appbitacora.app.pantallas.eventos.FichaEvento
 import es.appbitacora.app.datos.booleano
 import es.appbitacora.app.pantallas.finanzas.Cifras
 import es.appbitacora.app.pantallas.finanzas.EditorMovimiento
@@ -82,6 +89,7 @@ import es.appbitacora.app.pantallas.rutinas.CuentaRutinaHoja
 import es.appbitacora.app.pantallas.rutinas.EditorRutina
 import es.appbitacora.app.pantallas.rutinas.RutinaAbierta
 import es.appbitacora.app.pantallas.rutinas.RutinasPantalla
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -156,6 +164,8 @@ private sealed class HojaAbierta {
     class Movimiento(val a: MovimientoAbierto) : HojaAbierta()
     object Revisar : HojaAbierta()
     object Suscripciones : HojaAbierta()
+    class Ficha(val a: FichaAbierta) : HojaAbierta()
+    class Evento(val a: EventoAbierto) : HojaAbierta()
 }
 
 @Composable
@@ -177,6 +187,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         estado.abrirWeb(contexto, vista)
     }
     val abrirTarea: (TareaPlan) -> Unit = { hoja = HojaAbierta.Tarea(TareaAbierta(it, it.dia)) }
+    val abrirEvento: (EventoDia, LocalDate) -> Unit = { e, dia -> hoja = HojaAbierta.Ficha(FichaAbierta(e, dia)) }
     fun salir() { if (sync.pendientes > 0) saliendo = true else estado.salir() }
 
     LaunchedEffect(compartido, d != null) {
@@ -203,12 +214,13 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                     // Cada pestaña conserva su sitio y lo elegido al ir y volver.
                     guardadas.SaveableStateProvider(p) {
                         when (p) {
-                            "inicio" -> InicioPantalla(d, sync, f.correo, abrirTarea, { activa = "menu" }, { activa = "plan" }, estado::marcar)
+                            "inicio" -> InicioPantalla(d, sync, f.correo, abrirTarea, abrirEvento, { activa = "menu" }, { activa = "plan" }, estado::marcar)
                             "plan" -> PlanPantalla(d, sync, abrirTarea, { hoja = HojaAbierta.Tarea(TareaAbierta(null, it)) },
                                 { r: RecurrenteHoy? -> hoja = HojaAbierta.Recurrente(RecurrenteAbierta(r)) }, { estado.hacer(it) })
-                            "calendario" -> CalendarioPantalla(d, abrirTarea, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(dia = it)) }, estado::marcar)
+                            "calendario" -> CalendarioPantalla(d, abrirTarea, abrirEvento, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(dia = it)) }, estado::marcar)
                             "rutinas" -> RutinasPantalla(d, alMenu, { hoja = HojaAbierta.Rutina(RutinaAbierta(it)) }, { hoja = HojaAbierta.CuentaRutina(it) }) { estado.hacer(it) }
                             "notas" -> NotasPantalla(d, alMenu, estado::avisar, { hoja = HojaAbierta.CerrarCarta(it) }, estado::guardar)
+                            "eventos" -> EventosPantalla(d, alMenu, { hoja = HojaAbierta.Evento(EventoAbierto(Ids.nuevo("entry", letras = 6), it, nuevo = true)) }) { hoja = HojaAbierta.Ficha(it) }
                             "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
                                 { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }) { hoja = HojaAbierta.Suscripciones }
                             else -> {
@@ -249,6 +261,10 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         is HojaAbierta.Movimiento -> androidx.compose.runtime.key(h) { EditorMovimiento(h.a, d, finanzas) { if (hoja === h) hoja = null } }
         HojaAbierta.Revisar -> RevisarHoja(d, finanzas, Cifras(tapadas), { hoja = HojaAbierta.Movimiento(MovimientoAbierto(it.id, it.tipo)) }) { if (hoja === HojaAbierta.Revisar) hoja = null }
         HojaAbierta.Suscripciones -> SuscripcionesHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Suscripciones) hoja = null }
+        is HojaAbierta.Ficha -> androidx.compose.runtime.key(h) {
+            FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar) { if (hoja === h) hoja = null }
+        }
+        is HojaAbierta.Evento -> androidx.compose.runtime.key(h) { EditorEvento(h.a, d, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit
     }

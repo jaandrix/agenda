@@ -3,6 +3,7 @@ package es.appbitacora.app
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.getBoundsInRoot
@@ -275,7 +276,7 @@ class RecorridoTest {
     private fun abrirDelMenu(nombre: String) {
         tocarIcono("menú")
         esperar("general.")
-        ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(nombre))
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(nombre))
         ui.onAllNodesWithText(nombre).onLast().performClick()
     }
 
@@ -448,5 +449,56 @@ class RecorridoTest {
         i.fijarAhora(a[0], a[1], a[2], a[3])
         val distintas = banco["casos"].lista!!.filter { c -> i.interpretar(c["frase"].texto!!, null, ctx) != ApunteInterpretado.desdeJson(c["cosas"].toString()) }
         assertEquals(emptyList<String>(), distintas.map { it["frase"].texto!!.take(80) })
+    }
+
+    // Eventos: crear uno que se repite, cambiar solo un día, su ficha y borrarlo.
+    @Test
+    fun eventos() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            fun eventos() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "event" && it["calendarLog"] == null }
+            abrirDelMenu("eventos")
+            esperar("el próximo.")
+            captura("40-eventos")
+            tocarIcono("nuevo evento")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("qué es."), 10_000)
+            ui.onNodeWithContentDescription("qué es.").performTextInput("coro")
+            Thread.sleep(1_000)
+            captura("41-evento-nuevo")
+            ui.onNodeWithText("cada día.").performScrollTo().performClick()
+            ui.onNodeWithText("concierto.").performScrollTo().performClick()
+            captura("42-evento-repite")
+            tocar("guardar.")
+            cuando("serie en la nube") { eventos().any { it["title"].texto == "coro" && it["repite"]["cada"].texto == "dia" && it["eventType"].texto == "concierto" } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+
+            // Cambiar solo hoy.
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("coro"))
+            tocar("coro")
+            esperar("cada día")
+            captura("43-ficha-serie")
+            tocar("editar.")
+            esperar("¿qué quieres cambiar?")
+            captura("44-solo-ese-dia")
+            ui.onNodeWithText("solo el", substring = true).performClick()
+            ui.waitUntilAtLeastOneExists(hasContentDescription("dónde."), 10_000)
+            ui.onNodeWithContentDescription("dónde.").performTextInput("parroquia")
+            tocar("guardar.")
+            cuando("suelto") { eventos().any { it["place"].texto == "parroquia" && it["serieId"].texto != null && it["repite"] == null } }
+            assertTrue(eventos().any { it["title"].texto == "coro" && it["repite"] != null && it["date"].texto == "${hoy.plusDays(1)}" })
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+
+            // Desde el calendario, la ficha del partido, y borrarlo.
+            tocarIcono("calendario")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("partido con los del trabajo"))
+            tocar("partido con los del trabajo")
+            esperar("una hora antes")
+            captura("45-ficha-partido")
+            tocar("borrar.")
+            esperar("¿borrar este evento?")
+            ui.onAllNodesWithText("borrar.").onLast().performClick()
+            cuando("borrado") { eventos().none { it["id"].texto == "e1" } }
+        }
     }
 }

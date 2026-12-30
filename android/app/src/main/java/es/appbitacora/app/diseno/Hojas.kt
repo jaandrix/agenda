@@ -121,6 +121,22 @@ fun <T> Chips(opciones: List<Pair<T, String>>, elegido: T, modifier: Modifier = 
     }
 }
 
+/// Como `Chips`, con varios elegidos a la vez.
+@Composable
+fun <T> ChipsVarios(opciones: List<Pair<T, String>>, elegidos: Set<T>, tocar: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
+        opciones.forEach { (v, texto) ->
+            val on = v in elegidos
+            Box(
+                Modifier.defaultMinSize(minHeight = Medida.alturaPastilla).clip(RoundedCornerShape(Medida.radioIcono))
+                    .background(if (on) Lienzo.oscuro else Lienzo.sutil)
+                    .pulsable(0.95f) { tocar(v) }.semantics { selected = on }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(texto, style = Letra.pieFuerte, color = if (on) Lienzo.sobreOscuro else Lienzo.tinta, maxLines = 1) }
+        }
+    }
+}
+
 /// Un carril con la elegida encima («por hacer / hechas / sin día»).
 @Composable
 fun <T> Segmento(opciones: List<Pair<T, String>>, elegido: T, elegir: (T) -> Unit) {

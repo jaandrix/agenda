@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.Cosa
 import es.appbitacora.app.datos.DocumentoBitacora
+import es.appbitacora.app.datos.EventoDia
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.TareaPlan
 import es.appbitacora.app.datos.VistaInicio
@@ -57,7 +58,7 @@ import java.time.ZonedDateTime
 // InicioView.swift: el saludo con la cuenta del día, la semana con sus puntitos, «lo siguiente.» en la tarjeta oscura y el
 // día en filas (eventos y tareas por hora), con «pendientes sin día.» debajo.
 @Composable
-fun InicioPantalla(doc: DocumentoBitacora, estado: EstadoSync, correo: String?, abrir: (TareaPlan) -> Unit,
+fun InicioPantalla(doc: DocumentoBitacora, estado: EstadoSync, correo: String?, abrir: (TareaPlan) -> Unit, abrirEvento: (EventoDia, LocalDate) -> Unit,
                    verMenu: () -> Unit, verPlan: () -> Unit, marcar: (TareaPlan) -> Unit) {
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
     val ahora = recordarAhora()
@@ -85,7 +86,7 @@ fun InicioPantalla(doc: DocumentoBitacora, estado: EstadoSync, correo: String?, 
         if (v.agenda.isEmpty()) {
             item { Box(Modifier.tarjeta()) { EstadoVacio(if (v.dia == v.hoy) "nada para hoy." else "nada este día.") } }
         } else {
-            items(v.agenda) { FilaCosa(it, v.hoy, abrir, marcar) }
+            items(v.agenda) { FilaCosa(it, v.hoy, abrir, { e -> abrirEvento(e, v.dia) }, marcar) }
         }
         if (v.sinDia.isNotEmpty()) {
             item { TituloSeccion("pendientes sin día.", detalle = "${v.sinDia.size}") }
@@ -97,11 +98,11 @@ fun InicioPantalla(doc: DocumentoBitacora, estado: EstadoSync, correo: String?, 
 }
 
 @Composable
-private fun FilaCosa(c: Cosa, hoy: LocalDate, abrir: (TareaPlan) -> Unit, marcar: (TareaPlan) -> Unit) {
+private fun FilaCosa(c: Cosa, hoy: LocalDate, abrir: (TareaPlan) -> Unit, abrirEvento: (EventoDia) -> Unit, marcar: (TareaPlan) -> Unit) {
     val t = c.tarea
     val e = c.evento
     if (t != null) FilaTareaTarjeta(t, hoy, abrir, marcar)
-    else if (e != null) FilaEvento(e)
+    else if (e != null) FilaEvento(e) { abrirEvento(e) }
 }
 
 @Composable

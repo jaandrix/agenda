@@ -177,7 +177,7 @@ private fun FilaNota(n: FichaNota, hoy: LocalDate, abierta: Boolean, tocar: () -
     }
 }
 
-private fun compartir(contexto: Context, texto: String) {
+fun compartir(contexto: Context, texto: String) {
     val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
     runCatching { contexto.startActivity(Intent.createChooser(i, null)) }
 }
