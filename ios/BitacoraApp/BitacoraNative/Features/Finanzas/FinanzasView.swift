@@ -109,7 +109,7 @@ struct FinanzasView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { c.volverDeFinanzas() } label: { Image(systemName: "chevron.left").fontWeight(.semibold) }
+                Button { c.volverDeFinanzas() } label: { Image(systemName: "chevron.left").fontWeight(.semibold).foregroundStyle(Lienzo.tinta) }
                     .accessibilityLabel("volver")
             }
         }
