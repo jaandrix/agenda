@@ -22,7 +22,7 @@ test('el contrato de iOS lleva las mismas claves que la web', () => {
 });
 
 test('el CI de iOS salta con todos los JS que la app lleva dentro', () => {
-    const dentro = [...leer('ios/BitacoraApp/project.yml').matchAll(/path: \.\.\/\.\.\/(js\/[\w-]+\.js)/g)].map(m => m[1]);
+    const dentro = [...leer('ios/BitacoraApp/project.yml').matchAll(/path: \.\.\/\.\.\/(js\/[\w\/-]+\.js)/g)].map(m => m[1]);
     assert.ok(dentro.length > 5, 'no se encontraron los JS en project.yml');
     const paths = leer('.github/workflows/ios-nativa.yml');
     assert.deepEqual(dentro.filter(f => !paths.includes(`'${f}'`)), []);

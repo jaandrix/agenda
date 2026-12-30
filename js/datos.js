@@ -738,6 +738,7 @@
         // al empezar, así que lleva los dos. Antes, diez toques seguidos eran diez guardados completos en cola.
         let saveEnCola = null;
         function saveData() {
+            ajustarPausasDeViajes();
             invalidarCachesDerivadas();
             if (saveEnCola) return saveEnCola;
             const empezar = () => { saveEnCola = null; return doSaveData(); };

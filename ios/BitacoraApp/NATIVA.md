@@ -252,6 +252,14 @@ Pendiente del plan: capturas a 375 y 430, hoja de edición, Calendario, Finanzas
   ID conserva los datos: no borrar la app antes. Cupo de 3 apps activas por cuenta gratuita.
 - No se ha medido en el dispositivo (arranque < 700 ms con copia, guía 12.4).
 
+## 3.11 (30-12)
+
+- «tu gente.» (`Features/Social/MotorGente.swift`): js/bajo-demanda/gente.js en JavaScriptCore con `gente-puente.js`, que lleva
+  funciones copiadas de la web (`pruebas/gente-ios.mjs` exige que sean iguales). Los cambios vuelven campo a campo (`PersonaOp`).
+- «presentar.» (`Features/Documentos/Mando.swift`): el cifrado y la vista previa son `presentar-nucleo.js` en una página interna
+  (`mando.js`, con su propio cliente mínimo de Realtime); a esa página no se le da la sesión. El almacén lo lleva la app.
+- Cartas con llave (`CartaOp`), lo que cuesta un plan (`CostePlan`) y cada cuánto se cobra una suscripción.
+
 ## Pruebas
 
 - `BitacoraNativeTests` (XCTest, en el simulador en CI): lector y escritor JSON, conservación byte a byte de claves

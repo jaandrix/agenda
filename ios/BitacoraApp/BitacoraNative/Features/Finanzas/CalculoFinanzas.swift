@@ -819,19 +819,64 @@ final class CalculoFinanzas {
         ("1m", "1 mes.", "mes.", 1), ("3m", "3 meses.", "3 m.", 3), ("6m", "6 meses.", "6 m.", 6), ("1y", "1 año.", "año.", 12), ("all", "todo.", "todo.", nil)
     ]
 
-    func grafica(_ rangoKey: Any?, _ extras: Bool) -> ObjJS {
+    // FINANCE_GRAF_VER
+    static let vistasGrafica: [(id: String, nombre: String, sub: String)] = [
+        ("patrimonio", "patrimonio.", "tus cuentas, la inversión y la emergencia."),
+        ("liquido", "líquido.", "lo que tienes hoy en tus cuentas."),
+        ("todo", "todo.", "también lo que tienes aparte del patrimonio.")
+    ]
+
+    // activosTotales (getAllAccounts)
+    func activosTotales() -> Double {
+        let estabilizacion = JS.numero((perfil["estabilizacion"] as? ObjJS)?["saldo"]), fuera = JS.numero(perfil["investedFuera"])
+        var t = saldoLiquido() + fondoEmergenciaTotal() + JS.r2(perfil["vacation"])
+        if estabilizacion > 0 { t += JS.r2(estabilizacion) }
+        t += JS.r2(perfil["invested"])
+        if fuera > 0 { t += JS.r2(fuera) }
+        for a in lista(perfil["customAccounts"]) { t += JS.r2(a["balance"]) }
+        return JS.r2(t)
+    }
+
+    // financeAparteDelPatrimonio
+    private func aparteDelPatrimonio() -> (String) -> Double {
+        let ahora = JS.r2(activosTotales() - patrimonioOperativo()), mesActual = hoy.mes
+        let fotos = JS.ordenEstable(lista(perfil["history"]).filter { JS.menor($0["month"], mesActual) }) {
+            JS.menor($0["month"], $1["month"]) ? -1 : 1
+        }.map { h -> (mes: String, v: Double) in
+            guard let cuentas = h["accounts"] as? ObjJS else { return (JS.cadena(h["month"]), JS.n(h["vacation"])) }
+            return (JS.cadena(h["month"]), cuentas.reduce(0) { $0 + (["cash", "invested", "emergency"].contains($1.key) ? 0 : JS.n($1.value)) })
+        }
+        return { mes in mes >= mesActual ? ahora : (fotos.last { $0.mes <= mes }?.v ?? 0) }
+    }
+
+    // financeGrafSerie
+    private func serieGrafica(_ meses: Int?, _ ver: String) -> (serie: [(f: String, v: Double)], total: Double) {
+        let total = ver == "todo" ? activosTotales() : ver == "patrimonio" ? patrimonioOperativo() : saldoLiquido()
+        var serie = serieDiaria(meses, ver != "liquido")
+        guard !serie.isEmpty else { return ([], total) }
+        if ver == "todo" {
+            let aparte = aparteDelPatrimonio()
+            var mes = "", suma = 0.0
+            for i in serie.indices {
+                let m = String(serie[i].f.prefix(7))
+                if m != mes { mes = m; suma = aparte(m) }
+                serie[i].v += suma
+            }
+        }
+        serie[serie.count - 1].v = total
+        return (serie, total)
+    }
+
+    func grafica(_ rangoKey: Any?, _ verId: Any?) -> ObjJS {
         let rango = Self.rangos.first { $0.key == rangoKey as? String } ?? Self.rangos[2]
-        let serie = serieDiaria(rango.months, extras)
-        let total = serie.last?.v ?? saldoLiquido()
-        let cambio = serie.count > 1 ? total - serie[0].v : 0
-        let tieneExtras = JS.n0(perfil["invested"]) + fondoEmergenciaTotal() > 0
-            || lista(perfil["history"]).contains { JS.n0($0["invested"]) + JS.n0($0["emergency"]) > 0 }
+        let ver = Self.vistasGrafica.first { $0.id == verId as? String } ?? Self.vistasGrafica[0]
+        let (serie, total) = serieGrafica(rango.months, ver.id)
         let periodo = rango.months == 1 ? "en el último mes" : rango.months == 12 ? "en el último año" : rango.months.map { "en los últimos \($0) meses" } ?? "desde el primer movimiento"
         return [
             "rango": rango.key, "rangos": Self.rangos.map { ["key": $0.key, "corto": $0.corto, "largo": $0.label] },
-            "extras": extras, "tieneExtras": tieneExtras, "inversionDesde": JS.o(perfil["inversionDesde"], ""),
-            "titulo": extras ? "patrimonio." : "tus cuentas.", "sub": extras ? "tus cuentas, la inversión y la emergencia." : "lo que tienes hoy entre todas.",
-            "total": total, "cambio": cambio, "periodo": periodo, "serie": serie.map { [$0.f, JS.r2($0.v)] as [Any] }
+            "ver": ver.id, "vistas": Self.vistasGrafica.map { ["id": $0.id, "nombre": $0.nombre] }, "sub": ver.sub,
+            "inversionDesde": JS.o(perfil["inversionDesde"], ""),
+            "total": total, "cambio": serie.count > 1 ? total - serie[0].v : 0, "periodo": periodo, "serie": serie.map { [$0.f, JS.r2($0.v)] as [Any] }
         ]
     }
 
@@ -955,7 +1000,7 @@ final class CalculoFinanzas {
     func cuentasTab(_ o: ObjJS, extra: ObjJS?) -> ObjJS {
         let t = totalesMes(hoy.mes)
         return [
-            "grafica": grafica(o["rango"], JS.verdad(o["extras"])),
+            "grafica": grafica(o["rango"], o["ver"]),
             "porAjustar": porAjustar(), "avisosPresupuesto": avisosPresupuesto(),
             "detectadas": extra?["detectadas"] ?? ["siguenCobrando": [Any](), "propuestas": [Any]()] as ObjJS,
             "ingresos": t.income, "gastos": t.expense,

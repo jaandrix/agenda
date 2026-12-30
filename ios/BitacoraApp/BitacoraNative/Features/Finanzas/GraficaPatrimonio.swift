@@ -1,6 +1,6 @@
 import SwiftUI
 
-// renderFinanzasGrafica(true): «tus cuentas.» o «patrimonio.», el rango, la cifra, cuánto ha cambiado en el periodo y la
+// renderFinanzasGrafica(true): patrimonio, líquido o todo (3.11), el rango, la cifra, cuánto ha cambiado en el periodo y la
 // línea del saldo día a día con la raya de donde empezaste. Pasar el dedo cambia la cifra (financeGrafScrub). Los
 // puntos se normalizan una vez al crear la vista, no en cada pintado.
 // Bitácora 2.0: la cifra protagonista en la tarjeta negra, la variación en un chip, la línea en naranja que se dibuja al
@@ -9,17 +9,25 @@ struct GraficaPatrimonio: View {
     let g: GraficaFin
     let oculto: Bool
     @Binding var rango: String
-    @Binding var extras: Bool
+    @Binding var ver: String
+    @Namespace private var marca
     @State private var tocado: Int?
     @State private var trazo: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     private let norm: [Double]
 
-    init(g: GraficaFin, oculto: Bool, rango: Binding<String>, extras: Binding<Bool>) {
+    // Quien venía de «con inversión y emergencia.» (3.10) sigue viendo lo que veía.
+    static var verGuardado: String {
+        let u = UserDefaults.standard
+        if let v = u.string(forKey: "bitacora-fin-ver") { return v }
+        return u.object(forKey: "bitacora-fin-extras") != nil && !u.bool(forKey: "bitacora-fin-extras") ? "liquido" : "patrimonio"
+    }
+
+    init(g: GraficaFin, oculto: Bool, rango: Binding<String>, ver: Binding<String>) {
         self.g = g
         self.oculto = oculto
         _rango = rango
-        _extras = extras
+        _ver = ver
         let vals = g.serie.map(\.valor)
         let lo0 = vals.min() ?? 0, hi0 = vals.max() ?? 1
         let marg = (hi0 - lo0) * 0.14 != 0 ? (hi0 - lo0) * 0.14 : (abs(hi0) * 0.05 != 0 ? abs(hi0) * 0.05 : 1)
@@ -43,13 +51,8 @@ struct GraficaPatrimonio: View {
     var body: some View {
         let i = indice
         let valor = i.map { g.serie[$0].valor } ?? g.total
-        // «tus cuentas.» llega con su punto, como en la web; seguido de coma, sobra.
-        let nombre = g.titulo.hasSuffix(".") ? String(g.titulo.dropLast()) : g.titulo
-        VStack(spacing: Medida.s) {
         VStack(spacing: Medida.xs) {
-            Text(i.map { "\(nombre), \(fechaCorta(g.serie[$0].fecha))." } ?? "\(nombre), \(g.sub)")
-                .font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
+            vistas
             Text(oculto ? "•••••" : FormatoFin.dinero(valor))
                 .font(Letra.cifraCentro).foregroundStyle(Lienzo.tinta)
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -62,6 +65,8 @@ struct GraficaPatrimonio: View {
                     .font(Letra.pieFuerte)
                     .foregroundStyle(oculto || abs(c) < 0.005 ? Lienzo.tintaSecundaria : (c > 0 ? Lienzo.naranjaProfundo : Lienzo.negativo))
                     .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: c)
+                Text(i.map { "\(fechaCorta(g.serie[$0].fecha))." } ?? g.sub)
+                    .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1).minimumScaleFactor(0.8)
                 if !oculto {
                     linea.frame(height: 150).padding(.top, Medida.xs)
                         .accessibilityElement(children: .ignore)
@@ -72,24 +77,39 @@ struct GraficaPatrimonio: View {
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).multilineTextAlignment(.center)
             }
             if g.rangos.count > 1 { rangos.padding(.top, Medida.xxs) }
-            if g.tieneExtras {
-                Button {
-                    Haptica.ligera()
-                    extras.toggle()
-                } label: {
-                    Text(g.extras ? "solo las cuentas." : "con inversión y emergencia.").font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaSecundaria)
-                        .frame(minHeight: Medida.toque).contentShape(Rectangle())
-                }
-                .buttonStyle(.pulsable(0.94))
-            }
         }
         .frame(maxWidth: .infinity)
         .tarjeta()
-            if g.tieneExtras && g.extras { InversionDesdeView(actual: g.inversionDesde) }
-        }
         .onAppear { dibujar() }
         .onChange(of: g.rango) { _, _ in trazo = 0; dibujar() }
-        .onChange(of: g.extras) { _, _ in trazo = 0; dibujar() }
+        .onChange(of: g.ver) { _, _ in trazo = 0; dibujar() }
+    }
+
+    // El título es el selector: la marca se desliza al que se elige y la línea se vuelve a trazar.
+    private var vistas: some View {
+        HStack(spacing: Medida.l) {
+            ForEach(g.vistas) { v in
+                let on = v.id == ver
+                Button {
+                    guard !on else { return }
+                    Haptica.seleccion()
+                    withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { ver = v.id }
+                } label: {
+                    Text(v.nombre).font(Letra.cuerpoFuerte)
+                        .foregroundStyle(on ? Lienzo.tinta : Lienzo.tintaSecundaria)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(minHeight: Medida.toque)
+                        .overlay(alignment: .bottom) {
+                            if on { Capsule().fill(Lienzo.naranja).frame(height: 3).padding(.bottom, 4).matchedGeometryEffect(id: "marca", in: marca) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pulsable(0.94))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Qué enseña la gráfica")
     }
 
     private var rangos: some View {

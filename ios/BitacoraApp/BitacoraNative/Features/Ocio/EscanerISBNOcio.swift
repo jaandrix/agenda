@@ -197,6 +197,7 @@ enum EscaneadoOcio: Equatable {
 @MainActor
 struct CamaraISBNOcio: UIViewControllerRepresentable {
     let activo: Bool
+    var simbolos: [VNBarcodeSymbology] = [.ean13, .ean8, .upce]
     let leido: (String) -> Void
 
     @MainActor static var disponible: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
@@ -205,7 +206,7 @@ struct CamaraISBNOcio: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinador { Coordinador(leido: leido) }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
-        let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce])],
+        let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: simbolos)],
                                            qualityLevel: .balanced, recognizesMultipleItems: false,
                                            isHighFrameRateTrackingEnabled: false, isPinchToZoomEnabled: true,
                                            isGuidanceEnabled: false, isHighlightingEnabled: true)

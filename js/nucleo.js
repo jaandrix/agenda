@@ -2095,6 +2095,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ['resumen fiscal.', () => openResumenFiscal()],
                 ['posibles duplicados.', openFinanceProDuplicatesModal],
                 ['recibos.', () => openRecibos()],
+                ['inversión desde.', openInversionDesde],
                 ['deshacer importación.', openDeshacerImportacion],
             ]);
         }

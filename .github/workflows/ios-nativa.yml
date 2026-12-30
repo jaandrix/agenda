@@ -23,6 +23,12 @@ on:
       - 'js/asistente.js'
       - 'js/calendario.js'
       - 'js/planificador.js'
+      - 'js/bajo-demanda/gente.js'
+      - 'js/bajo-demanda/presentar-nucleo.js'
+      - 'js/servicios.js'
+      - 'js/social.js'
+      - 'js/notas-objetivos.js'
+      - 'pruebas/gente-ios.mjs'
       - 'pruebas/contrato-ios.mjs'
       - 'pruebas/comprobar.mjs'
       - 'pruebas/apuntar-casos.mjs'
@@ -60,7 +66,7 @@ jobs:
 
       - name: Contrato de datos con la web
         working-directory: .
-        run: node --test pruebas/contrato-ios.mjs pruebas/apuntar-p0.mjs pruebas/importar-ios-web.mjs pruebas/concurrencia-ios.mjs pruebas/reglas-ios.mjs
+        run: node --test pruebas/contrato-ios.mjs pruebas/apuntar-p0.mjs pruebas/importar-ios-web.mjs pruebas/concurrencia-ios.mjs pruebas/reglas-ios.mjs pruebas/gente-ios.mjs
 
       - name: Comprobación general del repositorio
         working-directory: .

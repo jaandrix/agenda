@@ -9,7 +9,7 @@ import CryptoKit
 // día en tarjetas blancas. Los datos y las escrituras no cambian.
 
 enum HojaFinanzas: Identifiable {
-    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud, nuevaInversion
+    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud, nuevaInversion, inversionDesde
     var id: String {
         switch self {
         case .importar: return "importar"
@@ -24,6 +24,7 @@ enum HojaFinanzas: Identifiable {
         case .opcion(let o): return "opcion:" + o.rawValue
         case .salud: return "salud"
         case .nuevaInversion: return "nuevaInversion"
+        case .inversionDesde: return "inversionDesde"
         }
     }
 }
@@ -37,7 +38,7 @@ struct FinanzasView: View {
     // (09-12, a petición de Alejandro). No se guarda en el iPhone; la vista vive en el TabView, así que se vuelve a
     // «cuentas.» cada vez que la pestaña pasa a verse.
     @State private var pestanaGuardada = PestanaFinanzas.cuentas.rawValue
-    @AppStorage("bitacora-fin-extras") private var extras = false
+    @AppStorage("bitacora-fin-ver") private var verGrafica = GraficaPatrimonio.verGuardado
     // 3.2 (lag al cambiar de pestaña): la cápsula sigue a `segmento` al momento y el contenido cambia cuando ya ha
     // llegado. Montar la pestaña nueva en el mismo fotograma del toque frenaba el muelle de la cápsula.
     @State private var segmento: PestanaFinanzas?
@@ -121,7 +122,7 @@ struct FinanzasView: View {
             if pestanaGuardada != PestanaFinanzas.cuentas.rawValue { pestanaGuardada = PestanaFinanzas.cuentas.rawValue; nMov = 30 }
         }
         .onAppear { restaurarCopia() }
-        .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(extras)|\(nMov)|\(precios)") { await cargar() } }
+        .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(verGrafica)|\(nMov)|\(precios)") { await cargar() } }
         .hoja(item: $hoja) { h in hojaVista(h) }
         .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
             Button("aceptar.", role: .cancel) { aviso = nil }
@@ -142,6 +143,7 @@ struct FinanzasView: View {
                     Button("¿me lo puedo permitir?") { hoja = .permitir }
                     Divider()
                     ForEach(OpcionFinanzas.allCases) { o in Button(o.titulo) { hoja = .opcion(o) } }
+                    if cuentas != nil { Button("inversión desde.") { hoja = .inversionDesde } }
                 }
             }
         }
@@ -158,7 +160,7 @@ struct FinanzasView: View {
     @ViewBuilder private var contenido: some View {
         switch pestana {
         case .cuentas:
-            if let m = cuentas { PestanaCuentas(m: m, oculto: escondido, rango: $rango, extras: $extras, hoja: $hoja, logos: logos,
+            if let m = cuentas { PestanaCuentas(m: m, oculto: escondido, rango: $rango, ver: $verGrafica, hoja: $hoja, logos: logos,
                                                  abrir: abrirMovimiento, nuevo: nuevoMovimiento, verTodos: { pestanaGuardada = PestanaFinanzas.movimientos.rawValue },
                                                  detectada: detectada, cobroVisto: { id in suscripcion(id, "visto") }, alta: { id in suscripcion(id, "alta") }) } else { cargando }
         case .movimientos:
@@ -189,6 +191,16 @@ struct FinanzasView: View {
         case .inversion(let id): FichaInversionView(id: id, oculto: escondido)
         case .nuevaInversion: NuevaInversionView { nueva in Task { try? await Task.sleep(nanoseconds: 450_000_000); hoja = .inversion(nueva) } }
         case .salud: SaludFinanzasView(oculto: escondido)
+        case .inversionDesde:
+            VStack(alignment: .leading, spacing: Medida.s) {
+                InversionDesdeView(actual: cuentas?.grafica.inversionDesde ?? "").tarjeta()
+                Text("El día que abriste la inversión. Antes no sale en la gráfica, y desde ese día crece poco a poco hasta el primer mes que Bitácora tiene registrado.")
+                    .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                Spacer(minLength: 0)
+            }
+            .padding(Medida.margen).padding(.top, Medida.s)
+            .fondoLienzo()
+            .presentationDetents([.medium])
         }
     }
 
@@ -232,7 +244,7 @@ struct FinanzasView: View {
         guard let doc = await c.documentoVisible() else { return }
         let motor = MotorFinanzas.compartido
         let tab = pestana
-        let opciones = Opciones(rango: rango, extras: extras, n: nMov)
+        let opciones = Opciones(rango: rango, ver: verGrafica, n: nMov)
         do {
             let ocultar = ((try? doc.valor(de: "blurFinances")) ?? nil)?.booleano == true
             if oculto != ocultar { oculto = ocultar }
@@ -282,13 +294,13 @@ struct FinanzasView: View {
         }
     }
 
-    struct Opciones { let rango: String; let extras: Bool; let n: Int }
+    struct Opciones { let rango, ver: String; let n: Int }
 
     private func pintar(_ tab: PestanaFinanzas, _ motor: MotorFinanzas, _ o: Opciones) async throws {
         let uid = c.sesion?.userId
         switch tab {
         case .cuentas:
-            let op = "{\"rango\":\"\(o.rango)\",\"extras\":\(o.extras)}"
+            let op = "{\"rango\":\"\(o.rango)\",\"ver\":\"\(o.ver)\"}"
             let poner = { (d: Data) throws in
                 let m = try JSONDecoder().decode(ModeloCuentas.self, from: d)
                 if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
@@ -348,7 +360,7 @@ struct FinanzasView: View {
     private func restaurarCopia() {
         let uid = c.sesion?.userId
         if CopiaFinanzas.leerOculto(uid: uid) == true, !oculto { oculto = true }
-        if cuentas == nil, let m = CopiaFinanzas.leer(ModeloCuentas.self, "cuentas{\"rango\":\"\(rango)\",\"extras\":\(extras)}", uid: uid) { cuentas = m }
+        if cuentas == nil, let m = CopiaFinanzas.leer(ModeloCuentas.self, "cuentas{\"rango\":\"\(rango)\",\"ver\":\"\(verGrafica)\"}", uid: uid) { cuentas = m }
         if movs == nil, let m = CopiaFinanzas.leer(ModeloMovimientos.self, "movimientos{\"n\":\(nMov)}", uid: uid) { movs = m }
         if plan == nil, let m = CopiaFinanzas.leer(ModeloPlanificacion.self, "planificacion", uid: uid) { plan = m }
         if resumen == nil, let m = CopiaFinanzas.leer(ModeloResumen.self, "resumen", uid: uid) { resumen = m }
@@ -588,7 +600,7 @@ private struct PestanaCuentas: View {
     let m: ModeloCuentas
     let oculto: Bool
     @Binding var rango: String
-    @Binding var extras: Bool
+    @Binding var ver: String
     @Binding var hoja: HojaFinanzas?
     let logos: LogosFinanzas
     let abrir: (FilaMov) -> Void
@@ -601,7 +613,7 @@ private struct PestanaCuentas: View {
     private func din(_ v: Double) -> String { CifraFin.texto(v, oculto: oculto) }
 
     var body: some View {
-        GraficaPatrimonio(g: m.grafica, oculto: oculto, rango: $rango, extras: $extras)
+        GraficaPatrimonio(g: m.grafica, oculto: oculto, rango: $rango, ver: $ver)
             .padding(.top, Medida.m)
         HStack(spacing: Medida.xs) {
             BotonAcceso(titulo: "gasto.", icono: "bag", destacado: true) { nuevo("expense") }

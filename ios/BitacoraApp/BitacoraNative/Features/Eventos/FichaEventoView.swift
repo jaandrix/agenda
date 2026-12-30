@@ -19,6 +19,7 @@ struct FichaEventoView: View {
     @State private var entradaAbierta = false
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
     @State private var cumple: CumpleEditando?
+    @State private var coste: String?
 
     var body: some View {
         ScrollView {
@@ -43,6 +44,7 @@ struct FichaEventoView: View {
         .fondoLienzo()
         .presentationDetents(entradas.isEmpty ? [.medium, .large] : [.large])
         .presentationDragIndicator(.visible)
+        .task { await cargarCoste() }
         .task { await cargarEntradas(); if dia == hoy && !entradas.isEmpty { entradaAbierta = true } }
         .fullScreenCover(isPresented: $pantallaCompleta) {
             EntradaPantallaCompleta(titulo: evento.titulo, detalle: [evento.lugar, evento.hora ?? ""].filter { !$0.isEmpty }.joined(separator: ", "),
@@ -104,6 +106,10 @@ struct FichaEventoView: View {
             if !resto.isEmpty {
                 SeparadorFila()
                 FilaTarjeta(icono: "eventos", titulo: resto, detalle: "más.")
+            }
+            if let coste {
+                SeparadorFila()
+                FilaTarjeta(icono: "finanzas", titulo: coste, detalle: "lo que cuesta.")
             }
             if evento.serie != nil {
                 SeparadorFila()
@@ -246,6 +252,12 @@ struct FichaEventoView: View {
             await c.guardar(OperacionesExtra.op(OperacionesExtra.quitarEntradaQR, ["eventoId": .string(evento.idGuardado), "id": .string(e.id)]))
             await cargarEntradas(forzar: true)
         }
+    }
+
+    private func cargarCoste() async {
+        guard evento.tipo == "event", let doc = await c.documentoVisible() else { return }
+        let id = evento.idGuardado
+        coste = await ultimaGana({ CostePlan.texto(doc, id: id) }) ?? nil
     }
 
     private func cargarEntradas(forzar: Bool = false) async {

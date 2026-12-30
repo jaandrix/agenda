@@ -1,10 +1,9 @@
--- OPCIONAL. Que el segundo paso lo exija también la base de datos, y no solo
--- la pantalla de entrar. Sin esto, la verificación en dos pasos funciona, pero
--- la comprueba solo la app web.
+-- APLICADO el 2026-12-30. Que el segundo paso lo exija también la base de datos,
+-- y no solo la pantalla de entrar.
 --
--- Solo afecta a las cuentas que la tengan activada. OJO: la app nativa de
--- iPhone todavía no pide el código, así que esas cuentas dejan de poder usarla
--- (la web avisa antes de activarla, porque ve exige_dos_pasos).
+-- Solo afecta a las cuentas que la tengan activada. La app de iPhone pide el
+-- código desde la 3.10.1; las anteriores no pueden entrar con esas cuentas (la
+-- web lo avisa antes de activarla, porque ve exige_dos_pasos).
 --
 -- El conector, Siri, el correo y los avisos entran con la clave de servicio y
 -- no cambian. Las Edge Functions a las que llama la app con la sesión de la

@@ -16,7 +16,7 @@ final class MotorFinanzasTests: XCTestCase {
         let doc = try DocumentoBitacora(datos: Data(base.utf8))
         let m = MotorFinanzas()
         try await m.cargar(doc, revision: "t1")
-        let cuentas = try await m.pestana("cuentas", opciones: #"{"rango":"6m","extras":false}"#, como: ModeloCuentas.self)
+        let cuentas = try await m.pestana("cuentas", opciones: #"{"rango":"6m","ver":"liquido"}"#, como: ModeloCuentas.self)
         XCTAssertEqual(cuentas.cuentas.first { $0.id == "bancos" }?.saldo ?? 0, 87.5, accuracy: 0.001)
         _ = try await m.pestana("movimientos", opciones: #"{"n":30}"#, como: ModeloMovimientos.self)
         _ = try await m.pestana("planificacion", como: ModeloPlanificacion.self)

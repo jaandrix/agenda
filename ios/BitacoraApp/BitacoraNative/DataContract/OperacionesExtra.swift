@@ -28,6 +28,8 @@ enum OperacionesExtra {
         case ListasOp.tipo, ListasOp.aHoy: return ListasOp.claves(tipo)
         case ColeccionesOp.tipoGuardar, ColeccionesOp.tipoQuitar, ColeccionesOp.tipoCategoria: return ColeccionesOp.claves
         case EtiquetasOp.tipo: return ["entries"]
+        case CartaOp.suelta, CartaOp.cerrar, CartaOp.abrir: return ["notes"]
+        case PersonaOp.tipo: return ["perfilPersonal"]
         case SeriesOp.guardar, SeriesOp.soltar, SeriesOp.suelto, SeriesOp.borrar: return ["entries"]
         case OcioDatosOp.tipo: return ["entries"]
         case ProfeOp.hecha, ProfeOp.nota, ProfeOp.entregado: return ProfeOp.claves
@@ -131,6 +133,10 @@ enum OperacionesExtra {
             r = OcioDatosOp.aplicar(d, r)
         case ProfeOp.hecha, ProfeOp.nota, ProfeOp.entregado:
             r = ProfeOp.aplicar(tipo, d, r)
+        case CartaOp.suelta, CartaOp.cerrar, CartaOp.abrir:
+            r = CartaOp.aplicar(tipo, d, r)
+        case PersonaOp.tipo:
+            r = PersonaOp.aplicar(d, r)
         case PerfilPersonalOp.tipo:
             r = PerfilPersonalOp.aplicar(d, r)
         case HorarioOp.guardar, HorarioOp.quitar:

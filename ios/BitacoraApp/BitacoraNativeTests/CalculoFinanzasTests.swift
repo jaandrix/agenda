@@ -8,7 +8,7 @@ import XCTest
 // importados con el motor (CasosFinanzas.json, de node pruebas/finanzas-swift-casos.mjs), con y sin prepararFinanzas.
 final class CalculoFinanzasTests: XCTestCase {
     private static let opciones: [(String, String)] = [("resumen", "{}"), ("planificacion", "{}"), ("movimientos", #"{"n":30}"#), ("movimientos", #"{"n":5000}"#),
-                                                        ("cuentas", #"{"rango":"6m","extras":false}"#), ("cuentas", #"{"rango":"all","extras":true}"#), ("cuentas", #"{"rango":"1m","extras":true}"#)]
+                                                        ("cuentas", #"{"rango":"6m","ver":"liquido"}"#), ("cuentas", #"{"rango":"all","ver":"patrimonio"}"#), ("cuentas", #"{"rango":"1m","ver":"patrimonio"}"#), ("cuentas", #"{"rango":"all","ver":"todo"}"#)]
 
     private func comparar(_ doc: DocumentoBitacora, _ caso: String, motor: MotorFinanzas? = nil, file: StaticString = #filePath, line: UInt = #line) async throws {
         let m: MotorFinanzas

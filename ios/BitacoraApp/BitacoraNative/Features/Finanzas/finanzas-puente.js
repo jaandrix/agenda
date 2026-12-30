@@ -195,18 +195,16 @@
     }
 
     var RANGOS = FINANCE_PRO_CHART_RANGES;
-    function grafica(rangoKey, extras) {
+    function grafica(rangoKey, verId) {
         var rango = RANGOS.find(function (r) { return r.key === rangoKey; }) || RANGOS[2];
-        var serie = financeSerieDiaria(rango.months, extras);
-        var total = serie.length ? serie[serie.length - 1].v : saldoLiquido();
-        var cambio = serie.length > 1 ? total - serie[0].v : 0;
-        var tieneExtras = Number(financeProfile.invested || 0) + fondoEmergenciaTotal() > 0 || (financeProfile.history || []).some(function (h) { return Number(h.invested || 0) + Number(h.emergency || 0) > 0; });
+        var ver = FINANCE_GRAF_VER.find(function (x) { return x.id === verId; }) || FINANCE_GRAF_VER[0];
+        var g = financeGrafSerie(rango.months, ver.id), serie = g.serie;
         var periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? 'en los últimos ' + rango.months + ' meses' : 'desde el primer movimiento';
         return {
             rango: rango.key, rangos: RANGOS.map(function (r) { return { key: r.key, corto: r.corto, largo: r.label }; }),
-            extras: !!extras, tieneExtras: tieneExtras, inversionDesde: financeProfile.inversionDesde || '',
-            titulo: extras ? 'patrimonio.' : 'tus cuentas.', sub: extras ? 'tus cuentas, la inversión y la emergencia.' : 'lo que tienes hoy entre todas.',
-            total: total, cambio: cambio, periodo: periodo,
+            ver: ver.id, vistas: FINANCE_GRAF_VER.map(function (x) { return { id: x.id, nombre: x.nombre }; }), sub: ver.sub,
+            inversionDesde: financeProfile.inversionDesde || '',
+            total: g.total, cambio: serie.length > 1 ? g.total - serie[0].v : 0, periodo: periodo,
             serie: serie.map(function (p) { return [p.f, n2(p.v)]; })
         };
     }
@@ -324,7 +322,7 @@
         cuentas: function (o) {
             var t = financeProMonthTotals(financeMonthKey());
             return {
-                grafica: grafica(o.rango, o.extras),
+                grafica: grafica(o.rango, o.ver),
                 porAjustar: porAjustar(), avisosPresupuesto: avisosPresupuesto(), detectadas: detectadas(),
                 ingresos: t.income, gastos: t.expense,
                 ratio: t.income > 0 ? t.expense / t.income : (t.expense > 0 ? 1 : 0),
@@ -619,9 +617,10 @@
                 entry.active = f.activa !== false;
                 entry.proAccount = f.cuenta || '';
                 entry.vigilar = !!f.vigilar;
-                // El formulario del iPhone no sabe de periodicidad: el importe y el día se cambian dentro de «cobro».
                 var deAntes = entries.find(function (e) { return String(e.id) === String(f.id); });
-                if (deAntes && cobroDe(deAntes).cada > 1) cobroPoner(entry, { cada: cobroDe(deAntes).cada, mes: deAntes.cobro.mes, importe: entry.amount, dia: entry.renewalDay, vigilar: entry.vigilar });
+                // Sin «cada» (o sin una fecha buena) se queda la periodicidad que tuviera: el importe y el día se cambian dentro de «cobro».
+                if (f.cada && cobroDesdeFormulario({}, deAntes, { importe: 1, cada: f.cada, dia: 1, proximo: f.proximo || '' }) === '') cobroDesdeFormulario(entry, deAntes, { importe: entry.amount, vigilar: entry.vigilar, cada: f.cada, dia: entry.renewalDay, proximo: f.proximo || '', aviso: deAntes ? deAntes.avisoCobro : undefined });
+                else if (deAntes && cobroDe(deAntes).cada > 1) cobroPoner(entry, { cada: cobroDe(deAntes).cada, mes: deAntes.cobro.mes, importe: entry.amount, dia: entry.renewalDay, vigilar: entry.vigilar });
                 var web = String(f.web || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
                 var idx = entries.findIndex(function (e) { return String(e.id) === String(f.id); });
                 var previa = idx >= 0 ? entries[idx] : null;
@@ -644,7 +643,7 @@
         },
         suscripcionDatos: function (id) {
             var e = entries.find(function (x) { return String(x.id) === id; });
-            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(cobroDe(e).cada > 1 ? cobroDe(e).importe : e.amount != null ? e.amount : ''), dia: cobroDe(e).dia, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: cobroDe(e).vigilar, web: e.logoDominio || '', periodo: cobroDe(e).cada > 1 ? cobroCadaTexto(cobroDe(e).cada) : '' } : null);
+            return JSON.stringify(e ? { id: String(e.id), tipo: e.type, titulo: e.title || '', importe: String(cobroDe(e).cada > 1 ? cobroDe(e).importe : e.amount != null ? e.amount : ''), dia: cobroDe(e).dia, activa: e.active !== false, cuenta: e.proAccount || '', vigilar: cobroDe(e).vigilar, web: e.logoDominio || '', cada: cobroDe(e).cada, proximo: cobroDe(e).cada > 1 ? cobroProximo(e, todayISO()) || cobroFecha(e, cobroDe(e).mes) : '' } : null);
         },
         // openFinanceProTransactionModal: el borrador del editor con lo que hace falta para pintarlo.
         movimientoDatos: function (id, tipo) {

@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 // renderFichasDocumentos, y los archivos de Storage (bucket `documents`, carpeta del usuario, sin backups ni viewer), que
 // se abren con Vista Rápida. Desde la 0.21 las fichas se crean, editan y borran aquí (`FichaDocumentoOp`); desde la 0.27,
 // los PDF también se suben, renombran y borran aquí (handleDocUpload, renameDocument y deleteDocument en js/documentos.js).
-// Los HTML del visor y las copias siguen en la web («html y copias, en la web.»).
+// 3.11: las presentaciones en HTML (carpeta viewer) y cualquier PDF se presentan con el iPhone de mando (PresentarView).
+// Subir y borrar los HTML del visor, y las copias, siguen en la web («html y copias, en la web.»).
 
 struct FichaDocumento: Sendable, Identifiable, Equatable { let id, titulo, tipo, caduca, url, notas: String }
 struct ArchivoDocumento: Sendable, Identifiable, Equatable { let nombre: String; let bytes: Int?; var id: String { nombre } }
@@ -51,6 +52,8 @@ struct DocumentosView: View {
     @State private var nuevoNombre = ""
     @State private var borrando: ArchivoDocumento?
     @State private var buscar = ""
+    @State private var presentaciones: [Presentacion] = []
+    @State private var presentando: Presentacion?
 
     private var hoy: LocalDay { CalendarioBitacora.madrid.dia(de: Date()) }
 
@@ -65,6 +68,7 @@ struct DocumentosView: View {
                     .padding(.bottom, Medida.xs)
                 seccionFichas
                 seccionArchivos
+                seccionPresentaciones
                 Button("html y copias, en la web.") { c.web = Apartados.webURL("documents") }
                     .buttonStyle(.capsula(.claro))
                     .frame(maxWidth: .infinity)
@@ -82,6 +86,7 @@ struct DocumentosView: View {
         .tareaVisible(id: c.revision) { await cargar() }
         .task { await cargarArchivos() }
         .quickLookPreview($vista)
+        .fullScreenCover(item: $presentando) { p in PresentarView(presentacion: p).environment(c) }
         .onChange(of: vista) { antes, ahora in if ahora == nil { ArchivosTemporales.borrar(antes) } }
         .hoja(item: $editando) { e in EditorFichaDocumento(editando: e) }
         .fileImporter(isPresented: $importando, allowedContentTypes: [.pdf]) { r in
@@ -265,7 +270,25 @@ struct DocumentosView: View {
         .contextMenu { menuArchivo(a) }
     }
 
+    @ViewBuilder private var seccionPresentaciones: some View {
+        let visibles = presentaciones.filter { consulta.isEmpty || Self.normal($0.titulo).contains(consulta) }
+        if !visibles.isEmpty {
+            EtiquetaSeccion(texto: "presentaciones").padding(.top, Medida.s)
+            VStack(spacing: 0) {
+                ForEach(Array(visibles.enumerated()), id: \.element.id) { i, p in
+                    if i > 0 { SeparadorFila() }
+                    Button { Haptica.ligera(); presentando = p } label: {
+                        FilaTarjeta(icono: "documentos", titulo: p.titulo, detalle: "presentar con este iPhone de mando.") { FlechaFila() }
+                    }
+                    .buttonStyle(.pulsable(0.98))
+                }
+            }
+            .tarjeta(relleno: Medida.s)
+        }
+    }
+
     @ViewBuilder private func menuArchivo(_ a: ArchivoDocumento) -> some View {
+        if Presentacion(nombre: a.nombre).esPDF { Button("presentar.") { presentando = Presentacion(nombre: a.nombre) } }
         Button("renombrar.") {
             nuevoNombre = Self.partes(a.nombre).0
             renombrando = a
@@ -366,6 +389,15 @@ struct DocumentosView: View {
                 return ArchivoDocumento(nombre: n, bytes: ((o["metadata"] as? [String: Any])?["size"] as? NSNumber)?.intValue)
             }
             errorArchivos = nil
+            let visor = try JSONSerialization.data(withJSONObject: ["prefix": s.userId + "/viewer", "limit": 200, "offset": 0,
+                                                                     "sortBy": ["column": "created_at", "order": "desc"]])
+            let (v, bien) = try await cliente.enviar(cliente.peticion("storage/v1/object/list/documents", metodo: "POST", token: s.accessToken, cuerpo: visor, tiempo: 15))
+            if bien == 200, let l = try JSONSerialization.jsonObject(with: v) as? [[String: Any]] {
+                presentaciones = l.compactMap { o in
+                    guard let n = o["name"] as? String, o["id"] is String, Presentacion.vale(n), !Presentacion(nombre: n).esPDF else { return nil }
+                    return Presentacion(nombre: n)
+                }
+            }
         } catch {
             errorArchivos = "sin conexión: los archivos se ven cuando vuelva la red."
         }

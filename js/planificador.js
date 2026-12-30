@@ -130,6 +130,19 @@
             return !!it.apartada && !it.done && dia >= it.apartada.desde && dia <= it.apartada.hasta;
         }
         function enPausa(x, iso) { return (x.pausas || []).some(p => iso >= p.desde && iso <= p.hasta); }
+        // La pausa de un viaje sigue a sus fechas (30-12). Lo ya pasado no se toca: es lo que dice que esos días no rompen la
+        // racha. Sin viaje (borrado) queda sin fin, que no pausa nada, y vuelve si el viaje se recupera de la papelera.
+        function ajustarPausasDeViajes() {
+            const hoy = rutinaHoy();
+            [...habits, ...recurringTasks].forEach(x => (x.pausas || []).forEach(p => {
+                if (!p.viaje || (p.hasta && p.hasta < hoy)) return;
+                const v = entries.find(e => e.id === p.viaje);
+                if (!v?.startDate) { if (p.desde > hoy) p.hasta = ''; else if (p.hasta) { const ayer = servMasDias(hoy, -1); p.hasta = ayer < p.desde ? '' : ayer; } return; }
+                const fin = v.endDate || v.startDate;
+                if (p.desde > hoy || v.startDate > hoy || !p.hasta) p.desde = v.startDate;
+                p.hasta = fin >= p.desde ? fin : '';
+            }));
+        }
         function minimosPeriodo() {
             const hoy = currentPlannerDayKey();
             if (dayPlanner.minimos?.hasta >= hoy) return dayPlanner.minimos;

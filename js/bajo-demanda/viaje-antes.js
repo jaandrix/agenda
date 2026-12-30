@@ -67,7 +67,7 @@ function irteGrupos(t) {
     })));
 
     const pausable = (x, titulo, toca, abrir) => {
-        const p = (x.pausas || []).find(y => y.viaje === t.id);
+        const p = (x.pausas || []).find(y => y.viaje === t.id && y.hasta);
         const veces = dias.filter(d => !enPausa(x, d) && toca(d));
         if (!p && !veces.length) return null;
         return { titulo, meta: p ? `en pausa del ${irteCorto(p.desde)} al ${irteCorto(p.hasta)}` : `${veces.length} ${veces.length === 1 ? 'día' : 'días'}`, abrir,

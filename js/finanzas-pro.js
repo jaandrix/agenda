@@ -736,7 +736,18 @@
         //  pintar): con un viewBox fijo el texto se encogía hasta no leerse en el móvil.
         // ============================================================
         let financeProChartRange = '6m';
-        let financeGrafExtras = (() => { try { return localStorage.getItem('bitacora-fin-extras') === '1'; } catch (e) { return false; } })();
+        // Qué cuenta la gráfica: patrimonio, líquido o todo (30-12, en lugar de elegir cuenta a cuenta).
+        const FINANCE_GRAF_VER = [
+            { id: 'patrimonio', nombre: 'patrimonio.', sub: 'tus cuentas, la inversión y la emergencia.' },
+            { id: 'liquido', nombre: 'líquido.', sub: 'lo que tienes hoy en tus cuentas.' },
+            { id: 'todo', nombre: 'todo.', sub: 'también lo que tienes aparte del patrimonio.' }
+        ];
+        let financeGrafVer = (() => {
+            try {
+                const v = localStorage.getItem('bitacora-fin-ver');
+                return FINANCE_GRAF_VER.some(x => x.id === v) ? v : localStorage.getItem('bitacora-fin-extras') === '0' ? 'liquido' : 'patrimonio';
+            } catch (e) { return 'patrimonio'; }
+        })();
         const FINANCE_PRO_CHART_RANGES = [
             { key: '1m', label: '1 mes.', corto: 'mes.', months: 1 },
             { key: '3m', label: '3 meses.', corto: '3 m.', months: 3 },
@@ -746,19 +757,91 @@
         ];
 
         function financeProSetChartRange(key) {
+            if (key === financeProChartRange) return;
             financeProChartRange = key;
             repintarGraficaFinanzas();
         }
 
-        function alternarExtrasGrafica() {
-            financeGrafExtras = !financeGrafExtras;
-            try { localStorage.setItem('bitacora-fin-extras', financeGrafExtras ? '1' : '0'); } catch (e) {}
+        function financeGrafPonerVer(id) {
+            if (id === financeGrafVer) return;
+            financeGrafVer = id;
+            try { localStorage.setItem('bitacora-fin-ver', id); } catch (e) {}
             repintarGraficaFinanzas();
         }
 
+        // Cambia lo de dentro sin rehacer la tarjeta: así la marca se desliza, el foco se queda y la línea se vuelve a trazar.
         function repintarGraficaFinanzas() {
-            document.querySelectorAll('.fin-grafica').forEach(el => { el.outerHTML = renderFinanzasGrafica(el.classList.contains('movil')); });
-            requestAnimationFrame(animateFinanceProChartPanel);
+            document.querySelectorAll('.fin-grafica').forEach(el => {
+                const nueva = document.createElement('div');
+                nueva.innerHTML = renderFinanzasGrafica(el.classList.contains('movil'));
+                ['.fin-graf-cifra', '.fin-graf-delta', '.fin-graf-sub', '.fin-graf'].forEach(q => {
+                    const a = el.querySelector(q), b = nueva.querySelector(q);
+                    if (!a || !b) return;
+                    [...b.attributes].forEach(x => a.setAttribute(x.name, x.value));
+                    if (q !== '.fin-graf') a.innerHTML = b.innerHTML;
+                });
+                el.classList.remove('scrub');
+                const orden = [...nueva.querySelectorAll('[role="tab"]')];
+                el.querySelectorAll('[role="tab"]').forEach((b, i) => b.setAttribute('aria-selected', orden[i].getAttribute('aria-selected')));
+            });
+            financeDibujarGrafica();
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            document.querySelectorAll('.fin-graf').forEach(el => {
+                const linea = el.querySelector('.fin-linea');
+                if (!linea) return;
+                linea.classList.remove('fin-dibuja');
+                linea.animate({ strokeDasharray: ['1 1', '1 1'], strokeDashoffset: [1, 0] }, { duration: 620, easing: 'cubic-bezier(.45, .05, .35, 1)' });
+                el.querySelector('.fin-area')?.animate({ opacity: [0, getComputedStyle(el.querySelector('.fin-area')).opacity] }, { duration: 620, easing: 'ease-out' });
+                el.querySelectorAll('.fin-fin, .fin-fin-halo').forEach(p => p.animate({ opacity: [0, 1] }, { duration: 160, delay: 560, fill: 'backwards' }));
+            });
+            document.querySelectorAll('.fin-graf-cifra, .fin-graf-delta, .fin-grafica:not(.scrub) .fin-graf-sub').forEach(x => x.animate({ opacity: [0, 1] }, { duration: 220, easing: 'ease-out' }));
+        }
+
+        function financeGrafMarca() {
+            document.querySelectorAll('.fin-graf-ver').forEach(t => {
+                const b = t.querySelector('[aria-selected="true"]');
+                if (!b?.offsetWidth) return;
+                t.style.setProperty('--x', b.offsetLeft + 'px');
+                t.style.setProperty('--w', b.offsetWidth);
+                requestAnimationFrame(() => t.classList.add('lista'));
+            });
+        }
+
+        // Flechas para pasar de una a otra, como en cualquier grupo de pestañas.
+        function financeGrafTecla(e) {
+            const paso = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+            if (!paso) return;
+            e.preventDefault();
+            const l = [...e.currentTarget.querySelectorAll('[role="tab"]')], i = l.indexOf(document.activeElement);
+            const b = l[(i + paso + l.length) % l.length];
+            b.focus(); b.click();
+        }
+
+        // La serie que se ve, con su último punto igual a la cifra de «todo tu dinero». Lo que no tiene historial día a día
+        // (vacaciones, cuentas a mano, inversión fuera del patrimonio) sigue la foto de cada mes; las conjuntas, el saldo de hoy.
+        function financeGrafSerie(meses, ver) {
+            const total = ver === 'todo' ? activosTotales() : ver === 'patrimonio' ? patrimonioOperativo() : saldoLiquido();
+            const base = financeSerieDiaria(meses, ver !== 'liquido');
+            if (!base.length) return { serie: [], total };
+            const conj = typeof saldoConjuntasTotal === 'function' ? saldoConjuntasTotal() : 0;
+            const aparte = ver === 'todo' ? financeAparteDelPatrimonio() : () => 0;
+            const serie = base.map(d => ({ ...d, v: d.v + conj + aparte(d.f.slice(0, 7)) }));
+            serie[serie.length - 1].v = total;
+            return { serie, total };
+        }
+
+        function financeAparteDelPatrimonio() {
+            const hoy = finRedondo(activosTotales() - patrimonioOperativo()), mesActual = todayISO().slice(0, 7);
+            const fotos = (financeProfile.history || []).filter(h => h.month < mesActual).map(h => ({
+                mes: h.month,
+                v: h.accounts ? Object.entries(h.accounts).reduce((s, [k, v]) => s + (['cash', 'invested', 'emergency'].includes(k) ? 0 : Number(v) || 0), 0) : Number(h.vacation) || 0
+            })).sort((a, b) => a.mes < b.mes ? -1 : 1);
+            const memo = {};
+            return mes => {
+                if (mes >= mesActual) return hoy;
+                if (!(mes in memo)) { let v = 0; for (const f of fotos) { if (f.mes <= mes) v = f.v; else break; } memo[mes] = v; }
+                return memo[mes];
+            };
         }
 
         // Sin animación (04-11): la cifra que contaba desde cero, la línea que se dibujaba y la página que subía se
@@ -769,116 +852,21 @@
             financeDibujarGrafica();
         }
 
-        let financeGrafSeleccion = (() => {
-            try { const s = JSON.parse(localStorage.getItem('bitacora-fin-graf-sel') || 'null'); return s && typeof s === 'object' ? s : null; }
-            catch (_) { return null; }
-        })();
-        let financeGrafSelAbierto = false;
-
-        function financeGrafSeleccionActual() {
-            const cuentas = financeProCuentas();
-            const invs = financeProfile.investmentAccounts || [];
-            if (!financeGrafSeleccion) {
-                return {
-                    cuentas: [...cuentas],
-                    emergencia: !!financeGrafExtras && Number(financeProfile.emergency || 0) > 0,
-                    inv: financeGrafExtras ? invs.filter(a => a.enPatrimonio !== false).map(a => a.id) : []
-                };
-            }
-            const c = Array.isArray(financeGrafSeleccion.cuentas) ? financeGrafSeleccion.cuentas.filter(k => cuentas.includes(k)) : [...cuentas];
-            const inv = Array.isArray(financeGrafSeleccion.inv) ? financeGrafSeleccion.inv.filter(id => invs.some(a => a.id === id)) : [];
-            return { cuentas: c, emergencia: !!financeGrafSeleccion.emergencia, inv };
-        }
-
-        function financeGrafGuardarSeleccion(sel) {
-            financeGrafSeleccion = sel;
-            try {
-                if (sel) localStorage.setItem('bitacora-fin-graf-sel', JSON.stringify(sel));
-                else localStorage.removeItem('bitacora-fin-graf-sel');
-            } catch (_) { /* sin almacenamiento */ }
-            financeSaldosCache = null;
-            render();
-        }
-
-        function financeGrafPreset(modo) {
-            const cuentas = financeProCuentas();
-            const invs = financeProfile.investmentAccounts || [];
-            if (modo === 'liquido') {
-                financeGrafExtras = false;
-                try { localStorage.setItem('bitacora-fin-extras', '0'); } catch (_) {}
-                financeGrafGuardarSeleccion(null);
-            } else if (modo === 'patrimonio') {
-                financeGrafExtras = true;
-                try { localStorage.setItem('bitacora-fin-extras', '1'); } catch (_) {}
-                financeGrafGuardarSeleccion(null);
-            } else if (modo === 'todo') {
-                financeGrafExtras = true;
-                try { localStorage.setItem('bitacora-fin-extras', '1'); } catch (_) {}
-                financeGrafGuardarSeleccion({ cuentas: [...cuentas], emergencia: Number(financeProfile.emergency || 0) > 0, inv: invs.map(a => a.id) });
-            }
-        }
-
-        function financeGrafToggleCuenta(grupo, id, activo) {
-            const cur = financeGrafSeleccionActual();
-            const sel = { cuentas: [...cur.cuentas], emergencia: cur.emergencia, inv: [...cur.inv] };
-            if (grupo === 'cuenta') sel.cuentas = activo ? [...new Set([...sel.cuentas, id])] : sel.cuentas.filter(x => x !== id);
-            else if (grupo === 'emergencia') sel.emergencia = !!activo;
-            else if (grupo === 'inv') sel.inv = activo ? [...new Set([...sel.inv, id])] : sel.inv.filter(x => x !== id);
-            financeGrafGuardarSeleccion(sel);
-        }
-
-        function financeExtraCuentaInvPorDia(acc) {
-            const filas = [...(acc.contributions || [])].sort((a, b) => String(a.month).localeCompare(String(b.month)));
-            if (!filas.length) return () => 0;
-            const hoy = todayISO();
-            const movs = (financePro.transactions || []).filter(t => t && t.date && t.date <= hoy && financeProEsInversion(t)
-                && (typeof invCuentaDeMovimiento === 'function' ? invCuentaDeMovimiento(t) : t.investmentAccountId) === acc.id)
-                .map(t => ({ date: t.date, mes: t.date.slice(0, 7), delta: (t.type === 'income' ? -1 : 1) * (Number(t.amount) || 0) }));
-            const primerMes = filas[0].month;
-            const ultimoMes = filas[filas.length - 1].month;
-            const valorEnMes = mes => {
-                if (mes < primerMes) return 0;
-                const hasta = filas.filter(c => c.month <= mes);
-                const conVal = hasta.filter(c => c.value !== undefined && c.value !== null && c.value !== '');
-                if (!conVal.length) return hasta.reduce((s, c) => s + (Number(c.amount) || 0), 0);
-                const ult = conVal[conVal.length - 1];
-                const desp = hasta.filter(c => c.month > ult.month).reduce((s, c) => s + (Number(c.amount) || 0), 0);
-                return (Number(ult.value) || 0) + desp;
-            };
-            const valHoy = investmentAccountValue(acc);
-            return f => {
-                const mes = f.slice(0, 7);
-                if (mes < primerMes) return 0;
-                const base = mes > ultimoMes ? valHoy : valorEnMes(mes);
-                if (!(base > 0)) return 0;
-                let posterior = 0;
-                for (const m of movs) { if (m.mes === mes && m.date > f) posterior += m.delta; }
-                return Math.max(0, base - posterior);
-            };
-        }
-
         // Lo que dicen las cuentas sin las transferencias entre ellas, con el resto del patrimonio (inversión y
-        // emergencia, que se apuntan a mano una vez al mes) sumado si se pide, o la selección exacta elegida.
-        function financeSerieDiaria(meses, conExtras, seleccion) {
+        // emergencia, que se apuntan a mano una vez al mes) sumado si se pide.
+        function financeSerieDiaria(meses, conExtras) {
             const txs = financePro.transactions;
-            if (!txs.length && !seleccion) return [];
+            if (!txs.length) return [];
             financeProSaldos();
             if (!financeSaldosCache.ordenados) financeSaldosCache.ordenados = [...txs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
             const memo = financeSaldosCache.diaria || (financeSaldosCache.diaria = {});
-            const selKey = seleccion ? JSON.stringify(seleccion) : '';
-            const clave = `${meses || ''}|${conExtras ? 1 : 0}|${selKey}`;
+            const clave = `${meses || ''}|${conExtras ? 1 : 0}`;
             if (memo[clave]) return memo[clave];
             const ord = financeSaldosCache.ordenados;
-            const keys = seleccion ? seleccion.cuentas : financeProCuentas();
+            const keys = financeProCuentas();
             const hoy = todayISO();
             const fin = hoy;
-            const extraDe = seleccion
-                ? (() => {
-                    const invFns = (financeProfile.investmentAccounts || []).filter(a => seleccion.inv.includes(a.id)).map(financeExtraCuentaInvPorDia);
-                    const emerManual = seleccion.emergencia ? Number(financeProfile.emergency || 0) : 0;
-                    return f => emerManual + invFns.reduce((s, fn) => s + fn(f), 0);
-                })()
-                : (conExtras ? financeExtrasPorDia() : null);
+            const extraDe = conExtras ? financeExtrasPorDia() : null;
             let bal = keys.reduce((n, k) => n + Number(financePro.accounts[k]?.balance0 || 0), 0);
             const serie = [];
             let idx = 0;
@@ -910,79 +898,21 @@
 
         function renderFinanzasGrafica(movil) {
             const rango = FINANCE_PRO_CHART_RANGES.find(r => r.key === financeProChartRange) || FINANCE_PRO_CHART_RANGES[2];
-            const selAct = financeGrafSeleccionActual();
-            const esCustom = !!financeGrafSeleccion;
-            const serie = financeSerieDiaria(rango.months, financeGrafExtras, financeGrafSeleccion);
-            const total = serie.length ? serie[serie.length - 1].v : saldoLiquido();
+            const ver = FINANCE_GRAF_VER.find(x => x.id === financeGrafVer) || FINANCE_GRAF_VER[0];
+            const { serie, total } = financeGrafSerie(rango.months, ver.id);
             const cambio = serie.length > 1 ? total - serie[0].v : 0;
-            const tieneExtras = Number(financeProfile.invested || 0) + fondoEmergenciaTotal() > 0 || (financeProfile.history || []).some(h => Number(h.invested || 0) + Number(h.emergency || 0) > 0);
-            const todasCuentas = financeProCuentas();
-            const todasInv = financeProfile.investmentAccounts || [];
-            const nTotal = todasCuentas.length + (Number(financeProfile.emergency || 0) > 0 ? 1 : 0) + todasInv.length;
-            const nSel = selAct.cuentas.length + (selAct.emergencia && Number(financeProfile.emergency || 0) > 0 ? 1 : 0) + selAct.inv.length;
-            const titulo = esCustom ? 'selección.' : financeGrafExtras ? 'patrimonio.' : 'tus cuentas.';
-            const sub = esCustom ? `${nSel} de ${nTotal} cuentas elegidas.` : financeGrafExtras ? 'tus cuentas, la inversión y la emergencia.' : 'lo que tienes hoy entre todas.';
             window._finGraf = { serie, rango };
             const periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? `en los últimos ${rango.months} meses` : 'desde el primer movimiento';
             const delta = c => `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b>`;
-            const emerInv = todasInv.filter(a => a.esEmergencia);
-            const normInv = todasInv.filter(a => !a.esEmergencia);
             return `<section class="${movil ? '' : 'finance-panel '}fin-grafica ${movil ? 'movil' : ''}" ${movil ? '' : 'id="finance-pro-chart-panel"'}>
-                <div class="fin-graf-cab">
-                    <div><h3>${titulo}</h3><small class="fin-graf-sub">${sub}</small></div>
-                    <div class="vista-seg fin-graf-rango" role="tablist" aria-label="Periodo">${FINANCE_PRO_CHART_RANGES.map(r => `<button role="tab" aria-selected="${r.key === rango.key}" onclick="financeProSetChartRange('${r.key}')"><span class="largo">${r.label}</span><span class="corto">${r.corto}</span></button>`).join('')}</div>
-                </div>
+                <div class="fin-graf-ver" role="tablist" aria-label="Qué enseña la gráfica" onkeydown="financeGrafTecla(event)">${FINANCE_GRAF_VER.map(x => `<button type="button" role="tab" aria-selected="${x.id === ver.id}" onclick="financeGrafPonerVer('${x.id}')">${x.nombre}</button>`).join('')}</div>
                 <div class="fin-graf-cifra" data-value="${total}">${financeMoney(total)}</div>
                 <div class="fin-graf-delta" data-base="${serie.length ? serie[0].v : 0}" data-texto="${periodo}">${serie.length > 1 ? `${delta(cambio)} ${periodo}.` : ''}</div>
+                <small class="fin-graf-sub" data-texto="${ver.sub}">${ver.sub}</small>
                 ${serie.length > 1
-                    ? `<div class="fin-graf" role="img" aria-label="Evolución del patrimonio ${periodo}: de ${financeMoney(serie[0].v)} a ${financeMoney(total)}, diferencia ${cambio >= 0 ? 'positiva' : 'negativa'} de ${financeMoney(Math.abs(cambio))}." onpointermove="financeGrafScrub(event)" onpointerdown="financeGrafScrub(event)" onpointerleave="financeGrafSoltar()"></div>`
+                    ? `<div class="fin-graf" role="img" aria-label="${ver.nombre} ${periodo}: de ${financeMoney(serie[0].v)} a ${financeMoney(total)}, diferencia ${cambio >= 0 ? 'positiva' : 'negativa'} de ${financeMoney(Math.abs(cambio))}." onpointermove="financeGrafScrub(event)" onpointerdown="financeGrafScrub(event)" onpointerleave="financeGrafSoltar()"></div>
+                <div class="vista-seg fin-graf-rango" role="tablist" aria-label="Periodo" onkeydown="financeGrafTecla(event)">${FINANCE_PRO_CHART_RANGES.map(r => `<button type="button" role="tab" aria-selected="${r.key === rango.key}" onclick="financeProSetChartRange('${r.key}')"><span class="largo">${r.label}</span><span class="corto">${r.corto}</span></button>`).join('')}</div>`
                     : `<p class="asig-vacio fin-graf-vacio">La gráfica empieza en cuanto apuntes o importes tu primer movimiento.</p>`}
-                <div class="fin-graf-pie">
-                    <span class="fin-graf-extras">
-                        <button class="asig-enlace" onclick="financeGrafSelAbierto=!financeGrafSelAbierto;render()">${esCustom ? `cuentas (${nSel} de ${nTotal}).` : 'elegir cuentas.'}</button>
-                        ${!esCustom && tieneExtras ? `<button class="asig-enlace" onclick="alternarExtrasGrafica()">${financeGrafExtras ? 'solo las cuentas.' : 'con inversión y emergencia.'}</button>${financeGrafExtras ? `<label class="fin-graf-desde">inversión desde. <input type="date" value="${escapeHtml(financeProfile.inversionDesde || '')}" onchange="ponerInversionDesde(this.value)"></label>` : ''}` : ''}
-                    </span>
-                </div>
-                ${financeGrafSelAbierto ? `<div class="fin-graf-sel" id="fin-graf-sel-panel">
-                    <div class="fin-graf-sel-cab">
-                        <div class="vista-seg">
-                            <button aria-selected="${!esCustom && !financeGrafExtras}" onclick="financeGrafPreset('liquido')">líquido.</button>
-                            <button aria-selected="${!esCustom && financeGrafExtras}" onclick="financeGrafPreset('patrimonio')">patrimonio.</button>
-                            <button aria-selected="${esCustom && nSel === nTotal}" onclick="financeGrafPreset('todo')">todo.</button>
-                        </div>
-                        <button type="button" class="fin-graf-sel-listo" onclick="financeGrafSelAbierto=false;render()">listo.</button>
-                    </div>
-                    <div class="fin-graf-sel-grupos">
-                        <div class="fin-graf-sel-grupo">
-                            <div class="fin-graf-sel-tit">líquido.</div>
-                            <div class="fin-graf-sel-chips">
-                                ${todasCuentas.map(k => {
-                                    const on = selAct.cuentas.includes(k);
-                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('cuenta','${jsAttr(k)}',${!on})">${escapeHtml((financePro.accounts[k]?.name || k).toLowerCase())}.</button>`;
-                                }).join('')}
-                            </div>
-                        </div>
-                        ${Number(financeProfile.emergency || 0) > 0 || emerInv.length ? `<div class="fin-graf-sel-grupo">
-                            <div class="fin-graf-sel-tit">apartado.</div>
-                            <div class="fin-graf-sel-chips">
-                                ${Number(financeProfile.emergency || 0) > 0 ? `<button type="button" class="fin-graf-sel-chip ${selAct.emergencia ? 'activo' : ''}" aria-pressed="${!!selAct.emergencia}" onclick="financeGrafToggleCuenta('emergencia','',${!selAct.emergencia})">${escapeHtml((financeProfile.emergencyName || 'fondo de emergencia').toLowerCase())}.</button>` : ''}
-                                ${emerInv.map(a => {
-                                    const on = selAct.inv.includes(a.id);
-                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',${!on})">${escapeHtml(a.name.toLowerCase())}.</button>`;
-                                }).join('')}
-                            </div>
-                        </div>` : ''}
-                        ${normInv.length ? `<div class="fin-graf-sel-grupo">
-                            <div class="fin-graf-sel-tit">invertido.</div>
-                            <div class="fin-graf-sel-chips">
-                                ${normInv.map(a => {
-                                    const on = selAct.inv.includes(a.id);
-                                    return `<button type="button" class="fin-graf-sel-chip ${on ? 'activo' : ''}" aria-pressed="${on}" onclick="financeGrafToggleCuenta('inv','${jsAttr(a.id)}',${!on})">${escapeHtml(a.name.toLowerCase())}.</button>`;
-                                }).join('')}
-                            </div>
-                        </div>` : ''}
-                    </div>
-                </div>` : ''}
             </section>`;
         }
 
@@ -1030,6 +960,7 @@
         }
 
         function financeDibujarGrafica() {
+            financeGrafMarca();
             const g = window._finGraf;
             const animar = !!window._finAnimar;
             window._finAnimar = false;
@@ -1109,7 +1040,8 @@
                 panel.querySelector('.fin-graf-cifra').textContent = financeMoney(ult.v);
                 const c = ult.v - g.serie[0].v, d = panel.querySelector('.fin-graf-delta');
                 d.innerHTML = `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b> ${d.dataset.texto}.`;
-                panel.querySelector('.fin-graf-sub').textContent = financeGrafExtras ? 'tus cuentas, la inversión y la emergencia.' : 'lo que tienes hoy entre todas.';
+                const sub = panel.querySelector('.fin-graf-sub');
+                sub.textContent = sub.dataset.texto;
             });
         }
 
@@ -1549,6 +1481,15 @@
             showModal(`<div class="modal-title">Saldos netos, últimos 6 meses</div>
                 <div class="finance-modal-note" style="margin-bottom:6px">Ingresos menos gastos de cada mes en tus cuentas PRO. Las barras tenues por debajo de la línea son meses en negativo.</div>
                 ${renderFinanceMonthlyBalancesChart()}`);
+        }
+
+        // Antes iba debajo de la gráfica: es un dato que se pone una vez.
+        function openInversionDesde() {
+            showModal(`<div class="modal-title">inversión desde.</div>
+                <div class="finance-modal-note" style="margin-bottom:12px">El día que abriste la inversión. Antes no sale en la gráfica, y desde ese día crece poco a poco hasta el primer mes que Bitácora tiene registrado.</div>
+                <label class="modal-label" for="inv-desde">fecha.</label>
+                <input type="date" id="inv-desde" class="modal-input" value="${escapeHtml(financeProfile.inversionDesde || '')}">
+                <button class="btn-modal-primary" style="margin-top:14px" onclick="const f = document.getElementById('inv-desde').value; closeModal(); ponerInversionDesde(f)">guardar.</button>`);
         }
 
         // "Planificación a futuro" — tres botones a modo de tarjeta (blanco
@@ -2247,6 +2188,7 @@
                 ['resumen fiscal.', () => openResumenFiscal()],
                 ...(document.body.classList.contains('dev-mode') && typeof openNuevaCuentaConjunta === 'function' ? [['cuentas conjuntas.', openNuevaCuentaConjunta]] : []),
                 ['corregir registros.', openFinanceHistoryCorrectionModal],
+                ['inversión desde.', openInversionDesde],
                 ['exportar para tu ia.', exportFinanceMarkdown],
                 ['deshacer importación.', openDeshacerImportacion],
             ]);

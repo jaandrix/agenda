@@ -1196,36 +1196,19 @@ test('gráfica de patrimonio: una aportación a inversión o emergencia a mitad 
     assert.deepEqual(r, { dia2: 1393.97, dia14: 1393.97 });
 });
 
-test('cuentas operativas ilimitadas y selector de cuentas en la gráfica', () => {
+test('cuentas operativas ilimitadas, y la gráfica en patrimonio, líquido y todo acaba en la misma cifra que el resumen', () => {
     const { run } = cargarApp();
-    const r = JSON.parse(run(`(() => {
-        const hoyOrig = todayISO;
-        todayISO = () => '2026-12-14';
-        financePro.accounts = {
-            efectivo: { name: 'Efectivo', balance0: 50 },
-            bancos: { name: 'Ibercaja', balance0: 1000 },
-            online: { name: 'Revolut', balance0: 100 },
-            cta_n26: { name: 'N26', balance0: 500, icono: 'online' }
-        };
-        financePro.transactions = [
-            { id: 't1', date: '2026-12-10', account: 'bancos', type: 'transfer', transferTo: 'cta_n26', amount: 200 }
-        ];
-        financeProfile.emergency = 0;
-        financeProfile.investmentAccounts = [{ id: 'inv_tr', name: 'TR', esEmergencia: true, contributions: [{ month: '2026-12', amount: 300, value: 305, guardado: true }] }];
-        syncInvestedTotal();
-        invalidarCachesDerivadas();
-        const soloN26 = financeSerieDiaria(1, false, { cuentas: ['cta_n26'], emergencia: false, inv: [] });
-        const n26YTr = financeSerieDiaria(1, false, { cuentas: ['cta_n26'], emergencia: false, inv: ['inv_tr'] });
-        todayISO = hoyOrig;
-        return JSON.stringify({
-            cuentas: financeProCuentas().length,
-            n26Saldo: financeProAccountBalance('cta_n26'),
-            liquido: saldoLiquido(),
-            soloN26Hoy: soloN26[soloN26.length - 1]?.v,
-            n26YTrHoy: n26YTr[n26YTr.length - 1]?.v
-        });
-    })()`));
-    assert.deepEqual(r, { cuentas: 4, n26Saldo: 700, liquido: 1650, soloN26Hoy: 700, n26YTrHoy: 1005 });
+    run(PATRIMONIO + 'prepararFinanzas();');
+    const r = JSON.parse(run(`JSON.stringify({
+        cuentas: financeProCuentas().length, cuarta: financeProAccountBalance('cuarta'),
+        v: ['liquido', 'patrimonio', 'todo'].map(x => { const g = financeGrafSerie(null, x), u = g.serie[g.serie.length - 1].v, p = g.serie[g.serie.length - 2].v; return [g.total, u, finRedondo(p)]; })
+    })`));
+    assert.equal(r.cuentas, 4);
+    assert.equal(r.cuarta, 55);
+    assert.deepEqual(r.v.map(x => x[0]), [1060.25, 1460.55, 2160.55]);
+    r.v.forEach(([total, ultimo, previo]) => { assert.equal(ultimo, total); assert.equal(previo, total, 'sin salto en el último día'); });
+    const antes = JSON.parse(run(`(() => { financeProfile.history = [{ month: '2026-01', cash: 0, invested: 0, emergency: 0, vacation: 40, accounts: { cash: 0, vacation: 40, ca1: 60 } }]; return JSON.stringify([financeAparteDelPatrimonio()('2025-12'), financeAparteDelPatrimonio()('2026-01')]); })()`));
+    assert.deepEqual(antes, [0, 100]);
 });
 
 test('resumen fiscal anual: método FIFO en ventas, intereses con retención y tramos IRPF España', () => {

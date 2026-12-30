@@ -315,6 +315,15 @@
                     <span class="pano-cifras">${cifra(pend.length, 'en la lista')}${cifra(platos.length, platos.length === 1 ? 'plato hoy' : 'platos hoy')}</span>`;
             };
 
+            const cAnuario = () => {
+                const anio = panoAnio(), del = f => String(f || '').slice(0, 4) === anio && f <= hoy;
+                const mios = entries.filter(e => !esEjemplo(e) && !isCalendarLogEntry(e));
+                const viajes = mios.filter(e => e.type === 'travel' && (del(e.startDate) || del(e.endDate))).length;
+                const ocio = mios.filter(e => ['book', 'series', 'game', 'movie'].includes(e.type) && del(e.endDate || (e.type === 'movie' ? e.date : ''))).length;
+                const planes = mios.filter(e => e.type === 'event' && !e.linkedItemId && !e.mutedInAgenda && !e.repite && del(e.date)).length;
+                return `<span class="pano-cifras">${cifra(planes, planes === 1 ? 'plan' : 'planes')}${cifra(viajes, viajes === 1 ? 'viaje' : 'viajes')}${cifra(ocio, 'de ocio')}</span>`;
+            };
+
             const t = {
                 dia: [PANO_ICO_RELOJ, 'Tu jornada, hora por hora.', 'openTuDia()', () => cDia],
                 hoy: [PANO_ICO_HOY, 'Lo que te queda de hoy.', 'openHomeTodayModal()', () => cHoy, 'hoy'],
@@ -327,6 +336,7 @@
                 rutinas: [PANO_ICO_RUTINAS, 'Las que tocan hoy.', "switchView('habits')", cRutinas],
                 viaje: [PANO_ICO_VIAJE, 'Cuánto falta.', "switchView('travels')", cViaje],
                 despensa: [PANO_ICO_DESPENSA, 'Lo que falta en casa.', "switchView('compra')", cDespensa],
+                anuario: [PANO_ICO_ANUARIO, `Tu ${panoAnio()} en un PDF.`, 'openAnuario()', cAnuario],
                 revision: [HOME_ICON_REVIEW, 'Cierra la semana y prepara la siguiente.', 'openHomeReviewModal()', () => cRev],
             };
             const ids = panoramaElegidas(!!entregas);
@@ -343,15 +353,20 @@
         const PANO_ICO_DINERO = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zm-6 16v8H32v24h24v6H32v12h12v8h12v-8h12V44H44v-6h24V26H56v-4z"/></svg>';
         const PANO_ICO_RUTINAS = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M12 12h76v76H12zm12 12v52h52V24zm6 24 8-8 8 8 16-16 8 8-24 24z"/></svg>';
         const PANO_ICO_VIAJE = '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M45 6h10l5 32 32 14v12l-32-8-3 24 11 8v8l-18-5-18 5v-8l11-8-3-24-32 8V52l32-14z"/></svg>';
+        const PANO_ICO_ANUARIO = '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M8 16c16-4 30-2 38 6v66c-8-8-22-10-38-6zm84 0c-16-4-30-2-38 6v66c8-8 22-10 38-6z"/></svg>';
+        // En enero y febrero, el año que se acaba de ir (como al abrir el anuario).
+        const panoAnio = () => { const h = todayISO(), y = Number(h.slice(0, 4)); return String(Number(h.slice(5, 7)) <= 2 ? y - 1 : y); };
         const PANO_ICO_DESPENSA = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M30 30v-6a20 20 0 0 1 40 0v6h18l-6 64H18l-6-64zm10 0h20v-6a10 10 0 0 0-20 0z"/></svg>';
 
         // Tarjetas de Panorama: el usuario elige cuáles y en qué orden (apartadosConfig.panorama); sin elección,
         // las de su perfil. Las que dependen de un apartado apagado no salen aunque estén elegidas.
-        const PANO_NOMBRES = { entregas: 'entregas.', tareas: 'tareas.', semana: 'esta semana.', mes: 'tu mes.', prox: 'próximamente.', dinero: 'dinero.', rutinas: 'rutinas.', viaje: 'próximo viaje.', despensa: 'despensa.', revision: 'revisión semanal.' };
+        const PANO_NOMBRES = { entregas: 'entregas.', tareas: 'tareas.', semana: 'esta semana.', mes: 'tu mes.', prox: 'próximamente.', dinero: 'dinero.', rutinas: 'rutinas.', viaje: 'próximo viaje.', despensa: 'despensa.', anuario: 'el anuario.', revision: 'revisión semanal.' };
         function panoramaPorPerfil() {
+            // El anuario sale solo cuando toca, de diciembre a febrero; el resto del año se puede poner a mano.
+            const anuario = [12, 1, 2].includes(Number(todayISO().slice(5, 7))) ? ['anuario'] : [];
             return configApartados().perfil === 'trabajador'
-                ? ['tareas', 'dinero', 'prox', 'semana', 'revision']
-                : ['tareas', 'entregas', 'prox', 'semana', 'rutinas', 'revision'];
+                ? ['tareas', 'dinero', 'prox', 'semana', ...anuario, 'revision']
+                : ['tareas', 'entregas', 'prox', 'semana', 'rutinas', ...anuario, 'revision'];
         }
         function panoramaDisponible(id, hayEntregas) {
             if (id === 'entregas') return hayEntregas;
@@ -383,7 +398,7 @@
         }
         function renderEditarPanoramaLista() {
             const b = panoramaBorrador;
-            const frase = { tareas:'Tus pendientes prioritarios.', entregas:'Trabajos y exámenes por fecha.', prox:'Los próximos acontecimientos.', semana:'La carga de cada día.', mes:'La densidad del mes.', dinero:'El balance de este mes.', rutinas:'Lo que toca hoy.', viaje:'Tu siguiente viaje.', despensa:'Lo que falta en casa.', revision:'Una acción para cerrar la semana.' };
+            const frase = { tareas:'Tus pendientes prioritarios.', entregas:'Trabajos y exámenes por fecha.', prox:'Los próximos acontecimientos.', semana:'La carga de cada día.', mes:'La densidad del mes.', dinero:'El balance de este mes.', rutinas:'Lo que toca hoy.', viaje:'Tu siguiente viaje.', despensa:'Lo que falta en casa.', anuario:'Tu año en un PDF.', revision:'Una acción para cerrar la semana.' };
             const fino = matchMedia('(pointer: fine)').matches;
             const filas = on => b.map((x, i) => ({ x, i })).filter(o => o.x.on === on).map(({ x, i }) => `<div class="pano-ed-fila ${on ? '' : 'apagada'}" data-pano-indice="${i}" ${on && fino ? 'draggable="true"' : ''}>
                 <label><input type="checkbox" ${on ? 'checked' : ''} onchange="panoramaBorrador[${i}].on = this.checked; document.getElementById('pano-ed-lista').innerHTML = renderEditarPanoramaLista(); activarArrastrePanorama()"><span><b>${PANO_NOMBRES[x.id]}</b><small>${frase[x.id] || ''}</small></span></label>

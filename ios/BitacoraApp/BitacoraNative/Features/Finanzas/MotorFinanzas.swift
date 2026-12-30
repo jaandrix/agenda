@@ -99,7 +99,7 @@ actor MotorFinanzas {
         // 3.8.5: también la pestaña con la que se abre Finanzas (cuentas, 6 meses), para que entrar no espere al cálculo.
         // 3.9: con cuentas en Swift, del motor solo hace falta lo que no está portado.
         if CalculoFinanzas.activa("cuentas") { _ = try? crudo("cuentasExtra") }
-        else { _ = try? pestanaDatos("cuentas", opciones: "{\"rango\":\"6m\",\"extras\":\(UserDefaults.standard.bool(forKey: "bitacora-fin-extras"))}") }
+        else { _ = try? pestanaDatos("cuentas", opciones: "{\"rango\":\"6m\",\"ver\":\"\(GraficaPatrimonio.verGuardado)\"}") }
         anotar("precalentar", desde: t0)
     }
 

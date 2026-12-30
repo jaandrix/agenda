@@ -17,6 +17,7 @@ struct FichaNota: Sendable, Identifiable, Equatable {
     var suelta = false
     var cambiada = ""             // yyyy-MM-dd, solo en las sueltas
     var cerrada = false
+    var yaSePuede = false         // la carta ha llegado a su día o a su momento
 
     var fecha: String {
         let p = (suelta ? cambiada : dia).split(separator: "-")
@@ -27,11 +28,15 @@ struct FichaNota: Sendable, Identifiable, Equatable {
 }
 
 // Carta con llave (cartaCerrada, cartaLista y cartaTexto en js/notas-objetivos.js). Cerrada, `content` va vacío y lo escrito
-// está en `carta.texto`: no se lee aquí para nada, ni para buscar. Se cierra y se abre en la web.
+// está en `carta.texto`: no se lee aquí para nada, ni para buscar. Cerrarla y abrirla, en CartaOp.
 enum CartaConLlave {
     static func cerrada(_ n: [String: JSONValue]) -> Bool {
         guard let c = n["carta"]?.objeto else { return false }
         return (c["abierta"]?.texto ?? "").isEmpty
+    }
+
+    static func aprobado(_ x: JSONValue) -> Bool {
+        (Scanner(string: (x["grade"]?.comoId ?? "").replacingOccurrences(of: ",", with: ".")).scanDouble() ?? 0) >= 5
     }
 
     static func lista(_ n: [String: JSONValue], _ doc: DocumentoBitacora, hoy: LocalDay = CalendarioBitacora.madrid.dia(de: Date())) -> Bool {
@@ -41,9 +46,7 @@ enum CartaConLlave {
         let tipo = c?["cuando"]?["tipo"]?.texto
         if tipo == "examen" {
             let asignaturas = ((try? doc.valor(de: "studies")) ?? nil)?["subjects"]?.lista ?? []
-            return asignaturas.flatMap { $0["exams"]?.lista ?? [] }.contains { x in
-                x["id"]?.comoId == id && (Scanner(string: (x["grade"]?.comoId ?? "").replacingOccurrences(of: ",", with: ".")).scanDouble() ?? 0) >= 5
-            }
+            return asignaturas.flatMap { $0["exams"]?.lista ?? [] }.contains { $0["id"]?.comoId == id && aprobado($0) }
         }
         guard let e = (((try? doc.valor(de: "entries")) ?? nil)?.lista ?? []).first(where: { $0["id"]?.comoId == id }) else { return false }
         if tipo == "viaje" {
@@ -86,7 +89,8 @@ enum LecturaNotas {
             return FichaNota(id: id, titulo: p.titulo, extracto: p.extracto, cuerpo: p.cuerpo, completo: completo, dia: dia,
                              creada: suelta ? cambio : creada, hora: hora(suelta ? cambio : creada), etiquetas: etiquetas,
                              clave: normalizar(completo + " " + etiquetas.joined(separator: " ")),
-                             suelta: suelta, cambiada: suelta ? Recuerdo.dia(cambio)?.iso ?? "" : "", cerrada: cerrada)
+                             suelta: suelta, cambiada: suelta ? Recuerdo.dia(cambio)?.iso ?? "" : "", cerrada: cerrada,
+                             yaSePuede: cerrada && CartaConLlave.lista(o, doc))
         }
         // Las sueltas, primero (como en la web), por su último cambio.
         .sorted { ($0.suelta ? 1 : 0, $0.dia, $0.creada) > ($1.suelta ? 1 : 0, $1.dia, $1.creada) }

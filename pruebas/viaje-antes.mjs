@@ -87,6 +87,21 @@ test('parar una rutina durante el viaje: no toca esos días, no rompe lo demás 
     assert.deepEqual(j('habits[0].pausas.map(p => p.id)'), ['otra']);
 });
 
+test('la pausa sigue al viaje si cambian sus fechas, y lo ya pasado no se toca', () => {
+    preparar();
+    run(`habits = [{ id: 'r', texto: 'Regar', activo: true, completadas: {}, pausas: [{ id: 'otra', desde: '2026-04-01', hasta: '2026-04-07' }] }];`);
+    pulsar('rutinas', 0, 0);
+    const pausa = (ini, fin) => { run(`entries[0].startDate = '${ini}'; entries[0].endDate = '${fin}'; ajustarPausasDeViajes();`); return j(`habits[0].pausas.map(p => [p.desde, p.hasta])`); };
+    assert.deepEqual(pausa('2026-03-10', '2026-03-12'), [['2026-04-01', '2026-04-07'], ['2026-03-10', '2026-03-12']]);
+    ctx.__ahora = new Date('2026-03-11T10:00:00').getTime();
+    assert.deepEqual(pausa('2026-03-09', '2026-03-14')[1], ['2026-03-10', '2026-03-14'], 'empezada: solo se alarga');
+    run(`__viaje = entries.pop(); ajustarPausasDeViajes();`);
+    assert.equal(run(`rutinaToca(habits[0], '2026-03-13')`), true, 'viaje borrado');
+    ctx.__ahora = new Date('2026-03-20T10:00:00').getTime();
+    run(`entries.push(__viaje)`);
+    assert.deepEqual(pausa('2026-03-01', '2026-03-02')[1], ['2026-03-10', '2026-03-10'], 'ya pasada');
+});
+
 test('la pausa de un viaje no se confunde con la semana de mínimos', () => {
     preparar('2026-03-06');
     run(`habits = [{ id: 'r', texto: 'Regar', activo: true, completadas: {} }];`);

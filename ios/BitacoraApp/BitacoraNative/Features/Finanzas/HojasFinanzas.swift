@@ -645,11 +645,21 @@ struct EditorSuscripcionView: View {
     let id: String?
     let guardar: (Data) async -> Bool
 
-    private struct Datos: Codable { var id: String; var tipo: String; var titulo: String; var importe: String; var dia: Int; var activa: Bool; var cuenta: String; var vigilar: Bool; var web: String; var periodo: String? = nil }
+    private struct Datos: Codable { var id: String; var tipo: String; var titulo: String; var importe: String; var dia: Int; var activa: Bool; var cuenta: String; var vigilar: Bool; var web: String; var cada: Int? = 1; var proximo: String? = "" }
     @State private var d = Datos(id: "", tipo: "subscription", titulo: "", importe: "", dia: 1, activa: true, cuenta: "bancos", vigilar: false, web: "")
     @State private var cuentas: [(String, String)] = []
     @State private var error: String?
     @State private var guardando = false
+    private var cada: Int { d.cada ?? 1 }
+    private static let periodos = [1, 2, 3, 4, 6, 12, 24]
+    private static func textoCada(_ n: Int) -> String {
+        [1: "cada mes.", 2: "cada dos meses.", 3: "cada trimestre.", 4: "cada cuatro meses.", 6: "cada seis meses.", 12: "cada año.", 24: "cada dos años."][n] ?? "cada \(n) meses."
+    }
+    // La fecha del próximo cobro cuando no es mensual (el mes y el día del cargo salen de ella).
+    private var proximo: Binding<Date> {
+        Binding(get: { d.proximo.flatMap { LocalDay(iso: $0) }.map(FichaEventoView.mediodia) ?? Date() },
+                set: { d.proximo = CalendarioBitacora.madrid.dia(de: $0).iso })
+    }
 
     var body: some View {
         NavigationStack {
@@ -661,8 +671,18 @@ struct EditorSuscripcionView: View {
                     TextField("nombre.", text: $d.titulo)
                     TextField("importe de cada cobro.", text: $d.importe).keyboardType(.decimalPad)
                     TextField("web, para el logo (opcional).", text: $d.web).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Stepper("día de cargo: \(d.dia).", value: $d.dia, in: 1...31)
-                    if let p = d.periodo, !p.isEmpty { LabeledContent("se cobra.", value: p) }
+                    Picker("se cobra.", selection: Binding(get: { cada }, set: { n in
+                        d.cada = n
+                        if n > 1, (d.proximo ?? "").isEmpty { d.proximo = CalendarioBitacora.madrid.dia(de: Date()).iso }
+                    })) {
+                        ForEach(Self.periodos.contains(cada) ? Self.periodos : (Self.periodos + [cada]).sorted(), id: \.self) { Text(Self.textoCada($0)).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    if cada > 1 {
+                        DatePicker("próximo cobro.", selection: proximo, displayedComponents: .date).environment(\.locale, Locale(identifier: "es_ES"))
+                    } else {
+                        Stepper("día de cargo: \(d.dia).", value: $d.dia, in: 1...31)
+                    }
                     Toggle("activa.", isOn: $d.activa)
                 }
                 Section {
@@ -672,7 +692,7 @@ struct EditorSuscripcionView: View {
                     }
                     Toggle("avisarme si no aparece en el banco.", isOn: $d.vigilar)
                 } footer: {
-                    Text(!(d.periodo ?? "").isEmpty ? "El importe y el día son los de cada cobro. Cada cuánto se cobra se cambia en la web."
+                    Text(cada > 1 ? "El importe es el de cada cobro. Bitácora lo reparte por meses al enseñarte lo que cuesta."
                          : d.tipo == "subscription"
                          ? "Se registra sola como gasto el día de cargo de cada mes. Si luego importas el extracto del banco, el cargo real sustituye a este en vez de duplicarse."
                          : "Si eliges una cuenta, este cargo se registrará solo como movimiento el día indicado de cada mes.")

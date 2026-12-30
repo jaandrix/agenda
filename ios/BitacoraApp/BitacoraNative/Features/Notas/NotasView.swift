@@ -11,6 +11,9 @@ struct NotasView: View {
     @State private var nota = ""
     @State private var idNota = OperacionBitacora.nuevoIdNota()
     @State private var guardando = false
+    @State private var suelta = false
+    @State private var cerrando: FichaNota?
+    @State private var abriendo: FichaNota?
     @State private var abierta: String?
     @State private var recien: String?
     @State private var primeraCarga = true
@@ -49,6 +52,11 @@ struct NotasView: View {
         .fondoLienzo()
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+        .hoja(item: $cerrando) { n in HojaCerrarCarta(id: n.id) }
+        .alert("aún no es el momento.", isPresented: Binding(get: { abriendo != nil }, set: { if !$0 { abriendo = nil } }), presenting: abriendo) { n in
+            Button("dejarla cerrada.", role: .cancel) {}
+            Button("abrirla.") { abrirCarta(n) }
+        } message: { _ in Text("¿quieres abrirla de todas formas?") }
         .tareaVisible(id: c.revision) {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { LecturaNotas.fichas($0) } }) else { return }
@@ -90,7 +98,19 @@ struct NotasView: View {
                 .accessibilityLabel("nota rápida")
             if abierto {
                 HStack(spacing: Medida.xs) {
-                    Text("se guarda en hoy.").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
+                    Menu {
+                        Picker("dónde se guarda.", selection: $suelta) {
+                            Text("en el día de hoy.").tag(false)
+                            Text("suelta, sin día.").tag(true)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(suelta ? "nota suelta." : "se guarda en hoy.").font(Letra.pie)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Lienzo.tintaSecundaria).frame(minHeight: Medida.toque).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(suelta ? "se guarda suelta, sin día" : "se guarda en hoy")
                     Spacer(minLength: Medida.xs)
                     Button("guardar.") { guardarNota() }
                         .buttonStyle(.capsula)
@@ -167,7 +187,7 @@ struct NotasView: View {
     @ViewBuilder private func tarjetaNota(_ n: FichaNota) -> some View {
         Group {
             if abierta == n.id {
-                NotaAbierta(nota: n) { alternar(n) }
+                NotaAbierta(nota: n, cerrar: { cerrando = n }, abrir: { if n.yaSePuede { abrirCarta(n) } else { abriendo = n } }) { alternar(n) }
             } else {
                 TarjetaNota(titulo: n.titulo, extracto: n.extracto, dato: n.dato, fecha: n.fecha) { alternar(n) }
             }
@@ -205,6 +225,10 @@ struct NotasView: View {
         }
     }
 
+    private func abrirCarta(_ n: FichaNota) {
+        Task { if await c.guardar(CartaOp.opAbrir(id: n.id)) { Haptica.exito() } }
+    }
+
     private func guardarNota() {
         let texto = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         guard !texto.isEmpty, !guardando else { return }
@@ -212,8 +236,9 @@ struct NotasView: View {
         guardando = true
         // El texto se queda en el campo hasta que la cola lo tiene guardado.
         Task {
-            let ok = await c.guardar(.crearNota(id: id, dia: CalendarioBitacora.madrid.dia(de: Date()).iso, texto: texto,
-                                                creada: ISO8601DateFormatter().string(from: Date())))
+            let creada = ISO8601DateFormatter().string(from: Date())
+            let ok = await c.guardar(suelta ? CartaOp.opSuelta(id: id, texto: texto, creada: creada)
+                                            : .crearNota(id: id, dia: CalendarioBitacora.madrid.dia(de: Date()).iso, texto: texto, creada: creada))
             guardando = false
             guard ok else { Haptica.error(); return }
             Haptica.exito()
@@ -233,6 +258,8 @@ struct NotasView: View {
 // (No hay operación de borrar notas en la app nativa, así que no se ofrece.)
 struct NotaAbierta: View {
     let nota: FichaNota
+    var cerrar: () -> Void = {}
+    var abrir: () -> Void = {}
     let recoger: () -> Void
     @State private var copiada = false
 
@@ -278,7 +305,7 @@ struct NotaAbierta: View {
             SeparadorFila(sangria: 0)
 
             if nota.cerrada {
-                Text("las cartas se cierran y se abren en la web.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                Button("abrir la carta.", action: abrir).buttonStyle(.capsula(nota.yaSePuede ? .oscuro : .claro))
             } else { HStack(spacing: Medida.xs) {
                 Button(action: copiar) {
                     HStack(spacing: 6) {
@@ -297,6 +324,9 @@ struct NotaAbierta: View {
                 }
                 .buttonStyle(.capsula(.claro))
                 Spacer(minLength: 0)
+                if nota.suelta {
+                    BotonRedondo(sistema: "lock", tono: .sutil, etiqueta: "cerrar con llave", accion: cerrar)
+                }
             } }
         }
         .tarjeta()

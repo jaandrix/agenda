@@ -30,9 +30,6 @@
     }
 
     /* Gráfica de patrimonio: una línea azul, sin relleno ni sombra */
-    .finance-dashboard .fin-grafica .fin-graf-cab h3 { font-size: var(--fs-titulo); font-weight: 800; }
-    .finance-dashboard .fin-grafica .fin-graf-sub { display: none; }
-    .finance-dashboard .fin-grafica.scrub .fin-graf-sub { display: block; }
     .finance-dashboard .fin-grafica .fin-graf-cifra { font-size: var(--fs-cifra); letter-spacing: -.6px; margin-top: 8px; }
     .finance-dashboard .fin-graf { color: var(--azul-stoic); }
     .finance-dashboard .fin-graf .fin-area { display: none; }
@@ -42,9 +39,6 @@
     .finance-dashboard .fin-graf .fin-fin { fill: var(--azul-stoic); }
     .finance-dashboard .fin-graf .fin-fin-halo { fill: var(--bg-card); }
     .finance-dashboard .fin-graf text { fill: var(--text-muted); }
-    .finance-dashboard .fin-graf-pie .vista-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
-    .finance-dashboard .fin-graf-pie .vista-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
-    .finance-dashboard .fin-graf-desde input { border: 0; background: var(--bg-input); border-radius: 10px; }
 
     /* ---------- Reparto del dinero y cuentas ---------- */
     /* Filas como las del móvil: nombre y cifra, una raya fina entre cada una; el lápiz y el «+» al pasar el ratón */
@@ -187,7 +181,6 @@
     .finance-dashboard .asist-suscripcion { font-size: var(--fs-cuerpo); }
     .finance-dashboard .finance-pro-tx-month-net, .finance-dashboard .pres-compromiso b,
     .finance-dashboard .finance-networth-compact-value { font-size: var(--fs-cifra); }
-    .finance-dashboard .fin-graf-pie, .finance-dashboard .fin-graf-desde { font-size: var(--fs-sub); }
 
     /* ---------- Modales propios de Finanzas ---------- */
     .modal-sheet .finance-stats-card,
@@ -212,13 +205,6 @@
 
 
 
-    .finance-dashboard .fin-graf-pie { flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
-    .finance-dashboard .fin-graf-extras { gap: 6px 16px; }
-    .finance-dashboard .fin-graf-extras .asig-enlace { text-decoration: none; color: var(--azul-texto); font-size: var(--fs-sub); font-weight: 600; }
-    .finance-dashboard .fin-graf-extras .asig-enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
-    .finance-dashboard .fin-graf-desde { gap: 8px; }
-    .finance-dashboard .fin-graf-desde input { padding: 5px 9px; color: var(--text-primary); font: inherit; font-size: var(--fs-sub); }
-    .finance-dashboard .fin-graf-pie .vista-btn { padding: 7px 12px; border-radius: 10px; font-size: var(--fs-sub); font-weight: 600; }
 
     .finance-dashboard .finance-networth-compact { grid-template-columns: minmax(0, 1fr) auto; padding: 22px 28px; }
     .finance-dashboard .finance-networth-compact .finance-networth-compact-note { display: block; grid-column: 1 / -1; grid-row: 2; margin-top: 8px; font-size: var(--fs-sub); color: var(--text-secondary); line-height: 1.45; }
@@ -241,37 +227,7 @@
     .finance-dashboard .asist-presupuesto > div::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 3px; background: var(--ambar-stoic); }
 }
 
-/* 14-12: selector de cuentas de la gráfica, tus activos, variación mes a mes y pulido visual. */
-.fin-graf-sel {
-    margin-top: 12px; padding: 16px 18px; border: 0;
-    border-radius: 12px; background: var(--bg-main); box-sizing: border-box;
-}
-.fin-graf-sel-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.fin-graf-sel-listo {
-    border: 0; border-radius: 10px; background: var(--text-primary); color: var(--bg-card);
-    height: 36px; padding: 0 14px; font: inherit; font-size: var(--fs-sub, 12.5px); font-weight: 600; cursor: pointer;
-    box-sizing: border-box; transition: opacity .15s var(--ease-suave, ease);
-}
-.fin-graf-sel-listo:hover { opacity: .85; }
-.fin-graf-sel-grupos { display: flex; flex-direction: column; gap: 12px; }
-.fin-graf-sel-tit { font-size: var(--fs-mini, 11px); font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
-.fin-graf-sel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.fin-graf-sel-chip {
-    border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
-    background: var(--bg-card); color: var(--text-secondary);
-    border-radius: 10px; padding: 6px 12px; font: inherit; font-size: var(--fs-sub, 12.5px); font-weight: 500;
-    cursor: pointer; transition: opacity .15s var(--ease-suave, ease);
-}
-.fin-graf-sel-chip:hover { background: var(--bg-card-hover); color: var(--text-primary); }
-.fin-graf-sel-chip.activo {
-    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 16%, transparent);
-    border-color: color-mix(in srgb, var(--azul-stoic, #7A94C7) 40%, transparent);
-    color: var(--azul-texto, #4A6496); font-weight: 600;
-}
-.fin-graf-sel-chip.activo:hover {
-    background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 24%, transparent);
-}
-
+/* 14-12: tus activos, variación mes a mes y pulido visual. */
 /* «tus activos.»: 2 columnas para alinear todas las cifras a la derecha sin truncar nombres
    (!important solo vence a styles.css:10065 y 10207). */
 .fin-res-activo {
@@ -476,3 +432,21 @@
 /* Fila editable de apartado (emergencia/vacaciones manual) en Todo tu dinero */
 
 /* Campo TAE (%) en los ajustes de la ficha de cuenta remunerada */
+
+/* 30-12: patrimonio, líquido o todo. El nombre es el título de la tarjeta; la marca se desliza de uno a otro. */
+.fin-graf-ver { position: relative; display: flex; gap: 22px; width: fit-content; max-width: 100%; }
+.fin-graf-ver button {
+    min-height: 40px; padding: 0 0 6px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.01em;
+    color: color-mix(in srgb, var(--text-primary) 25%, var(--text-secondary)); cursor: pointer; transition: color .2s ease;
+}
+.fin-graf-ver button[aria-selected="true"] { color: var(--text-primary); }
+.fin-graf-ver button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; border-radius: 4px; }
+@media (hover: hover) { .fin-graf-ver button:hover { color: var(--text-primary); } }
+.fin-graf-ver::after {
+    content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 3px; background: var(--azul-stoic, var(--text-primary));
+    transform: translateX(var(--x, 0)) scaleX(var(--w, 0)); transform-origin: 0 50%;
+}
+.fin-graf-ver.lista::after { transition: transform .32s cubic-bezier(.3, .7, .2, 1); }
+.fin-graf-sub { display: block; min-height: 18px; margin-top: 2px; font-size: 12.5px; color: var(--text-secondary); }
+.fin-grafica .fin-graf-rango { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .fin-graf-ver.lista::after, .fin-graf-ver button { transition: none; } }

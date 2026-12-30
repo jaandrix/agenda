@@ -44,8 +44,11 @@ struct GraficaFin: Decodable, Equatable {
     struct Rango: Decodable, Equatable, Identifiable { let key, corto, largo: String; var id: String { key } }
     let rango: String
     let rangos: [Rango]
-    let extras, tieneExtras: Bool
-    let inversionDesde, titulo, sub, periodo: String
+    // 3.11: patrimonio, líquido o todo.
+    struct Vista: Decodable, Equatable, Identifiable { let id, nombre: String }
+    let ver: String
+    let vistas: [Vista]
+    let inversionDesde, sub, periodo: String
     let total, cambio: Double
     let serie: [PuntoSerie]
 }

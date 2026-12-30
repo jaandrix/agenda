@@ -134,6 +134,11 @@ struct SocialView: View {
                     }
                 }
                 .padding(.bottom, Medida.xxs)
+                NavigationLink { TuGenteView(estado: estado).huecoDeBarra() } label: {
+                    FilaTarjeta(icono: "social", titulo: "tu gente.", detalle: "cumpleaños, planes, regalos y cuentas. solo para ti.") { FlechaFila() }
+                        .tarjeta(relleno: Medida.s)
+                }
+                .buttonStyle(.pulsable(0.98))
                 if let aviso = estado.aviso {
                     Text(aviso).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                         .padding(.horizontal, Medida.xxs)
