@@ -157,9 +157,10 @@ class RecorridoTest {
             tocarIcono("nueva tarea")
             esperar("nueva tarea.")
             ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
+            Thread.sleep(1_000) // la hoja se recoloca al salir el teclado
             tocar("media.")
             captura("06-editor")
-            assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 40.dp)
+            assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 60.dp)
             tocar("guardar.")
             cuando("creada") { dia("$hoy").any { it["title"].texto == "comprar pilas" && it["prioridad"].texto == "media" } }
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)

@@ -79,7 +79,6 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
     val densidad = LocalDensity.current
     val barras = WindowInsets.systemBars
     val alto = LocalWindowInfo.current.containerSize.height - barras.getTop(densidad) - with(densidad) { (4.dp + Medida.s * 3).roundToPx() }
-    val teclado = WindowInsets.ime
     ModalBottomSheet(
         onDismissRequest = alCerrar,
         sheetState = estado,
@@ -90,6 +89,8 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = { Box(Modifier.padding(vertical = Medida.s).width(36.dp).height(4.dp).clip(CircleShape).background(tirador)) },
     ) {
+        // Se lee aquí dentro: la hoja es otra ventana y el teclado solo cuenta en ella.
+        val teclado = WindowInsets.ime
         Column(
             Modifier.fillMaxWidth().layout { medible, c ->
                 val p = medible.measure(c.copy(minHeight = 0, maxHeight = minOf(c.maxHeight, (alto - teclado.getBottom(this)).coerceAtLeast(0))))
