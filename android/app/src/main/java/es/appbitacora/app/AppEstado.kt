@@ -37,6 +37,7 @@ import es.appbitacora.app.nucleo.MotorSync
 import es.appbitacora.app.nucleo.Preferencias
 import es.appbitacora.app.nucleo.RemotoSupabase
 import es.appbitacora.app.nucleo.SesionCerrada
+import es.appbitacora.app.nucleo.SyncFondo
 import es.appbitacora.app.nucleo.ArchivosPorHttp
 import es.appbitacora.app.nucleo.TransporteArchivos
 import es.appbitacora.app.nucleo.Servidor
@@ -132,10 +133,13 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        SyncFondo.cerrarApp(this)
         runCatching { conectividad?.unregisterNetworkCallback(alVolverLaRed) }
     }
 
     private suspend fun abrir(uid: String, correo: String?) {
+        SyncFondo.abrirApp(this)
+        SyncFondo.programar(getApplication())
         val motor = MotorSync(auth, remoto, almacen, uid, trabajo)
         motor.cargar()
         _error.value = null
@@ -210,6 +214,13 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
                 _fase.value = Fase.Acceso
             }
         }
+    }
+
+    /// Lo que pide el trabajo de fondo si la app sigue viva: con este motor, no con otro sobre los mismos archivos.
+    suspend fun ponerAlDia() {
+        val f = _fase.value as? Fase.Dentro ?: return
+        try { f.motor.sincronizar() } catch (e: SesionCerrada) { return sincronizar() }
+        reconciliar()
     }
 
     private suspend fun reconciliar() {
@@ -365,6 +376,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         vigilante?.cancel()
         _bloqueada.value = false
         viewModelScope.launch {
+            SyncFondo.quitar(getApplication())
             documentos.olvidar()
             social.olvidar()
             f.motor.cerrar(borrar = true)

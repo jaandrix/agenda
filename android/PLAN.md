@@ -58,13 +58,30 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
   crear, editar, calificar, marcar y borrar exámenes y trabajos (con su evento y su tarea del plan). Crear asignaturas, repaso y
   carrera siguen en la web, como en el iPhone.
 
+### Fase 3 (0.5.0, 30-12-2026)
+
+- **Despensa (`pantallas/despensa/`):** listas por secciones con lo aprendido, recetas con su coste, comidas de la semana y terminar la
+  compra. Los pasos de una receta se guardan como texto, igual que en la web; también se leen los que el iPhone guardó como lista.
+- **Objetivos (`pantallas/objetivos/`):** los mide `js/objetivos.js` dentro del motor de Finanzas, con el puente del iPhone. Crear,
+  editar, hitos y avance. El mandala y el paso kaizen siguen en la web.
+- **Documentos (`pantallas/documentos/`, `nucleo/Documentos.kt`):** fichas con caducidad, y archivos: ver, subir, renombrar y borrar.
+  Un archivo se baja a la caché, se abre con el visor del móvil por `FileProvider` y se borra al abrir otro y al salir de la cuenta.
+  Al renombrarlo o borrarlo le siguen su ficha y el recibo de su movimiento (`OperacionDocumento.Archivo`).
+- **Social (`pantallas/social/`, `nucleo/Social.kt`):** grupos de gastos, cómo saldar, eventos recibidos, amigos y código. No va por la
+  cola: escribe directamente en sus tablas y necesita internet. Lo que se crea lleva el id puesto desde el móvil, así que repetir
+  un guardado cuya respuesta se perdió no lo apunta dos veces. Si algo no carga, no se enseña a medias.
+- **Con la app cerrada (`nucleo/SyncFondo.kt`):** un trabajo de `JobScheduler`, cada tres horas y con red, sube lo pendiente, baja lo
+  nuevo y rehace avisos y widgets. Solo un motor lleva la copia y la cola: si la app está viva se usa el suyo.
+
 ### Lo que no hace todavía
 
 - Finanzas: importar extractos, editar el presupuesto, fichas de inversión, salud y objetivo. Están en la web.
 - Eventos: los partidos de tus equipos y «valorar» lo de Ocio.
 - Pausar y borrar una recurrente, y convertir una tarea en recurrente.
 - Deshacer un apunte hecho desde la web: se deshace en la web.
-- Sincronizar con la app cerrada (avisos y widgets usan lo último que se bajó al abrirla).
+- Documentos: carpetas (se ven y filtran, no se cambian), presentar, páginas html, el lector con anotaciones y las copias.
+- Social: «tu gente.», mandar un evento propio, compartir con un enlace y las recomendaciones de Ocio.
+- Avisar al momento de lo que se cambie en otro dispositivo con la app cerrada: se pone al día cada tres horas (haría falta FCM).
 
 ## Reglas para cada bloque
 
@@ -78,8 +95,9 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-1. Despensa. 2. Objetivos. 3. Documentos. 4. Social. Después, publicación, cuando Alejandro lo pida. Son
-independientes y se pueden repartir; la referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
+Los apartados del plan están hechos. Quedan, todos independientes y ninguno imprescindible: 1. Finanzas (editar el presupuesto e
+importar extractos). 2. Viajes, ocio y proyectos, que hoy se abren en la web. La referencia de
+cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`. Después, publicación, cuando Alejandro lo pida.
 
 ### Publicación (cuando Alejandro lo pida)
 Firma de release (keystore en secretos de GitHub), `bundleRelease`, ficha de Play, icono definitivo (hoy es una «b.»

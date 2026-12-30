@@ -7,7 +7,7 @@ import es.appbitacora.app.pantallas.despensa.DespensaPantalla
 import es.appbitacora.app.pantallas.despensa.HojaDespensa
 import es.appbitacora.app.pantallas.documentos.DocumentosPantalla
 import es.appbitacora.app.pantallas.documentos.EditorFicha
-import es.appbitacora.app.pantallas.documentos.FichaAbierta
+import es.appbitacora.app.pantallas.documentos.DocumentoAbierto
 import es.appbitacora.app.pantallas.objetivos.EditorObjetivo
 import es.appbitacora.app.pantallas.social.SocialPantalla
 import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
@@ -225,7 +225,7 @@ private sealed class HojaAbierta {
     class Entrega(val a: EntregaAbierta) : HojaAbierta()
     class Clase(val a: ClaseAbierta) : HojaAbierta()
     class Despensa(val a: DespensaAbierta) : HojaAbierta()
-    class Documento(val a: FichaAbierta) : HojaAbierta()
+    class Documento(val a: DocumentoAbierto) : HojaAbierta()
     class VerObjetivo(val id: String) : HojaAbierta()
     class EditarObjetivo(val id: String?) : HojaAbierta()
     class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
@@ -306,7 +306,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             }
                             "despensa" -> DespensaPantalla(d, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }, alMenu)
                             "objetivos" -> ObjetivosPantalla(d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.VerObjetivo(it) }, { hoja = HojaAbierta.EditarObjetivo(it) }, alMenu)
-                            "documentos" -> DocumentosPantalla(d, estado.documentos, { hoja = HojaAbierta.Documento(it) }, { hoja = HojaAbierta.Documento(FichaAbierta(es.appbitacora.app.datos.Ids.nuevo("entry", letras = 6), null)) },
+                            "documentos" -> DocumentosPantalla(d, estado.documentos, { hoja = HojaAbierta.Documento(it) }, { hoja = HojaAbierta.Documento(DocumentoAbierto(es.appbitacora.app.datos.Ids.nuevo("entry", letras = 6), null)) },
                                 estado::saleUnMomento, estado::avisar, { estado.abrirWeb(contexto, "documents") }, alMenu)
                             "social" -> SocialPantalla(estado.social, estado::avisar, { estado.abrirWeb(contexto, "friends") }, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)

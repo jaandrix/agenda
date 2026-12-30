@@ -721,6 +721,28 @@ class RecorridoTest {
         }
     }
 
+    // Con la app cerrada, el trabajo de fondo sube lo que quedó sin red y baja lo de otros dispositivos.
+    @Test
+    fun appCerrada() {
+        entrar()
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val contexto = inst.targetContext
+        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+            acceder()
+            cuando("sincronizado") { File(contexto.filesDir, "bitacora/prueba/base.json").exists() }
+            nube.sinRed = true
+            escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].hacer(es.appbitacora.app.datos.OperacionDocumento.Ficha("fondo", true, "pasaporte", "", "", "")) }
+            cuando("en la cola") { File(contexto.filesDir, "bitacora/prueba").listFiles().orEmpty().any { it.name != "base.json" && "pasaporte" in it.readText() } }
+        }
+        nube.sinRed = false
+        nube.datos = JsonObject(nube.datos + ("userName" to kotlinx.serialization.json.JsonPrimitive("Desde otro sitio")))
+        inst.uiAutomation.executeShellCommand("cmd jobscheduler run -f ${contexto.packageName} 71").close()
+        val fin = System.currentTimeMillis() + 30_000
+        fun hecho() = nube.datos["entries"].lista!!.any { it["id"].texto == "fondo" } && "Desde otro sitio" in File(contexto.filesDir, "bitacora/prueba/base.json").readText()
+        while (!hecho() && System.currentTimeMillis() < fin) Thread.sleep(300)
+        assertTrue("el trabajo de fondo no ha sincronizado", hecho())
+    }
+
     // Las fichas y los archivos; abrir uno con el visor del móvil se queda fuera (lo pone el sistema).
     @Test
     fun documentos() {

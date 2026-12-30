@@ -70,14 +70,14 @@ import es.appbitacora.app.nucleo.EstadoDocumentos
 import es.appbitacora.app.pantallas.HojaEditor
 import es.appbitacora.app.pantallas.recordarAhora
 
-class FichaAbierta(val id: String, val ficha: FichaDocumento?)
+class DocumentoAbierto(val id: String, val ficha: FichaDocumento?)
 
 private val rotulos = mapOf("pdf" to "pdf", "docx" to "word", "xlsx" to "excel", "pptx" to "powerpoint", "csv" to "tabla", "txt" to "texto", "md" to "texto")
 
 // DocumentosView.swift: las fichas con su caducidad y los archivos, por carpetas. Presentar, las páginas html y mover de
 // carpeta, en la web.
 @Composable
-fun DocumentosPantalla(doc: DocumentoBitacora, estado: EstadoDocumentos, abrirFicha: (FichaAbierta) -> Unit, nueva: () -> Unit, alSalirUnMomento: () -> Unit, avisar: (String) -> Unit, web: () -> Unit, volver: () -> Unit) {
+fun DocumentosPantalla(doc: DocumentoBitacora, estado: EstadoDocumentos, abrirFicha: (DocumentoAbierto) -> Unit, nueva: () -> Unit, alSalirUnMomento: () -> Unit, avisar: (String) -> Unit, web: () -> Unit, volver: () -> Unit) {
     val contexto = LocalContext.current
     val hoy = recordarAhora().toLocalDate()
     val fichas = remember(doc) { LecturaDocumentos.fichas(doc) }
@@ -122,7 +122,7 @@ fun DocumentosPantalla(doc: DocumentoBitacora, estado: EstadoDocumentos, abrirFi
                 BotonCapsula("nueva ficha.", alTocar = nueva)
             }
         } else if (visibles.isEmpty()) item { Nada("ninguna ficha coincide.") }
-        items(visibles, key = { it.id }) { f -> Ficha(f, f.estado(hoy), { abrirFicha(FichaAbierta(f.id, f)) }) {
+        items(visibles, key = { it.id }) { f -> Ficha(f, f.estado(hoy), { abrirFicha(DocumentoAbierto(f.id, f)) }) {
             alSalirUnMomento()
             try { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(f.url))) } catch (e: ActivityNotFoundException) { avisar("no se pudo abrir el enlace.") }
         } }
@@ -200,7 +200,7 @@ private fun AccionesArchivo(a: ArchivoDocumento, estado: EstadoDocumentos, cerra
 private data class CamposFicha(val titulo: String, val tipo: String, val caduca: String, val notas: String)
 
 @Composable
-fun EditorFicha(a: FichaAbierta, guardar: suspend (List<Operacion>) -> Boolean, cerrarHoja: () -> Unit) {
+fun EditorFicha(a: DocumentoAbierto, guardar: suspend (List<Operacion>) -> Boolean, cerrarHoja: () -> Unit) {
     val f = a.ficha
     val inicial = remember { CamposFicha(f?.titulo ?: "", f?.tipo ?: "", f?.caduca ?: "", f?.notas ?: "") }
     var c by remember { mutableStateOf(inicial) }
