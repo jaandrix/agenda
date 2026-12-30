@@ -1,5 +1,7 @@
 package es.appbitacora.app
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Dispatchers
 import es.appbitacora.app.datos.LecturaHorario
 import es.appbitacora.app.pantallas.despensa.DespensaAbierta
@@ -257,6 +259,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val abrirEvento: (EventoDia, LocalDate) -> Unit = { e, dia -> hoja = HojaAbierta.Ficha(FichaAbierta(e, dia)) }
     fun salir() { if (sync.pendientes > 0) saliendo = true else estado.salir() }
 
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+    LaunchedEffect(activa) { foco.clearFocus(); teclado?.hide() }
     LaunchedEffect(compartido, d != null) {
         val t = compartido
         if (t != null && d != null) { hoja = HojaAbierta.Apuntar(ApuntarAbierto(t)); recibido.value = null }

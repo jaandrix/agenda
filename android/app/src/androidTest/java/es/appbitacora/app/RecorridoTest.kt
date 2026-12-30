@@ -621,8 +621,8 @@ class RecorridoTest {
                 capturaSola("56-bloqueada-pin")
                 shell("input keyevent 4")
                 Thread.sleep(1_500)
-                capturaSola("57-bloqueada")
                 esperar("bloqueada.")
+                capturaSola("57-bloqueada")
                 tocar("abrir.")
                 Thread.sleep(3_000)
                 shell("input text 1234")
@@ -866,7 +866,8 @@ class RecorridoTest {
             cuando("hito") { metas().any { it["milestones"].lista.orEmpty().size == 1 } }
             Thread.sleep(700)
             captura("81-objetivo")
-            ui.onNodeWithContentDescription("marcar comprar las baldas").performScrollTo().performClick()
+            // También sale en la tarjeta de detrás: la última es la de la hoja.
+            ui.onAllNodesWithContentDescription("marcar comprar las baldas").onLast().performScrollTo().performClick()
             cuando("conseguido con sus hitos") { metas().any { it["title"].texto == "montar la estantería" && it["status"].texto == "Completado" && it["completadoEn"].texto != null } }
             volverDeHoja("volver a abrir.")
             Thread.sleep(700)

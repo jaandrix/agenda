@@ -1,5 +1,7 @@
 package es.appbitacora.app.diseno
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.activity.compose.BackHandler
@@ -73,6 +75,9 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
          contenido: @Composable ColumnScope.(cerrar: () -> Unit) -> Unit) {
     val puede by rememberUpdatedState(intentarCerrar)
     val forzado = remember { booleanArrayOf(false) }
+    // Si lo de debajo se queda con el foco, el teclado vuelve a salir al cerrar la hoja.
+    val focoDebajo = LocalFocusManager.current
+    LaunchedEffect(Unit) { focoDebajo.clearFocus() }
     val alcance = rememberCoroutineScope()
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || forzado[0] || puede() })
     val cerrar: () -> Unit = {
