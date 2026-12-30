@@ -278,6 +278,7 @@ a menor resolución.
 
 ## Mapa rápido de apartados grandes ya construidos
 
+- **iPhone 3.14 (30-12), velocidad y volver:** pestañas montadas de antemano, sin formateadores ni análisis de datos en el hilo principal, páginas en `LazyVStack` y `CabeceraPagina` en todo apartado. Antes de dar por bueno un cambio de fluidez, `gh workflow run ios-capturas.yml -f recorrido=true` (tiempos y captura de cada apartado). El origen de los datos externos se cita en `legal.html#fuentes`: **un servicio nuevo se apunta ahí**.
 - **iPhone 3.11 (30-12):** la app nativa lleva dentro `js/bajo-demanda/gente.js` y `presentar-nucleo.js`: **al tocar gente.js o las funciones que usa (listadas en `gente-puente.js`), `node --test pruebas/gente-ios.mjs`**; el canal del mando lo pone `mando.js` y habla con la misma `/p/`. Detalle en `ios/BitacoraApp/NATIVA.md`.
 - **Calendario (vista `calendar`, antes «Home»):** una franja compacta «hoy.» empuja a la acción sin desplazar el mes; vistas día/semana/mes; en la vista mensual, los eventos se marcan
   como puntos de color (no líneas) bajo el número de cada día. Los puntos usan `colorPunto(color, clave)` (datos.js): en los temas de color, lo negro, gris o sin color toma la paleta `--punto-1..6`; en asfalto y papel, su gris. El modal de un día es una página de agenda (`showDayEntries`, `renderDayEntryRows`, `.hoja-dia`): hora delante, sin rayas ni cajas, solo datos útiles, la X al pasar el ratón y «+ añadir.» como texto. La insignia de beta es un círculo «BT» junto al nombre en la barra lateral (`.sidebar-brand .beta-insignia`).

@@ -232,6 +232,7 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-30', rama: 'todos', nombre: 'iPhone 3.14', para: 'quien usa la app de iPhone.', texto: 'Las pestañas de abajo se preparan solas y los botones responden al apoyar el dedo. Finanzas tiene botón de volver y los apartados largos se abren por partes, con la misma cabecera en todos.' },
     { fecha: '2026-12-30', rama: 'finances', nombre: 'finanzas sin repeticiones', para: 'quien usa Finanzas.', texto: 'Cada cifra sale en un solo sitio: cuánto tienes en «cuentas.», el plan del mes en «planificación.», cada movimiento en «movimientos.» y cómo vas en «resumen.», con el avance hacia tu objetivo. Tus deseos vuelven, con un aviso de si ya te llega.' },
     { fecha: '2026-12-30', rama: 'todos', nombre: 'iPhone 3.13', para: 'quien usa la app de iPhone.', texto: 'Los objetivos que se cuentan solos llegan al iPhone, con su porcentaje y lo que ha sumado cada uno. Finanzas se ordena como en el ordenador y «todo tu dinero.» gana color.' },
     { fecha: '2026-12-30', rama: 'mind', nombre: 'objetivos que avanzan solos', para: 'quien se pone metas para el año.', texto: 'Leer veinte libros, ver diez series, llegar a una cifra ahorrada o cumplir una rutina cien días: Bitácora lo cuenta con lo que ya apuntas, enseña el porcentaje y avisa al llegar. El apartado entero es nuevo, con lo conseguido por años.' },

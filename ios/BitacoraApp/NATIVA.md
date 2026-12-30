@@ -288,3 +288,13 @@ que recibe además rutinas, notas y estudios. Las escrituras son la operación `
 toca lo que no conoce ni resucita un objetivo borrado. Un repaso al día al abrir la app (`repasoDelDia`) da por conseguido
 lo que haya llegado. Finanzas reparte como la web: el ritmo pasa a planificación y «tus activos.» queda en «rentabilidad.».
 Los deseos de la web no están en el iPhone.
+
+**3.14.0 (30-12-2026): respuesta al tocar, volver y coherencia.** Sin `TabView`: `PantallasPestanas` apila las cinco
+`NavigationStack` y monta las que faltan en ratos muertos (`Reposo.esperar`, que no salta mientras se desliza). «menú.»
+también cambia al apoyar. `PulsadoVisible` mantiene lo pulsado 90 ms a la vista: dentro de un scroll, iOS avisa tarde y un
+toque rápido no se veía. Los formateadores se piden a `Formatos` y nunca se crean por fila; una lectura que hace falta en
+la pantalla se analiza antes fuera del hilo principal con `doc.preparar("clave")`. Una página de apartado va en
+`LazyVStack` y una lista que pueda ser larga, en `TarjetaLista` o `FilasPorTandas`. Toda página del menú lleva
+`CabeceraPagina`; Finanzas vuelve con `volverDeFinanzas()`. Sin rótulos en mayúsculas: `EtiquetaSeccion` pone el punto.
+Para medir y mirar cada apartado: `ios-capturas.yml` con `recorrido` (`RecorridoUITests`, `Fluidez.swift`), en Release y
+con un documento grande inventado.
