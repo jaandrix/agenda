@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +77,8 @@ fun BarraBitacora(
 @Composable
 private fun RowScope.boton(p: Pestana, on: Boolean, elegir: (String) -> Unit, mantener: ((String) -> Unit)?) {
     val vibrar = LocalHapticFeedback.current
+    val alElegir by rememberUpdatedState(elegir)
+    val alMantener by rememberUpdatedState(mantener)
     val tinta = if (on) Lienzo.tintaPildora else Lienzo.tintaSecundaria
     Row(
         (if (on) Modifier else Modifier.weight(1f))
@@ -81,12 +86,15 @@ private fun RowScope.boton(p: Pestana, on: Boolean, elegir: (String) -> Unit, ma
             .defaultMinSize(minWidth = 44.dp)
             .clip(CircleShape)
             .background(if (on) Lienzo.pildoraActiva else Color.Transparent)
-            .pointerInput(p.id, mantener) {
+            .pointerInput(p.id) {
                 detectTapGestures(
-                    onTap = { vibrar.performHapticFeedback(HapticFeedbackType.TextHandleMove); elegir(p.id) },
-                    onLongPress = if (mantener == null) null else { _: Offset ->
-                        vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
-                        mantener(p.id)
+                    onTap = { vibrar.performHapticFeedback(HapticFeedbackType.TextHandleMove); alElegir(p.id) },
+                    onLongPress = { _: Offset ->
+                        val f = alMantener
+                        if (f != null) {
+                            vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+                            f(p.id)
+                        }
                     },
                 )
             }
@@ -94,13 +102,14 @@ private fun RowScope.boton(p: Pestana, on: Boolean, elegir: (String) -> Unit, ma
                 contentDescription = p.titulo
                 role = Role.Tab
                 selected = on
+                onClick { elegir(p.id); true }
             }
             .padding(horizontal = if (on) 13.dp else 0.dp)
             .animateContentSize(spring(dampingRatio = 0.86f, stiffness = 700f)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
-        Icono(p.icono, tinta = tinta, detalle = if (on) Lienzo.tintaPildora else Lienzo.naranja, activo = on, tamano = 20.dp)
+        Icono(p.icono, tinta, tamano = 19.dp)
         AnimatedVisibility(on, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut()) {
             Text(p.titulo, style = Letra.pestana, color = tinta, maxLines = 1)
         }
@@ -119,6 +128,6 @@ fun BotonApuntar(accion: () -> Unit) {
             .semantics { contentDescription = "apuntar" },
         contentAlignment = Alignment.Center,
     ) {
-        Icono("apuntar", tinta = Lienzo.sobreOscuro, detalle = Lienzo.naranja, tamano = 28.dp)
+        Icono("mas", Lienzo.sobreOscuro, tamano = 28.dp)
     }
 }

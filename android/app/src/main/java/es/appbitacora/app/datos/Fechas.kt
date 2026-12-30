@@ -35,6 +35,30 @@ object Fechas {
 
     fun corta(d: LocalDate) = "${diasLargos[d.dayOfWeek.value - 1]} ${d.dayOfMonth} de ${meses[d.monthValue - 1]}"
 
+    /// «hoy», «mañana», «ayer» o la fecha corta.
+    fun relativa(d: LocalDate, hoy: LocalDate) = when (d) {
+        hoy -> "hoy"
+        hoy.plusDays(1) -> "mañana"
+        hoy.minusDays(1) -> "ayer"
+        else -> corta(d)
+    }
+
+    /// «HH:MM» de verdad (00:00 a 23:59).
+    fun horaValida(h: String?): Boolean = h != null && Regex("([01]\\d|2[0-3]):[0-5]\\d").matches(h)
+
+    /// Minutos desde las 0:00, para ordenar un día del calendario; sin hora, -1 (va delante).
+    fun minutosCiviles(h: String?): Int {
+        val p = h?.split(":")?.mapNotNull { it.trim().toIntOrNull() } ?: return -1
+        return if (p.size < 2) -1 else p[0] * 60 + p[1]
+    }
+
+    /// getDay() de JavaScript: 0 domingo, 6 sábado.
+    fun diaJs(d: LocalDate): Int = d.dayOfWeek.value % 7
+
+    /// Como toISOString() de JavaScript.
+    fun isoUtc(ms: Long): String =
+        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(Instant.ofEpochMilli(ms))
+
     /// «HH:MM» a minutos del día lógico (antes de las 4:00 cuenta como el final del día anterior).
     fun minutos(h: String?): Int? {
         if (h == null || h.length < 4) return null

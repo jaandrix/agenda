@@ -13,8 +13,9 @@ android {
         applicationId = "es.appbitacora.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -31,6 +32,26 @@ android {
         compose = true
     }
 }
+
+// «apuntar.» usa el mismo intérprete que la web y el iPhone: sus tres archivos se copian al compilar, nunca se duplican
+// en el repo. Las pruebas del emulador llevan además el banco de frases.
+val raizRepo = rootProject.layout.projectDirectory.dir("..")
+val guionesApuntar = tasks.register<Sync>("guionesApuntar") {
+    from(raizRepo.file("js/apuntar.js"))
+    from(raizRepo.dir("ios/BitacoraApp/BitacoraNative/Features/Apuntar")) { include("apuntar-entorno.js", "apuntar-puente.js") }
+    into(layout.buildDirectory.dir("generado/guiones/apuntar"))
+    doLast {
+        val faltan = listOf("apuntar.js", "apuntar-entorno.js", "apuntar-puente.js").filter { !destinationDir.resolve(it).exists() }
+        check(faltan.isEmpty()) { "faltan guiones de apuntar: $faltan" }
+    }
+}
+val casosApuntar = tasks.register<Sync>("casosApuntar") {
+    from(raizRepo.file("pruebas/apuntar-casos.json"))
+    into(layout.buildDirectory.dir("generado/casos"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generado/guiones"))
+android.sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generado/casos"))
+tasks.named("preBuild") { dependsOn(guionesApuntar, casosApuntar) }
 
 kotlin {
     compilerOptions {
@@ -55,4 +76,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

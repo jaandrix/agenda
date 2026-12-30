@@ -49,28 +49,27 @@ class ClienteSupabase(
         }
         return transporte(metodo, "$base/$ruta$q", cab, cuerpo, tiempoMs)
     }
-
 }
 
 suspend fun porHttp(metodo: String, url: String, cabeceras: Map<String, String>, cuerpo: String?, tiempoMs: Int): Respuesta =
-            withContext(Dispatchers.IO) {
-                try {
-                    val c = URL(url).openConnection() as HttpURLConnection
-                    c.requestMethod = metodo
-                    c.connectTimeout = tiempoMs
-                    c.readTimeout = tiempoMs
-                    c.useCaches = false
-                    cabeceras.forEach { (k, v) -> c.setRequestProperty(k, v) }
-                    if (cuerpo != null) {
-                        c.doOutput = true
-                        c.outputStream.use { it.write(cuerpo.toByteArray(Charsets.UTF_8)) }
-                    }
-                    val codigo = c.responseCode
-                    val flujo = if (codigo in 200..399) c.inputStream else c.errorStream
-                    val texto = flujo?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-                    c.disconnect()
-                    Respuesta(codigo, texto)
-                } catch (e: IOException) {
-                    throw ErrorRed.SinConexion
-                }
+    withContext(Dispatchers.IO) {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = metodo
+            c.connectTimeout = tiempoMs
+            c.readTimeout = tiempoMs
+            c.useCaches = false
+            cabeceras.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (cuerpo != null) {
+                c.doOutput = true
+                c.outputStream.use { it.write(cuerpo.toByteArray(Charsets.UTF_8)) }
             }
+            val codigo = c.responseCode
+            val flujo = if (codigo in 200..399) c.inputStream else c.errorStream
+            Respuesta(codigo, flujo?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "")
+        } catch (e: IOException) {
+            throw ErrorRed.SinConexion
+        } finally {
+            c.disconnect()
+        }
+    }

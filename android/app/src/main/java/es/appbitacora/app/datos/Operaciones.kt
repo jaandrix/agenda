@@ -20,7 +20,7 @@ sealed class Operacion {
     @Serializable
     @SerialName("marcarTarea")
     data class MarcarTarea(val id: String, val hecha: Boolean, val momentoMs: Long) : Operacion() {
-        override val claves get() = listOf("dayPlanner", "entries", "studies")
+        override val claves get() = listOf("dayPlanner", "entries", "studies", "listasPanorama")
     }
 }
 
@@ -44,6 +44,8 @@ object AplicarOperaciones {
 
     fun aplicar(op: Operacion, valores: Map<String, JsonElement?>): Map<String, JsonElement> = when (op) {
         is Operacion.MarcarTarea -> Planificador.marcar(op, valores)
+        is OperacionPlan -> op.aplicar(valores)
+        is OperacionApunte -> op.aplicar(valores)
     }
 }
 
@@ -91,6 +93,8 @@ object Planificador {
         return nuevo to Sitio.Dia(dia, n)
     }
 
+    fun alPrincipioDePendientes(t: JsonObject, p: JsonObject): JsonObject = conLista(p, Sitio.Pendiente(0)) { it.add(0, t) }
+
     fun quitar(s: Sitio, p: JsonObject): Pair<JsonObject, JsonObject?> {
         var t: JsonObject? = null
         val nuevo = conLista(p, s) { l ->
@@ -107,7 +111,7 @@ object Planificador {
 
     // togglePlannerItemDone (js/planificador.js). Como en iOS: si sigue en un día pasado, primero se trae a hoy (como
     // arrastrarPlanner al abrir la web); deja la marca «Completado: …» en el calendario y el «hecho» del trabajo de Estudios.
-    // Pendiente de portar (PLAN.md, bloque planificador): la tarea del proyecto y la de las listas de Panorama.
+    // También la tarea del proyecto y la de las listas de Panorama de las que venga.
     fun marcar(op: Operacion.MarcarTarea, valores: Map<String, JsonElement?>): Map<String, JsonElement> {
         val r = linkedMapOf<String, JsonElement>()
         val instante = Instant.ofEpochMilli(op.momentoMs)
@@ -130,8 +134,10 @@ object Planificador {
         if (sitio is Sitio.Dia && sitio.dia < hoyLogico) {
             val (sinElla, quitada) = quitar(sitio, p)
             if (quitada != null) {
-                var t = quitada.con("arrastrado" to js(true))
-                if (t["fechaPrevista"] == null && quitada["arrastrado"].booleano != true) t = t.con("fechaPrevista" to js(sitio.dia))
+                // Lo que estaba apartado ese día (semana de mínimos) no llega como atrasado.
+                val enMinimos = Pausas.cubre(quitada, sitio.dia)
+                var t = if (enMinimos) quitada else quitada.con("arrastrado" to js(true))
+                if (!enMinimos && t["fechaPrevista"] == null && quitada["arrastrado"].booleano != true) t = t.con("fechaPrevista" to js(sitio.dia))
                 val (conElla, nuevo) = poner(t, hoyLogico, sinElla)
                 p = conElla
                 sitio = nuevo
@@ -158,6 +164,17 @@ object Planificador {
             )))
         }
         r["entries"] = JsonArray(entradas)
+
+        val pid = t["proyectoId"].comoId
+        val ptid = t["proyectoTareaId"].comoId
+        if (pid != null && ptid != null) {
+            Proyectos.cambiarTarea(entradas, pid, ptid) { it.con("estado" to js(if (op.hecha) "hecha" else "curso")) }?.let { r["entries"] = JsonArray(it) }
+        }
+        val lid = t["listaId"].comoId
+        val ltid = t["listaTareaId"].comoId
+        if (lid != null && ltid != null) {
+            Listas.marcarDesdePlan(valores["listasPanorama"], lid, ltid, op.hecha, Fechas.isoUtc(op.momentoMs))?.let { r["listasPanorama"] = it }
+        }
 
         val aid = t["linkedAssignmentId"].comoId
         val estudios = valores["studies"].objeto

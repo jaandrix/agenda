@@ -13,6 +13,7 @@ import es.appbitacora.app.nucleo.AlmacenSesion
 import es.appbitacora.app.nucleo.AuthRepositorio
 import es.appbitacora.app.nucleo.ClienteSupabase
 import es.appbitacora.app.nucleo.FilaRemota
+import es.appbitacora.app.nucleo.FinSync
 import es.appbitacora.app.nucleo.Remoto
 import es.appbitacora.app.nucleo.RemotoSupabase
 import es.appbitacora.app.nucleo.ResultadoMezcla
@@ -76,6 +77,8 @@ class SyncTest {
         val m = motor(nube)
         m.sincronizar()
         m.encolar(Operacion.MarcarTarea("a", true, System.currentTimeMillis()))
+        assertEquals(1, m.estado.value.pendientes)
+        assertEquals(FinSync.BIEN, m.sincronizar())
         assertEquals(1, nube.escrituras)
         assertEquals(setOf("dayPlanner", "entries"), nube.parches.single())
         assertEquals("no tocar", (nube.datos["apuntes"] as kotlinx.serialization.json.JsonPrimitive).content)
@@ -89,6 +92,8 @@ class SyncTest {
         nube.conflictosPendientes = 1
         val m = motor(nube)
         m.encolar(Operacion.MarcarTarea("a", true, System.currentTimeMillis()))
+        assertEquals(1, m.estado.value.pendientes)
+        assertEquals(FinSync.BIEN, m.sincronizar())
         assertEquals(1, nube.escrituras)
         assertEquals("\"otro\"", nube.datos["userName"].toString())
         assertNull(m.estado.value.error)

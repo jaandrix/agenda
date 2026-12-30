@@ -6,13 +6,19 @@ import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.Operacion
 import es.appbitacora.app.datos.OperacionPendiente
+import es.appbitacora.app.datos.get
 import es.appbitacora.app.datos.objeto
 import es.appbitacora.app.datos.texto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -20,13 +26,23 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 data class FilaRemota(val datos: JsonObject, val actualizado: String?, val huellas: Map<String, String>? = null)
 
 enum class ResultadoMezcla { APLICADA, CONFLICTO }
 
 class SinActualizar : Exception("faltan las funciones de escritura protegida en el servidor.")
+
+/// La nube no admite los datos del cambio (demasiado grande o un valor imposible): volver a mandarlos daría lo mismo.
+class Rechazado : Exception("la nube no admite ese cambio.")
+
+class Conflicto : Exception("otro dispositivo estaba guardando a la vez.")
 
 interface Remoto {
     suspend fun leerFila(sesion: Sesion): FilaRemota?
@@ -69,10 +85,20 @@ class RemotoSupabase(private val cliente: ClienteSupabase) : Remoto {
         if (r.codigo == 401 || r.codigo == 403) throw ErrorRed.NoAutorizado
         if (r.ok) return if (r.cuerpo.trim() == "true") ResultadoMezcla.APLICADA else ResultadoMezcla.CONFLICTO
         if (faltaFuncion(r)) throw SinActualizar()
+        if (rechazaLosDatos(r)) throw Rechazado()
         throw ErrorRed.Servidor(r.codigo, r.cuerpo)
     }
 
     companion object {
+        // Un parche demasiado grande (413) o un valor que Postgres no puede guardar (clases 22 y 54, o una restricción). Lo
+        // demás puede ser de la red, de la sesión o del servidor, y el cambio espera en la cola.
+        fun rechazaLosDatos(r: Respuesta): Boolean {
+            if (r.codigo == 413) return true
+            if (r.codigo != 400) return false
+            val c = runCatching { JsonBitacora.parseToJsonElement(r.cuerpo) }.getOrNull()["code"].texto ?: return false
+            return c.startsWith("22") || c.startsWith("54") || c == "23514"
+        }
+
         fun faltaFuncion(r: Respuesta) = r.codigo == 404 || r.cuerpo.contains("PGRST202")
 
         /// `{"data": {...}, "updated_at": "...", "huellas": {...}}`, o `null` si la cuenta aún no tiene fila.
@@ -89,8 +115,6 @@ class RemotoSupabase(private val cliente: ClienteSupabase) : Remoto {
 
 // AlmacenLocal.swift: por usuario, la última fila leída (base.json, tal cual) y la cola de operaciones sin subir.
 class AlmacenLocal(private val raiz: File) {
-    private val cola = ListSerializer(OperacionPendiente.serializer())
-
     private fun carpeta(uid: String) = File(raiz, "bitacora/$uid").apply { mkdirs() }
 
     fun leerBase(uid: String): DocumentoBitacora? =
@@ -98,24 +122,39 @@ class AlmacenLocal(private val raiz: File) {
 
     fun guardarBase(uid: String, doc: DocumentoBitacora) = escribir(File(carpeta(uid), "base.json"), doc.serializado())
 
-    fun pendientes(uid: String): List<OperacionPendiente> =
-        File(carpeta(uid), "pendientes.json").takeIf { it.exists() }
-            ?.let { runCatching { JsonBitacora.decodeFromString(cola, it.readText()) }.getOrNull() } ?: emptyList()
+    /// La cola guardada. Lo que no se sepa leer (un archivo a medias, una operación de otra versión) no se pierde: se
+    /// aparta en su propio archivo antes de que se escriba encima.
+    fun pendientes(uid: String): List<OperacionPendiente> {
+        val f = File(carpeta(uid), "pendientes.json").takeIf { it.exists() } ?: return emptyList()
+        val texto = f.readText()
+        val lista = runCatching { JsonBitacora.parseToJsonElement(texto) as JsonArray }.getOrNull()
+        if (lista == null) {
+            apartar(uid, texto)
+            return emptyList()
+        }
+        return lista.mapNotNull { x ->
+            runCatching { JsonBitacora.decodeFromJsonElement(OperacionPendiente.serializer(), x) }.getOrElse { apartar(uid, x.toString()); null }
+        }
+    }
 
     fun guardarPendientes(uid: String, lista: List<OperacionPendiente>) =
-        escribir(File(carpeta(uid), "pendientes.json"), JsonBitacora.encodeToString(cola, lista))
+        escribir(File(carpeta(uid), "pendientes.json"), JsonBitacora.encodeToString(ListSerializer(OperacionPendiente.serializer()), lista))
+
+    /// Cambios que no se han podido leer o que la nube no admite, uno por línea.
+    fun apartar(uid: String, texto: String) {
+        val f = File(carpeta(uid), "apartadas.jsonl")
+        if (!f.exists() || texto !in f.readText()) f.appendText(texto.replace("\n", " ") + "\n")
+    }
 
     fun borrar(uid: String) {
         File(raiz, "bitacora/$uid").deleteRecursively()
     }
 
+    // Se escribe aparte y se cambia de golpe: si la app se cierra a la mitad, queda lo de antes entero.
     private fun escribir(f: File, texto: String) {
         val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(texto)
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
-        }
+        FileOutputStream(tmp).use { it.write(texto.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 }
 
@@ -123,91 +162,190 @@ data class EstadoSync(
     val sincronizando: Boolean = false,
     val pendientes: Int = 0,
     val error: String? = null,
+    val sinRed: Boolean = false,
     val ultimaMs: Long? = null,
 )
 
-// SyncEngine.swift, en pequeño: lo visible es la base con la cola aplicada encima. Cada ciclo lee la fila, vuelve a
-// aplicar la cola sobre lo último de la nube y sube solo las claves que cambian, comprobadas con sus huellas. Si otro
-// cliente escribió esos bloques entretanto, se repite sobre lo nuevo (hasta cuatro veces).
+/// Qué hacer después de un ciclo: nada, volver a probar en un rato, o esperar a que algo cambie.
+enum class FinSync { BIEN, REINTENTAR, PARAR }
+
+// SyncEngine.swift: lo visible es la base con la cola aplicada encima. Cada ciclo lee la fila, vuelve a aplicar la cola
+// sobre lo último de la nube y sube solo las claves que cambian, comprobadas con sus huellas. Si otro cliente escribió esos
+// bloques entretanto, se repite sobre lo nuevo (hasta cuatro veces).
+//
+// Dos cerrojos: `red` (un ciclo a la vez) y `datos` (base y cola, solo mientras se tocan). Así apuntar o marcar no espera a
+// que acabe una petición lenta. El JSON y el disco van siempre fuera del hilo principal.
 class MotorSync(
     private val auth: AuthRepositorio,
     private val remoto: Remoto,
     private val almacen: AlmacenLocal,
-    private val uid: String,
+    val uid: String,
+    private val trabajo: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val cerrojo = Mutex()
-    private val _documento = MutableStateFlow(visible())
+    private val red = Mutex()
+    private val datos = Mutex()
+    private var cargado = false
+    private var cerrado = false
+    private var base: DocumentoBitacora? = null
+    private var cola: List<OperacionPendiente> = emptyList()
+    private val pedidos = AtomicLong()
+    private var atendidos = 0L
+
+    private val _documento = MutableStateFlow<DocumentoBitacora?>(null)
     val documento: StateFlow<DocumentoBitacora?> = _documento.asStateFlow()
-    private val _estado = MutableStateFlow(EstadoSync(pendientes = almacen.pendientes(uid).size))
+    private val _estado = MutableStateFlow(EstadoSync())
     val estado: StateFlow<EstadoSync> = _estado.asStateFlow()
 
-    private fun visible(): DocumentoBitacora? {
-        val base = almacen.leerBase(uid) ?: return if (almacen.pendientes(uid).isEmpty()) null else DocumentoBitacora.vacio
-        return AplicarOperaciones.sobre(base, almacen.pendientes(uid).map { it.operacion }).first
-    }
-
-    suspend fun encolar(op: Operacion) {
-        cerrojo.withLock {
-            almacen.guardarPendientes(uid, almacen.pendientes(uid) + OperacionPendiente(UUID.randomUUID().toString(), op))
-            _documento.value = visible()
-            _estado.value = _estado.value.copy(pendientes = almacen.pendientes(uid).size)
-        }
-        sincronizar()
-    }
-
-    suspend fun sincronizar() {
-        _estado.value = _estado.value.copy(sincronizando = true)
-        try {
-            cerrojo.withLock { conRenovacion { traerYSubir(it) } }
-            _estado.value = EstadoSync(pendientes = almacen.pendientes(uid).size, ultimaMs = System.currentTimeMillis())
-        } catch (e: ErrorRed.SinConexion) {
-            _estado.value = _estado.value.copy(sincronizando = false, error = "sin conexión, se guarda en el móvil.")
-        } catch (e: Exception) {
-            _estado.value = _estado.value.copy(sincronizando = false, error = e.message ?: "no se pudo sincronizar.")
-            if (e is ErrorRed.NoAutorizado) throw e
+    // Todo lo que toca base y cola pasa por aquí, con la copia del disco ya leída.
+    private suspend fun <T> conDatos(f: () -> T): T = withContext(trabajo) {
+        datos.withLock {
+            if (!cargado) {
+                base = almacen.leerBase(uid)
+                cola = almacen.pendientes(uid)
+                cargado = true
+                publicar()
+            }
+            f()
         }
     }
 
-    private suspend fun conRenovacion(trabajo: suspend (Sesion) -> Unit) {
+    private fun publicar() {
+        val b = base ?: if (cola.isEmpty()) null else DocumentoBitacora.vacio
+        _documento.value = b?.let { AplicarOperaciones.sobre(it, cola.map { p -> p.operacion }).first }
+        _estado.update { it.copy(pendientes = cola.size) }
+    }
+
+    suspend fun cargar() = conDatos { }
+
+    /// Guarda los cambios en la cola (todos o ninguno) y los enseña ya. No sube: eso es `sincronizar`.
+    suspend fun encolar(ops: List<Operacion>) = conDatos {
+        if (cerrado) throw SesionCerrada()
+        val nueva = cola + ops.map { OperacionPendiente(UUID.randomUUID().toString(), it) }
+        almacen.guardarPendientes(uid, nueva)
+        cola = nueva
+        publicar()
+    }
+
+    suspend fun encolar(op: Operacion) = encolar(listOf(op))
+
+    /// Deja de escribir en el disco (al salir de la cuenta), aunque haya un ciclo a medias.
+    suspend fun cerrar(borrar: Boolean) = conDatos {
+        cerrado = true
+        if (borrar) almacen.borrar(uid)
+    }
+
+    /// Un ciclo. Si mientras se esperaba el turno ya empezó y acabó otro, ese vale. Lanza SesionCerrada si hay que entrar.
+    suspend fun sincronizar(): FinSync {
+        val miTurno = pedidos.incrementAndGet()
+        return red.withLock {
+            if (atendidos >= miTurno) return@withLock FinSync.BIEN
+            val hasta = pedidos.get()
+            cargar()
+            _estado.update { it.copy(sincronizando = true) }
+            try {
+                conRenovacion { traerYSubir(it) }
+                atendidos = hasta
+                _estado.update { it.copy(error = null, sinRed = false, ultimaMs = System.currentTimeMillis()) }
+                FinSync.BIEN
+            } catch (e: SesionCerrada) {
+                throw e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErrorRed.SinConexion) {
+                fallo("sin conexión. lo que cambies se guarda en este móvil.", sinRed = true)
+                FinSync.REINTENTAR
+            } catch (e: ErrorRed.NoAutorizado) {
+                fallo("el servidor no ha aceptado tu sesión. sal y vuelve a entrar.")
+                FinSync.PARAR
+            } catch (e: SinActualizar) {
+                fallo("el servidor aún no admite cambios desde aquí. se guardan en este móvil.")
+                FinSync.PARAR
+            } catch (e: Conflicto) {
+                fallo("otro dispositivo estaba guardando a la vez. se vuelve a probar.")
+                FinSync.REINTENTAR
+            } catch (e: ErrorRed.Servidor) {
+                fallo("el servidor no responde. se vuelve a probar en un momento.")
+                FinSync.REINTENTAR
+            } catch (e: Rechazado) {
+                fallo("un cambio no se ha podido guardar en la nube.")
+                FinSync.PARAR
+            } catch (e: IOException) {
+                fallo("no se ha podido guardar en este móvil. mira si le queda espacio.")
+                FinSync.REINTENTAR
+            } catch (e: Exception) {
+                fallo("no se ha entendido la respuesta del servidor. se vuelve a probar.")
+                FinSync.REINTENTAR
+            } finally {
+                _estado.update { it.copy(sincronizando = false) }
+            }
+        }
+    }
+
+    private fun fallo(mensaje: String, sinRed: Boolean = false) = _estado.update { it.copy(error = mensaje, sinRed = sinRed) }
+
+    // Un 401 se arregla renovando una vez. Si con el token nuevo sigue igual, no es la sesión: se dice y no se echa a nadie.
+    private suspend fun conRenovacion(f: suspend (Sesion) -> Unit) {
+        val s = withContext(trabajo) { auth.sesionValida() }
+        if (s.userId != uid) throw SesionCerrada()
         try {
-            trabajo(auth.sesionValida())
+            f(s)
         } catch (e: ErrorRed.NoAutorizado) {
-            val nueva = auth.sesionValida(forzar = true)
-            if (nueva.userId != uid) throw ErrorRed.NoAutorizado
-            trabajo(nueva)
+            f(withContext(trabajo) { auth.sesionValida(forzar = true) })
         }
     }
 
     private suspend fun traerYSubir(sesion: Sesion) {
-        var intento = 0
-        while (true) {
-            val fila = remoto.leerFila(sesion) ?: FilaRemota(JsonObject(emptyMap()), null, emptyMap())
+        try {
+            subir(sesion, conDatos { cola })
+        } catch (e: Rechazado) {
+            // La nube no admite los datos de algún cambio: se prueban de uno en uno para que no se quede toda la cola atrás.
+            var malos = 0
+            for (p in conDatos { cola }) {
+                try {
+                    subir(sesion, listOf(p))
+                } catch (e: Rechazado) {
+                    malos += 1
+                    conDatos {
+                        almacen.apartar(uid, JsonBitacora.encodeToString(OperacionPendiente.serializer(), p))
+                        quitarDeLaCola(setOf(p.id))
+                        publicar()
+                    }
+                }
+            }
+            if (malos > 0) throw Rechazado()
+        }
+    }
+
+    private fun quitarDeLaCola(ids: Set<String>) {
+        if (cola.none { it.id in ids }) return
+        val quedan = cola.filter { it.id !in ids }
+        if (!cerrado) almacen.guardarPendientes(uid, quedan)
+        cola = quedan
+    }
+
+    private suspend fun subir(sesion: Sesion, lote: List<OperacionPendiente>) {
+        repeat(4) {
+            val fila = withContext(trabajo) { remoto.leerFila(sesion) } ?: FilaRemota(JsonObject(emptyMap()), null, emptyMap())
             val nube = DocumentoBitacora(fila.datos)
-            val lote = almacen.pendientes(uid)
-            if (lote.isEmpty()) {
-                almacen.guardarBase(uid, nube)
-                _documento.value = nube
+            val (resultado, parche) = withContext(trabajo) { AplicarOperaciones.sobre(nube, lote.map { it.operacion }) }
+            val r = when {
+                parche.isEmpty() -> ResultadoMezcla.APLICADA
+                fila.huellas != null -> remoto.mezclar(parche, fila.huellas, sesion)
+                else -> remoto.mezclarSi(parche, parche.keys.associateWith { nube.valor(it) }, sesion)
+            }
+            if (r == ResultadoMezcla.APLICADA) {
+                conDatos {
+                    // Primero la base: si la app se cierra entre las dos, la cola se reaplica y no pasa nada.
+                    if (base?.datos != resultado.datos) {
+                        if (!cerrado) almacen.guardarBase(uid, resultado)
+                        base = resultado
+                    }
+                    quitarDeLaCola(lote.map { it.id }.toSet())
+                    publicar()
+                }
                 return
             }
-            val (resultado, parche) = AplicarOperaciones.sobre(nube, lote.map { it.operacion })
-            if (parche.isNotEmpty()) {
-                val r = if (fila.huellas != null) {
-                    remoto.mezclar(parche, fila.huellas, sesion)
-                } else {
-                    remoto.mezclarSi(parche, parche.keys.associateWith { nube.valor(it) }, sesion)
-                }
-                if (r == ResultadoMezcla.CONFLICTO) {
-                    intento += 1
-                    if (intento < 4) continue
-                    throw Exception("otro dispositivo estaba guardando a la vez; se reintentará.")
-                }
-            }
-            almacen.guardarBase(uid, resultado)
-            val hechas = lote.map { it.id }.toSet()
-            val quedan = almacen.pendientes(uid).filter { it.id !in hechas }
-            almacen.guardarPendientes(uid, quedan)
-            _documento.value = AplicarOperaciones.sobre(resultado, quedan.map { it.operacion }).first
-            return
         }
+        throw Conflicto()
     }
 }

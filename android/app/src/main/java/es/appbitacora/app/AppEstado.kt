@@ -1,6 +1,8 @@
 package es.appbitacora.app
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import es.appbitacora.app.datos.Operacion
@@ -9,92 +11,206 @@ import es.appbitacora.app.nucleo.AlmacenLocal
 import es.appbitacora.app.nucleo.AlmacenSesionCifrado
 import es.appbitacora.app.nucleo.AuthRepositorio
 import es.appbitacora.app.nucleo.ClienteSupabase
+import es.appbitacora.app.nucleo.Entrada
 import es.appbitacora.app.nucleo.ErrorAcceso
 import es.appbitacora.app.nucleo.ErrorRed
+import es.appbitacora.app.nucleo.FinSync
+import es.appbitacora.app.nucleo.InterpreteApuntar
 import es.appbitacora.app.nucleo.MotorSync
+import es.appbitacora.app.nucleo.Preferencias
 import es.appbitacora.app.nucleo.RemotoSupabase
+import es.appbitacora.app.nucleo.SesionCerrada
+import es.appbitacora.app.nucleo.Transporte
+import es.appbitacora.app.nucleo.porHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed class Fase {
+    object Cargando : Fase()
     object Acceso : Fase()
+    /// Contraseña bien; falta el código de dos pasos.
+    object Codigo : Fase()
     data class Dentro(val motor: MotorSync, val correo: String?) : Fase()
+}
+
+/// Por dónde habla la app con el servidor. Las pruebas en el emulador ponen aquí una nube falsa antes de abrirla.
+object Entorno {
+    @Volatile var transporte: Transporte = ::porHttp
 }
 
 // AppCoordinator.swift, en pequeño: decide si se ve el acceso o la app, y arranca la sincronización de la cuenta.
 class AppEstado(app: Application) : AndroidViewModel(app) {
-    private val cliente = ClienteSupabase()
+    private val cliente = ClienteSupabase(transporte = Entorno.transporte)
     private val auth = AuthRepositorio(cliente, AlmacenSesionCifrado(app))
     private val remoto = RemotoSupabase(cliente)
     private val almacen = AlmacenLocal(app.filesDir)
+    // De uno en uno y en orden: dos toques seguidos se guardan en el orden en que se dieron.
+    private val trabajo = Dispatchers.IO.limitedParallelism(1)
+    val preferencias = Preferencias(app)
+    val interprete = InterpreteApuntar(app)
 
-    private val _fase = MutableStateFlow<Fase>(Fase.Acceso)
+    private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _entrando = MutableStateFlow(false)
     val entrando: StateFlow<Boolean> = _entrando.asStateFlow()
+    private val _apariencia = MutableStateFlow(preferencias.apariencia)
+    val apariencia: StateFlow<String> = _apariencia.asStateFlow()
+    private val _avisos = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val avisos: SharedFlow<String> = _avisos.asSharedFlow()
+
+    private var reintento: Job? = null
+    private var espera = ESPERA_MINIMA
+
+    private val conectividad = app.getSystemService(ConnectivityManager::class.java)
+    private val alVolverLaRed = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { viewModelScope.launch { espera = ESPERA_MINIMA; sincronizar() } }
+    }
 
     init {
-        // Con sesión guardada se entra ya con la copia local y se comprueba la sesión al sincronizar.
-        auth.sesionGuardada()?.let { abrir(it.userId, it.email) }
+        viewModelScope.launch {
+            // Con sesión guardada se entra ya con la copia local y se comprueba la sesión al sincronizar.
+            val s = withContext(Dispatchers.IO) { auth.sesionGuardada() }
+            if (s == null) _fase.value = Fase.Acceso else abrir(s.userId, s.email)
+        }
+        runCatching { conectividad?.registerDefaultNetworkCallback(alVolverLaRed) }
     }
 
-    private fun abrir(uid: String, correo: String?) {
-        val motor = MotorSync(auth, remoto, almacen, uid)
+    override fun onCleared() {
+        runCatching { conectividad?.unregisterNetworkCallback(alVolverLaRed) }
+    }
+
+    private suspend fun abrir(uid: String, correo: String?) {
+        val motor = MotorSync(auth, remoto, almacen, uid, trabajo)
+        motor.cargar()
+        _error.value = null
         _fase.value = Fase.Dentro(motor, correo)
         sincronizar()
+        interprete.precalentar()
     }
 
-    fun entrar(correo: String, clave: String) {
+    private fun conAcceso(f: suspend () -> Unit) {
         if (_entrando.value) return
         _entrando.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                val s = auth.entrar(correo, clave)
-                abrir(s.userId, s.email)
+                f()
             } catch (e: ErrorAcceso) {
                 _error.value = e.message
             } catch (e: ErrorRed.SinConexion) {
                 _error.value = "sin conexión. prueba otra vez en un momento."
             } catch (e: Exception) {
-                _error.value = "no se pudo entrar. ${e.message ?: ""}".trim()
+                _error.value = "no se pudo entrar. prueba otra vez en un momento."
             } finally {
                 _entrando.value = false
             }
         }
     }
 
+    fun entrar(correo: String, clave: String) = conAcceso {
+        when (val r = withContext(Dispatchers.IO) { auth.entrar(correo, clave) }) {
+            is Entrada.Dentro -> abrir(r.sesion.userId, r.sesion.email)
+            Entrada.FaltaCodigo -> _fase.value = Fase.Codigo
+        }
+    }
+
+    fun verificar(codigo: String) = conAcceso {
+        val s = withContext(Dispatchers.IO) { auth.verificar(codigo) }
+        abrir(s.userId, s.email)
+    }
+
+    fun volverAlAcceso() {
+        auth.olvidarAMedias()
+        _error.value = null
+        _fase.value = Fase.Acceso
+    }
+
     fun sincronizar() {
         val f = _fase.value as? Fase.Dentro ?: return
+        reintento?.cancel()
+        reintento = null
         viewModelScope.launch {
             try {
-                f.motor.sincronizar()
-            } catch (e: ErrorRed.NoAutorizado) {
-                _error.value = "tu sesión ha caducado. vuelve a entrar."
+                when (f.motor.sincronizar()) {
+                    FinSync.BIEN -> espera = ESPERA_MINIMA
+                    FinSync.REINTENTAR -> {
+                        val ms = espera
+                        espera = minOf(espera * 2, ESPERA_MAXIMA)
+                        reintento?.cancel()
+                        reintento = viewModelScope.launch { delay(ms); reintento = null; sincronizar() }
+                    }
+                    FinSync.PARAR -> {}
+                }
+            } catch (e: SesionCerrada) {
+                // La cola se queda en el móvil: sube cuando se vuelva a entrar con esta cuenta.
+                if (_fase.value !== f) return@launch
+                f.motor.cerrar(borrar = false)
+                _error.value = e.message
                 _fase.value = Fase.Acceso
             }
         }
     }
 
-    fun marcar(t: TareaPlan) {
-        val f = _fase.value as? Fase.Dentro ?: return
-        viewModelScope.launch {
-            try {
-                f.motor.encolar(Operacion.MarcarTarea(t.id, !t.hecha, System.currentTimeMillis()))
-            } catch (e: ErrorRed.NoAutorizado) {
-                _fase.value = Fase.Acceso
-            }
-        }
+    /// En pausa no se reintenta solo; al volver, MainActivity sincroniza.
+    fun alPausar() {
+        reintento?.cancel()
+        reintento = null
     }
 
+    /// Guarda los cambios en el móvil, los enseña y los sube. False si no se han podido guardar (lo escrito no se pierde).
+    suspend fun guardar(ops: List<Operacion>): Boolean {
+        val f = _fase.value as? Fase.Dentro ?: return false
+        if (ops.isEmpty()) return true
+        try {
+            f.motor.encolar(ops)
+        } catch (e: java.io.IOException) {
+            avisar("no se pudo guardar en este móvil.")
+            return false
+        } catch (e: SesionCerrada) {
+            return false
+        }
+        sincronizar()
+        return true
+    }
+
+    fun hacer(vararg ops: Operacion) { viewModelScope.launch { guardar(ops.toList()) } }
+
+    fun marcar(t: TareaPlan) = hacer(Operacion.MarcarTarea(t.id, !t.hecha, System.currentTimeMillis()))
+
+    fun avisar(texto: String) { _avisos.tryEmit(texto) }
+
+    fun ponerApariencia(v: String) {
+        preferencias.apariencia = v
+        _apariencia.value = v
+    }
+
+    /// Sale de este móvil y borra lo suyo (la pantalla pregunta antes si hay cambios sin subir).
     fun salir() {
+        val f = _fase.value as? Fase.Dentro ?: return
+        _error.value = null
+        _fase.value = Fase.Acceso
+        reintento?.cancel()
         viewModelScope.launch {
-            auth.salir()
-            _fase.value = Fase.Acceso
+            f.motor.cerrar(borrar = true)
+            preferencias.olvidar(f.motor.uid)
+            withContext(Dispatchers.IO) { auth.salir() }
         }
+    }
+
+    private companion object {
+        const val ESPERA_MINIMA = 5_000L
+        const val ESPERA_MAXIMA = 300_000L
     }
 }

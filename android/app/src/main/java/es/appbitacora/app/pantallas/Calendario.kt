@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.Fechas
@@ -35,6 +38,7 @@ import es.appbitacora.app.datos.TareaPlan
 import es.appbitacora.app.diseno.BotonRedondo
 import es.appbitacora.app.diseno.CabeceraPagina
 import es.appbitacora.app.diseno.EstadoVacio
+import es.appbitacora.app.diseno.Icono
 import es.appbitacora.app.diseno.Letra
 import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
@@ -50,22 +54,16 @@ import java.time.YearMonth
 // CalendarioView.swift, en lectura: el mes en rejilla con puntitos por tipo y, debajo, el día elegido (eventos con el
 // símbolo de su categoría y las tareas del plan de ese día).
 @Composable
-fun CalendarioPantalla(doc: DocumentoBitacora, marcar: (TareaPlan) -> Unit) {
-    val hoy = remember { Fechas.diaLogico() }
+fun CalendarioPantalla(doc: DocumentoBitacora, abrir: (TareaPlan) -> Unit, apuntar: (LocalDate) -> Unit, marcar: (TareaPlan) -> Unit) {
+    val hoy = Fechas.diaLogico(recordarAhora().toInstant())
     var mesTexto by rememberSaveable { mutableStateOf(YearMonth.from(hoy).toString()) }
     var diaTexto by rememberSaveable { mutableStateOf(hoy.toString()) }
     val mes = YearMonth.parse(mesTexto)
     val dia = LocalDate.parse(diaTexto)
     val porDia = remember(doc, mes) { LecturaCalendario.mes(doc, mes) }
-    val conTareas = remember(doc, mes) {
-        doc.valor("dayPlanner").let { p ->
-            (p as? kotlinx.serialization.json.JsonObject)?.get("days").let { it as? kotlinx.serialization.json.JsonObject }
-                ?.filter { (k, v) -> k.startsWith(mesTexto) && (v as? kotlinx.serialization.json.JsonArray)?.isNotEmpty() == true }
-                ?.keys?.mapNotNull { Fechas.desdeIso(it) }?.toSet() ?: emptySet()
-        }
-    }
+    val conTareas = remember(doc, hoy) { LecturaPlan.diasConTareas(doc, hoy) }
     val eventos = remember(doc, dia) { LecturaCalendario.mes(doc, YearMonth.from(dia))[dia].orEmpty() }
-    val tareas = remember(doc, dia) { LecturaPlan.vista(doc, dia, hoy).tareas }
+    val tareas = remember(doc, dia, hoy) { LecturaPlan.vista(doc, dia, hoy).tareas }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -77,7 +75,7 @@ fun CalendarioPantalla(doc: DocumentoBitacora, marcar: (TareaPlan) -> Unit) {
             Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BotonRedondo("mes anterior", TonoRedondo.SUTIL, 32.dp, alTocar = { mesTexto = mes.minusMonths(1).toString() }) {
-                        Text("‹", style = Letra.seccion, color = it)
+                        Icono("izquierda", it, tamano = 14.dp)
                     }
                     Text(Fechas.meses[mes.monthValue - 1] + ".", style = Letra.seccion, color = Lienzo.tinta, modifier = Modifier.weight(1f).padding(start = Medida.xs))
                     if (mes != YearMonth.from(hoy) || dia != hoy) {
@@ -86,7 +84,7 @@ fun CalendarioPantalla(doc: DocumentoBitacora, marcar: (TareaPlan) -> Unit) {
                         }.padding(horizontal = Medida.xs))
                     }
                     BotonRedondo("mes siguiente", TonoRedondo.SUTIL, 32.dp, alTocar = { mesTexto = mes.plusMonths(1).toString() }) {
-                        Text("›", style = Letra.seccion, color = it)
+                        Icono("derecha", it, tamano = 14.dp)
                     }
                 }
                 Row(Modifier.fillMaxWidth()) {
@@ -115,12 +113,12 @@ fun CalendarioPantalla(doc: DocumentoBitacora, marcar: (TareaPlan) -> Unit) {
                 }
             }
         }
-        item { TituloSeccion((if (dia == hoy) "hoy" else Fechas.corta(dia)) + ".") }
+        item { TituloSeccion((if (dia == hoy) "hoy" else Fechas.corta(dia)) + ".", accion = "+ apuntar." to { apuntar(dia) }) }
         if (eventos.isEmpty() && tareas.isEmpty()) {
             item { Box(Modifier.tarjeta()) { EstadoVacio("nada este día.", "calendario") } }
         }
-        items(eventos, key = { "e" + it.id }) { FilaEvento(it) }
-        items(tareas, key = { "t" + it.id }) { t -> FilaTarea(t.hora, t.titulo, t.notas, t.hecha, t.arrastrada) { marcar(t) } }
+        items(eventos) { FilaEvento(it) }
+        items(tareas) { t -> FilaTareaTarjeta(t, hoy, abrir, marcar) }
     }
 }
 
@@ -129,7 +127,8 @@ private fun CeldaDia(d: LocalDate, elegido: Boolean, hoy: Boolean, tipos: List<T
     Column(
         Modifier.fillMaxWidth().aspectRatio(0.9f).padding(2.dp).clip(RoundedCornerShape(12.dp))
             .background(if (elegido) Lienzo.placaElegido else Color.Transparent)
-            .pulsable(0.92f, alTocar = tocar),
+            .pulsable(0.92f, alTocar = tocar)
+            .semantics(mergeDescendants = true) { contentDescription = Fechas.corta(d) + if (tipos.isEmpty()) "" else ", con cosas"; selected = elegido },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -1,5 +1,7 @@
 package es.appbitacora.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -11,64 +13,111 @@ import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.appbitacora.app.datos.Apartados
+import es.appbitacora.app.datos.RecurrenteHoy
+import es.appbitacora.app.datos.TareaPlan
 import es.appbitacora.app.diseno.BarraBitacora
 import es.appbitacora.app.diseno.BotonCapsula
-import es.appbitacora.app.diseno.CabeceraPagina
+import es.appbitacora.app.diseno.Confirmar
 import es.appbitacora.app.diseno.Letra
 import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Pestana
 import es.appbitacora.app.diseno.TemaBitacora
 import es.appbitacora.app.diseno.TonoCapsula
-import es.appbitacora.app.diseno.tarjeta
 import es.appbitacora.app.pantallas.AccesoPantalla
 import es.appbitacora.app.pantallas.CalendarioPantalla
+import es.appbitacora.app.pantallas.CodigoPantalla
 import es.appbitacora.app.pantallas.InicioPantalla
+import es.appbitacora.app.pantallas.apuntar.ApuntarAbierto
+import es.appbitacora.app.pantallas.apuntar.ApuntarHoja
+import es.appbitacora.app.pantallas.apuntar.RecientesHoja
+import es.appbitacora.app.pantallas.menu.MasUsadosHoja
+import es.appbitacora.app.pantallas.menu.MenuPantalla
+import es.appbitacora.app.pantallas.plan.EditorRecurrente
+import es.appbitacora.app.pantallas.plan.EditorTarea
+import es.appbitacora.app.pantallas.plan.PlanPantalla
+import es.appbitacora.app.pantallas.plan.RecurrenteAbierta
+import es.appbitacora.app.pantallas.plan.TareaAbierta
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
     private val estado: AppEstado by viewModels()
+    // Lo compartido desde otra app espera aquí hasta que se está dentro de la cuenta.
+    private val recibido = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) recibir(intent)
         setContent {
-            TemaBitacora {
+            val apariencia by estado.apariencia.collectAsStateWithLifecycle()
+            val oscuro = if (apariencia == "sistema") isSystemInDarkTheme() else apariencia == "oscuro"
+            // Los iconos de la barra de estado van con la apariencia elegida, no con la del sistema.
+            DisposableEffect(oscuro) {
+                val barra = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { oscuro }
+                enableEdgeToEdge(barra, barra)
+                onDispose { }
+            }
+            TemaBitacora(apariencia) {
                 val fase by estado.fase.collectAsStateWithLifecycle()
                 val error by estado.error.collectAsStateWithLifecycle()
                 val entrando by estado.entrando.collectAsStateWithLifecycle()
+                val contexto = LocalContext.current
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { estado.sincronizar() }
+                LifecycleEventEffect(Lifecycle.Event.ON_STOP) { estado.alPausar() }
+                LaunchedEffect(Unit) { estado.avisos.collect { Toast.makeText(contexto, it, Toast.LENGTH_SHORT).show() } }
                 Box(Modifier.fillMaxSize().background(Lienzo.fondo)) {
                     when (val f = fase) {
+                        is Fase.Cargando -> Unit
                         is Fase.Acceso -> AccesoPantalla(entrando, error, estado::entrar)
-                        is Fase.Dentro -> Armazon(f, estado)
+                        is Fase.Codigo -> CodigoPantalla(entrando, error, estado::verificar, estado::volverAlAcceso)
+                        is Fase.Dentro -> Armazon(f, estado, recibido)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        recibir(intent)
+    }
+
+    private fun recibir(i: Intent?) {
+        if (i?.action != Intent.ACTION_SEND) return
+        val titulo = i.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+        val texto = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        // Muchas apps repiten el título al principio del texto.
+        recibido.value = (if (titulo.isNotEmpty() && titulo !in texto) "$titulo $texto" else texto).trim().take(4000).ifEmpty { null }
     }
 }
 
@@ -77,63 +126,106 @@ private val pestanas = listOf(
     Pestana("inicio", "inicio", "inicio"),
     Pestana("plan", "plan", "plan"),
     Pestana("calendario", "calendario", "calendario"),
-    Pestana("mas", "menú", "menu"),
+    Pestana("menu", "menú", "menu"),
 )
 
+private sealed class HojaAbierta {
+    class Tarea(val a: TareaAbierta) : HojaAbierta()
+    class Recurrente(val a: RecurrenteAbierta) : HojaAbierta()
+    class Apuntar(val a: ApuntarAbierto) : HojaAbierta()
+    object Recientes : HojaAbierta()
+    object MasUsados : HojaAbierta()
+}
+
 @Composable
-private fun Armazon(f: Fase.Dentro, estado: AppEstado) {
+private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlow<String?>) {
     val doc by f.motor.documento.collectAsStateWithLifecycle()
     val sync by f.motor.estado.collectAsStateWithLifecycle()
+    val compartido by recibido.collectAsStateWithLifecycle()
     var activa by rememberSaveable { mutableStateOf("inicio") }
+    var hoja by remember { mutableStateOf<HojaAbierta?>(null) }
+    var saliendo by remember { mutableStateOf(false) }
+    val guardadas = rememberSaveableStateHolder()
     val contexto = LocalContext.current
+    val d = doc
+
+    fun abrirVista(vista: String) {
+        if (vista.isNotEmpty()) estado.preferencias.contarVisita(vista)
+        val nativa = Apartados.nativos[vista]
+        if (nativa != null) { activa = nativa; return }
+        val abierta = runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Apartados.web(vista)))) }.isSuccess
+        if (!abierta) estado.avisar("no hay navegador para abrir la web.")
+    }
+    val abrirTarea: (TareaPlan) -> Unit = { hoja = HojaAbierta.Tarea(TareaAbierta(it, it.dia)) }
+    fun salir() { if (sync.pendientes > 0) saliendo = true else estado.salir() }
+
+    LaunchedEffect(compartido, d != null) {
+        val t = compartido
+        if (t != null && d != null) { hoja = HojaAbierta.Apuntar(ApuntarAbierto(t)); recibido.value = null }
+    }
     BackHandler(activa != "inicio") { activa = "inicio" }
+
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
-            val d = doc
             if (d == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (sync.error != null) sync.error!! else "trayendo tu bitácora…", style = Letra.cuerpo, color = Lienzo.tintaSecundaria)
-                }
+                Trayendo(sync.error, estado::sincronizar) { salir() }
             } else {
                 Crossfade(activa, animationSpec = tween(180), label = "pestana") { p ->
-                    when (p) {
-                        "inicio" -> InicioPantalla(d, sync, f.correo, estado::marcar) { activa = "plan" }
-                        "calendario" -> CalendarioPantalla(d, estado::marcar)
-                        "plan" -> Pronto("plan.", "el planificador llega en la siguiente fase.")
-                        else -> Menu(f.correo, estado::salir)
+                    // Cada pestaña conserva su sitio y lo elegido al ir y volver.
+                    guardadas.SaveableStateProvider(p) {
+                        when (p) {
+                            "inicio" -> InicioPantalla(d, sync, f.correo, abrirTarea, { activa = "menu" }, { activa = "plan" }, estado::marcar)
+                            "plan" -> PlanPantalla(d, sync, abrirTarea, { hoja = HojaAbierta.Tarea(TareaAbierta(null, it)) },
+                                { r: RecurrenteHoy? -> hoja = HojaAbierta.Recurrente(RecurrenteAbierta(r)) }, { estado.hacer(it) })
+                            "calendario" -> CalendarioPantalla(d, abrirTarea, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(dia = it)) }, estado::marcar)
+                            else -> {
+                                val apariencia by estado.apariencia.collectAsStateWithLifecycle()
+                                MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, apariencia, estado::ponerApariencia,
+                                    ::abrirVista, estado::sincronizar) { salir() }
+                            }
+                        }
                     }
                 }
             }
         }
-        BarraBitacora(
-            pestanas = pestanas,
-            activa = activa,
-            elegir = { activa = it },
-            apuntar = { Toast.makeText(contexto, "apuntar llega en la siguiente fase.", Toast.LENGTH_SHORT).show() },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Medida.separacionInferior),
-        )
-    }
-}
-
-@Composable
-private fun Pronto(titulo: String, texto: String) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Medida.margen)) {
-        item { CabeceraPagina(titulo) }
-        item {
-            Box(Modifier.padding(top = Medida.m).tarjeta()) { Text(texto, style = Letra.cuerpo, color = Lienzo.tintaSecundaria) }
+        // Con el teclado fuera (el buscador del menú) la barra no tapa lo que se escribe.
+        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0 || hoja != null) {
+            BarraBitacora(
+                pestanas = pestanas,
+                activa = activa,
+                elegir = { activa = it },
+                apuntar = { if (d != null) hoja = HojaAbierta.Apuntar(ApuntarAbierto()) },
+                mantener = { if (it == "menu" && d != null) hoja = HojaAbierta.MasUsados },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Medida.separacionInferior),
+            )
         }
     }
+
+    if (d != null) when (val h = hoja) {
+        is HojaAbierta.Tarea -> androidx.compose.runtime.key(h) { EditorTarea(h.a, d, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Recurrente -> androidx.compose.runtime.key(h) { EditorRecurrente(h.a, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Apuntar -> androidx.compose.runtime.key(h) {
+            val uid = f.motor.uid
+            ApuntarHoja(h.a, d, uid, estado.interprete, remember { estado.preferencias.borrador(uid) }, { estado.preferencias.guardarBorrador(uid, it) },
+                estado::guardar, estado::avisar, { hoja = HojaAbierta.Recientes }) { if (hoja === h) hoja = null }
+        }
+        HojaAbierta.Recientes -> RecientesHoja(d, { estado.hacer(it) }, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(it)) }) { if (hoja === HojaAbierta.Recientes) hoja = null }
+        HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
+        null -> Unit
+    }
+    if (saliendo) {
+        Confirmar("hay cambios sin subir.", "si sales ahora, ${if (sync.pendientes == 1) "un cambio" else "${sync.pendientes} cambios"} de este móvil se pierden.",
+            si = "salir y perderlos.", alCancelar = { saliendo = false }) { saliendo = false; estado.salir() }
+    }
 }
 
 @Composable
-private fun Menu(correo: String?, salir: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Medida.margen)) {
-        item { CabeceraPagina("menú.", subtitulo = correo) }
-        item {
-            Column(Modifier.padding(top = Medida.m).tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
-                Text("finanzas, rutinas, notas, eventos y ajustes llegan en las siguientes fases.", style = Letra.cuerpo, color = Lienzo.tintaSecundaria)
-                BotonCapsula("salir.", TonoCapsula.CLARO, ancho = true, alTocar = salir)
-            }
+private fun Trayendo(error: String?, reintentar: () -> Unit, salir: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(Medida.xl), verticalArrangement = Arrangement.spacedBy(Medida.s, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(error ?: "trayendo tu bitácora…", style = Letra.cuerpo, color = Lienzo.tintaSecundaria, textAlign = TextAlign.Center)
+        if (error != null) {
+            BotonCapsula("probar otra vez.", alTocar = reintentar)
+            BotonCapsula("salir.", TonoCapsula.CLARO, alTocar = salir)
         }
     }
 }

@@ -2,6 +2,7 @@ package es.appbitacora.app.datos
 
 import es.appbitacora.app.R
 import es.appbitacora.app.diseno.TipoPunto
+import kotlinx.serialization.json.JsonElement
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZonedDateTime
@@ -52,11 +53,12 @@ object CategoriaEvento {
 
 // LecturaCalendario.swift (getDayAllEntries de js/calendario.js): entradas con `date` o `startDate` ese mes, cumpleaños
 // por mes y día, exámenes y trabajos de Estudios sin su entrada `evt_`. Fuera las marcas de «completado» y los tipos que
-// no van al calendario. Pendiente (PLAN.md): días de trabajo, citas laborales y pagos recurrentes.
+// no van al calendario. Los viajes salen todos sus días; los eventos con `repite`, cada día que toca. Además, los días de
+// trabajo con el horario de la agenda laboral, sus citas y los pagos recurrentes vigentes.
 object LecturaCalendario {
     val fueraDelCalendario = setOf("document", "restaurant", "place", "goal", "subscription", "fixed_expense")
 
-    fun esMarca(o: Map<String, kotlinx.serialization.json.JsonElement>, id: String) =
+    fun esMarca(o: Map<String, JsonElement>, id: String) =
         o["calendarLog"].booleano == true || id.startsWith("weekly_task_done_") || id.startsWith("planner_done_") || id.startsWith("recurring_done_")
 
     fun mes(doc: DocumentoBitacora, mes: YearMonth): Map<LocalDate, List<EventoDia>> {
@@ -69,10 +71,28 @@ object LecturaCalendario {
             if (esMarca(o, id)) continue
             val tipo = o["type"].texto ?: ""
             if (tipo in fueraDelCalendario) continue
+            val ini = Fechas.desdeIso(o["startDate"].texto)
+            val fin = Fechas.desdeIso(o["endDate"].texto)
+            if (tipo == "travel" && ini != null && fin != null && fin > ini) {
+                val e = evento(o, id, tipo, mes.year, cats)
+                var d = maxOf(ini, mes.atDay(1))
+                while (d <= fin && YearMonth.from(d) == mes) {
+                    r.getOrPut(d) { mutableListOf() }.add(e)
+                    d = d.plusDays(1)
+                }
+                continue
+            }
+            if (Repeticion.regla(o) != null && Repeticion.primerDia(o) != null) {
+                for (d in Repeticion.enMes(o, mes)) {
+                    val e = evento(o, id, tipo, mes.year, cats)
+                    r.getOrPut(d) { mutableListOf() }.add(if (d == Repeticion.primerDia(o)) e else e.copy(id = "$id@$d"))
+                }
+                continue
+            }
             val dia = if (tipo == "birthday") {
                 val n = Fechas.desdeIso(o["birthDate"].texto) ?: continue
-                if (n.monthValue == 2 && n.dayOfMonth == 29 && !mes.isLeapYear) continue
-                LocalDate.of(mes.year, n.monthValue, n.dayOfMonth)
+                // Los del 29 de febrero, el 28 los años que no lo tienen.
+                YearMonth.of(mes.year, n.monthValue).let { it.atDay(minOf(n.dayOfMonth, it.lengthOfMonth())) }
             } else {
                 Fechas.desdeIso(o["date"].texto) ?: Fechas.desdeIso(o["startDate"].texto) ?: continue
             }
@@ -95,10 +115,60 @@ object LecturaCalendario {
                 }
             }
         }
-        return r.mapValues { (_, v) -> v.sortedBy { it.hora ?: "" } }
+        anadirRecurrentes(doc, lista, mes, r)
+        return r.mapValues { (_, v) -> v.sortedBy { Fechas.minutosCiviles(it.hora) } }
     }
 
-    fun evento(o: Map<String, kotlinx.serialization.json.JsonElement>, id: String, tipo: String, anio: Int, categorias: Map<String, String> = emptyMap()): EventoDia {
+    private val tiposLaborales = mapOf("reunion" to "reunión", "turno" to "turno", "formacion" to "formación", "viaje" to "viaje de trabajo", "otro" to "trabajo")
+
+    private fun anadirRecurrentes(doc: DocumentoBitacora, lista: List<JsonElement>, mes: YearMonth, r: MutableMap<LocalDate, MutableList<EventoDia>>) {
+        val laboral = doc.valor("agendaLaboral")
+        val enPrincipal = laboral["enPrincipal"].booleano != false
+        val horario = laboral["horario"].objeto.orEmpty().filterValues { it.objeto != null }
+        val entradas = lista.mapNotNull { it.objeto }
+        val trabajos = entradas.filter { it["type"].texto == "work" && it["startDate"].texto != null }
+        val citas = laboral["citas"].lista.orEmpty()
+        for (n in 1..mes.lengthOfMonth()) {
+            if (!enPrincipal) break
+            val d = mes.atDay(n)
+            val iso = d.toString()
+            val semana = Fechas.diaJs(d)
+            val h = horario["$semana"]
+            if (if (horario.isEmpty()) semana in 1..5 else h != null) {
+                for (w in trabajos) {
+                    if (w["startDate"].texto!! > iso || (w["endDate"].textoLleno ?: iso) < iso) continue
+                    val ini = h["ini"].texto ?: w["startTime"].texto ?: ""
+                    val fin = h["fin"].texto ?: w["endTime"].texto ?: ""
+                    val horas = if (ini.isEmpty() && fin.isEmpty()) "" else "de ${ini.ifEmpty { "--" }} a ${fin.ifEmpty { "--" }}"
+                    r.getOrPut(d) { mutableListOf() }.add(EventoDia(
+                        "trabajo_" + (w["id"].comoId ?: ""), "trabajando en ${w["company"].textoLleno ?: "tu empresa"}", ini.ifEmpty { null }, "", "", "work",
+                        meta = listOf(horas, w["position"].texto ?: "").filter { it.isNotEmpty() }.joinToString(", "),
+                    ))
+                }
+            }
+            for (c in citas) {
+                if (c["fecha"].texto != iso) continue
+                val lugar = c["lugar"].texto ?: ""
+                r.getOrPut(d) { mutableListOf() }.add(EventoDia(
+                    c["id"].comoId ?: "lab", c["titulo"].textoLleno ?: tiposLaborales[c["tipo"].texto] ?: "trabajo", c["ini"].textoLleno, lugar,
+                    c["notas"].texto ?: "", "laboral", meta = listOf(lugar, "trabajo").filter { it.isNotEmpty() }.joinToString(", "),
+                ))
+            }
+        }
+        for (p in entradas) {
+            if (p["type"].texto != "subscription" && p["type"].texto != "fixed_expense") continue
+            val cobro = Cobro.de(p) ?: continue
+            if (!cobro.toca(mes)) continue
+            val d = cobro.fecha(mes)
+            if (!Cobro.vigente(p, d.toString())) continue
+            r.getOrPut(d) { mutableListOf() }.add(EventoDia(
+                "pago_" + (p["id"].comoId ?: ""), "pago: ${p["title"].texto ?: ""}", null, "", "", "pago",
+                meta = if (cobro.importe.signum() == 0) "" else Dinero.formato(cobro.importe),
+            ))
+        }
+    }
+
+    fun evento(o: Map<String, JsonElement>, id: String, tipo: String, anio: Int, categorias: Map<String, String> = emptyMap()): EventoDia {
         var titulo = o["title"].texto ?: ""
         if (tipo == "birthday") {
             var t = "cumpleaños de $titulo"
@@ -121,50 +191,6 @@ object LecturaCalendario {
             meta = listOf(lugar, categoria).filter { it.isNotEmpty() }.joinToString(", "),
             fin = o["endTime"].textoLleno, tipoEvento = tipoEvento,
         )
-    }
-}
-
-data class TareaPlan(
-    val id: String,
-    val titulo: String,
-    val hora: String?,
-    val notas: String,
-    val hecha: Boolean,
-    val arrastrada: Boolean,
-    val prioridad: String?,
-)
-
-data class VistaPlan(val dia: LocalDate, val tareas: List<TareaPlan>, val sinDia: List<TareaPlan>)
-
-// LecturaPlanificador.swift: las tareas del día lógico; hoy, también lo no hecho de días pasados (arrastrado).
-object LecturaPlan {
-    fun tarea(x: kotlinx.serialization.json.JsonElement): TareaPlan? {
-        val o = x.objeto ?: return null
-        val id = o["id"].comoId ?: return null
-        return TareaPlan(id, o["title"].texto ?: "", o["time"].textoLleno, o["notes"].texto ?: "", o["done"].booleano == true,
-            o["arrastrado"].booleano == true, o["prioridad"].texto)
-    }
-
-    private fun orden(p: String?) = when (p) { "alta" -> 0; "media" -> 1; "baja" -> 2; else -> 3 }
-
-    fun vista(doc: DocumentoBitacora, dia: LocalDate, hoy: LocalDate): VistaPlan {
-        val planner = doc.valor("dayPlanner")
-        val tareas = mutableListOf<TareaPlan>()
-        val dias = planner["days"].objeto.orEmpty()
-        for (clave in dias.keys.sorted()) {
-            val d = Fechas.desdeIso(clave) ?: continue
-            for (x in dias[clave].lista.orEmpty()) {
-                val t = tarea(x) ?: continue
-                if (d == dia) tareas.add(t)
-                else if (dia == hoy && d < hoy && !t.hecha) tareas.add(t.copy(arrastrada = true))
-            }
-        }
-        // Lo que no tiene hora al principio, por prioridad; lo demás por hora. Con empate, el orden guardado.
-        val ordenadas = tareas.withIndex().sortedWith(compareBy<IndexedValue<TareaPlan>>({ if (it.value.hora == null) "" else it.value.hora!! },
-            { if (it.value.hora == null) orden(it.value.prioridad) else 0 }, { it.index })).map { it.value }
-        val sinDia = planner["backlog"].lista.orEmpty().mapNotNull { tarea(it) }.filter { !it.hecha }
-            .withIndex().sortedWith(compareBy<IndexedValue<TareaPlan>>({ orden(it.value.prioridad) }, { it.index })).map { it.value }
-        return VistaPlan(dia, ordenadas, sinDia)
     }
 }
 
@@ -206,11 +232,11 @@ data class VistaInicio(
                 Cosa("e" + it.id, it.hora, it.titulo, it.meta, hecha = false, acento = false, evento = it)
             }
             val tareas = plan.tareas.map { Cosa("t" + it.id, it.hora, it.titulo, it.notas, it.hecha, it.arrastrada, tarea = it) }
-            val agenda = (eventos + tareas).sortedBy { it.hora ?: "" }
-            val diasPlan = doc.valor("dayPlanner")["days"].objeto
+            val agenda = (eventos + tareas).sortedBy { Fechas.minutosCiviles(it.hora) }
+            val conTareas = LecturaPlan.diasConTareas(doc, hoy)
             val tipos = semana.associateWith { d ->
                 val s = porDia[d].orEmpty().map { TipoPunto.de(it.tipo) }.toMutableSet()
-                if (diasPlan?.get(d.toString()).lista?.isNotEmpty() == true) s.add(TipoPunto.TAREA)
+                if (d in conTareas) s.add(TipoPunto.TAREA)
                 s.sortedBy { it.ordinal }
             }.filterValues { it.isNotEmpty() }
             val hechas = plan.tareas.count { it.hecha }

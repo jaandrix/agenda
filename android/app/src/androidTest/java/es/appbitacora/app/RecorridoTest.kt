@@ -1,0 +1,263 @@
+package es.appbitacora.app
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import es.appbitacora.app.datos.ApunteInterpretado
+import es.appbitacora.app.datos.ContextoApuntar
+import es.appbitacora.app.datos.DocumentoBitacora
+import es.appbitacora.app.datos.Fechas
+import es.appbitacora.app.datos.JsonBitacora
+import es.appbitacora.app.datos.booleano
+import es.appbitacora.app.datos.entero
+import es.appbitacora.app.datos.get
+import es.appbitacora.app.datos.lista
+import es.appbitacora.app.datos.objeto
+import es.appbitacora.app.datos.texto
+import es.appbitacora.app.nucleo.ErrorRed
+import es.appbitacora.app.nucleo.InterpreteApuntar
+import es.appbitacora.app.nucleo.Respuesta
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+// La app entera en el emulador contra una nube de mentira y con datos inventados: nunca habla con el servidor de verdad.
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class RecorridoTest {
+    @get:Rule val ui = createEmptyComposeRule()
+
+    private val hoy = Fechas.diaLogico()
+    private class Nube(@Volatile var datos: JsonObject) {
+        @Volatile var sinRed = false
+        fun huellas() = JsonObject(datos.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value.toString().hashCode().toString()) })
+
+        @Synchronized
+        fun responder(url: String, cuerpo: String?): Respuesta {
+            if (sinRed) throw ErrorRed.SinConexion
+            fun sesion(factores: String) = """{"access_token":"t","refresh_token":"r","expires_in":3600,"user":{"id":"prueba","email":"prueba@ejemplo.test","factors":$factores}}"""
+            return when {
+                "auth/v1/token" in url -> Respuesta(200, sesion("""[{"id":"f1","factor_type":"totp","status":"verified"}]"""))
+                url.endsWith("/challenge") -> Respuesta(200, """{"id":"reto"}""")
+                url.endsWith("/verify") -> if ("123456" in cuerpo!!) Respuesta(200, sesion("[]")) else Respuesta(422, "{}")
+                "logout" in url -> Respuesta(204, "")
+                "leer_bitacora" in url -> Respuesta(200, """{"data":$datos,"updated_at":"x","huellas":${huellas()}}""")
+                "guardar_bitacora" in url -> {
+                    val o = JsonBitacora.parseToJsonElement(cuerpo!!)
+                    val h = huellas()
+                    if (o["p_huellas"].objeto!!.any { (k, v) -> (h[k].texto ?: "") != v.texto }) Respuesta(200, "false")
+                    else { datos = JsonObject(datos + o["p_patch"].objeto!!); Respuesta(200, "true") }
+                }
+                else -> Respuesta(404, "{}")
+            }
+        }
+    }
+
+    private val nube = Nube(DocumentoBitacora.desde("""{"userName":"Lucía","apuntes":{"no":"tocar"},"claveNueva":[1,2,3],
+        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true}},
+        "dayPlanner":{"days":{
+            "${hoy.minusDays(1)}":[{"id":"v1","title":"devolver el libro","done":false}],
+            "$hoy":[{"id":"t1","title":"regar las plantas","time":"","notes":"las del balcón","done":false,"prioridad":"alta"},
+                    {"id":"t2","title":"enviar el informe","time":"17:30","notes":"","done":false,"fechaLimite":"$hoy","subtasks":[{"id":"s1","text":"revisar","done":true},{"id":"s2","text":"adjuntar","done":false}]}],
+            "${hoy.plusDays(1)}":[{"id":"t3","title":"llamar al taller","time":"10:00","done":false}]},
+          "backlog":[{"id":"b1","title":"ordenar las fotos"},{"id":"b2","title":"mirar vuelos","prioridad":"media"}]},
+        "recurringTasks":[{"id":"r1","texto":"leer veinte minutos","activo":true,"frecuencia":"diaria","completadas":{}}],
+        "entries":[{"id":"e1","type":"event","eventType":"futbol","title":"partido con los del trabajo","date":"$hoy","time":"20:00","place":"Polideportivo"},
+          {"id":"e2","type":"birthday","title":"Marta","birthDate":"1996-${hoy.toString().drop(5).replace("02-29", "02-28")}"},
+          {"id":"e3","type":"event","title":"clase de inglés","date":"${hoy.minusDays(7)}","time":"18:00","eventType":"estudios","repite":{"cada":"semana"}},
+          {"id":"e4","type":"subscription","title":"Música","amount":10.99,"renewalDay":${hoy.dayOfMonth}}],
+        "notes":[],"apuntesRecientes":[],"studies":{"subjects":[{"id":"a1","name":"Historia"}],"schedule":{}},
+        "financePro":{"accounts":[],"categories":[],"transactions":[]},"listaCompra":{"listas":[],"actual":null}}""").datos)
+
+    private fun captura(nombre: String) {
+        ui.waitForIdle()
+        Thread.sleep(500)
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val carpeta = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) } ?: inst.targetContext.getExternalFilesDir(null)!!
+        carpeta.mkdirs()
+        inst.uiAutomation.takeScreenshot()?.let { b -> File(carpeta, "$nombre.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+    }
+
+    private fun esperar(texto: String) = ui.waitUntilAtLeastOneExists(hasText(texto, substring = true), 15_000)
+    private fun tocar(texto: String) = ui.onNodeWithText(texto).performClick()
+    private fun tocarIcono(que: String) = ui.onNodeWithContentDescription(que).performClick()
+    private fun cuando(que: String, f: () -> Boolean) = ui.waitUntil(que, 15_000) { f() }
+    private fun plan() = nube.datos["dayPlanner"]
+    private fun dia(d: String) = plan()["days"][d].lista.orEmpty()
+
+    @Test
+    fun recorrido() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        contexto.getSharedPreferences("ajustes", 0).edit().clear().commit()
+        Entorno.transporte = { _, url, _, cuerpo, _ -> nube.responder(url, cuerpo) }
+        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+            // Acceso con dos pasos.
+            esperar("entra con tu cuenta.")
+            captura("01-acceso")
+            ui.onNodeWithContentDescription("correo.").performTextInput("prueba@ejemplo.test")
+            ui.onNodeWithContentDescription("contraseña.").performTextInput("inventada")
+            tocar("entrar.")
+            esperar("dos pasos.")
+            ui.onNodeWithContentDescription("código de seis cifras.").performTextInput("000000")
+            tocar("entrar.")
+            esperar("ese código no es correcto")
+            captura("02-dos-pasos")
+            ui.onNode(hasSetTextAction()).performTextReplacement("123456")
+            tocar("entrar.")
+
+            // Inicio.
+            esperar("hola, lucía.")
+            captura("03-inicio")
+
+            // Plan: marcar, desmarcar no hace falta; lo de ayer viene arrastrado.
+            tocarIcono("plan")
+            esperar("de otros días.")
+            captura("04-plan")
+            tocarIcono("marcar regar las plantas")
+            cuando("marcada en la nube") { dia("$hoy").any { it["id"].texto == "t1" && it["done"].booleano == true } }
+            assertEquals("\"tocar\"", nube.datos["apuntes"]["no"].toString())
+            assertEquals("[1,2,3]", nube.datos["claveNueva"].toString())
+            tocarIcono("marcar leer veinte minutos")
+            cuando("recurrente en la nube") { nube.datos["recurringTasks"].lista!![0]["completadas"]["$hoy"].booleano == true }
+
+            // Mover con el menú de mantener pulsado.
+            ui.onNodeWithText("enviar el informe", substring = true).performTouchInput { longClick() }
+            esperar("pasar a mañana.")
+            captura("05-plan-menu")
+            tocar("pasar a mañana.")
+            cuando("movida") { dia("${hoy.plusDays(1)}").any { it["id"].texto == "t2" } }
+
+            // Crear.
+            tocarIcono("nueva tarea")
+            esperar("nueva tarea.")
+            ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
+            tocar("media.")
+            captura("06-editor")
+            tocar("guardar.")
+            cuando("creada") { dia("$hoy").any { it["title"].texto == "comprar pilas" && it["prioridad"].texto == "media" } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            esperar("comprar pilas")
+
+            // Abrir una existente con subtareas y añadir otra.
+            ui.onNodeWithText("devolver el libro", substring = true).performClick()
+            esperar("borrar tarea.")
+            ui.onNodeWithContentDescription("+ subtarea.").performTextInput("buscar el recibo")
+            ui.onNodeWithContentDescription("+ subtarea.").performImeAction()
+            cuando("subtarea") { dia("${hoy.minusDays(1)}").any { t -> t["subtasks"].lista.orEmpty().any { it["text"].texto == "buscar el recibo" } } }
+            captura("07-editor-existente")
+            volverDeHoja("borrar tarea.")
+
+            // Apuntar dos cosas, sin red, y que suban al volver.
+            nube.sinRed = true
+            tocarIcono("apuntar")
+            esperar("¿qué quieres apuntar?")
+            captura("08-apuntar-vacio")
+            ui.onNodeWithContentDescription("¿qué quieres apuntar?").performTextInput("dentista mañana a las 5 y comprar pan")
+            esperar("2 cosas")
+            captura("09-apuntar")
+            ui.onAllNodesWithText("apuntar.").onLast().performClick()
+            ui.waitUntilDoesNotExist(hasContentDescription("¿qué quieres apuntar?"), 10_000)
+            esperar("sin conexión")
+            captura("10-sin-conexion")
+            assertTrue(nube.datos["apuntesRecientes"].lista!!.isEmpty())
+            nube.sinRed = false
+            cuando("lo apuntado sube solo") { nube.datos["apuntesRecientes"].lista!!.size == 2 }
+            val e = nube.datos["entries"].lista!!.last { it["type"].texto == "event" && it["calendarLog"] == null }
+            assertEquals("17:00", e["time"].texto)
+
+            // Deshacer.
+            tocarIcono("apuntar")
+            esperar("lo último.")
+            tocar("lo último.")
+            esperar("lo que has apuntado.")
+            captura("11-ultimos")
+            ui.onAllNodesWithText("deshacer.").onFirst().performClick()
+            cuando("deshecho") { nube.datos["apuntesRecientes"].lista!!.any { it["deshecho"].booleano == true } }
+            volverDeHoja("lo que has apuntado.")
+
+            // Calendario y menú.
+            tocarIcono("calendario")
+            esperar("partido con los del trabajo")
+            captura("12-calendario")
+            tocarIcono("menú")
+            esperar("general.")
+            captura("13-menu")
+            ui.onNodeWithContentDescription("buscar un apartado.").performTextInput("plani")
+            esperar("planificador")
+            captura("14-menu-filtro")
+
+            // Girar o recrear no pierde el sitio ni la sesión, y el oscuro se ve.
+            escena.recreate()
+            esperar("planificador")
+            ui.onNodeWithContentDescription("buscar un apartado.").performTextReplacement("")
+            esperar("general.")
+            volverDelTeclado()
+            ui.waitUntilAtLeastOneExists(hasContentDescription("inicio"), 10_000)
+            tocarIcono("inicio")
+            esperar("hola, lucía.")
+            escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].ponerApariencia("oscuro") }
+            captura("15-inicio-oscuro")
+            tocarIcono("plan")
+            esperar("por hacer")
+            captura("16-plan-oscuro")
+
+            // Salir borra la copia de este móvil.
+            escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].salir() }
+            esperar("entra con tu cuenta.")
+            cuando("sin copia") { !File(contexto.filesDir, "bitacora/prueba").exists() }
+        }
+    }
+
+    private fun atras() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input keyevent 4").close()
+        Thread.sleep(700)
+    }
+
+    private fun hay(texto: String) = ui.onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty()
+
+    /// Atrás cierra primero el teclado, si está, y después la hoja.
+    private fun volverDeHoja(texto: String) {
+        repeat(3) { if (hay(texto)) atras() }
+        ui.waitUntilDoesNotExist(hasText(texto), 10_000)
+    }
+
+    private fun volverDelTeclado() {
+        if (ui.onAllNodesWithContentDescription("inicio").fetchSemanticsNodes().isEmpty()) atras()
+    }
+
+    @Test
+    fun elInterpreteDaLoMismoQueLaWeb() = runBlocking {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val banco = JsonBitacora.parseToJsonElement(inst.context.assets.open("apuntar-casos.json").use { it.readBytes().toString(Charsets.UTF_8) })
+        val ctx = JsonBitacora.decodeFromString(ContextoApuntar.serializer(), banco["contexto"].toString())
+        val i = InterpreteApuntar(inst.targetContext)
+        val a = banco["ahora"].lista!!.map { it.entero!! }
+        i.fijarAhora(a[0], a[1], a[2], a[3])
+        val distintas = banco["casos"].lista!!.filter { c -> i.interpretar(c["frase"].texto!!, null, ctx) != ApunteInterpretado.desdeJson(c["cosas"].toString()) }
+        assertEquals(emptyList<String>(), distintas.map { it["frase"].texto!!.take(80) })
+    }
+}

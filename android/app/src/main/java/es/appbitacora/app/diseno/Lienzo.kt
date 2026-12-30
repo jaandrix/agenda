@@ -158,6 +158,16 @@ object Lienzo {
     val sobreOscuroTenue @Composable @ReadOnlyComposable get() = actual.sobreOscuroTenue
     val sobreNaranja @Composable @ReadOnlyComposable get() = actual.sobreNaranja
     val filo @Composable @ReadOnlyComposable get() = actual.filo
+
+    // La hoja de apuntar, grafito en claro y en oscuro (Lienzo.swift).
+    val modal = c(0x2B2E35)
+    val modalElevado = c(0x393D46)
+    val sobreModal = c(0xF2F2F0)
+    val sobreModalSuave = c(0xF2F2F0, 0.62f)
+    val sobreModalTenue = c(0xF2F2F0, 0.36f)
+    val pulsableModal = c(0xFFFFFF, 0.1f)
+    val botonModal = c(0x111213)
+    val rojoModal = c(0xF07A6A)
     val filoFuerte @Composable @ReadOnlyComposable get() = actual.filoFuerte
     val filoOscuro @Composable @ReadOnlyComposable get() = actual.filoOscuro
     val positivo @Composable @ReadOnlyComposable get() = actual.positivo

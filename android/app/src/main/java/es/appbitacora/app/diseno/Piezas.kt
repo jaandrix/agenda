@@ -3,7 +3,6 @@ package es.appbitacora.app.diseno
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,9 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -42,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -114,7 +113,7 @@ fun IconoCuadrado(id: String, tono: TonoIcono = TonoIcono.CLARO, tamano: Dp = Me
         if (imagen != null) {
             Icon(painterResource(imagen), null, tint = tinta, modifier = Modifier.size(tamano * 0.52f))
         } else {
-            Icono(id, tinta = tinta, detalle = Lienzo.naranja, activo = tono == TonoIcono.OSCURO, tamano = tamano * 0.56f)
+            Icono(id, tinta, tamano = tamano * 0.5f)
         }
     }
 }
@@ -148,7 +147,7 @@ fun CabeceraPagina(titulo: String, subtitulo: String? = null, volver: (() -> Uni
         if (volver != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BotonRedondo("volver", tono = TonoRedondo.OSCURO, alTocar = volver) { t ->
-                    Text("‹", style = Letra.titulo.copy(fontSize = Letra.numero.fontSize), color = t)
+                    Icono("izquierda", t, tamano = 18.dp)
                 }
                 Spacer(Modifier.weight(1f))
                 derecha?.invoke()
@@ -271,8 +270,11 @@ fun BotonRedondo(etiqueta: String, tono: TonoRedondo = TonoRedondo.BLANCO, taman
 
 /// La casilla de marcar una tarea: círculo con aro; hecha, rellena de tinta con su check.
 @Composable
-fun CasillaMarcar(hecha: Boolean, marcar: () -> Unit) {
-    Box(Modifier.size(Medida.toque).pulsable(0.85f, rol = Role.Checkbox, alTocar = marcar), contentAlignment = Alignment.Center) {
+fun CasillaMarcar(hecha: Boolean, etiqueta: String = "", marcar: () -> Unit) {
+    Box(Modifier.size(Medida.toque).pulsable(0.85f, rol = Role.Checkbox, alTocar = marcar).semantics {
+        toggleableState = ToggleableState(hecha)
+        if (etiqueta.isNotEmpty()) contentDescription = "marcar $etiqueta"
+    }, contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
                 .background(if (hecha) Lienzo.tinta else Color.Transparent)
@@ -280,12 +282,7 @@ fun CasillaMarcar(hecha: Boolean, marcar: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             if (hecha) {
-                val check = Lienzo.tarjeta
-                Canvas(Modifier.size(12.dp)) {
-                    val w = size.width
-                    drawLine(check, Offset(w * 0.1f, w * 0.52f), Offset(w * 0.4f, w * 0.8f), 2.2.dp.toPx(), StrokeCap.Round)
-                    drawLine(check, Offset(w * 0.4f, w * 0.8f), Offset(w * 0.92f, w * 0.2f), 2.2.dp.toPx(), StrokeCap.Round)
-                }
+                Icono("hecho", Lienzo.tarjeta, tamano = 15.dp)
             }
         }
     }

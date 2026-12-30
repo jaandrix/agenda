@@ -2,6 +2,7 @@ package es.appbitacora.app.diseno
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -100,6 +101,14 @@ object Letra {
     val enlace = pieFuerte.copy(textDecoration = TextDecoration.Underline)
 }
 
+// Los calendarios, relojes y menús de Material, también en Poppins.
+private val tipografia = Typography().run {
+    fun TextStyle.casa() = copy(fontFamily = Poppins)
+    copy(displayLarge.casa(), displayMedium.casa(), displaySmall.casa(), headlineLarge.casa(), headlineMedium.casa(), headlineSmall.casa(),
+        titleLarge.casa(), titleMedium.casa(), titleSmall.casa(), bodyLarge.casa(), bodyMedium.casa(), bodySmall.casa(),
+        labelLarge.casa(), labelMedium.casa(), labelSmall.casa())
+}
+
 // Apariencia: «sistema», «claro» u «oscuro» (iOS: Ajustes → apariencia).
 @Composable
 fun TemaBitacora(apariencia: String = "sistema", contenido: @Composable () -> Unit) {
@@ -111,12 +120,18 @@ fun TemaBitacora(apariencia: String = "sistema", contenido: @Composable () -> Un
     val paleta = if (oscuro) PaletaOscura else PaletaClara
     val esquema = if (oscuro) {
         darkColorScheme(primary = paleta.naranja, onPrimary = paleta.sobreNaranja, background = paleta.fondo,
-            surface = paleta.tarjeta, onSurface = paleta.tinta, onBackground = paleta.tinta)
+            surface = paleta.tarjeta, onSurface = paleta.tinta, onBackground = paleta.tinta,
+            onSurfaceVariant = paleta.tintaSecundaria, surfaceContainer = paleta.tarjeta, surfaceContainerLow = paleta.tarjeta,
+            surfaceContainerHigh = paleta.tarjeta, surfaceContainerHighest = paleta.sutil, primaryContainer = paleta.naranjaSuave,
+            onPrimaryContainer = paleta.naranjaProfundo, outline = paleta.tintaTerciaria, outlineVariant = paleta.filoFuerte)
     } else {
         lightColorScheme(primary = paleta.naranja, onPrimary = paleta.sobreNaranja, background = paleta.fondo,
-            surface = paleta.tarjeta, onSurface = paleta.tinta, onBackground = paleta.tinta)
+            surface = paleta.tarjeta, onSurface = paleta.tinta, onBackground = paleta.tinta,
+            onSurfaceVariant = paleta.tintaSecundaria, surfaceContainer = paleta.tarjeta, surfaceContainerLow = paleta.tarjeta,
+            surfaceContainerHigh = paleta.tarjeta, surfaceContainerHighest = paleta.sutil, primaryContainer = paleta.naranjaSuave,
+            onPrimaryContainer = paleta.naranjaProfundo, outline = paleta.tintaTerciaria, outlineVariant = paleta.filoFuerte)
     }
     CompositionLocalProvider(LocalLienzo provides paleta) {
-        MaterialTheme(colorScheme = esquema, content = contenido)
+        MaterialTheme(colorScheme = esquema, typography = tipografia, content = contenido)
     }
 }

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.get
+import es.appbitacora.app.datos.lista
 import es.appbitacora.app.datos.texto
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -83,41 +84,100 @@ class AlmacenSesionCifrado(contexto: Context) : AlmacenSesion {
 
 class ErrorAcceso(mensaje: String) : Exception(mensaje)
 
-// AuthRepository.swift: correo y contraseña contra GoTrue, renovación con el refresh token y salida.
+/// El servidor ha rechazado la renovación (o la cuenta se cerró aquí): hay que volver a entrar.
+class SesionCerrada : Exception("tu sesión ha caducado. vuelve a entrar.")
+
+sealed class Entrada {
+    data class Dentro(val sesion: Sesion) : Entrada()
+    /// La cuenta tiene el código de dos pasos: falta verificarlo.
+    object FaltaCodigo : Entrada()
+}
+
+// AuthRepository.swift: correo y contraseña contra GoTrue, código de dos pasos si la cuenta lo tiene, renovación con el
+// refresh token y salida solo de este dispositivo.
 class AuthRepositorio(private val cliente: ClienteSupabase, private val almacen: AlmacenSesion) {
     private val cerrojo = Mutex()
 
+    // Entre la contraseña y el código la sesión vive solo en memoria: aún no vale para leer los datos.
+    private var aMedias: Pair<Sesion, String>? = null
+
     fun sesionGuardada(): Sesion? = almacen.leer()
 
-    suspend fun entrar(correo: String, clave: String): Sesion {
+    suspend fun entrar(correo: String, clave: String): Entrada {
+        aMedias = null
         val cuerpo = JsonObject(mapOf("email" to JsonPrimitive(correo.trim()), "password" to JsonPrimitive(clave))).toString()
         val r = cliente.enviar("auth/v1/token", "POST", mapOf("grant_type" to "password"), cuerpo = cuerpo, tiempoMs = 15_000)
-        if (r.codigo == 400 || r.codigo == 401) throw ErrorAcceso("correo o contraseña incorrectos.")
-        if (!r.ok) throw ErrorRed.Servidor(r.codigo, r.cuerpo)
+        if (!r.ok) throw ErrorAcceso(when {
+            r.codigo == 429 -> "demasiados intentos. espera un minuto y prueba otra vez."
+            r.cuerpo.contains("email_not_confirmed") || r.cuerpo.contains("Email not confirmed") -> "te falta confirmar el correo: abre el enlace que te mandamos."
+            r.codigo in 400..499 -> "correo o contraseña incorrectos."
+            else -> "el servidor no responde. prueba otra vez en un momento."
+        })
+        val s = leerSesion(r.cuerpo)
+        val factor = factorVerificado(r.cuerpo)
+        if (factor != null) {
+            aMedias = s to factor
+            return Entrada.FaltaCodigo
+        }
+        almacen.guardar(s)
+        return Entrada.Dentro(s)
+    }
+
+    suspend fun verificar(codigo: String): Sesion {
+        val (s, factor) = aMedias ?: throw ErrorAcceso("vuelve a escribir tu contraseña.")
+        val reto = cliente.enviar("auth/v1/factors/$factor/challenge", "POST", token = s.accessToken, cuerpo = "{}", tiempoMs = 15_000)
+        comprobarCodigo(reto)
+        val id = (JsonBitacora.parseToJsonElement(reto.cuerpo) as? JsonObject)["id"].texto ?: throw ErrorAcceso("respuesta extraña del servidor.")
+        val cuerpo = JsonObject(mapOf("challenge_id" to JsonPrimitive(id), "code" to JsonPrimitive(codigo.filter { it.isDigit() }))).toString()
+        val r = cliente.enviar("auth/v1/factors/$factor/verify", "POST", token = s.accessToken, cuerpo = cuerpo, tiempoMs = 15_000)
+        comprobarCodigo(r)
+        aMedias = null
         return leerSesion(r.cuerpo).also { almacen.guardar(it) }
+    }
+
+    fun olvidarAMedias() { aMedias = null }
+
+    private fun comprobarCodigo(r: Respuesta) {
+        if (r.ok) return
+        if (r.codigo == 401 || r.codigo == 403) aMedias = null
+        throw ErrorAcceso(when (r.codigo) {
+            429 -> "demasiados intentos. espera un minuto y prueba otra vez."
+            401, 403 -> "ha pasado demasiado tiempo. vuelve a escribir tu contraseña."
+            400, 422 -> "ese código no es correcto. prueba con el que sale ahora."
+            else -> "el servidor no responde. prueba otra vez en un momento."
+        })
     }
 
     /// La sesión con un token vigente; la renueva si caduca pronto (o si se fuerza tras un 401).
     suspend fun sesionValida(forzar: Boolean = false): Sesion = cerrojo.withLock {
-        val s = almacen.leer() ?: throw ErrorRed.NoAutorizado
+        val s = almacen.leer() ?: throw SesionCerrada()
         if (!forzar && !s.caducaPronto()) return@withLock s
         val cuerpo = JsonObject(mapOf("refresh_token" to JsonPrimitive(s.refreshToken))).toString()
         val r = cliente.enviar("auth/v1/token", "POST", mapOf("grant_type" to "refresh_token"), cuerpo = cuerpo, tiempoMs = 8_000)
-        if (r.codigo == 400 || r.codigo == 401) {
+        // Si mientras tanto se salió (o se entró con otra cuenta), lo renovado ya no vale: no se guarda encima.
+        if (almacen.leer()?.refreshToken != s.refreshToken) throw SesionCerrada()
+        if (r.codigo == 400 || r.codigo == 401 || r.codigo == 403) {
             almacen.borrar()
-            throw ErrorRed.NoAutorizado
+            throw SesionCerrada()
         }
         if (!r.ok) throw ErrorRed.Servidor(r.codigo, r.cuerpo)
         leerSesion(r.cuerpo).also { almacen.guardar(it) }
     }
 
+    /// Sale solo de este móvil: con el `scope` de fábrica se cerraban también la web y el iPhone.
     suspend fun salir() {
         val s = almacen.leer()
         almacen.borrar()
-        if (s != null) runCatching { cliente.enviar("auth/v1/logout", "POST", token = s.accessToken, tiempoMs = 6_000) }
+        aMedias = null
+        if (s != null) runCatching { cliente.enviar("auth/v1/logout", "POST", mapOf("scope" to "local"), token = s.accessToken, tiempoMs = 6_000) }
     }
 
     companion object {
+        /// El id del código de dos pasos (totp) verificado, si la cuenta lo tiene.
+        fun factorVerificado(texto: String): String? =
+            (JsonBitacora.parseToJsonElement(texto) as? JsonObject)["user"]["factors"].lista.orEmpty()
+                .firstOrNull { it["factor_type"].texto == "totp" && it["status"].texto == "verified" }["id"].texto
+
         fun leerSesion(texto: String): Sesion {
             val o = JsonBitacora.parseToJsonElement(texto) as? JsonObject ?: throw ErrorAcceso("respuesta extraña del servidor.")
             val acceso = o["access_token"].texto ?: throw ErrorAcceso("respuesta extraña del servidor.")

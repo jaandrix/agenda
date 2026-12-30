@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.math.BigDecimal
 
 // Lectura tolerante del JSON de la fila (JSONValue.swift): la web guarda a veces ids como número y fechas como texto,
 // así que todo se lee con estas propiedades y nunca con un decodificador estricto.
@@ -26,6 +27,10 @@ val JsonElement?.comoId: String?
         return p.content
     }
 
+/// Un número, venga como número o como texto («15»).
+val JsonElement?.decimal: BigDecimal? get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.trim()?.toBigDecimalOrNull()
+val JsonElement?.entero: Int? get() = decimal?.let { runCatching { it.toBigInteger().intValueExact() }.getOrNull() }
+
 operator fun JsonElement?.get(clave: String): JsonElement? = (this as? JsonObject)?.get(clave)
 
 /// Texto no vacío o null.
@@ -37,3 +42,12 @@ fun JsonObject.sin(clave: String): JsonObject = JsonObject(this - clave)
 fun js(s: String) = JsonPrimitive(s)
 fun js(b: Boolean) = JsonPrimitive(b)
 fun js(n: Long) = JsonPrimitive(n)
+fun js(n: Int) = JsonPrimitive(n)
+
+/// Un importe tal cual, sin pasar por Double: 12.5, 10.
+fun js(n: BigDecimal): JsonPrimitive {
+    val limpio = n.stripTrailingZeros()
+    return if (limpio.scale() <= 0) JsonPrimitive(limpio.toBigInteger()) else JsonPrimitive(limpio)
+}
+
+fun objeto(vararg pares: Pair<String, JsonElement>) = JsonObject(linkedMapOf(*pares))
