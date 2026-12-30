@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -158,8 +159,9 @@ class RecorridoTest {
             esperar("nueva tarea.")
             ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
             Thread.sleep(1_000) // la hoja se recoloca al salir el teclado
-            tocar("media.")
+            ui.onNodeWithText("media.").performScrollTo().performClick()
             captura("06-editor")
+            ui.onNodeWithText("nueva tarea.").performScrollTo()
             assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 60.dp)
             tocar("guardar.")
             cuando("creada") { dia("$hoy").any { it["title"].texto == "comprar pilas" && it["prioridad"].texto == "media" } }
@@ -169,7 +171,7 @@ class RecorridoTest {
             // Abrir una existente con subtareas y añadir otra.
             ui.onNodeWithText("devolver el libro", substring = true).performClick()
             esperar("borrar tarea.")
-            ui.onNodeWithContentDescription("+ subtarea.").performTextInput("buscar el recibo")
+            ui.onNodeWithContentDescription("+ subtarea.").performScrollTo().performTextInput("buscar el recibo")
             ui.onNodeWithContentDescription("+ subtarea.").performImeAction()
             cuando("subtarea") { dia("${hoy.minusDays(1)}").any { t -> t["subtasks"].lista.orEmpty().any { it["text"].texto == "buscar el recibo" } } }
             captura("07-editor-existente")
