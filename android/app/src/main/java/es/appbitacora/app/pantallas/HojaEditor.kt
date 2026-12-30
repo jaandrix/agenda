@@ -32,15 +32,21 @@ import kotlinx.coroutines.launch
 /// Lo común de los editores sencillos: título, campos, guardar abajo, y preguntar antes de borrar o de perder cambios.
 @Composable
 fun HojaEditor(titulo: String, cambiado: Boolean, vale: Boolean, borrar: Pair<String, Operacion>?, op: () -> Operacion?, guardar: suspend (List<Operacion>) -> Boolean,
-                       cerrarHoja: () -> Unit, boton: String = "guardar.", siempre: Boolean = false, campos: @Composable ColumnScope.() -> Unit) {
+                       cerrarHoja: () -> Unit, boton: String = "guardar.", siempre: Boolean = false, campos: @Composable ColumnScope.() -> Unit) =
+    HojaGuardar(titulo, cambiado, vale, borrar?.let { (t, o) -> t to suspend { guardar(listOf(o)) } }, { op()?.let { guardar(listOf(it)) } ?: true }, cerrarHoja, boton, siempre, campos)
+
+/// La misma hoja cuando lo que se guarda no es una operación (Social escribe directamente en el servidor).
+@Composable
+fun HojaGuardar(titulo: String, cambiado: Boolean, vale: Boolean, borrar: Pair<String, suspend () -> Boolean>?, guardar: suspend () -> Boolean,
+                cerrarHoja: () -> Unit, boton: String = "guardar.", siempre: Boolean = false, campos: @Composable ColumnScope.() -> Unit) {
     var pide by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
     Hoja(cerrarHoja, intentarCerrar = { if (cambiado) { pide = "descartar"; false } else true }) { cerrar ->
-        fun enviar(o: Operacion) {
+        fun enviar(f: suspend () -> Boolean) {
             if (guardando) return
             guardando = true
-            alcance.launch { if (guardar(listOf(o))) cerrar() else guardando = false }
+            alcance.launch { if (f()) cerrar() else guardando = false }
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Medida.margen), verticalArrangement = Arrangement.spacedBy(Medida.entreTarjetas)) {
             Text(titulo, style = Letra.titulo, color = Lienzo.tinta, modifier = Modifier.semantics { heading() })
@@ -48,7 +54,7 @@ fun HojaEditor(titulo: String, cambiado: Boolean, vale: Boolean, borrar: Pair<St
             if (borrar != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Enlace("borrar.", Lienzo.negativo) { pide = "borrar" } }
         }
         Box(Modifier.padding(horizontal = Medida.margen, vertical = Medida.s)) {
-            BotonCapsula(if (guardando) "guardando…" else boton, ancho = true, activo = vale && !guardando) { val o = if (cambiado || siempre) op() else null; if (o != null) enviar(o) else cerrar() }
+            BotonCapsula(if (guardando) "guardando…" else boton, ancho = true, activo = vale && !guardando) { if (cambiado || siempre) enviar(guardar) else cerrar() }
         }
         when (pide) {
             "borrar" -> Confirmar(borrar!!.first, si = "borrar.", alCancelar = { pide = null }) { pide = null; enviar(borrar.second) }

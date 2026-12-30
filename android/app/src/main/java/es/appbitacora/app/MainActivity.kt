@@ -9,6 +9,7 @@ import es.appbitacora.app.pantallas.documentos.DocumentosPantalla
 import es.appbitacora.app.pantallas.documentos.EditorFicha
 import es.appbitacora.app.pantallas.documentos.FichaAbierta
 import es.appbitacora.app.pantallas.objetivos.EditorObjetivo
+import es.appbitacora.app.pantallas.social.SocialPantalla
 import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
 import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
 import es.appbitacora.app.pantallas.objetivos.ServicioObjetivos
@@ -307,6 +308,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "objetivos" -> ObjetivosPantalla(d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.VerObjetivo(it) }, { hoja = HojaAbierta.EditarObjetivo(it) }, alMenu)
                             "documentos" -> DocumentosPantalla(d, estado.documentos, { hoja = HojaAbierta.Documento(it) }, { hoja = HojaAbierta.Documento(FichaAbierta(es.appbitacora.app.datos.Ids.nuevo("entry", letras = 6), null)) },
                                 estado::saleUnMomento, estado::avisar, { estado.abrirWeb(contexto, "documents") }, alMenu)
+                            "social" -> SocialPantalla(estado.social, estado::avisar, { estado.abrirWeb(contexto, "friends") }, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()

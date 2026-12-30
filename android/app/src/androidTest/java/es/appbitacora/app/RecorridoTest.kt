@@ -72,10 +72,13 @@ class RecorridoTest {
     private class Nube(@Volatile var datos: JsonObject) {
         @Volatile var sinRed = false
         @Volatile var archivos = listOf("1700000000000_seguro_del_coche.pdf", "1700000000001_factura.png")
+        val gastos = java.util.concurrent.CopyOnWriteArrayList(listOf("""{"id":"g1","grupo_id":"gr","tipo":"gasto","titulo":"cena del viernes","importe":90.00,"pagado_por":"m2","modo":"igual","fecha":"2026-12-20","categoria":"comida",
+            "reparto":[{"miembro":"m1","importe":30},{"miembro":"m2","importe":30},{"miembro":"m3","importe":30}]}"""))
+        @Volatile var compartidos = """[{"id":"ec1","remitente_id":"u2","destinatario_id":"prueba","nota":"¿te vienes?","evento":{"title":"concierto en la plaza","date":"2027-01-09","time":"21:00","place":"Plaza Mayor","eventType":"concierto"}}]"""
         fun huellas() = JsonObject(datos.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value.toString().hashCode().toString()) })
 
         @Synchronized
-        fun responder(url: String, cuerpo: String?): Respuesta {
+        fun responder(metodo: String, url: String, cuerpo: String?): Respuesta {
             if (sinRed) throw ErrorRed.SinConexion
             fun sesion(factores: String) = """{"access_token":"t","refresh_token":"r","expires_in":3600,"user":{"id":"prueba","email":"prueba@ejemplo.test","factors":$factores}}"""
             return when {
@@ -90,6 +93,14 @@ class RecorridoTest {
                     archivos = archivos.map { if ("prueba/$it" == o["sourceKey"].texto) o["destinationKey"].texto!!.removePrefix("prueba/") else it }
                     Respuesta(200, "{}")
                 }
+                "rest/v1/grupos_gastos_miembros" in url -> Respuesta(200, """[{"id":"m1","grupo_id":"gr","user_id":"prueba","nombre":"Lucía"},{"id":"m2","grupo_id":"gr","user_id":"u2","nombre":"Marta"},{"id":"m3","grupo_id":"gr","user_id":null,"nombre":"Nico"}]""")
+                "rest/v1/grupos_gastos" in url -> Respuesta(200, """[{"id":"gr","nombre":"Fin de semana","descripcion":"la casa rural","creador_id":"prueba"}]""")
+                "rest/v1/gastos_compartidos" in url -> { if (metodo == "POST") gastos.add(0, cuerpo!!); Respuesta(200, gastos.joinToString(",", "[", "]")) }
+                "rest/v1/eventos_compartidos" in url -> { if (metodo == "DELETE") compartidos = "[]"; Respuesta(200, compartidos) }
+                "rest/v1/amistades" in url -> Respuesta(200, """[{"friend_id":"u2","friend_nombre":"Marta"}]""")
+                "rest/v1/solicitudes_amistad" in url -> Respuesta(200, """[{"id":7,"remitente_id":"u3","destinatario_id":"prueba","estado":"pendiente"}]""")
+                "rest/v1/codigos_amigo" in url -> Respuesta(200, """[{"codigo":"ABCD2345"}]""")
+                "rest/v1/perfiles_publicos" in url -> Respuesta(200, """[{"user_id":"u3","nombre_publico":"Rocío"},{"user_id":"prueba","nombre_publico":"Lucía"}]""")
                 "guardar_bitacora" in url -> {
                     val o = JsonBitacora.parseToJsonElement(cuerpo!!)
                     val h = huellas()
@@ -138,8 +149,8 @@ class RecorridoTest {
     private fun esperar(texto: String, conDescripcion: Boolean = false) =
         ui.waitUntilAtLeastOneExists(if (conDescripcion) hasContentDescription(texto) else hasText(texto, substring = true), 15_000)
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
-    private fun tocar(texto: String) = ui.onNodeWithText(texto).performClick()
-    private fun tocarIcono(que: String) = ui.onNodeWithContentDescription(que).performClick()
+    private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performClick() }
+    private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); ui.onNodeWithContentDescription(que).performClick() }
     private fun cuando(que: String, f: () -> Boolean) = ui.waitUntil(que, 15_000) { f() }
     private fun plan() = nube.datos["dayPlanner"]
     private fun dia(d: String) = plan()["days"][d].lista.orEmpty()
@@ -278,7 +289,7 @@ class RecorridoTest {
         // Si otra prueba falla a medias, deja la sesión abierta: cada una empieza desde el acceso.
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         listOf("ajustes", "sesion").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
-        Entorno.transporte = { _, url, _, cuerpo, _ -> nube.responder(url, cuerpo) }
+        Entorno.transporte = { metodo, url, _, cuerpo, _ -> nube.responder(metodo, url, cuerpo) }
     }
 
     private fun acceder() {
@@ -294,8 +305,13 @@ class RecorridoTest {
 
     private fun abrirDelMenu(nombre: String) {
         tocarIcono("menú")
-        esperar("general.")
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(nombre))
+        // El menú recuerda por dónde ibas, así que no hay un texto fijo que esperar.
+        for (n in 1..20) {
+            Thread.sleep(500)
+            val r = runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(nombre)) }
+            if (r.isSuccess) break
+            if (n == 20) throw r.exceptionOrNull()!!
+        }
         ui.onAllNodesWithText(nombre).onLast().performClick()
     }
 
@@ -732,6 +748,47 @@ class RecorridoTest {
             captura("87-archivo")
             tocar("cambiar el nombre.")
             cuando("renombrado") { "mi_seguro.pdf" in nube.archivos }
+        }
+    }
+
+    // Un grupo con sus cuentas, un gasto nuevo, un evento recibido y los amigos.
+    @Test
+    fun social() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("social")
+            esperar("Fin de semana")
+            captura("90-social")
+            tocar("Fin de semana")
+            esperar("cena del viernes")
+            captura("91-grupo")
+            tocar("apuntar un gasto.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("importe en euros."), 10_000)
+            ui.onNodeWithContentDescription("cena, gasolina, supermercado…").performTextInput("gasolina")
+            ui.onNodeWithContentDescription("importe en euros.").performTextInput("40,01")
+            Thread.sleep(700)
+            captura("92-gasto")
+            ui.onNodeWithContentDescription("Nico, paga").performScrollTo().performClick()
+            captura("93-reparto")
+            tocar("guardar.")
+            cuando("gasto apuntado") { nube.gastos.size == 2 }
+            val g = JsonBitacora.parseToJsonElement(nube.gastos[0])
+            assertEquals("40.01", g["importe"].toString())
+            assertEquals(listOf("20.01", "20"), g["reparto"].lista!!.map { it["importe"].toString() })
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            tocar("saldos.")
+            esperar("cómo saldar.")
+            captura("94-saldos")
+            atras()
+            tocar("eventos. 1")
+            esperar("concierto en la plaza")
+            captura("95-recibido")
+            tocar("añadir.")
+            cuando("evento añadido") { nube.compartidos == "[]" && nube.datos["entries"].lista!!.any { it["title"].texto == "concierto en la plaza" && it["categoryId"].texto == "cat_evento" } }
+            tocar("amigos. 1")
+            esperar("Rocío")
+            captura("96-amigos")
         }
     }
 

@@ -41,6 +41,8 @@ import es.appbitacora.app.nucleo.ArchivosPorHttp
 import es.appbitacora.app.nucleo.TransporteArchivos
 import es.appbitacora.app.nucleo.Servidor
 import es.appbitacora.app.nucleo.EstadoDocumentos
+import es.appbitacora.app.nucleo.EstadoSocial
+import es.appbitacora.app.nucleo.RepositorioSocial
 import es.appbitacora.app.nucleo.RepositorioDocumentos
 import es.appbitacora.app.nucleo.Transporte
 import es.appbitacora.app.nucleo.porHttp
@@ -87,6 +89,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     val finanzas = MotorFinanzas(app)
     private val servidor = Servidor(cliente, auth, Entorno.archivos)
     val documentos = EstadoDocumentos(RepositorioDocumentos(app, servidor), viewModelScope, ::avisar) { hacer(it) }
+    val social = EstadoSocial(RepositorioSocial(servidor), viewModelScope, ::avisar, ::guardar)
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
@@ -363,6 +366,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         _bloqueada.value = false
         viewModelScope.launch {
             documentos.olvidar()
+            social.olvidar()
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)
             _bloqueo.value = false

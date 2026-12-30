@@ -278,7 +278,7 @@ private fun LazyListScope.recetas(v: VistaDespensa, abrir: (DespensaAbierta) -> 
             Column(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque).pulsable(0.98f) { abrir(DespensaAbierta.VerReceta(r.id)) }) {
                 Text(r.nombre.lowercase().removeSuffix(".") + ".", style = Letra.tituloTarjeta, color = Lienzo.tinta)
                 Text(listOfNotNull(r.raciones?.let { if (it == 1) "1 ración" else "$it raciones" }, "${r.ingredientes.size} ingredientes", if (ya > 0) "$ya ya en la lista" else null,
-                    coste?.let { "≈ ${euros(it.total)}" + if (it.conPrecio < it.distintos) " con ${it.conPrecio} precios" else "" }).joinToString(", ") + ".", style = Letra.pie, color = Lienzo.tintaSecundaria)
+                    coste?.let { "≈ ${euros(it.total)}" + if (it.conPrecio < it.distintos) " con ${it.conPrecio} ${if (it.conPrecio == 1) "precio" else "precios"}" else "" }).joinToString(", ") + ".", style = Letra.pie, color = Lienzo.tintaSecundaria)
                 if (r.ingredientes.isNotEmpty()) Text(r.ingredientes.joinToString(", ") { it.linea.lowercase() } + ".", style = Letra.detalle, color = Lienzo.tintaSecundaria, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Medida.xs))
             }
             if (r.ingredientes.isNotEmpty()) BotonCapsula("a la lista.", TonoCapsula.CLARO) { abrir(DespensaAbierta.Pasar(r)) }
