@@ -95,7 +95,7 @@ class RecorridoTest {
           {"id":"e2","type":"birthday","title":"Marta","birthDate":"1996-${hoy.toString().drop(5).replace("02-29", "02-28")}"},
           {"id":"e3","type":"event","title":"clase de inglés","date":"${hoy.minusDays(7)}","time":"18:00","eventType":"estudios","repite":{"cada":"semana"}},
           {"id":"e4","type":"subscription","title":"Música","amount":10.99,"renewalDay":${hoy.dayOfMonth}}],
-        "notes":[{"id":"n1","date":"${hoy.minusDays(1)}","content":"ideas para el viaje\\nllevar la guía","createdAt":"${hoy.minusDays(1)}T09:00:00.000Z"}],
+        "notes":[{"id":"n1","date":"${hoy.minusDays(1)}","content":"ideas para el viaje\nllevar la guía","createdAt":"${hoy.minusDays(1)}T09:00:00.000Z"}],
         "habits":[{"id":"h1","texto":"estirar","activo":true,"momento":"manana","frecuencia":{"tipo":"diaria"},"completadas":{"${hoy.minusDays(1)}":true,"${hoy.minusDays(2)}":true}},
           {"id":"h2","texto":"beber agua","activo":true,"momento":"","objetivoDia":8,"unidad":"vasos","cuentas":{"$hoy":2},"completadas":{}},
           {"id":"h3","texto":"nadar","activo":true,"momento":"tarde","frecuencia":{"tipo":"semana","veces":2},"completadas":{}}],
