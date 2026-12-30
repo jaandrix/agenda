@@ -65,6 +65,17 @@ private fun DrawScope.pequeno(id: String, k: Float, tinta: Color) {
         "puntos" -> { punto(5.5f, 12f, 3.4f); punto(12f, 12f, 3.4f); punto(18.5f, 12f, 3.4f) }
         "buscar" -> { drawCircle(tinta, 5.8f * k, Offset(10.5f * k, 10.5f * k), style = Stroke(2.6f * k)); linea(15f, 15f, 19.5f, 19.5f) }
         "web" -> { linea(8f, 6f, 18f, 6f, 18f, 16f); linea(18f, 6f, 6.5f, 17.5f) }
+        "ver", "tapar" -> {
+            val p = Path().apply {
+                moveTo(3f * k, 12f * k)
+                quadraticTo(12f * k, 2.5f * k, 21f * k, 12f * k)
+                quadraticTo(12f * k, 21.5f * k, 3f * k, 12f * k)
+                close()
+            }
+            drawPath(p, tinta, style = Stroke(2.4f * k, join = StrokeJoin.Round))
+            punto(12f, 12f, 5.4f)
+            if (id == "tapar") linea(5f, 19.5f, 19f, 4.5f)
+        }
         "salir" -> { linea(12f, 4.5f, 5.5f, 4.5f, 5.5f, 19.5f, 12f, 19.5f); linea(10.5f, 12f, 19.5f, 12f); linea(16f, 8.5f, 19.5f, 12f, 16f, 15.5f) }
         "tema" -> {
             drawCircle(tinta, 8f * k, Offset(12f * k, 12f * k), style = Stroke(2.6f * k))

@@ -100,7 +100,12 @@ class RecorridoTest {
           {"id":"h2","texto":"beber agua","activo":true,"momento":"","objetivoDia":8,"unidad":"vasos","cuentas":{"$hoy":2},"completadas":{}},
           {"id":"h3","texto":"nadar","activo":true,"momento":"tarde","frecuencia":{"tipo":"semana","veces":2},"completadas":{}}],
         "apuntesRecientes":[],"studies":{"subjects":[{"id":"a1","name":"Historia"}],"schedule":{}},
-        "financePro":{"accounts":[],"categories":[],"transactions":[]},"listaCompra":{"listas":[],"actual":null}}""").datos)
+        "financeProfile":{"cashTarget":5000,"budgetPlans":{"${hoy.toString().take(7)}":{"salary":1500,"contributions":0,"allocations":[{"id":"a1","label":"Comida","amount":250,"categoryId":"cat_comida"}]}}},
+        "financePro":{"accounts":{"efectivo":{"name":"Efectivo","balance0":60},"bancos":{"name":"Banco","balance0":900},"online":{"name":"Online","balance0":120}},"categories":[],"loQueNoEntiendo":[1],
+          "transactions":[{"id":"m1","date":"${hoy.minusDays(40)}","account":"bancos","type":"income","amount":1500,"category":"cat_sueldo","note":"nómina"},
+            {"id":"m2","date":"${hoy.minusDays(30)}","account":"bancos","type":"expense","amount":320.4,"category":"cat_vivienda","note":"alquiler"},
+            {"id":"m3","date":"$hoy","account":"online","type":"expense","amount":45.2,"category":"cat_comida","note":"súper de la semana"},
+            {"id":"m4","date":"$hoy","account":"bancos","type":"expense","amount":18,"note":"pago sin saber","needsReview":true}]},"listaCompra":{"listas":[],"actual":null}}""").datos)
 
     private fun captura(nombre: String) {
         ui.waitForIdle()
@@ -111,7 +116,9 @@ class RecorridoTest {
         inst.uiAutomation.takeScreenshot()?.let { b -> File(carpeta, "$nombre.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
     }
 
-    private fun esperar(texto: String) = ui.waitUntilAtLeastOneExists(hasText(texto, substring = true), 15_000)
+    private fun esperar(texto: String, conDescripcion: Boolean = false) =
+        ui.waitUntilAtLeastOneExists(if (conDescripcion) hasContentDescription(texto) else hasText(texto, substring = true), 15_000)
+    private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
     private fun tocar(texto: String) = ui.onNodeWithText(texto).performClick()
     private fun tocarIcono(que: String) = ui.onNodeWithContentDescription(que).performClick()
     private fun cuando(que: String, f: () -> Boolean) = ui.waitUntil(que, 15_000) { f() }
@@ -345,6 +352,57 @@ class RecorridoTest {
             tocar("abrirla ya.")
             cuando("carta abierta") { nube.datos["notes"].lista!!.any { it["carta"]["abierta"].texto != null && it["content"].texto == "para mí, dentro de un tiempo" } }
 
+            // Finanzas: las cifras del motor, un gasto, cambiarlo, buscarlo y borrarlo.
+            abrirDelMenu("finanzas")
+            ui.waitUntilAtLeastOneExists(hasText("2196,40", substring = true), 60_000)
+            captura("30-finanzas")
+            tocar("gasto.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("0,00"), 15_000)
+            ui.onNodeWithContentDescription("0,00").performTextInput("12,35")
+            ui.onNodeWithContentDescription("nota, si quieres.").performScrollTo().performTextInput("merienda")
+            Thread.sleep(1_000)
+            captura("31-movimiento")
+            ui.onNodeWithText("comida y bebida").performScrollTo().performClick()
+            captura("32-movimiento-categoria")
+            tocar("guardar.")
+            cuando("gasto en la nube") { movimientos().any { it["note"].texto == "merienda" && it["amount"].toString() == "12.35" && it["category"].texto == "cat_comida" && it["account"].texto == "efectivo" } }
+            assertEquals("[1]", nube.datos["financePro"]["loQueNoEntiendo"].toString())
+            ui.waitUntilDoesNotExist(hasContentDescription("0,00"), 10_000)
+            esperar("2184,05")
+            tocar("plan.")
+            esperar("presupuestos.")
+            captura("33-plan-mes")
+            tocar("movimientos.")
+            esperar("buscar un movimiento.", conDescripcion = true)
+            esperar("nómina")
+            captura("34-movimientos")
+            ui.onNodeWithContentDescription("buscar un movimiento.").performTextInput("merien")
+            ui.waitUntilDoesNotExist(hasText("nómina"), 10_000)
+            tocar("merienda")
+            esperar("borrar movimiento.")
+            ui.onNodeWithText("borrar movimiento.").performScrollTo().performClick()
+            esperar("¿borrar este movimiento?")
+            tocar("borrar.")
+            cuando("borrado") { movimientos().none { it["note"].texto == "merienda" } }
+            ui.waitUntilDoesNotExist(hasText("borrar movimiento."), 10_000)
+            tocar("resumen.")
+            esperar("fin de mes.")
+            captura("35-resumen")
+            tocar("cuentas.")
+            esperar("1 movimiento por ajustar.")
+            tocar("1 movimiento por ajustar.")
+            esperar("por ajustar.")
+            tocar("pago sin saber")
+            ui.waitUntilAtLeastOneExists(hasText("borrar movimiento."), 15_000)
+            ui.onNodeWithText("ocio").performScrollTo().performClick()
+            tocar("guardar.")
+            cuando("revisado") { movimientos().any { it["id"].texto == "m4" && it["category"].texto == "cat_ocio" && it["needsReview"].booleano != true } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            tocarIcono("tapar las cifras")
+            esperar("•••")
+            captura("36-finanzas-tapadas")
+            tocarIcono("enseñar las cifras")
+
             // Mantener pulsado el menú enseña lo que más se abre.
             ui.onNodeWithContentDescription("menú").performTouchInput { longClick() }
             esperar("más usados.")
@@ -355,6 +413,9 @@ class RecorridoTest {
             abrirDelMenu("rutinas")
             esperar("de 4 hoy.")
             captura("28-rutinas-oscuro")
+            abrirDelMenu("finanzas")
+            esperar("2196,40")
+            captura("37-finanzas-oscuro")
             escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].salir() }
             esperar("entra con tu cuenta.")
         }

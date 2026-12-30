@@ -10,6 +10,11 @@ class Preferencias(contexto: Context) {
         get() = p.getString("apariencia", null) ?: "sistema"
         set(v) = p.edit().putString("apariencia", v).apply()
 
+    /// Tapa las cifras de Finanzas solo en este móvil.
+    var taparCifras: Boolean
+        get() = p.getBoolean("taparCifras", false)
+        set(v) = p.edit().putBoolean("taparCifras", v).apply()
+
     fun contarVisita(vista: String) = p.edit().putInt("visita.$vista", visitas(vista) + 1).apply()
     private fun visitas(vista: String) = p.getInt("visita.$vista", 0)
 

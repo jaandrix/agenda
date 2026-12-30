@@ -28,10 +28,12 @@ class PaginaOculta(private val contexto: Context, private val carpeta: String, p
         cerrojo.withLock {
             val nueva = web == null
             val w = web ?: withTimeoutOrNull(60_000) { cargar() } ?: throw MotorParado("el motor de cálculo no ha arrancado.")
-            withTimeoutOrNull(30_000) { Listo(f({ evaluar(w, it) }, nueva)) }?.valor ?: run {
+            val r = withTimeoutOrNull(30_000) { Listo(f({ evaluar(w, it) }, nueva)) }
+            if (r == null) {
                 soltar()
                 throw MotorParado("el motor de cálculo no responde.")
             }
+            r.valor
         }
     }
 
@@ -64,15 +66,21 @@ class PaginaOculta(private val contexto: Context, private val carpeta: String, p
                 return true
             }
         }
-        w.loadDataWithBaseURL(null, "<!doctype html><title>$carpeta</title><body>", "text/html", "utf-8", null)
-        lista.await()
-        textos.forEach { evaluar(w, "$it\n;true") }
-        if (evaluar(w, prueba) != "true") {
-            w.destroy()
-            throw MotorParado("este móvil lleva un Android System WebView antiguo. actualízalo en Google Play.")
+        try {
+            preparar(w, textos, lista)
+        } catch (e: Throwable) {
+            if (web !== w) w.destroy()
+            throw e
         }
         web = w
         return w
+    }
+
+    private suspend fun preparar(w: WebView, textos: List<String>, lista: CompletableDeferred<Unit>) {
+        w.loadDataWithBaseURL(null, "<!doctype html><title>$carpeta</title><body>", "text/html", "utf-8", null)
+        lista.await()
+        textos.forEach { evaluar(w, "$it\n;true") }
+        if (evaluar(w, prueba) != "true") throw MotorParado("este móvil lleva un Android System WebView antiguo. actualízalo en Google Play.")
     }
 
     private suspend fun evaluar(w: WebView, js: String): String {

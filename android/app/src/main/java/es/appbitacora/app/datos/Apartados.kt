@@ -18,7 +18,7 @@ object Apartados {
     private fun a(vista: String, nombre: String) = Apartado(vista, nombre)
 
     /// Los que ya tienen pantalla propia en Android, con la pestaña o la pantalla que los abre.
-    val nativos = mapOf("calendar" to "calendario", "planner" to "plan", "habits" to "rutinas", "notes" to "notas")
+    val nativos = mapOf("calendar" to "calendario", "planner" to "plan", "habits" to "rutinas", "notes" to "notas", "finances" to "finanzas")
 
     fun web(vista: String) = "https://appbitacora.es/app/#$vista"
 

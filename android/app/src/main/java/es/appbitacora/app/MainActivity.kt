@@ -1,7 +1,6 @@
 package es.appbitacora.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -43,6 +42,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.appbitacora.app.datos.Apartados
 import es.appbitacora.app.datos.FichaNota
+import es.appbitacora.app.datos.booleano
+import es.appbitacora.app.pantallas.finanzas.Cifras
+import es.appbitacora.app.pantallas.finanzas.EditorMovimiento
+import es.appbitacora.app.pantallas.finanzas.FinanzasPantalla
+import es.appbitacora.app.pantallas.finanzas.MovimientoAbierto
+import es.appbitacora.app.pantallas.finanzas.RevisarHoja
+import es.appbitacora.app.pantallas.finanzas.ServicioFinanzas
+import es.appbitacora.app.pantallas.finanzas.SuscripcionesHoja
 import es.appbitacora.app.datos.RecurrenteHoy
 import es.appbitacora.app.datos.RutinaHoy
 import es.appbitacora.app.datos.TareaPlan
@@ -146,6 +153,9 @@ private sealed class HojaAbierta {
     class CuentaRutina(val r: RutinaHoy) : HojaAbierta()
     class CerrarCarta(val n: FichaNota) : HojaAbierta()
     object MasUsados : HojaAbierta()
+    class Movimiento(val a: MovimientoAbierto) : HojaAbierta()
+    object Revisar : HojaAbierta()
+    object Suscripciones : HojaAbierta()
 }
 
 @Composable
@@ -164,8 +174,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         if (vista.isNotEmpty()) estado.preferencias.contarVisita(vista)
         val nativa = Apartados.nativos[vista]
         if (nativa != null) { activa = nativa; return }
-        val abierta = runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Apartados.web(vista)))) }.isSuccess
-        if (!abierta) estado.avisar("no hay navegador para abrir la web.")
+        estado.abrirWeb(contexto, vista)
     }
     val abrirTarea: (TareaPlan) -> Unit = { hoja = HojaAbierta.Tarea(TareaAbierta(it, it.dia)) }
     fun salir() { if (sync.pendientes > 0) saliendo = true else estado.salir() }
@@ -178,6 +187,12 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val enPestana = pestanas.any { it.id == activa }
     BackHandler(activa != "inicio") { activa = if (enPestana) "inicio" else "menu" }
     val alMenu = { activa = "menu" }
+    // Con las cifras ocultas en la cuenta, el ojo las enseña hasta cerrar la app; sin eso, las tapa solo en este móvil.
+    val ocultasEnCuenta = d?.valor("blurFinances").booleano == true
+    var tapadas by remember(ocultasEnCuenta) { mutableStateOf(ocultasEnCuenta || estado.preferencias.taparCifras) }
+    val finanzas = remember(estado) {
+        ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") })
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -194,6 +209,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "calendario" -> CalendarioPantalla(d, abrirTarea, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(dia = it)) }, estado::marcar)
                             "rutinas" -> RutinasPantalla(d, alMenu, { hoja = HojaAbierta.Rutina(RutinaAbierta(it)) }, { hoja = HojaAbierta.CuentaRutina(it) }) { estado.hacer(it) }
                             "notas" -> NotasPantalla(d, alMenu, estado::avisar, { hoja = HojaAbierta.CerrarCarta(it) }, estado::guardar)
+                            "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
+                                { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }) { hoja = HojaAbierta.Suscripciones }
                             else -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
                                 MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, apariencia, estado::ponerApariencia,
@@ -229,6 +246,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                 estado::guardar, estado::avisar, { hoja = HojaAbierta.Recientes }) { if (hoja === h) hoja = null }
         }
         HojaAbierta.Recientes -> RecientesHoja(d, { estado.hacer(it) }, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(it)) }) { if (hoja === HojaAbierta.Recientes) hoja = null }
+        is HojaAbierta.Movimiento -> androidx.compose.runtime.key(h) { EditorMovimiento(h.a, d, finanzas) { if (hoja === h) hoja = null } }
+        HojaAbierta.Revisar -> RevisarHoja(d, finanzas, Cifras(tapadas), { hoja = HojaAbierta.Movimiento(MovimientoAbierto(it.id, it.tipo)) }) { if (hoja === HojaAbierta.Revisar) hoja = null }
+        HojaAbierta.Suscripciones -> SuscripcionesHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Suscripciones) hoja = null }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit
     }

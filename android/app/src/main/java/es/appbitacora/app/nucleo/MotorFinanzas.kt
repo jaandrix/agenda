@@ -31,8 +31,12 @@ class MotorFinanzas(contexto: Context) {
     /// Lee una función de `__fin`. El texto es el JSON que devuelve.
     suspend fun leer(doc: DocumentoBitacora, llamada: String): JsonElement = pagina.usar { evaluar, nueva ->
         cargar(doc, evaluar, nueva)
-        analizar(pedir(evaluar, llamada))
+        analizar(pedir(evaluar, llamada)).also { ultimas.remove(llamada); ultimas[llamada] = it; if (ultimas.size > 12) ultimas.remove(ultimas.keys.first()) }
     }
+
+    /// Lo último que respondió a esa llamada: se enseña al volver mientras se calcula lo de ahora.
+    private val ultimas = LinkedHashMap<String, JsonElement>()
+    fun ultima(llamada: String): JsonElement? = ultimas[llamada]
 
     suspend fun cambiar(doc: DocumentoBitacora, llamada: String): CambioMotor = pagina.usar { evaluar, nueva ->
         cargar(doc, evaluar, nueva)
@@ -58,6 +62,7 @@ class MotorFinanzas(contexto: Context) {
     suspend fun olvidar() {
         puesto = null
         ultimaPreparacion = null
+        ultimas.clear()
         pagina.cerrar()
     }
 
@@ -73,7 +78,11 @@ class MotorFinanzas(contexto: Context) {
         if (puesto == valores) return
         // «null» y no vacío: sin el dato, el motor se queda con lo que tuviera de antes.
         val textos = withContext(Dispatchers.Default) { valores.map { literal(it?.toString() ?: "null") } }
-        if (pedir(evaluar, "__fin.cargar(${textos.joinToString(",")},true)") != "igual") sinPreparar = true
+        // Si esto se corta a medias, la próxima vez se carga y se prepara otra vez.
+        val antes = sinPreparar
+        puesto = null
+        sinPreparar = true
+        if (pedir(evaluar, "__fin.cargar(${textos.joinToString(",")},true)") == "igual") sinPreparar = antes
         puesto = valores
     }
 

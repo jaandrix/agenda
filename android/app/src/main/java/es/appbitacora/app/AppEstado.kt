@@ -1,10 +1,14 @@
 package es.appbitacora.app
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import es.appbitacora.app.datos.Apartados
 import es.appbitacora.app.datos.Operacion
 import es.appbitacora.app.datos.TareaPlan
 import es.appbitacora.app.nucleo.AlmacenLocal
@@ -13,9 +17,12 @@ import es.appbitacora.app.nucleo.AuthRepositorio
 import es.appbitacora.app.nucleo.ClienteSupabase
 import es.appbitacora.app.nucleo.Entrada
 import es.appbitacora.app.nucleo.ErrorAcceso
+import es.appbitacora.app.nucleo.ErrorFinanzas
 import es.appbitacora.app.nucleo.ErrorRed
 import es.appbitacora.app.nucleo.FinSync
 import es.appbitacora.app.nucleo.InterpreteApuntar
+import es.appbitacora.app.nucleo.MotorFinanzas
+import es.appbitacora.app.nucleo.MotorParado
 import es.appbitacora.app.nucleo.MotorSync
 import es.appbitacora.app.nucleo.Preferencias
 import es.appbitacora.app.nucleo.RemotoSupabase
@@ -34,6 +41,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 sealed class Fase {
     object Cargando : Fase()
@@ -58,6 +67,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     private val trabajo = Dispatchers.IO.limitedParallelism(1)
     val preferencias = Preferencias(app)
     val interprete = InterpreteApuntar(app)
+    val finanzas = MotorFinanzas(app)
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
@@ -185,9 +195,39 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /// Un cambio de Finanzas: lo calcula el motor y se guarda lo que diga. Devuelve su resultado, o null si no se guardó
+    /// (ya se ha dicho por qué).
+    suspend fun cambiarFinanzas(llamada: String): JsonElement? {
+        val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return null
+        return try {
+            val c = finanzas.cambiar(doc, llamada)
+            if (c.operacion != null && !guardar(listOf(c.operacion))) null else c.resultado ?: JsonNull
+        } catch (e: ErrorFinanzas) {
+            avisar(e.message.orEmpty().replaceFirstChar { it.lowercase() }.trimEnd('.') + ".")
+            null
+        } catch (e: MotorParado) {
+            avisar(e.message.orEmpty())
+            null
+        }
+    }
+
+    /// Lo que la web apunta sola al abrir Finanzas (cargos de suscripciones, gastos programados, el punto del mes).
+    fun prepararFinanzas() {
+        viewModelScope.launch {
+            val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return@launch
+            val op = try { finanzas.preparar(doc) } catch (e: ErrorFinanzas) { null } catch (e: MotorParado) { null }
+            if (op != null) guardar(listOf(op))
+        }
+    }
+
     fun hacer(vararg ops: Operacion) { viewModelScope.launch { guardar(ops.toList()) } }
 
     fun marcar(t: TareaPlan) = hacer(Operacion.MarcarTarea(t.id, !t.hecha, System.currentTimeMillis()))
+
+    fun abrirWeb(contexto: Context, vista: String) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(Apartados.web(vista)))
+        if (runCatching { contexto.startActivity(i) }.isFailure) avisar("no hay navegador para abrir la web.")
+    }
 
     fun avisar(texto: String) { _avisos.tryEmit(texto) }
 
@@ -205,6 +245,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)
+            finanzas.olvidar()
             withContext(Dispatchers.IO) { auth.salir() }
         }
     }
