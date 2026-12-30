@@ -16,24 +16,35 @@
 }
 :hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text-primary) 24%, transparent); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: color-mix(in srgb, var(--text-primary) 48%, transparent); }
-/* En una hoja o una tarjeta redondeada, la barra empieza y acaba donde ya no hay curva, y va separada del borde. */
-.modal-sheet::-webkit-scrollbar { width: 16px; }
-.modal-sheet::-webkit-scrollbar-track { margin-block: 36px; }
-.modal-sheet::-webkit-scrollbar-thumb { border-width: 4px 7px 4px 4px; border-radius: 10px; }
-.modal-sheet::-webkit-scrollbar-thumb:is(:hover, :active) { border-width: 4px 6px 4px 3px; }
+/* Las hojas llevan la suya (barraHoja, vault.js), encima y sin quitar sitio: la del navegador aparecía de golpe, empujaba lo
+   de dentro 16 px y no podía ni fundirse ni seguir la curva. */
+.con-barra { scrollbar-width: none; }
+.con-barra::-webkit-scrollbar { display: none; width: 0; }
+.hoja-barra {
+    position: absolute; z-index: 3; width: 14px; opacity: 0; touch-action: none; cursor: default;
+    transition: opacity .22s ease;
+}
+.hoja-barra.lista { opacity: 1; }
+.hoja-barra.sobra { opacity: 0; pointer-events: none; }
+.hoja-barra i {
+    position: absolute; top: 0; right: 5px; width: 4px; border-radius: 2px;
+    background: color-mix(in srgb, var(--text-primary) 18%, transparent); transition: background-color .2s ease, width .16s var(--ease-out), right .16s var(--ease-out);
+}
+.hoja-barra.viva i { background: color-mix(in srgb, var(--text-primary) 38%, transparent); }
+.hoja-barra:is(:hover, .cogida) i { width: 7px; right: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text-primary) 52%, transparent); }
+[style*="modalOverlayOut"] > .hoja-barra, .modal-overlay-saliendo > .hoja-barra { opacity: 0; transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .hoja-barra, .hoja-barra i { transition: none; } }
 :is(.notif-panel, .selector-panel, .barra-panel, .wikilink-autocomplete, .compra-frec-lista, .compra-prod-lista, .est-elegir, .finance-viaje-lista, .bandeja-item-detalle pre)::-webkit-scrollbar-track { margin-block: 14px; }
 :is(.guia-contenido, .guia-indice, .pdf-studio-stage, .pdf-studio-thumbs)::-webkit-scrollbar-track { margin-block: 8px 30px; }
 
 /* ---------- Movimiento (30-12) ----------
    Solo opacidad y transform. La hoja llega y lo de dentro se asienta un instante después; al pasar de una a otra, igual.
    Lo que cambia de sitio al repintar una vista lo mueve suaveDespues (interfaz.js). */
-@keyframes hojaCuerpo { from { opacity: 0; transform: translateY(8px); } }
+@keyframes hojaCuerpo { from { opacity: 0; } }
 @keyframes aparece { from { opacity: 0; transform: translateY(-4px); } }
 @media (min-width: 601px) and (prefers-reduced-motion: no-preference) {
-    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(*) { animation: hojaCuerpo .3s var(--ease-out) backwards; }
-    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(2)) { animation-delay: 25ms; }
-    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(3)) { animation-delay: 45ms; }
-    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(n+4)) { animation-delay: 60ms; }
+    /* Se mueve la hoja entera, una sola vez; lo de dentro solo termina de verse. Mover también cada bloque temblaba. */
+    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:not(.modal-title)) { animation: hojaCuerpo .24s ease-out 40ms backwards; }
 }
 @media (prefers-reduced-motion: no-preference) {
     :where(details[open]) > :where(:not(summary)) { animation: aparece .2s var(--ease-out); }

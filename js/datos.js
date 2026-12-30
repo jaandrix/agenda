@@ -1407,7 +1407,7 @@
             t.style.marginTop = tarjeta ? tarjeta.offsetHeight + 8 + 'px' : '';
         }
 
-        // Verde si ha salido lo que se buscaba; neutro si solo informa de algo que no se ha hecho; rojo, solo los fallos.
+        // Azul si ha salido lo que se buscaba; neutro si solo informa de algo que no se ha hecho; rojo, solo los fallos.
         const AVISO_NEUTRO = /^(ya (est[áa]|lo) |no |nada |sin |selecciona |escribe |este n[úu]mero )|no se (pudo|ha|han) /i;
         function showToast(msg, isError = false, ms = 2500) {
             if (isError) contarFallo(null, '', 'toast');

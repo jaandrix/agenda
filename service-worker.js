@@ -5,6 +5,7 @@ const CACHE_NAME = 'bitacora-shell-v7';
 const PAGINA_APP = './app/';
 // Las portadas de Ocio no cambian nunca: copia aparte, que no se borra al publicar versiones (ocio.js, portadasCalentar).
 const PORTADAS_CACHE = 'bitacora-portadas-v1';
+const PORTADAS_COPIA = 'https://avdqtnukgbejorieuunj.supabase.co/storage/v1/object/public/portadas/';
 const PORTADAS_DE = /^(covers\.openlibrary\.org|image\.tmdb\.org|static\.tvmaze\.com|(cdn\.cloudflare|shared\.\w+)\.steamstatic\.com|upload\.wikimedia\.org|books\.google\.\w+)$/;
 // El logo va aparte: lo pide la pantalla de carga desde styles.css y sin él, sin red, salía vacía.
 const SHELL_URLS = ['./', PAGINA_APP, './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
@@ -106,9 +107,13 @@ async function actualizarPagina(response) {
 async function portada(event, url) {
     const cache = await caches.open(PORTADAS_CACHE), guardada = await cache.match(url.href);
     if (guardada) return guardada;
-    if (/^books\.google\./.test(url.hostname)) return fetch(event.request);
-    let r;
-    try { r = await fetch(url.href, { mode: 'cors', credentials: 'omit' }); } catch (e) { return fetch(event.request); }
+    // Los libros, de la copia de Bitácora: Open Library tarda de 1 a 3 s por imagen. El nombre se calcula igual en la función `portadas`.
+    const libro = url.hostname === 'covers.openlibrary.org' ? url.pathname.replace(/^\/b\/id\/(\d+)-M\.jpg$/, 'ol-$1') : /^books\.google\./.test(url.hostname) ? 'gb-' + url.searchParams.get('id') : '';
+    let r = /^(ol|gb)-[\w-]+$/.test(libro) ? await fetch(PORTADAS_COPIA + libro, { credentials: 'omit' }).catch(() => null) : null;
+    if (!r?.ok) {
+        if (/^books\.google\./.test(url.hostname)) return fetch(event.request);
+        try { r = await fetch(url.href, { mode: 'cors', credentials: 'omit' }); } catch (e) { return fetch(event.request); }
+    }
     if (r.ok) event.waitUntil(cache.put(url.href, r.clone()).then(async () => {
         const claves = await cache.keys();
         if (claves.length > 1500) await Promise.all(claves.slice(0, 200).map(k => cache.delete(k)));

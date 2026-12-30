@@ -136,16 +136,37 @@ function demasiadas(clave: string, max: number) {
     return v.n > max;
 }
 
-// La imagen de una portada de Google Books, que el navegador no deja guardar a la web. Solo esa dirección y solo imágenes.
-async function imagenDeGoogle(dir: string) {
-    let u: URL;
-    try { u = new URL(dir); } catch (_) { return json({ error: 'Dirección no válida' }, 400); }
-    if (u.protocol !== 'https:' || u.hostname !== 'books.google.com' || u.port || u.pathname !== '/books/content') return json({ error: 'Dirección no válida' }, 400);
-    const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch(() => null);
+// Copia propia de las portadas de libros (31-12): Open Library tarda de 1 a 3 s por imagen y Google Books no deja que la web
+// las guarde. Van al bucket público `portadas` con un nombre que sale de la dirección (el mismo cálculo está en
+// service-worker.js), así que valen para todos y no dicen de quién son. Solo esas dos webs y solo imágenes.
+function copiaDe(dir: string): { clave: string; origen: string } | null {
+    const ol = /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-M\.jpg$/.exec(dir);
+    if (ol) return { clave: `ol-${ol[1]}`, origen: `${dir}?default=false` };
+    const gb = /^https:\/\/books\.google\.com\/books\/content\?(?:.*&)?id=([\w-]{6,20})(?:&|$)/.exec(dir);
+    return gb ? { clave: `gb-${gb[1]}`, origen: `https://books.google.com/books/content?id=${gb[1]}&printsec=frontcover&img=1&zoom=1&source=gbs_api` } : null;
+}
+async function guardarCopia(dir: string): Promise<boolean> {
+    const c = copiaDe(dir);
+    if (!c) return false;
+    const cubo = sb.storage.from('portadas');
+    if ((await fetch(cubo.getPublicUrl(c.clave).data.publicUrl, { method: 'HEAD' }).catch(() => null))?.ok) return true;
+    const r = await fetch(c.origen, { signal: AbortSignal.timeout(12000) }).catch(() => null);
     const tipo = (r?.headers.get('content-type') || '').split(';')[0];
-    if (!r?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(tipo)) return json({ error: 'Sin imagen' }, 502);
+    if (!r?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(tipo)) return false;
     const b = await r.arrayBuffer();
-    return b.byteLength > 1_500_000 ? json({ error: 'Sin imagen' }, 502) : new Response(b, { headers: { ...cors, 'Content-Type': tipo } });
+    if (b.byteLength < 200 || b.byteLength > 1_500_000) return false;
+    const subir = () => cubo.upload(c.clave, b, { contentType: tipo, cacheControl: '31536000', upsert: true });
+    let { error } = await subir();
+    if (error && /bucket not found/i.test(error.message)) {
+        await sb.storage.createBucket('portadas', { public: true, fileSizeLimit: 1_500_000, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] });
+        ({ error } = await subir());
+    }
+    return !error;
+}
+async function guardarCopias(urls: string[]) {
+    const cola = [...new Set(urls)].slice(0, 40), listas: string[] = [];
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let u = cola.shift(); u; u = cola.shift()) if (await guardarCopia(u).catch(() => false)) listas.push(u); }));
+    return json({ listas });
 }
 
 Deno.serve(async req => {
@@ -153,11 +174,11 @@ Deno.serve(async req => {
     const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: { user } } = await sb.auth.getUser(jwt);
     if (!user) return json({ error: 'Sin sesión' }, 401);
-    let cuerpo: { tipo?: string; q?: string; anio?: string; dominio?: string; adivinar?: boolean; url?: string };
+    let cuerpo: { tipo?: string; q?: string; anio?: string; dominio?: string; adivinar?: boolean; urls?: unknown };
     try { cuerpo = await req.json(); } catch (_) { return json({ error: 'Petición no válida' }, 400); }
-    const imagen = cuerpo.tipo === 'imagen';
-    if (demasiadas(user.id + (imagen ? '-img' : ''), imagen ? 240 : 60)) return json({ error: 'Demasiadas peticiones. Espera un minuto.' }, 429);
-    if (imagen) return imagenDeGoogle(String(cuerpo.url || ''));
+    const copias = cuerpo.tipo === 'guardar';
+    if (demasiadas(user.id + (copias ? '-copias' : ''), copias ? 25 : 60)) return json({ error: 'Demasiadas peticiones. Espera un minuto.' }, 429);
+    if (copias) return guardarCopias((Array.isArray(cuerpo.urls) ? cuerpo.urls : []).filter((u): u is string => typeof u === 'string' && u.length < 400));
     const q = String(cuerpo.q || '').trim().slice(0, 120);
     const anio = /^\d{4}$/.test(String(cuerpo.anio || '')) ? String(cuerpo.anio) : undefined;
     if (!q) return json({ resultados: [] });

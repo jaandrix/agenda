@@ -433,20 +433,23 @@
 
 /* Campo TAE (%) en los ajustes de la ficha de cuenta remunerada */
 
-/* 30-12: patrimonio, líquido o todo. El nombre es el título de la tarjeta; la marca se desliza de uno a otro. */
-.fin-graf-ver { position: relative; display: flex; gap: 22px; width: fit-content; max-width: 100%; }
+/* Patrimonio, líquido o todo: pequeño y en la esquina, al lado de la cifra, que es la que manda. */
+.fin-grafica { position: relative; }
+.fin-graf-ver { position: absolute; top: 20px; right: 20px; z-index: 1; display: flex; }
 .fin-graf-ver button {
-    min-height: 40px; padding: 0 0 6px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.01em;
-    color: color-mix(in srgb, var(--text-primary) 25%, var(--text-secondary)); cursor: pointer; transition: color .2s ease;
+    position: relative; height: 26px; padding: 0 9px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 500;
+    color: var(--text-secondary); cursor: pointer; transition: color .2s ease;
 }
-.fin-graf-ver button[aria-selected="true"] { color: var(--text-primary); }
-.fin-graf-ver button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; border-radius: 4px; }
+.fin-graf-ver button::after { content: ''; position: absolute; inset: -9px 0; }
+.fin-graf-ver button[aria-selected="true"] { color: var(--text-primary); font-weight: 600; }
+.fin-graf-ver button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -1px; border-radius: 8px; }
 @media (hover: hover) { .fin-graf-ver button:hover { color: var(--text-primary); } }
-.fin-graf-ver::after {
-    content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 3px; background: var(--azul-stoic, var(--text-primary));
-    transform: translateX(var(--x, 0)) scaleX(var(--w, 0)); transform-origin: 0 50%;
+.fin-graf-ver::before {
+    content: ''; position: absolute; left: 0; top: 0; width: var(--w, 0); height: 26px; border-radius: 8px;
+    background: color-mix(in srgb, var(--text-primary) 8%, transparent); transform: translateX(var(--x, 0));
 }
-.fin-graf-ver.lista::after { transition: transform .32s cubic-bezier(.3, .7, .2, 1); }
+.fin-graf-ver.lista::before { transition: transform .28s cubic-bezier(.3, .7, .2, 1), width .28s cubic-bezier(.3, .7, .2, 1); }
+.fin-grafica.movil .fin-graf-ver { position: relative; top: auto; right: auto; width: fit-content; margin: 0 0 10px -9px; }
 .fin-graf-sub { display: block; min-height: 18px; margin-top: 2px; font-size: 12.5px; color: var(--text-secondary); }
 .fin-grafica .fin-graf-rango { margin-top: 14px; }
-@media (prefers-reduced-motion: reduce) { .fin-graf-ver.lista::after, .fin-graf-ver button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fin-graf-ver.lista::before, .fin-graf-ver button { transition: none; } }

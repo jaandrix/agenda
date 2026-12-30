@@ -101,6 +101,66 @@
             }
             sheet.querySelectorAll('.modal-close').forEach(b => b.setAttribute('aria-label', 'cerrar'));
             nombrarCampos(sheet);
+            barraHoja(sheet);
+            sheet.querySelectorAll('.guia-contenido').forEach(barraHoja);
+        }
+
+        // La barra de deslizar de las hojas, en el ordenador. Va encima (no quita sitio), aparece cuando la hoja ya ha llegado,
+        // se marca al deslizar y se puede arrastrar. Se coloca con offsetTop, que no nota la animación de entrada.
+        const HOJA_BARRA = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 601px)');
+        function barraHoja(el) {
+            const velo = el.closest('.modal-overlay');
+            if (!velo || !HOJA_BARRA.matches || mobileStandaloneActive || el.classList.contains('con-barra')) return;
+            el.classList.add('con-barra');
+            const b = document.createElement('div'), t = document.createElement('i');
+            b.className = 'hoja-barra';
+            b.setAttribute('aria-hidden', 'true');
+            b.append(t);
+            velo.append(b);
+            let pedida = 0, reposo = 0, recorrido = 0, margen = 0;
+            const colocar = () => {
+                pedida = 0;
+                let x = 0, y = 0;
+                for (let n = el; n && n !== velo; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+                margen = Math.min(26, parseFloat(getComputedStyle(el).borderTopRightRadius) + 2 || 8);
+                const alto = el.offsetHeight - margen * 2, largo = Math.max(36, alto * el.clientHeight / el.scrollHeight);
+                b.classList.toggle('sobra', el.scrollHeight - el.clientHeight < 2);
+                recorrido = alto - largo;
+                b.style.cssText = `left:${x + el.offsetWidth - 15}px;top:${y + margen}px;height:${alto}px`;
+                t.style.height = largo + 'px';
+                mover();
+            };
+            const mover = () => { t.style.transform = `translateY(${recorrido * Math.min(1, Math.max(0, el.scrollTop / (el.scrollHeight - el.clientHeight || 1)))}px)`; };
+            const pedir = () => { pedida ||= requestAnimationFrame(colocar); };
+            el.addEventListener('scroll', () => {
+                mover();
+                b.classList.add('viva');
+                clearTimeout(reposo);
+                reposo = setTimeout(() => b.classList.remove('viva'), 700);
+            }, { passive: true });
+            b.addEventListener('wheel', e => { el.scrollTop += e.deltaY; }, { passive: true });
+            b.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                b.setPointerCapture(e.pointerId);
+                b.classList.add('cogida');
+                const caja = t.getBoundingClientRect(), dentro = e.clientY >= caja.top && e.clientY <= caja.bottom;
+                const agarre = dentro ? e.clientY - caja.top : caja.height / 2;
+                const ir = y => { el.scrollTop = (y - agarre - b.getBoundingClientRect().top) / (recorrido || 1) * (el.scrollHeight - el.clientHeight); };
+                if (!dentro) ir(e.clientY);
+                b.onpointermove = m => ir(m.clientY);
+                b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; b.classList.remove('cogida'); };
+            });
+            // Los dos observadores se van con la hoja: nadie más los guarda.
+            new ResizeObserver(pedir).observe(el);
+            new MutationObserver(pedir).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'style', 'class'] });
+            pedir();
+            setTimeout(() => b.classList.add('lista'), vtReducido() ? 0 : 240);
+        }
+        // Al pasar de una hoja a otra, el alto va del que tenía al nuevo en vez de saltar.
+        function hojaCambiaAlto(hoja, antes) {
+            const ahora = hoja?.offsetHeight;
+            if (!antes || !ahora || Math.abs(antes - ahora) < 8 || !HOJA_BARRA.matches || vtReducido()) return;
+            hoja.animate([{ height: antes + 'px', overflow: 'hidden' }, { height: ahora + 'px', overflow: 'hidden' }], { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' });
         }
 
         // Secciones de los editores (12-12): en el escritorio, un bloque con su etiqueta (css/apartados/modales.css);
@@ -143,11 +203,13 @@
                 previo.setAttribute('onclick', 'if(event.target===this) closeModal()');
                 quitarSalidaVelo(previo);
                 previo.style.animation = 'none';
+                const antes = previo.querySelector('.modal-sheet')?.offsetHeight;
                 const hoja = document.createElement('div');
                 hoja.className = 'modal-sheet modal-sheet-cambio';
                 hoja.innerHTML = htmlContent;
                 previo.replaceChildren(hoja);
                 prepararModalAccesible(container);
+                hojaCambiaAlto(hoja, antes);
                 enfocarPrimerCampo(container);
                 return;
             }

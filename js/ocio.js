@@ -413,20 +413,29 @@
             for (let i = 0; tipos.some(l => i < l.length); i += 24) tipos.forEach(l => orden.push(...l.slice(i, i + 24)));
             return [...new Set(orden)].filter(u => /^https:/.test(u) && !portadasMemoria.has(u));
         }
-        // Google Books no deja que la web guarde sus imágenes: la función `portadas` las trae una vez y se quedan en la copia.
-        async function portadaDeGoogle(url) {
-            const copia = await caches.open(PORTADAS_CACHE);
-            if (await copia.match(url)) return;
+        // Los libros se copian una vez al servidor de Bitácora (función `portadas`) y desde ahí llegan a cualquier dispositivo:
+        // Open Library tarda de 1 a 3 s por imagen. Aquí solo se apunta cuáles ya están, para no volver a pedirlas.
+        const PORTADAS_COPIADAS = 'bitacora-portadas-copiadas';
+        async function portadasCopiar(urls) {
+            let hechas = [];
+            try { hechas = JSON.parse(localStorage.getItem(PORTADAS_COPIADAS)) || []; } catch (_) { /* se vuelve a mirar */ }
+            const ya = new Set(hechas), faltan = urls.filter(u => /^https:\/\/(covers\.openlibrary\.org\/b\/id\/\d+-M\.jpg|books\.google\.com\/books\/content)/.test(u) && !ya.has(u));
+            if (!faltan.length || equipoAjeno()) return;
             const { data: { session } } = await sb.auth.getSession();
-            const r = await fetch(`${SUPABASE_URL}/functions/v1/portadas`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ tipo: 'imagen', url }) });
-            if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) await copia.put(url, r);
+            if (!session) return;
+            for (let i = 0; i < faltan.length; i += 40) {
+                const r = await fetch(`${SUPABASE_URL}/functions/v1/portadas`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ tipo: 'guardar', urls: faltan.slice(i, i + 40) }) });
+                if (!r.ok) return;
+                hechas.push(...(await r.json()).listas);
+                try { localStorage.setItem(PORTADAS_COPIADAS, JSON.stringify(hechas.slice(-1500))); } catch (_) { return; }
+            }
         }
         async function portadasCalentar() {
             if (portadasCalentando || navigator.onLine === false || navigator.connection?.saveData || !apartadoVisible('culture')) return;
             portadasCalentando = true;
             const cola = portadasEnOrden().slice(0, 800);
+            portadasCopiar(entries.filter(e => e.type === 'book' && e.portada).map(e => portadaMiniatura(e.portada))).catch(() => {});
             const uno = async url => {
-                if (/^https:\/\/books\.google\./.test(url) && window.caches && navigator.serviceWorker?.controller && !equipoAjeno()) await portadaDeGoogle(url).catch(() => {});
                 await new Promise(ok => {
                     const i = new Image();
                     i.onload = () => { portadasMemoria.set(url, i); portadasVistas.add(url); ok(); };
@@ -434,8 +443,8 @@
                     i.src = url;
                 });
             };
-            // De cuatro en cuatro: deja sitio a la red de lo que se esté viendo.
-            try { await Promise.all(Array.from({ length: 4 }, async () => { while (cola.length) await uno(cola.shift()); })); } finally { portadasCalentando = false; }
+            // De ocho en ocho: deja sitio a la red de lo que se esté viendo.
+            try { await Promise.all(Array.from({ length: 8 }, async () => { while (cola.length) await uno(cola.shift()); })); } finally { portadasCalentando = false; }
         }
         // `sync` solo en lo primero que se ve: en el resto, decodificar en el acto daría tirones al bajar.
         const portadaAtributos = url => {

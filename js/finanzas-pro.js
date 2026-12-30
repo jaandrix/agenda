@@ -802,7 +802,7 @@
                 const b = t.querySelector('[aria-selected="true"]');
                 if (!b?.offsetWidth) return;
                 t.style.setProperty('--x', b.offsetLeft + 'px');
-                t.style.setProperty('--w', b.offsetWidth);
+                t.style.setProperty('--w', b.offsetWidth + 'px');
                 requestAnimationFrame(() => t.classList.add('lista'));
             });
         }
