@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -35,6 +37,7 @@ import es.appbitacora.app.diseno.ElegirFecha
 import es.appbitacora.app.diseno.Enlace
 import es.appbitacora.app.diseno.EstadoVacio
 import es.appbitacora.app.diseno.Icono
+import es.appbitacora.app.diseno.Letra
 import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Segmento
@@ -43,6 +46,7 @@ import es.appbitacora.app.diseno.TarjetaPlegable
 import es.appbitacora.app.diseno.TipoPunto
 import es.appbitacora.app.diseno.TonoCapsula
 import es.appbitacora.app.diseno.TonoRedondo
+import es.appbitacora.app.diseno.pulsable
 import es.appbitacora.app.diseno.tarjeta
 import es.appbitacora.app.nucleo.EstadoSync
 import es.appbitacora.app.pantallas.FilaTarea
@@ -167,6 +171,14 @@ fun PlanPantalla(doc: DocumentoBitacora, sync: EstadoSync, abrir: (TareaPlan) ->
                 grupos.forEach { g -> item(key = g.id) { Tarjeta(g.id, g.titulo, "${g.tareas.count { !it.hecha }}") { Filas(g.tareas) } } }
                 if (rec.isNotEmpty()) item(key = "recurrentes") { Recurrentes(rec) }
                 if (dia == hoy) item(key = "nuevaRecurrente") { Enlace("+ tarea que se repite.") { recurrente(null) } }
+                if (v.enPausa.isNotEmpty()) item(key = "enPausa") {
+                    Tarjeta("enPausa", "en pausa.", "${v.enPausa.size}") {
+                        v.enPausa.forEachIndexed { i, r ->
+                            if (i > 0) Separador()
+                            Text(r.texto, style = Letra.cuerpo, color = Lienzo.tintaSecundaria, modifier = Modifier.fillMaxWidth().pulsable(0.98f) { recurrente(r) }.padding(horizontal = Medida.xs, vertical = Medida.s))
+                        }
+                    }
+                }
             }
             "hechas" -> {
                 val hechas = v.tareas.filter { it.hecha }

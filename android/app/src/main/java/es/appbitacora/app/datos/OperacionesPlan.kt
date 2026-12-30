@@ -170,6 +170,30 @@ sealed class OperacionPlan : Operacion() {
         }
     }
 
+    /// toggleRecurringTaskActiveState, con el valor puesto y no alternando.
+    @Serializable
+    @SerialName("activarRecurrente")
+    data class ActivarRecurrente(val id: String, val activa: Boolean) : OperacionPlan() {
+        override val claves get() = listOf("recurringTasks")
+        override fun aplicar(valores: Valores): Cambios {
+            val lista = valores["recurringTasks"].lista ?: return emptyMap()
+            if (lista.none { it["id"].comoId == id }) return emptyMap()
+            return mapOf("recurringTasks" to JsonArray(lista.map { x -> if (x["id"].comoId == id) x.objeto?.con("activo" to js(activa)) ?: x else x }))
+        }
+    }
+
+    /// deleteRecurringTask: las marcas de días ya hechos se quedan en el calendario.
+    @Serializable
+    @SerialName("borrarRecurrente")
+    data class BorrarRecurrente(val id: String) : OperacionPlan() {
+        override val claves get() = listOf("recurringTasks")
+        override fun aplicar(valores: Valores): Cambios {
+            val lista = valores["recurringTasks"].lista ?: return emptyMap()
+            if (lista.none { it["id"].comoId == id }) return emptyMap()
+            return mapOf("recurringTasks" to JsonArray(lista.filter { it["id"].comoId != id }))
+        }
+    }
+
     companion object {
         val PRIORIDADES = listOf("alta", "media", "baja")
 

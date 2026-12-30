@@ -4,7 +4,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import es.appbitacora.app.widgets.Widgets
 import es.appbitacora.app.widgets.DatosWidget
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -149,6 +148,15 @@ class RecorridoTest {
 
     private fun esperar(texto: String, conDescripcion: Boolean = false) =
         ui.waitUntilAtLeastOneExists(if (conDescripcion) hasContentDescription(texto) else hasText(texto, substring = true), 15_000)
+    // Baja hasta la fila de una lista y la abre, aunque quede bajo la barra.
+    private fun abrirFila(texto: String) {
+        ui.waitUntil(10_000) {
+            runCatching {
+                ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(texto))
+                ui.onNodeWithText(texto).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }.isSuccess
+        }
+    }
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
     private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performClick() }
     private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); ui.onNodeWithContentDescription(que).performClick() }
@@ -189,6 +197,14 @@ class RecorridoTest {
             assertEquals("[1,2,3]", nube.datos["claveNueva"].toString())
             tocarIcono("marcar leer veinte minutos")
             cuando("recurrente en la nube") { nube.datos["recurringTasks"].lista!![0]["completadas"]["$hoy"].booleano == true }
+
+            // Pausar una que se repite, y reanudarla desde «en pausa.».
+            abrirFila("leer veinte minutos")
+            tocar("pausar.")
+            cuando("en pausa en la nube") { nube.datos["recurringTasks"].lista!![0]["activo"].booleano == false }
+            abrirFila("leer veinte minutos")
+            tocar("reanudar.")
+            cuando("reanudada en la nube") { nube.datos["recurringTasks"].lista!![0]["activo"].booleano == true }
 
             // Mover con el menú de mantener pulsado.
             ui.onNodeWithText("enviar el informe", substring = true).performTouchInput { longClick() }

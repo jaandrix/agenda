@@ -28,7 +28,7 @@ data class TareaPlan(
     fun plazo(hoy: LocalDate): Pair<String, Boolean>? = if (limite == null || hecha) null else Limite.texto(limite, horaLimite, hoy)
 }
 
-data class RecurrenteHoy(val id: String, val texto: String, val hecha: Boolean, val atrasadaDesde: String?, val ajustes: AjustesRecurrente)
+data class RecurrenteHoy(val id: String, val texto: String, val hecha: Boolean, val atrasadaDesde: String?, val ajustes: AjustesRecurrente, val activa: Boolean = true)
 
 data class VistaPlan(
     val dia: LocalDate,
@@ -36,6 +36,7 @@ data class VistaPlan(
     val sinDia: List<TareaPlan>,
     val recurrentes: List<RecurrenteHoy> = emptyList(),
     val vencenPronto: List<TareaPlan> = emptyList(),
+    val enPausa: List<RecurrenteHoy> = emptyList(),
 )
 
 // LecturaPlanificador.swift: las tareas del día lógico; hoy, también lo no hecho de días pasados (arrastrado), igual que
@@ -97,7 +98,11 @@ object LecturaPlan {
             val hecha = o["completadas"][hoy.toString()].booleano == true
             RecurrenteHoy(id, o["texto"].texto ?: "", hecha, if (hecha) null else Recurrentes.atrasadaDesde(o, hoy), AjustesRecurrente.de(o))
         }
-        return VistaPlan(dia, ordenadas, sinDia, recurrentes, vencen.sortedBy { it.limite.toString() + (it.horaLimite ?: "99") })
+        val enPausa = if (dia != hoy) emptyList() else doc.valor("recurringTasks").lista.orEmpty().mapNotNull { x ->
+            val o = x.objeto?.takeIf { it["activo"].booleano != true } ?: return@mapNotNull null
+            RecurrenteHoy(o["id"].comoId ?: return@mapNotNull null, o["texto"].texto ?: "", false, null, AjustesRecurrente.de(o), activa = false)
+        }
+        return VistaPlan(dia, ordenadas, sinDia, recurrentes, vencen.sortedBy { it.limite.toString() + (it.horaLimite ?: "99") }, enPausa)
     }
 
     /// Los días con alguna tarea a la vista (para los puntitos): lo pendiente de días pasados se ve hoy, no en su día.

@@ -77,7 +77,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 - Finanzas: importar extractos, editar el presupuesto, fichas de inversión, salud y objetivo. Están en la web.
 - Eventos: los partidos de tus equipos y «valorar» lo de Ocio.
-- Pausar y borrar una recurrente, y convertir una tarea en recurrente.
+- Convertir una tarea en recurrente.
 - Deshacer un apunte hecho desde la web: se deshace en la web.
 - Documentos: carpetas (se ven y filtran, no se cambian), presentar, páginas html, el lector con anotaciones y las copias.
 - Social: «tu gente.», mandar un evento propio, compartir con un enlace y las recomendaciones de Ocio.

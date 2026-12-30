@@ -156,6 +156,13 @@ class PlanTest {
         assertEquals("2026-12-10", r["creada"].texto); assertEquals(true, r["completadas"]["2026-12-10"].booleano)
         d = unaVez(d, OperacionPlan.MarcarRecurrente("r", "2026-12-10", false, 6))
         assertTrue(d.valor("entries").lista!!.isEmpty())
+        d = unaVez(d, OperacionPlan.ActivarRecurrente("r", false))
+        assertTrue(LecturaPlan.vista(d, hoy, hoy).recurrentes.isEmpty())
+        assertEquals("regar todo", LecturaPlan.vista(d, hoy, hoy).enPausa.single().texto)
+        d = unaVez(d, OperacionPlan.ActivarRecurrente("r", true))
+        assertTrue(LecturaPlan.vista(d, hoy, hoy).enPausa.isEmpty())
+        d = unaVez(d, OperacionPlan.BorrarRecurrente("r"))
+        assertTrue(d.valor("recurringTasks").lista!!.isEmpty())
     }
 
     @Test
