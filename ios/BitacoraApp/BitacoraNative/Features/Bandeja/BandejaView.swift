@@ -427,3 +427,15 @@ struct BandejaView: View {
         }
     }
 }
+
+// La bandeja encima de lo que haya abierto (un aviso con un editor a medias): con su «cerrar.».
+struct HojaPropuestas: View {
+    @Environment(\.dismiss) private var cerrar
+    var body: some View {
+        NavigationStack {
+            BandejaView()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
+        }
+    }
+}

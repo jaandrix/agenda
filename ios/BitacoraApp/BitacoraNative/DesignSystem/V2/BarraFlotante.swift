@@ -49,10 +49,9 @@ struct BarraFlotante: View {
 
     @ViewBuilder private func boton(_ p: Pestana) -> some View {
         let on = p.id == activa
-        let alApoyar = p.id != anclada
         let base = Button {
             if largo == p.id { largo = nil; return }
-            if let a = apoyo, a.id == p.id, Date().timeIntervalSince(a.en) < 0.8 { apoyo = nil; return }
+            if let a = apoyo, a.id == p.id, Date().timeIntervalSince(a.en) < 5 { apoyo = nil; return }
             elegir(p.id)
         } label: {
             HStack(spacing: 5) {
@@ -85,7 +84,8 @@ struct BarraFlotante: View {
         .accessibilityLabel(p.titulo)
         .accessibilityAddTraits(on ? .isSelected : [])
         .simultaneousGesture(DragGesture(minimumDistance: 0).updating($dedo) { _, estado, _ in
-            guard alApoyar, estado == nil else { return }
+            // 3.14: «menú.» también cambia al apoyar; si se mantiene pulsado, «más usados.» sale encima.
+            guard estado == nil else { return }
             estado = p.id
             DispatchQueue.main.async { apoyo = (p.id, Date()); elegir(p.id) }
         })
@@ -96,7 +96,7 @@ struct BarraFlotante: View {
             mantener(p.id)
             // Si el sistema no llega a mandar el toque al soltar, el siguiente no debe tragarse.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { if largo == p.id { largo = nil } }
-        })
+        }, including: p.id == anclada ? .all : .subviews)
 
         if p.id == anclada, let mantener {
             // 3.2: la pulsación larga no existe para VoiceOver; se ofrece como acción.

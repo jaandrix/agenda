@@ -90,6 +90,22 @@ final class RecorridoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.9)
         apuntar("gesto|\(enMenu ? "si" : "NO")")
 
+        // La barra tocada de verdad, subir tocando la hora y «apuntar.» encima de una pantalla con scroll.
+        for (nombre, titulo) in [("plan", "plan."), ("calendario", "calendario."), ("menú", "menú."), ("inicio", "")] {
+            app.buttons[nombre].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            apuntar("barra|\(nombre)|\(titulo.isEmpty || app.staticTexts[titulo].firstMatch.exists ? "si" : "NO")")
+        }
+        app.buttons["calendario"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        app.swipeUp(); app.swipeUp()
+        try captura("calendario-abajo")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.02)).tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        try captura("calendario-hora")
+        let mas = app.buttons["apuntar"].firstMatch
+        if mas.exists { mas.tap(); Thread.sleep(forTimeInterval: 1.6); try captura("apuntar") }
+
         try mandar("medidas", espera: 0.6)
         try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas.txt"))
         try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas.txt"))

@@ -125,7 +125,7 @@ struct Marca: View {
     }
 }
 
-// Armazón: las pantallas siguen vivas en un TabView (conservan su estado y su scroll) y la barra del sistema se cambia
+// Armazón: las pantallas siguen vivas en PantallasPestanas (conservan su estado y su scroll) y la barra del sistema se cambia
 // por la de la PWA. Cambiar de pestaña es inmediato, sin desplazamiento lateral. Ajustes vive en «más.».
 struct PrincipalView: View {
     @Environment(AppCoordinator.self) private var c
@@ -331,24 +331,69 @@ struct PrincipalView: View {
 // 3.8.2 (rendimiento al cambiar de pestaña): las pantallas en su propia vista. Dentro de PrincipalView se volvían a
 // evaluar con cualquier cambio del armazón (modal, aviso, teclado), y el muelle sobre `pestana` animaba el entorno de
 // las cinco pilas a la vez. Cambiar de pestaña es inmediato, como en la barra del sistema.
+// 3.14 (barra lenta): sin TabView, que construía cada pantalla la primera vez que se tocaba (la rueda, los datos y las
+// tarjetas, todo después del toque). Las pilas viven una encima de otra, se montan solas y con sus datos poco después de
+// arrancar, de una en una y nunca mientras se desplaza algo, y cambiar de pestaña es enseñar la que ya está hecha.
 private struct PantallasPestanas: View {
     @Environment(AppCoordinator.self) private var c
     let reserva: CGFloat
     let fijo: Bool
+    @State private var montadas: Set<Pestana> = []
 
     var body: some View {
         @Bindable var c = c
-        let p = c.pestana
-        TabView(selection: $c.pestana) {
-            NavigationStack { InicioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .inicio).environment(\.pestanaDeLaPila, .inicio).toolbar(.hidden, for: .tabBar).tag(Pestana.inicio)
-            NavigationStack { PlanView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .plan).environment(\.pestanaDeLaPila, .plan).toolbar(.hidden, for: .tabBar).tag(Pestana.plan)
-            NavigationStack { CalendarioView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .calendario).environment(\.pestanaDeLaPila, .calendario).toolbar(.hidden, for: .tabBar).tag(Pestana.calendario)
-            NavigationStack { FinanzasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .finanzas).environment(\.pestanaDeLaPila, .finanzas).toolbar(.hidden, for: .tabBar).tag(Pestana.finanzas)
-            NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() }.reservaBarra(reserva).pestanaVisible(p == .mas).environment(\.pestanaDeLaPila, .mas).toolbar(.hidden, for: .tabBar).tag(Pestana.mas)
+        ZStack {
+            pila(.inicio) { NavigationStack { InicioView().huecoDeBarra() } }
+            pila(.plan) { NavigationStack { PlanView().huecoDeBarra() } }
+            pila(.calendario) { NavigationStack { CalendarioView().huecoDeBarra() } }
+            pila(.finanzas) { NavigationStack { FinanzasView().huecoDeBarra().environment(\.paginaDelMenu, true) } }
+            pila(.mas) { NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() } }
         }
-        // Va en el entorno y lo aplica cada página (HuecoDeBarra): cada pila del TabView tiene su propio hosting, y
+        // Va en el entorno y lo aplica cada página (HuecoDeBarra): cada pila tiene su propio hosting, y
         // `ignoresSafeArea` puesto por fuera no les llegaba.
         .environment(\.fondoSinTeclado, fijo)
+        .onChange(of: c.pestana, initial: true) { _, p in montadas.insert(p) }
+        .task { await montarLasDemas() }
+    }
+
+    @ViewBuilder private func pila<V: View>(_ t: Pestana, @ViewBuilder _ contenido: () -> V) -> some View {
+        let on = c.pestana == t
+        if on || montadas.contains(t) {
+            contenido()
+                .reservaBarra(reserva)
+                .pestanaVisible(on)
+                .environment(\.pestanaDeLaPila, t)
+                .opacity(on ? 1 : 0)
+                .animation(nil, value: on)
+                .allowsHitTesting(on)
+                .accessibilityHidden(!on)
+                .zIndex(on ? 1 : 0)
+                .transition(.identity)
+        }
+    }
+
+    private func montarLasDemas() async {
+        await Reposo.esperar(1.6)
+        for p in [Pestana.mas, .plan, .calendario] where !montadas.contains(p) {
+            guard !Task.isCancelled else { return }
+            montadas.insert(p)
+            await Reposo.esperar(0.5)
+        }
+        guard !montadas.contains(.finanzas), let doc = await c.documentoVisible() else { return }
+        let hay = await Task.detached(priority: .utility) { Apartados.visible("finances", doc) }.value
+        guard hay, !Task.isCancelled else { return }
+        await Reposo.esperar(0.6)
+        montadas.insert(.finanzas)
+    }
+}
+
+// Espera `segundos` y, además, a que no haya ningún dedo desplazando: en ese modo el bucle principal no atiende a los
+// temporizadores normales.
+enum Reposo {
+    @MainActor static func esperar(_ segundos: Double) async {
+        await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in
+            RunLoop.main.add(Timer(timeInterval: segundos, repeats: false) { _ in k.resume() }, forMode: .default)
+        }
     }
 }
 
@@ -418,9 +463,10 @@ private struct TareaVisible<ID: Equatable>: ViewModifier {
     @State private var hecho: ID?
 
     func body(content: Content) -> some View {
-        // Oculta, la clave se queda en lo último hecho: no se relanza nada. Al volver, si `id` cambió, se relanza.
-        content.task(id: visible ? Optional(id) : hecho, priority: prioridad) {
-            guard visible, hecho != id else { return }
+        // Oculta, la clave se queda en lo último hecho: no se relanza nada. Al volver, si `id` cambió, se relanza. La
+        // primera carga se hace aunque no se vea: es la que deja la pestaña lista antes de tocarla.
+        content.task(id: visible || hecho == nil ? Optional(id) : hecho, priority: prioridad) {
+            guard visible || hecho == nil, hecho != id else { return }
             let pedido = id
             await trabajo()
             if !Task.isCancelled { hecho = pedido }

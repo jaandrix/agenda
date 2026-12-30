@@ -88,6 +88,7 @@ struct ApuntarView: View {
         .hoja(isPresented: $verRecientes) {
             NavigationStack {
                 RecientesApuntarView(cambiar: { t in verRecientes = false; texto = t; escribiendo = true })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { verRecientes = false } } }
             }
             .presentationDetents([.medium, .large])
         }

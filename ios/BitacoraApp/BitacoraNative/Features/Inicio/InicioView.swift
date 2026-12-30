@@ -695,7 +695,7 @@ struct CarruselDias: View, Equatable {
         }
         withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { estado.tocar(d) }
         Task {
-            try? await Task.sleep(nanoseconds: 260_000_000)
+            try? await Task.sleep(nanoseconds: 170_000_000)
             guard marcado == d else { return }
             var tx = Transaction(); tx.disablesAnimations = true
             withTransaction(tx) { elegir(d) }

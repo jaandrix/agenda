@@ -67,7 +67,16 @@ final class AppCoordinator {
     let entorno: AppEnvironment
     private(set) var fase: FaseApp = .arrancando
     private(set) var sesion: Sesion?
-    var pestana: Pestana = .inicio { didSet { if pestana != oldValue { Fluidez.vigilar("abrir " + Medidas.nombre(pestana)) } } }
+    var pestana: Pestana = .inicio {
+        didSet {
+            guard pestana != oldValue else { return }
+            Fluidez.vigilar("abrir " + Medidas.nombre(pestana))
+            if pestana == .finanzas { antesDeFinanzas = oldValue }
+        }
+    }
+    // Finanzas no tiene hueco en la barra: lleva su botón de volver, a donde estabas.
+    @ObservationIgnored private var antesDeFinanzas: Pestana = .mas
+    func volverDeFinanzas() { if pestana == .finanzas { pestana = antesDeFinanzas } }
     var modal: Modal?
     // Lo que aún no es nativo: su página concreta de la web, a pantalla completa.
     var web: URL?
@@ -134,7 +143,7 @@ final class AppCoordinator {
     func verAviso() {
         quitarAviso()
         if let cima = VentanaAviso.cima, modal != nil || cima.presentingViewController != nil {
-            cima.present(UIHostingController(rootView: BandejaView().hojaBitacora().environment(self)), animated: true)
+            cima.present(UIHostingController(rootView: HojaPropuestas().hojaBitacora().environment(self)), animated: true)
         } else {
             abrirApartado("bandeja")
         }
@@ -249,7 +258,7 @@ final class AppCoordinator {
             guard let self, self.sesion != nil, let doc = await self.documentoVisible(), Apartados.visible("finances", doc) else { return }
             // 3.9.0: con Finanzas en Swift y este estado ya preparado otra vez, no hace falta arrancar JavaScriptCore.
             let uid = self.sesion?.userId
-            if CalculoFinanzas.todasActivas, VigenciaFinanzas.preparado(doc, uid: uid), VigenciaFinanzas.extrasVigentes(doc, uid: uid) { return }
+            if CalculoFinanzas.todasActivas, await VigenciaFinanzas.fuera({ VigenciaFinanzas.preparado(doc, uid: uid) && VigenciaFinanzas.extrasVigentes(doc, uid: uid) }) { return }
             await MotorFinanzas.compartido.precalentar(doc)
         }
     }
