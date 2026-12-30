@@ -8,7 +8,7 @@ final class CapturasPortadaUITests: XCTestCase {
         .appendingPathComponent("capturas-portada")
 
     // El documento está escrito para el 17-12-2026: se corren todas sus fechas para que ese día sea hoy.
-    private static func alDiaDeHoy(_ texto: String) -> String {
+    static func alDiaDeHoy(_ texto: String) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")

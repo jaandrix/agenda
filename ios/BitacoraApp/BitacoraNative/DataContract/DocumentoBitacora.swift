@@ -42,6 +42,11 @@ struct DocumentoBitacora: Sendable, Equatable {
         return v
     }
 
+    // 3.14: analiza unas claves fuera del hilo principal. Quien luego las lea desde una pantalla ya las encuentra hechas.
+    func preparar(_ claves: String...) async {
+        await Task.detached(priority: .userInitiated) { for k in claves { _ = try? self.valor(de: k) } }.value
+    }
+
     // Copia lo ya analizado de otro documento para las claves con los mismos bytes (su valor es el mismo).
     func heredarAnalizados(de otro: DocumentoBitacora?) {
         guard let otro else { return }

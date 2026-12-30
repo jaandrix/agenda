@@ -104,7 +104,7 @@ struct ProyectosView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 let todos = proyectos ?? []
                 let hechos = todos.filter { $0.estado == "Completado" }
                 let vivos = todos.filter { $0.estado != "Completado" }

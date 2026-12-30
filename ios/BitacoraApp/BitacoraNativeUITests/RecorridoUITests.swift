@@ -1,0 +1,116 @@
+import XCTest
+
+// Toda la app con un documento grande inventado (pruebas/ios_demo_grande.py): abre cada apartado desde el menú y desde
+// otra pestaña («más usados.», un aviso, un acceso), mira que haya cómo volver y que al volver se llegue, hace una captura
+// y mide lo que tarda en responder cada toque. Solo con RECORRIDO=<documento> (workflow ios-capturas.yml, «recorrido»).
+final class RecorridoUITests: XCTestCase {
+    private static let carpeta = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("capturas-portada")
+    private let vistas = ["listas", "habits", "notes", "studies", "projects", "settings", "events", "transporte", "home", "compra", "culture", "travels",
+                          "work", "goals", "links", "actualizaciones", "documents", "bandeja", "friends", "collectibles", "tags", "graph", "profesorado",
+                          "suggestions", "avisos", "estado", "buscar"]
+    private var app: XCUIApplication!
+    private var ordenes: URL!
+    private var salida: URL!
+    private var lineas: [String] = []
+    private var mandadas = ""
+
+    private func mandar(_ o: String, espera: Double = 1.1) throws {
+        mandadas += o + "\n"
+        try mandadas.write(to: ordenes, atomically: true, encoding: .utf8)
+        Thread.sleep(forTimeInterval: espera)
+    }
+
+    private func captura(_ nombre: String) throws {
+        try XCUIScreen.main.screenshot().pngRepresentation.write(to: Self.carpeta.appendingPathComponent(nombre + ".png"))
+    }
+
+    private func apuntar(_ s: String) { lineas.append(s); print("RECORRIDO|" + s) }
+
+    private func botonVolver() -> XCUIElement? {
+        let propio = app.buttons["volver"].firstMatch
+        if propio.exists, propio.isHittable { return propio }
+        let sistema = app.navigationBars.buttons.element(boundBy: 0)
+        if sistema.exists, sistema.isHittable, sistema.frame.minX < 60 { return sistema }
+        return nil
+    }
+
+    private var enMenu: Bool { app.textFields["buscar un apartado"].exists && app.textFields["buscar un apartado"].isHittable }
+
+    func testRecorrido() throws {
+        guard let ruta = ProcessInfo.processInfo.environment["RECORRIDO"] else { throw XCTSkip("solo para el recorrido") }
+        let tmp = FileManager.default.temporaryDirectory
+        let documento = tmp.appendingPathComponent("recorrido-\(UUID().uuidString).json")
+        try CapturasPortadaUITests.alDiaDeHoy(try String(contentsOfFile: ruta, encoding: .utf8)).write(to: documento, atomically: true, encoding: .utf8)
+        ordenes = tmp.appendingPathComponent("ordenes-\(UUID().uuidString).txt")
+        salida = tmp.appendingPathComponent("medidas-\(UUID().uuidString).txt")
+        try FileManager.default.createDirectory(at: Self.carpeta, withIntermediateDirectories: true)
+        app = XCUIApplication()
+        app.launchArguments = ["-bitacora.pistaMasUsadosVista", "YES", "-bitacora.apariencia", "claro"]
+        app.launchEnvironment = ["BITACORA_DEMO_ARCHIVO": documento.path, "BITACORA_ORDENES": ordenes.path, "BITACORA_SALIDA": salida.path]
+        app.launch()
+        sleep(8)
+        var fallos: [String] = []
+
+        // La primera vez que se abre cada pestaña es la que más se nota; luego, varias vueltas.
+        for vuelta in 0..<5 {
+            for p in ["plan", "calendario", "mas", "finanzas", "inicio"] {
+                try mandar("pestana " + p)
+                if vuelta == 0 { try captura("pestana-" + p) }
+                if p == "finanzas", vuelta == 0 { apuntar("volver|finanzas|\(botonVolver() != nil ? "si" : "NO")") }
+            }
+            if vuelta == 0 { try mandar("medidas", espera: 0.4); try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas-primera.txt")) }
+        }
+
+        // Desde otra pestaña: de Inicio directamente al apartado.
+        // «estado» y «buscar» solo se abren desde el menú: pedidas así abren la web y tapan todo lo que viene después.
+        for v in vistas where v != "estado" && v != "buscar" {
+            try mandar("pestana inicio", espera: 0.5)
+            try mandar("apartado " + v, espera: 1.4)
+            let b = botonVolver()
+            try captura("directo-" + v)
+            if b == nil { fallos.append("directo " + v) }
+            b?.tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            apuntar("directo|\(v)|\(b == nil ? "NO" : "si")|\(enMenu ? "llega al menú" : "NO llega")")
+        }
+        // Desde el menú.
+        for v in vistas {
+            try mandar("pestana mas", espera: 0.5)
+            if !enMenu { try mandar("pestana inicio", espera: 0.4); try mandar("pestana mas", espera: 0.3); try mandar("pestana mas", espera: 0.2); try mandar("pestana mas", espera: 0.8) }
+            try mandar("menu " + v, espera: 1.4)
+            let b = botonVolver()
+            if b == nil { fallos.append("menú " + v); try captura("menu-" + v) }
+            b?.tap()
+            Thread.sleep(forTimeInterval: 0.8)
+            apuntar("menú|\(v)|\(b == nil ? "NO" : "si")|\(enMenu ? "llega al menú" : "NO llega")")
+        }
+        // El gesto de volver desde el borde.
+        try mandar("menu habits", espera: 1.2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        Thread.sleep(forTimeInterval: 0.9)
+        apuntar("gesto|\(enMenu ? "si" : "NO")")
+
+        // La barra tocada de verdad, subir tocando la hora y «apuntar.» encima de una pantalla con scroll.
+        for (nombre, titulo) in [("plan", "plan."), ("calendario", "calendario."), ("menú", "menú."), ("inicio", "")] {
+            app.buttons[nombre].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            apuntar("barra|\(nombre)|\(titulo.isEmpty || app.staticTexts[titulo].firstMatch.exists ? "si" : "NO")")
+        }
+        app.buttons["calendario"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        app.swipeUp(); app.swipeUp()
+        try captura("calendario-abajo")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.02)).tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        try captura("calendario-hora")
+        let mas = app.buttons["apuntar"].firstMatch
+        if mas.exists { mas.tap(); Thread.sleep(forTimeInterval: 1.6); try captura("apuntar") }
+
+        try mandar("medidas", espera: 0.6)
+        try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas.txt"))
+        try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas.txt"))
+        try lineas.joined(separator: "\n").write(to: Self.carpeta.appendingPathComponent("recorrido.txt"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(fallos, [], "apartados sin forma de volver")
+    }
+}

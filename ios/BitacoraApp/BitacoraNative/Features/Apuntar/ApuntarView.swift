@@ -88,6 +88,7 @@ struct ApuntarView: View {
         .hoja(isPresented: $verRecientes) {
             NavigationStack {
                 RecientesApuntarView(cambiar: { t in verRecientes = false; texto = t; escribiendo = true })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { verRecientes = false } } }
             }
             .presentationDetents([.medium, .large])
         }
@@ -392,7 +393,9 @@ struct RecientesApuntarView: View {
     }
 
     private func leer() async {
-        lista = ((try? await c.documentoVisible()?.valor(de: "apuntesRecientes")) ?? nil)?.lista ?? []
+        guard let doc = await c.documentoVisible() else { lista = []; return }
+        await doc.preparar("apuntesRecientes")
+        lista = ((try? doc.valor(de: "apuntesRecientes")) ?? nil)?.lista ?? []
     }
 
     private func fila(_ a: JSONValue) -> some View {

@@ -130,9 +130,7 @@ enum LecturaNotas {
 
     private static func hora(_ iso: String) -> String? {
         guard !iso.isEmpty else { return nil }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let d = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return nil }
+        guard let d = Formatos.instante(iso) else { return nil }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Europe/Madrid")!
         let c = cal.dateComponents([.hour, .minute], from: d)

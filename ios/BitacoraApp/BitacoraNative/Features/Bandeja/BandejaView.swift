@@ -276,7 +276,7 @@ struct BandejaView: View {
             HStack(alignment: .top, spacing: Medida.s) {
                 IconoCuadrado(id: Self.icono(f.tipo), tono: f.tipo == "borrar" ? .oscuro : .claro)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(d.tipo.uppercased()).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+                    Text(d.tipo.lowercased().conPuntoFinal).font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
                     Text(d.texto).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta)
                         .fixedSize(horizontal: false, vertical: true)
                     if !d.meta.isEmpty {
@@ -362,6 +362,7 @@ struct BandejaView: View {
 
     private func cargarRegistro() async {
         guard let doc = await c.documentoVisible() else { return }
+        await doc.preparar("registroConector")
         registro = (((try? doc.valor(de: "registroConector")) ?? nil)?.lista ?? []).compactMap(\.objeto)
     }
 
@@ -424,6 +425,18 @@ struct BandejaView: View {
             }
             Haptica.ligera()
             c.avisar(respetado ? "deshecho, menos lo que habías cambiado después." : "deshecho.")
+        }
+    }
+}
+
+// La bandeja encima de lo que haya abierto (un aviso con un editor a medias): con su «cerrar.».
+struct HojaPropuestas: View {
+    @Environment(\.dismiss) private var cerrar
+    var body: some View {
+        NavigationStack {
+            BandejaView()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
         }
     }
 }

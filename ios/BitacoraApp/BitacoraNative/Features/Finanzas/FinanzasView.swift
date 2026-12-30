@@ -81,7 +81,7 @@ struct FinanzasView: View {
                                         segmento = p
                                         scroll.scrollTo("arriba", anchor: .top)
                                         Task {
-                                            try? await Task.sleep(nanoseconds: 260_000_000)
+                                            try? await Task.sleep(nanoseconds: 170_000_000)
                                             guard segmento == p else { return }
                                             withAnimation(sinMovimiento ? nil : .easeOut(duration: 0.14)) {
                                                 pestanaGuardada = p.rawValue
@@ -100,11 +100,27 @@ struct FinanzasView: View {
                 .padding(.horizontal, Medida.margen)
                 .padding(.bottom, Medida.l)
             }
-            .onChange(of: visible) { _, v in if v { scroll.scrollTo("arriba", anchor: .top) } }
+            .onChange(of: visible) { _, v in if !v { scroll.scrollTo("arriba", anchor: .top) } }
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
-        .toolbar(.hidden, for: .navigationBar)
+        // 3.14: como cualquier apartado del menú, con su título y su botón de volver arriba.
+        .toolbar(.visible, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { c.volverDeFinanzas() } label: { Image(systemName: "chevron.left").fontWeight(.semibold).foregroundStyle(Lienzo.tinta) }
+                    .accessibilityLabel("volver")
+            }
+        }
+        .overlay(alignment: .leading) {
+            // Volver deslizando desde el borde, como en las demás páginas (esta no está apilada y no lo trae de serie).
+            Color.clear.frame(width: 16).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 12).onEnded { v in
+                    if v.translation.width > 60, v.translation.width > abs(v.translation.height) { c.volverDeFinanzas() }
+                })
+                .accessibilityHidden(true)
+        }
         .refreshable { await c.sincronizar() }
         // 3.2: `c.revision` se lee en VigiaFinanzas y no aquí: cualquier escritura de otro apartado (o cada sincronización)
         // volvía a evaluar la página entera con todas sus filas, aunque no cambiara ni una cifra.
@@ -117,11 +133,12 @@ struct FinanzasView: View {
             }
         }
         .onChange(of: visible) { _, v in
-            guard v else { return }
+            // Al irse y no al llegar: así, al abrirla otra vez, ya está en «cuentas.» y no se pinta dos veces.
+            guard !v else { return }
             segmento = nil
             if pestanaGuardada != PestanaFinanzas.cuentas.rawValue { pestanaGuardada = PestanaFinanzas.cuentas.rawValue; nMov = 30 }
         }
-        .onAppear { restaurarCopia() }
+        .task { await restaurarCopia() }
         .background { VigiaFinanzas(clave: "\(pestanaGuardada)|\(rango)|\(verGrafica)|\(nMov)|\(precios)") { await cargar() } }
         .hoja(item: $hoja) { h in hojaVista(h) }
         .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
@@ -262,7 +279,8 @@ struct FinanzasView: View {
         // una pausa para no competir con la pantalla recién pintada. Si no, los logos salen de la copia.
         let uid = c.sesion?.userId
         let todoSwift = CalculoFinanzas.todasActivas
-        if todoSwift && VigenciaFinanzas.preparado(doc, uid: uid) {
+        let preparado = todoSwift ? await VigenciaFinanzas.fuera { VigenciaFinanzas.preparado(doc, uid: uid) } : false
+        if preparado {
             await logos.desdeCopia(uid: uid)
         } else {
             if todoSwift {
@@ -278,9 +296,9 @@ struct FinanzasView: View {
             if let d = try? await motor.preparar(), (try? LectorJSON.valor(d))?["cambios"].map({ $0 != .null }) == true {
                 await guardar(d)
                 try? await pintar(tab, motor, opciones)
-                if let nuevo = await c.documentoVisible() { VigenciaFinanzas.marcarPreparado(nuevo, uid: uid) }
+                if let nuevo = await c.documentoVisible() { await VigenciaFinanzas.fuera { VigenciaFinanzas.marcarPreparado(nuevo, uid: uid) } }
             } else {
-                VigenciaFinanzas.marcarPreparado(doc, uid: uid)
+                await VigenciaFinanzas.fuera { VigenciaFinanzas.marcarPreparado(doc, uid: uid) }
             }
             await logos.cargar(motor: motor, coordinador: c, uid: uid)
         }
@@ -301,40 +319,45 @@ struct FinanzasView: View {
         switch tab {
         case .cuentas:
             let op = "{\"rango\":\"\(o.rango)\",\"ver\":\"\(o.ver)\"}"
-            let poner = { (d: Data) throws in
-                let m = try JSONDecoder().decode(ModeloCuentas.self, from: d)
+            let poner = { @MainActor (d: Data) async throws -> Void in
+                let m = try await Self.leer(ModeloCuentas.self, d)
                 if cuentas != m { cuentas = m; CopiaFinanzas.guardar(d, "cuentas" + op, uid: uid) }
             }
             guard CalculoFinanzas.activa("cuentas"), let doc = await c.documentoVisible() else {
-                try poner(try await motor.pestanaDatos("cuentas", opciones: op))
+                try await poner(try await motor.pestanaDatos("cuentas", opciones: op))
                 return
             }
             // 3.9: las cifras en Swift ya, con la salud y las suscripciones detectadas de la última vez; después esas dos
             // del motor JS (lo único de esta pestaña que no está portado) y se vuelve a pintar si cambian.
             let previo = CopiaFinanzas.extrasCuentas[uid ?? ""] ?? CopiaFinanzas.crudo("cuentasextra", uid: uid)
-            if let d = await nativo("cuentas", op, doc, extra: previo, motor) { try poner(d) }
-            if previo != nil, VigenciaFinanzas.extrasVigentes(doc, uid: uid) { return }
+            if let d = await nativo("cuentas", op, doc, extra: previo, motor) { try await poner(d) }
+            if previo != nil, await VigenciaFinanzas.fuera({ VigenciaFinanzas.extrasVigentes(doc, uid: uid) }) { return }
             try await motor.cargar(doc)
             let extra = try await motor.crudo("cuentasExtra")
             guard !Task.isCancelled, extra != previo || cuentas == nil else { return }
             CopiaFinanzas.extrasCuentas[uid ?? ""] = extra
             CopiaFinanzas.guardar(extra, "cuentasextra", uid: uid)
-            VigenciaFinanzas.marcarExtras(doc, uid: uid)
-            if let d = await nativo("cuentas", op, doc, extra: extra, motor) { try poner(d) }
+            await VigenciaFinanzas.fuera { VigenciaFinanzas.marcarExtras(doc, uid: uid) }
+            if let d = await nativo("cuentas", op, doc, extra: extra, motor) { try await poner(d) }
         case .movimientos:
             let op = "{\"n\":\(o.n)}"
             let d = try await datos("movimientos", op, motor)
-            let m = try JSONDecoder().decode(ModeloMovimientos.self, from: d)
+            let m = try await Self.leer(ModeloMovimientos.self, d)
             if movs != m { movs = m; CopiaFinanzas.guardar(d, "movimientos" + op, uid: uid) }
         case .planificacion:
             let d = try await datos("planificacion", "{}", motor)
-            let m = try JSONDecoder().decode(ModeloPlanificacion.self, from: d)
+            let m = try await Self.leer(ModeloPlanificacion.self, d)
             if plan != m { plan = m; CopiaFinanzas.guardar(d, "planificacion", uid: uid) }
         case .resumen:
             let d = try await datos("resumen", "{}", motor)
-            let m = try JSONDecoder().decode(ModeloResumen.self, from: d)
+            let m = try await Self.leer(ModeloResumen.self, d)
             if resumen != m { resumen = m; CopiaFinanzas.guardar(d, "resumen", uid: uid) }
         }
+    }
+
+    // Leer las cifras (cientos de filas) fuera del hilo que pinta.
+    private static func leer<T: Decodable>(_ tipo: T.Type, _ d: Data) async throws -> T {
+        try await Task.detached(priority: .userInitiated) { try JSONDecoder().decode(T.self, from: d) }.value
     }
 
     // 3.9: las pestañas portadas salen de CalculoFinanzas (en Swift, fuera del hilo principal) sobre el documento visible,
@@ -357,13 +380,17 @@ struct FinanzasView: View {
 
     // 3.8.4 (Finanzas tardaba en salir): lo último calculado de cada pestaña se pinta nada más entrar, sin la rueda; el
     // motor recalcula detrás y solo cambia lo que haya cambiado. Solo con las opciones de partida (6 meses, 30 movimientos).
-    private func restaurarCopia() {
+    private func restaurarCopia() async {
         let uid = c.sesion?.userId
         if CopiaFinanzas.leerOculto(uid: uid) == true, !oculto { oculto = true }
-        if cuentas == nil, let m = CopiaFinanzas.leer(ModeloCuentas.self, "cuentas{\"rango\":\"\(rango)\",\"ver\":\"\(verGrafica)\"}", uid: uid) { cuentas = m }
-        if movs == nil, let m = CopiaFinanzas.leer(ModeloMovimientos.self, "movimientos{\"n\":\(nMov)}", uid: uid) { movs = m }
-        if plan == nil, let m = CopiaFinanzas.leer(ModeloPlanificacion.self, "planificacion", uid: uid) { plan = m }
-        if resumen == nil, let m = CopiaFinanzas.leer(ModeloResumen.self, "resumen", uid: uid) { resumen = m }
+        if cuentas == nil, let m = await Self.copia(ModeloCuentas.self, "cuentas{\"rango\":\"\(rango)\",\"ver\":\"\(verGrafica)\"}", uid), cuentas == nil { cuentas = m }
+        if movs == nil, let m = await Self.copia(ModeloMovimientos.self, "movimientos{\"n\":\(nMov)}", uid), movs == nil { movs = m }
+        if plan == nil, let m = await Self.copia(ModeloPlanificacion.self, "planificacion", uid), plan == nil { plan = m }
+        if resumen == nil, let m = await Self.copia(ModeloResumen.self, "resumen", uid), resumen == nil { resumen = m }
+    }
+
+    private static func copia<T: Decodable>(_ tipo: T.Type, _ clave: String, _ uid: String?) async -> T? {
+        await Task.detached(priority: .userInitiated) { CopiaFinanzas.leer(T.self, clave, uid: uid) }.value
     }
 }
 
@@ -1282,6 +1309,9 @@ enum VigenciaFinanzas {
     private static let formato: DateFormatter = {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f
     }()
+
+    // La huella recorre todos los bytes de Finanzas: nunca en el hilo que pinta.
+    static func fuera<T: Sendable>(_ f: @escaping @Sendable () -> T) async -> T { await Task.detached(priority: .userInitiated, operation: f).value }
 
     static func huella(_ doc: DocumentoBitacora) -> String {
         var h = SHA256()

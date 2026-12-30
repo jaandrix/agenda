@@ -12,14 +12,15 @@ enum Muelle {
     /// Al soltar un botón: vuelve con algo más de rebote que al hundirse.
     static let soltar = Animation.spring(response: 0.34, dampingFraction: 0.5)
     /// Abrir y cerrar el modal flotante.
-    static let modal = Animation.spring(duration: 0.42, bounce: 0.22)
+    static let modal = Animation.spring(duration: 0.36, bounce: 0.18)
     /// Expandir una tarjeta (nota, evento) en su sitio.
     static let expandir = Animation.spring(duration: 0.36, bounce: 0.12)
     /// Entradas de contenido y cambios de tamaño sin rebote.
-    static let suave = Animation.spring(duration: 0.45, bounce: 0)
+    static let suave = Animation.spring(duration: 0.34, bounce: 0)
     /// Lista que aparece: cada fila entra con este muelle y un retraso de `escalon * índice`.
-    static let entrada = Animation.spring(duration: 0.5, bounce: 0.18)
-    static let escalon: Double = 0.035
+    /// 3.14: la última fila tardaba 0,9 s en estar quieta; ahora, menos de medio.
+    static let entrada = Animation.spring(duration: 0.3, bounce: 0.1)
+    static let escalon: Double = 0.016
 
     /// El muelle pedido, o un fundido corto si el usuario ha pedido menos movimiento.
     static func o(_ a: Animation, reducido: Bool) -> Animation { reducido ? .easeOut(duration: 0.16) : a }
@@ -77,7 +78,7 @@ struct EntradaEscalonada: ViewModifier {
         _visible = State(initialValue: indice >= Self.tope)
     }
 
-    static let tope = 12
+    static let tope = 8
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     func body(content: Content) -> some View {

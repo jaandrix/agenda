@@ -17,9 +17,7 @@ enum TextoEmpleo {
     /// «marzo de 2025».
     static func mesAnio(_ iso: String) -> String {
         guard let f = LecturaEmpleo.fecha(iso) else { return "" }
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "es_ES"); fmt.timeZone = CalendarioBitacora.madrid.zona; fmt.dateFormat = "MMMM 'de' yyyy"
-        return fmt.string(from: f)
+        return Formatos.fecha("MMMM 'de' yyyy").string(from: f)
     }
 
     /// «hoy», «mañana», «ayer» o «jueves 3 de diciembre».
@@ -149,11 +147,11 @@ struct FormEmpleo<Contenido: View>: View {
     }
 }
 
-/// Cabecera de sección de un formulario: etiqueta pequeña en mayúsculas.
+/// Cabecera de sección de un formulario: etiqueta pequeña en minúscula.
 struct CabeceraFormEmpleo: View {
     let texto: String
     var body: some View {
-        Text(texto.uppercased()).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+        Text(texto.lowercased().conPuntoFinal).font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
     }
 }
 

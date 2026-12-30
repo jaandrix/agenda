@@ -127,9 +127,7 @@ enum LecturaViajes {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = CalendarioBitacora.madrid.zona
         guard let f = cal.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12)) else { return iso }
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "es_ES"); fmt.timeZone = CalendarioBitacora.madrid.zona; fmt.dateFormat = "EEEE d 'de' MMMM"
-        return fmt.string(from: f)
+        return Formatos.fecha("EEEE d 'de' MMMM").string(from: f)
     }
 
     static func nuevoId(_ prefijo: String) -> String {
@@ -157,7 +155,7 @@ struct ViajesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "viajes.", subtitulo: subtitulo) {
                     BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nuevo viaje") { edicion = .viaje(nil) }
                 }
@@ -279,8 +277,8 @@ struct ViajesView: View {
             TarjetaOscura {
                 VStack(alignment: .leading, spacing: Medida.s) {
                     HStack(alignment: .top) {
-                        Text(v.estado(hoy: hoy.iso) == "en curso" ? "DE VIAJE" : "EL PRÓXIMO")
-                            .font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+                        Text(v.estado(hoy: hoy.iso) == "en curso" ? "de viaje." : "el próximo.")
+                            .font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                         Spacer()
                         IconoCuadrado(id: "viajes", tono: .translucido)
                     }

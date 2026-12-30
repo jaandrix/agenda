@@ -26,7 +26,7 @@ struct ColeccionablesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 if let d = datos {
                     if let id = abierta, let cat = d.1.first(where: { $0.id == id }) {
                         detalle(cat, d.0)

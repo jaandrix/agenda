@@ -143,7 +143,7 @@ struct TransporteView: View {
                     }
                     Spacer(minLength: Medida.xs)
                     if enInicio == p.clave {
-                        Text("EN INICIO").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+                        Text("en inicio.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                             .accessibilityLabel("esta parada sale en inicio")
                     }
                 }
@@ -400,10 +400,7 @@ struct TransporteView: View {
 
     private func pie(_ p: Parada) -> String {
         guard let t = tiempos[p.clave] else { return cargando.contains(p.clave) ? "actualizando…" : "" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "es_ES")
-        f.dateFormat = "HH:mm"
-        return "a las \(f.string(from: t.hora))."
+        return "a las \(Formatos.fecha("HH:mm", zona: .current).string(from: t.hora))."
     }
 
     struct Grupo { let linea: String; let destino: String; var min: [Int?]; var clave: String { linea + "|" + destino } }
@@ -421,6 +418,7 @@ struct TransporteView: View {
 
     private func leerDocumento() async {
         guard let doc = await c.documentoVisible() else { return }
+        await doc.preparar("servicios")
         let tr = ((try? doc.valor(de: "servicios")) ?? nil)?["transporte"]
         favoritas = tr?["favoritos"]?.lista?.compactMap(\.texto) ?? []
         lineas = (tr?["lineas"]?.objeto ?? [:]).mapValues { $0.lista?.compactMap(\.texto) ?? [] }

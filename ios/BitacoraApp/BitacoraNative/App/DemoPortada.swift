@@ -5,7 +5,10 @@ import Foundation
 // JSON), que solo pone esa prueba; BITACORA_PESTANA elige la pestaña con la que abre.
 enum DemoPortada {
     static var documento: Data? {
-        ProcessInfo.processInfo.environment["BITACORA_DEMO"].map { Data($0.utf8) }
+        let e = ProcessInfo.processInfo.environment
+        // El recorrido usa un documento grande, que no cabe en una variable: va en un archivo.
+        if let ruta = e["BITACORA_DEMO_ARCHIVO"] { return try? Data(contentsOf: URL(fileURLWithPath: ruta)) }
+        return e["BITACORA_DEMO"].map { Data($0.utf8) }
     }
     static var activa: Bool { documento != nil }
 
@@ -17,6 +20,31 @@ enum DemoPortada {
         case "mas": .mas
         case "inicio": .inicio
         default: nil
+        }
+    }
+
+    // RecorridoUITests: la prueba escribe una orden por línea y aquí se cumplen («pestana plan», «apartado habits»,
+    // «menu habits», «medidas»). Así recorre toda la app sin depender de dónde está cada botón.
+    @MainActor static func atenderOrdenes(_ c: AppCoordinator) async {
+        let e = ProcessInfo.processInfo.environment
+        guard let entrada = e["BITACORA_ORDENES"], let salida = e["BITACORA_SALIDA"] else { return }
+        let pestanas: [String: Pestana] = ["inicio": .inicio, "plan": .plan, "calendario": .calendario, "finanzas": .finanzas, "mas": .mas]
+        Medidas.borrar()
+        var hechas = 0
+        while !Task.isCancelled {
+            let lineas = ((try? String(contentsOfFile: entrada, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+            for l in lineas.dropFirst(hechas) {
+                let p = l.split(separator: " ").map(String.init)
+                switch p.first {
+                case "pestana": if let t = p.last.flatMap({ pestanas[$0] }) { c.tocarPestana(t) }
+                case "apartado": c.abrirApartado(p[1])
+                case "menu": c.rutaMas.append(p[1])
+                case "medidas": try? Medidas.texto(cabecera: "recorrido").write(toFile: salida, atomically: true, encoding: .utf8)
+                default: break
+                }
+            }
+            hechas = max(hechas, lineas.count)
+            try? await Task.sleep(for: .milliseconds(60))
         }
     }
 

@@ -14,7 +14,7 @@ struct ConexionesView: View {
     var body: some View {
         ScrollViewReader { lector in
             ScrollView {
-                VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+                LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                     Color.clear.frame(height: 0).id("arriba")
                     if let l = centros { contenido(l, lector) }
                     else {

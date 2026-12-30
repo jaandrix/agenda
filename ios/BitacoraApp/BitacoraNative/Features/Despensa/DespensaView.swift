@@ -42,7 +42,7 @@ struct DespensaView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "despensa.", subtitulo: subtitulo) { menuListas }
                     .padding(.bottom, Medida.xxs)
                 SegmentoCapsula(opciones: [.init(valor: PestanaDespensa.lista, titulo: "lista"),
@@ -160,7 +160,7 @@ struct DespensaView: View {
     // MARK: - Lista
 
     private func lista(_ v: VistaDespensa) -> some View {
-        VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+        LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
             if v.listas.count > 1 { selectorListas(v) }
             if let l = v.listaActual {
                 CampoAnadirDespensa(texto: $textoRapido, placeholder: "añadir: leche, 2 tomates…", foco: $escribiendo) {
@@ -422,7 +422,7 @@ struct DespensaView: View {
             HStack(alignment: .center, spacing: Medida.s) {
                 if let coste {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("COSTE").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+                        Text("coste.").font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
                         Text("≈ " + Dinero.formato(coste.total)).font(Letra.numero).foregroundStyle(Lienzo.tinta)
                         if coste.conPrecio < Set(r.ingredientes.map { RecetaALista.clave($0.texto) }).count {
                             Text("con \(coste.conPrecio) precios apuntados.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)

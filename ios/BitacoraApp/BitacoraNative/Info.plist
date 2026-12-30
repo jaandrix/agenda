@@ -62,6 +62,9 @@
     <!-- Solo HTTPS del sistema: exento de la declaración de exportación de cifrado (App Store Connect). -->
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <!-- Sin esto las animaciones se quedan en 60 Hz en los iPhone de 120. -->
+    <key>CADisableMinimumFrameDurationOnPhone</key>
+    <true/>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UILaunchScreen</key>

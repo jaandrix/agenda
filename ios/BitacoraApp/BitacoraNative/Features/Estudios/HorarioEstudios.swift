@@ -282,9 +282,9 @@ struct TarjetaHorario: View {
                     if !c.fin.isEmpty { Text(c.fin).font(Letra.hora).foregroundStyle(Lienzo.tintaSecundaria) }
                 }
                 .frame(width: 44, alignment: .trailing)
-                Capsule()
+                Circle()
                     .fill(curso ? Lienzo.naranja : Lienzo.Punto.estudio)
-                    .frame(width: 4, height: c.fin.isEmpty ? 8 : 30)
+                    .frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(c.asignatura.isEmpty ? "clase." : c.asignatura).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
                         .lineLimit(2).multilineTextAlignment(.leading)

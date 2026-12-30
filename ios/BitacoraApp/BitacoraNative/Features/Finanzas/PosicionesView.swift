@@ -18,9 +18,7 @@ private func pctTexto(_ v: Double?, _ dec: Int = 2) -> String {
 }
 
 private func cantidadTexto(_ v: Double) -> String {
-    let f = NumberFormatter()
-    f.locale = Locale(identifier: "es_ES"); f.numberStyle = .decimal; f.maximumFractionDigits = 8
-    return f.string(from: NSNumber(value: v)) ?? String(v)
+    Formatos.cantidad.string(from: NSNumber(value: v)) ?? String(v)
 }
 
 private func numeroEditable(_ v: Double?) -> String {

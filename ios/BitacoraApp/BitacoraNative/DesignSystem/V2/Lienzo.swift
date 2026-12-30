@@ -368,6 +368,12 @@ extension String {
         guard let i = firstIndex(where: { $0.isLetter }) else { return self }
         return String(self[..<i]) + String(self[i]).uppercased() + String(self[index(after: i)...])
     }
+
+    /// Las etiquetas acaban en punto, salvo que ya lleven otro signo.
+    var conPuntoFinal: String {
+        guard let u = last, !".…?!:".contains(u) else { return self }
+        return self + "."
+    }
 }
 
 extension View {

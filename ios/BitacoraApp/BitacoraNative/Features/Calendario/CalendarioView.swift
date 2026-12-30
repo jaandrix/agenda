@@ -121,7 +121,7 @@ struct CalendarioView: View {
         }
         .onChange(of: irA) { _, d in
             guard let d else { return }
-            withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { proxy.scrollTo("dia-" + d.iso, anchor: .top) }
+            withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { proxy.scrollTo(DiaDiario(dia: d).id, anchor: .top) }
             irA = nil
         }
         }
@@ -130,7 +130,7 @@ struct CalendarioView: View {
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await c.sincronizar() }
         .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)") { await modelo.cargar(c) }
-        .tareaVisible(id: "\(c.revision)-\(modelo.elegido.iso)") { await cargarTareas(modelo.elegido) }
+        .tareaVisible(id: "\(c.revision)-\(modelo.elegido.iso)-\(modo == .diario)") { if modo != .diario { await cargarTareas(modelo.elegido) } }
         .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)-\(modoGuardado)") { if modo == .diario { await cargarDiario(modelo.mes) } }
         .onChange(of: modelo.mes) { _, _ in verPasados = false }
         .onChange(of: modelo.vista) { _, v in if let v { vistas[v.mes] = v } }
@@ -399,6 +399,12 @@ struct CalendarioView: View {
 
     // MARK: - Diario plegable (3.6)
 
+    // Con identidad propia: los días de las bolitas del mes también son LocalDay y están en el mismo scroll.
+    private struct DiaDiario: Identifiable {
+        let dia: LocalDay
+        var id: String { "dia-" + dia.iso }
+    }
+
     private var diasDelMes: [LocalDay] {
         let m = modelo.mes
         guard var d = LocalDay(year: m.year, month: m.month, day: 1) else { return [] }
@@ -411,7 +417,9 @@ struct CalendarioView: View {
         let dias = diasDelMes
         let pasados = modelo.mes == hoy.yearMonth ? dias.filter { $0 < hoy }.count : 0
         let visibles = pasados > 0 && !verPasados ? dias.filter { $0 >= hoy } : dias
-        VStack(alignment: .leading, spacing: Medida.xs) {
+        let plegados = plegado
+        // 3.14: perezosa. Montaba de golpe todos los días del mes con todas sus tarjetas al abrir Calendario.
+        LazyVStack(alignment: .leading, spacing: Medida.xs) {
             if pasados > 0 {
                 Button(verPasados ? "ocultar los días pasados." : (pasados == 1 ? "ver el día pasado." : "ver los \(pasados) días pasados.")) {
                     withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { verPasados.toggle() }
@@ -424,9 +432,7 @@ struct CalendarioView: View {
             if vista(modelo.mes) == nil {
                 Color.clear.frame(height: 120)
             } else {
-                ForEach(visibles, id: \.self) { d in
-                    diaDiario(d).id("dia-" + d.iso)
-                }
+                ForEach(visibles.map(DiaDiario.init)) { x in diaDiario(x.dia, plegados: plegados) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -469,12 +475,12 @@ struct CalendarioView: View {
         return r
     }
 
-    @ViewBuilder private func diaDiario(_ d: LocalDay) -> some View {
+    @ViewBuilder private func diaDiario(_ d: LocalDay, plegados: [String: Bool]) -> some View {
         let lista = eventos(d)
         let tareas = tareasSinRepetir(lista, de: tareasMes[d] ?? [])
         let ex = extras[d]
         let total = lista.count + tareas.count + (ex?.filas ?? 0)
-        let abierto = total > 0 && estaAbierto(d)
+        let abierto = total > 0 && (plegados[d.iso] ?? (d >= hoy))
         VStack(alignment: .leading, spacing: Medida.s) {
             Button { if total > 0 { withAnimation(Muelle.o(Muelle.suave, reducido: sinMovimiento)) { alternar(d) } } } label: {
                 HStack(spacing: Medida.s) {

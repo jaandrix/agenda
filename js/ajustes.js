@@ -767,6 +767,7 @@
                                 <a href="legal.html#condiciones" target="_blank" rel="noopener">condiciones.</a>
                                 <a href="legal.html#aviso-legal" target="_blank" rel="noopener">aviso legal.</a>
                                 <a href="legal.html#cookies" target="_blank" rel="noopener">cookies.</a>
+                                <a href="legal.html#fuentes" target="_blank" rel="noopener">fuentes de los datos.</a>
                             </div>
                             <div class="ajuste-texto" style="margin-top:8px"><b>créditos.</b> Visor y editor de PDF con pdf.js y pdf-lib, inspirado en Cota PDF (licencia MIT).</div>`)}
                     </div>

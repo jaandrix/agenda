@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Notas 2.0 (foto 2, «Vorb»): la marca arriba sobre el degradado, «tus notas.», un buscador en cápsula, la nota rápida
+// Notas 2.0 (foto 2, «Vorb»): la misma cabecera que el resto de apartados, un buscador en cápsula, la nota rápida
 // y las tarjetas, que se amplían en su sitio al tocarlas.
 struct NotasView: View {
     @Environment(AppCoordinator.self) private var c
@@ -33,9 +33,7 @@ struct NotasView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
-                CabeceraMarca()
-                cabecera
-                    .padding(.bottom, Medida.xxs)
+                CabeceraPagina(titulo: "notas.", subtitulo: recuento)
                 BuscadorCapsula(texto: $buscar, placeholder: "buscar en tus notas")
                 campoNota
                     .padding(.bottom, Medida.xs)
@@ -61,21 +59,6 @@ struct NotasView: View {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { LecturaNotas.fichas($0) } }) else { return }
             recibir(nuevo)
-        }
-    }
-
-    // MARK: - Cabecera
-
-    private var cabecera: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("tus notas.").font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Medida.xs)
-            if let recuento {
-                Text(recuento).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(Muelle.rapido, value: recuento)
-            }
         }
     }
 

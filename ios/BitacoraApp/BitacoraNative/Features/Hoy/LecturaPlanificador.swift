@@ -198,11 +198,7 @@ struct Recuerdo: Sendable, Identifiable, Equatable {
     static func dia(_ raw: String?) -> LocalDay? {
         guard let raw, !raw.isEmpty else { return nil }
         if raw.count == 10 { return LocalDay(iso: raw) }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let fecha = f.date(from: raw) { return CalendarioBitacora.madrid.dia(de: fecha) }
-        f.formatOptions = [.withInternetDateTime]
-        if let fecha = f.date(from: raw) { return CalendarioBitacora.madrid.dia(de: fecha) }
+        if let fecha = Formatos.instante(raw) { return CalendarioBitacora.madrid.dia(de: fecha) }
         return LocalDay(iso: String(raw.prefix(10)))
     }
 }
