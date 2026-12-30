@@ -75,10 +75,10 @@ class ServicioFinanzas(
     val web: () -> Unit,
 )
 
-// FinanzasView.swift: cuentas, plan, movimientos y resumen. Importar extractos, el reparto del presupuesto, las
-// inversiones y las categorías se cambian en la web.
+// FinanzasView.swift: cuentas, plan, movimientos y resumen. Importar extractos, las inversiones y
+// las categorías se cambian en la web.
 @Composable
-fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boolean, tapar: (Boolean) -> Unit, volver: () -> Unit, editar: (id: String?, tipo: String) -> Unit, revisar: () -> Unit, suscripciones: () -> Unit) {
+fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boolean, tapar: (Boolean) -> Unit, volver: () -> Unit, editar: (id: String?, tipo: String) -> Unit, revisar: () -> Unit, repartir: () -> Unit, suscripciones: () -> Unit) {
     var pestana by rememberSaveable { mutableStateOf("cuentas") }
     var rango by rememberSaveable { mutableStateOf("6m") }
     var vista by rememberSaveable { mutableStateOf("patrimonio") }
@@ -117,7 +117,7 @@ fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boole
             "cuentas" -> cuentas?.valor?.let { m ->
                 pestanaCuentas(m, cifras, { rango = it }, { vista = it }, { editar(null, it) }, revisar, { cuenta = it; buscado = ""; pestana = "movimientos" }, s.web) { cambiar(it) }
             }
-            "plan" -> plan?.valor?.let { pestanaPlan(it, cuentas?.valor, cifras, s.web) }
+            "plan" -> plan?.valor?.let { pestanaPlan(it, cuentas?.valor, cifras, repartir) }
             "movimientos" -> movimientos?.valor?.let { pestanaMovimientos(it, cifras, buscado, { buscado = it }, cuenta, { cuenta = it }, { editar(null, "expense") }) { f -> editar(f.id, f.tipo) } }
             "resumen" -> resumen?.valor?.let { pestanaResumen(it, cifras, suscripciones) }
         }
@@ -227,14 +227,14 @@ private fun Sugerencia(titulo: String, texto: String, si: Pair<String, () -> Uni
     }
 }
 
-private fun LazyListScope.pestanaPlan(m: ModeloPlanificacion, c: ModeloCuentas?, cifras: Cifras, web: () -> Unit) {
+private fun LazyListScope.pestanaPlan(m: ModeloPlanificacion, c: ModeloCuentas?, cifras: Cifras, repartir: () -> Unit) {
     if (m.categorias.isEmpty()) item(key = "sinplan") {
         Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
-            EstadoVacio("este mes no tiene presupuesto. el reparto del sueldo se hace en la web.", "finanzas")
-            BotonCapsula("abrir la web.", TonoCapsula.CLARO, ancho = true, alTocar = web)
+            EstadoVacio("este mes no tiene presupuesto.", "finanzas")
+            BotonCapsula("repartir el sueldo.", ancho = true, alTocar = repartir)
         }
     } else item(key = "presupuestos") {
-        Bloque("presupuestos.", "cambiar en la web." to web) {
+        Bloque("presupuestos.", "cambiar." to repartir) {
             m.categorias.forEachIndexed { i, x ->
                 if (i > 0) Separador()
                 Column(Modifier.padding(vertical = Medida.xs), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {

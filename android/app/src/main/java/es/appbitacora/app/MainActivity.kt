@@ -84,6 +84,7 @@ import es.appbitacora.app.pantallas.finanzas.Cifras
 import es.appbitacora.app.pantallas.finanzas.EditorMovimiento
 import es.appbitacora.app.pantallas.finanzas.FinanzasPantalla
 import es.appbitacora.app.pantallas.finanzas.MovimientoAbierto
+import es.appbitacora.app.pantallas.finanzas.RepartoHoja
 import es.appbitacora.app.pantallas.finanzas.RevisarHoja
 import es.appbitacora.app.pantallas.finanzas.ServicioFinanzas
 import es.appbitacora.app.pantallas.finanzas.SuscripcionesHoja
@@ -223,6 +224,7 @@ private sealed class HojaAbierta {
     class Movimiento(val a: MovimientoAbierto) : HojaAbierta()
     object Revisar : HojaAbierta()
     object Suscripciones : HojaAbierta()
+    object Reparto : HojaAbierta()
     class Ficha(val a: FichaAbierta) : HojaAbierta()
     class Evento(val a: EventoAbierto) : HojaAbierta()
     class Entrega(val a: EntregaAbierta) : HojaAbierta()
@@ -330,7 +332,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                 }, { estado.hacer(it) }, { activa = "avisos" }, { estado.abrirWeb(contexto, "settings") }, { salir() }, alMenu)
                             }
                             "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
-                                { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }) { hoja = HojaAbierta.Suscripciones }
+                                { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }, { hoja = HojaAbierta.Reparto }) { hoja = HojaAbierta.Suscripciones }
                             else -> MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, ::abrirVista, estado::sincronizar) { salir() }
                         }
                     }
@@ -364,6 +366,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         HojaAbierta.Recientes -> RecientesHoja(d, { estado.hacer(it) }, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(it)) }) { if (hoja === HojaAbierta.Recientes) hoja = null }
         is HojaAbierta.Movimiento -> androidx.compose.runtime.key(h) { EditorMovimiento(h.a, d, finanzas) { if (hoja === h) hoja = null } }
         HojaAbierta.Revisar -> RevisarHoja(d, finanzas, Cifras(tapadas), { hoja = HojaAbierta.Movimiento(MovimientoAbierto(it.id, it.tipo)) }) { if (hoja === HojaAbierta.Revisar) hoja = null }
+        HojaAbierta.Reparto -> RepartoHoja(d, finanzas) { if (hoja === HojaAbierta.Reparto) hoja = null }
         HojaAbierta.Suscripciones -> SuscripcionesHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Suscripciones) hoja = null }
         is HojaAbierta.Ficha -> androidx.compose.runtime.key(h) {
             FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar, estado::saleUnMomento) { if (hoja === h) hoja = null }

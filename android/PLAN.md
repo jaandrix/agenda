@@ -70,12 +70,14 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - **Social (`pantallas/social/`, `nucleo/Social.kt`):** grupos de gastos, cómo saldar, eventos recibidos, amigos y código. No va por la
   cola: escribe directamente en sus tablas y necesita internet. Lo que se crea lleva el id puesto desde el móvil, así que repetir
   un guardado cuya respuesta se perdió no lo apunta dos veces. Si algo no carga, no se enseña a medias.
+- **Reparto del mes (`pantallas/finanzas/RepartoHoja.kt`):** sueldo, casillas y compromisos de cualquier mes abierto, con las cifras del
+  motor mientras se escribe. Reabrir un mes cerrado sigue en el ordenador.
 - **Con la app cerrada (`nucleo/SyncFondo.kt`):** un trabajo de `JobScheduler`, cada tres horas y con red, sube lo pendiente, baja lo
   nuevo y rehace avisos y widgets. Solo un motor lleva la copia y la cola: si la app está viva se usa el suyo.
 
 ### Lo que no hace todavía
 
-- Finanzas: importar extractos, editar el presupuesto, fichas de inversión, salud y objetivo. Están en la web.
+- Finanzas: importar extractos, fichas de inversión, salud y objetivo. Están en la web.
 - Eventos: los partidos de tus equipos y «valorar» lo de Ocio.
 - Convertir una tarea en recurrente.
 - Deshacer un apunte hecho desde la web: se deshace en la web.
@@ -95,8 +97,8 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-Los apartados del plan están hechos. Quedan, todos independientes y ninguno imprescindible: 1. Finanzas (editar el presupuesto e
-importar extractos). 2. Viajes, ocio y proyectos, que hoy se abren en la web. La referencia de
+Los apartados del plan están hechos. Quedan, todos independientes y ninguno imprescindible: 1. Finanzas (importar
+extractos). 2. Viajes, ocio y proyectos, que hoy se abren en la web. La referencia de
 cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`. Después, publicación, cuando Alejandro lo pida.
 
 ### Publicación (cuando Alejandro lo pida)

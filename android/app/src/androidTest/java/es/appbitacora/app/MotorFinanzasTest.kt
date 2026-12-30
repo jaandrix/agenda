@@ -17,6 +17,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import es.appbitacora.app.datos.BorradorPlan
+import es.appbitacora.app.datos.CasillaPlan
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -49,6 +51,17 @@ class MotorFinanzasTest {
         assertEquals(30.0, saldo("efectivo"), 0.001)
         assertTrue(doc.valor("financePro")["transactions"].lista!!.none { it["id"].comoId == "n1" })
         assertEquals("[7]", doc.valor("financePro")["otra"].toString())
+        assertEquals("""{"a":1}""", doc.valor("financeProfile")["raro"].toString())
+
+        // El reparto del mes: se guarda solo ese plan y se conserva lo que la app no conoce.
+        val abierto = m.leer(doc, llamada("presupuestoDatos", ""))
+        val mes = abierto["vista"]["mes"].texto!!
+        val plan = BorradorPlan.de(abierto["borrador"]).let { it.copy(sueldo = "1.500,50", casillas = it.casillas + CasillaPlan("ba1", "comida", "250", "cat_comida")) }
+        assertEquals(1500.5, m.leer(doc, llamada("presupuestoModelo", mes, plan.json()))["ingresos"].decimal!!.toDouble(), 0.001)
+        cambiar(llamada("guardarPresupuesto", mes, plan.json()))
+        val guardado = doc.valor("financeProfile")["budgetPlans"][mes]
+        assertEquals("1500.5", guardado["salary"].toString())
+        assertEquals("250", guardado["allocations"].lista!!.single { it["id"].texto == "ba1" }["amount"].toString())
         assertEquals("""{"a":1}""", doc.valor("financeProfile")["raro"].toString())
 
         val error = runCatching { cambiar(llamada("guardarMovimiento", """{"id":"n2","tipo":"expense","importe":"","cuenta":"bancos"}""")) }.exceptionOrNull()

@@ -166,9 +166,9 @@ private fun Formulario(m: BorradorMovimiento, foco: FocusRequester, poner: (Borr
 /// Todas a la vista, cada una con su icono (SelectorCategoria).
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Categorias(opciones: List<OpcionFin>, elegida: String, elegir: (String) -> Unit) {
+internal fun Categorias(opciones: List<OpcionFin>, elegida: String, vacia: String = "sin categoría.", elegir: (String) -> Unit) {
     FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = 3, horizontalArrangement = Arrangement.spacedBy(Medida.xs), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
-        val todas = listOf(OpcionFin("", "sin categoría.")) + opciones
+        val todas = listOf(OpcionFin("", vacia)) + opciones
         todas.forEach { o ->
             val on = o.id == elegida
             Column(Modifier.weight(1f).clip(RoundedCornerShape(Medida.radioControl)).background(if (on) Lienzo.oscuro else Lienzo.sutil).pulsable(0.95f) { elegir(o.id) }
