@@ -48,6 +48,7 @@ object AplicarOperaciones {
         is OperacionApunte -> op.aplicar(valores)
         is OperacionRutina -> op.aplicar(valores)
         is OperacionNota -> op.aplicar(valores)
+        is OperacionFinanzas -> op.aplicar(valores)
     }
 }
 

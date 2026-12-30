@@ -28,6 +28,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Lo que no existe en los Android antiguos que admitimos: ni el compilador ni las pruebas unitarias lo ven.
+    lint {
+        checkOnly += "NewApi"
+        abortOnError = true
+    }
     buildFeatures {
         compose = true
     }
@@ -45,13 +50,38 @@ val guionesApuntar = tasks.register<Sync>("guionesApuntar") {
         check(faltan.isEmpty()) { "faltan guiones de apuntar: $faltan" }
     }
 }
+// Finanzas, igual: los archivos de la web en el orden de MotorFinanzas.swift, con su entorno y su puente.
+val carpetaFinanzas = raizRepo.dir("ios/BitacoraApp/BitacoraNative/Features/Finanzas")
+val archivosFinanzas = Regex("static let archivos = \\[([^\\]]+)]").find(carpetaFinanzas.file("MotorFinanzas.swift").asFile.readText())!!
+    .groupValues[1].split(",").map { it.trim().trim('"') }
+val guionesFinanzas = tasks.register<Sync>("guionesFinanzas") {
+    from(raizRepo.dir("js")) { include(archivosFinanzas.map { "$it.js" }) }
+    from(carpetaFinanzas) { include("finanzas-entorno.js", "finanzas-puente.js") }
+    into(layout.buildDirectory.dir("generado/guiones-finanzas/finanzas"))
+    filteringCharset = "UTF-8"
+    // El WebView de fábrica de Android 11 no conoce «||=».
+    filter { l: String -> l.replace(Regex("\\((\\w+\\[[^\\]]+]) \\|\\|= (\\[]|\\{\\})\\)"), "(\$1 || (\$1 = \$2))") }
+    val motor = file("src/main/java/es/appbitacora/app/nucleo/MotorFinanzas.kt")
+    inputs.file(motor)
+    val archivos = archivosFinanzas
+    doLast {
+        val enKotlin = Regex("val ARCHIVOS = listOf\\(([^)]+)\\)").find(motor.readText())!!.groupValues[1].split(",").map { it.trim().trim('"') }
+        check(enKotlin == archivos) { "MotorFinanzas.kt no carga los mismos archivos que el iPhone: $archivos" }
+        (archivos + listOf("finanzas-entorno", "finanzas-puente")).forEach { n ->
+            val f = destinationDir.resolve("$n.js")
+            check(f.exists()) { "falta $n.js" }
+            check(!Regex("(\\|\\||\\?\\?|&&)=").containsMatchIn(f.readText())) { "$n.js usa una asignación lógica que un WebView antiguo no entiende" }
+        }
+    }
+}
 val casosApuntar = tasks.register<Sync>("casosApuntar") {
     from(raizRepo.file("pruebas/apuntar-casos.json"))
     into(layout.buildDirectory.dir("generado/casos"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generado/guiones"))
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generado/guiones-finanzas"))
 android.sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generado/casos"))
-tasks.named("preBuild") { dependsOn(guionesApuntar, casosApuntar) }
+tasks.named("preBuild") { dependsOn(guionesApuntar, guionesFinanzas, casosApuntar) }
 
 kotlin {
     compilerOptions {

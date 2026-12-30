@@ -136,9 +136,10 @@ private fun NotaNueva(guardar: suspend (List<Operacion>) -> Boolean) {
                 BotonCapsula("guardar.", activo = !guardando) {
                     val limpio = texto.trim()
                     guardando = true
+                    foco.clearFocus()
                     alcance.launch {
                         if (guardar(listOf(OperacionNota.Crear(id, if (suelta) null else Fechas.dia().toString(), limpio, Fechas.isoUtc(System.currentTimeMillis()))))) {
-                            if (texto.trim() == limpio) { texto = ""; foco.clearFocus() }
+                            if (texto.trim() == limpio) texto = ""
                             id = Ids.nuevo("note")
                         }
                         guardando = false

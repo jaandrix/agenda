@@ -10,6 +10,13 @@ on:
       - "js/apuntar.js"
       - "ios/BitacoraApp/BitacoraNative/Features/Apuntar/apuntar-*.js"
       - "pruebas/apuntar-casos.json"
+      # Y las cifras de Finanzas también salen del código de la web (MotorFinanzas.swift).
+      - "js/finanzas*.js"
+      - "js/presupuesto.js"
+      - "js/suscripciones.js"
+      - "js/inversion.js"
+      - "ios/BitacoraApp/BitacoraNative/Features/Finanzas/*.js"
+      - "ios/BitacoraApp/BitacoraNative/Features/Finanzas/MotorFinanzas.swift"
   workflow_dispatch:
 
 concurrency:
@@ -47,6 +54,24 @@ jobs:
           name: informes-pruebas
           path: android/app/build/reports/tests/
           if-no-files-found: ignore
+
+  # Funciones que no existen en los Android más antiguos que admite la app.
+  compatible:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - run: gradle --no-daemon lintDebug
 
   # La app entera en un emulador, contra una nube de mentira y con datos inventados. Deja las capturas como artefacto.
   recorrido:
