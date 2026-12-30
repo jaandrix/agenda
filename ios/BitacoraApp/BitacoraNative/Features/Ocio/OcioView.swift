@@ -69,7 +69,7 @@ struct OcioView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "ocio.", subtitulo: subtitulo) { acciones }
                     .padding(.bottom, Medida.xxs)
                 SegmentoCapsula(opciones: PestanaOcio.allCases.map { SegmentoCapsula<PestanaOcio>.Opcion(valor: $0, titulo: $0.corto) },

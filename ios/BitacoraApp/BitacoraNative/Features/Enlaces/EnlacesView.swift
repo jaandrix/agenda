@@ -62,7 +62,7 @@ struct EnlacesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "enlaces.", subtitulo: datos.map { $0.0.count == 1 ? "1 enlace." : "\($0.0.count) enlaces." }) {
                     HStack(spacing: Medida.xs) {
                         BotonRedondo(sistema: "doc.on.clipboard", tono: .blanco, etiqueta: "pegar un enlace copiado") { pegar() }
@@ -204,11 +204,9 @@ struct EnlacesView: View {
     // MARK: - Resto: filas en una tarjeta
 
     private func grupoTarjeta(_ grupo: [Enlace], _ cats: [CategoriaEnlace]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(grupo.enumerated()), id: \.element.id) { i, e in
-                if i > 0 { SeparadorFila() }
-                fila(e)
-            }
+        FilasPorTandas(elementos: grupo) { i, e in
+            if i > 0 { SeparadorFila() }
+            fila(e)
         }
         .tarjeta(relleno: Medida.s)
     }

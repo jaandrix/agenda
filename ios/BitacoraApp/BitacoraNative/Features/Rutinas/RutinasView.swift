@@ -18,7 +18,7 @@ struct RutinasView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "rutinas.", subtitulo: subtitulo) {
                     BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nueva rutina") { editando = EditorRutina.crear() }
                 }
@@ -85,7 +85,7 @@ struct RutinasView: View {
             Spacer(minLength: Medida.xs)
             if let r = v.mejorRacha {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("MEJOR RACHA").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+                    Text("mejor racha.").font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
                     Text(textoRacha(r)).font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta).monospacedDigit()
                         .contentTransition(.numericText())
                 }

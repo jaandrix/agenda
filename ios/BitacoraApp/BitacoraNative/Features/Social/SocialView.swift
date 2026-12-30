@@ -127,7 +127,7 @@ struct SocialView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "social.", subtitulo: "tu gente y lo que compartís.") {
                     if pestana == .gastos {
                         BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nuevo grupo") { Haptica.ligera(); nuevoGrupo = true }
@@ -150,7 +150,7 @@ struct SocialView: View {
                         .init(valor: Pestana.gastos, titulo: "gastos."),
                         .init(valor: Pestana.eventos, titulo: d.eventos.isEmpty ? "eventos." : "eventos. \(d.eventos.count)"),
                         .init(valor: Pestana.amigos, titulo: recibidas(d).isEmpty ? "amigos." : "amigos. \(recibidas(d).count)"),
-                    ], elegido: $pestana)
+                    ], elegido: $pestana, sobreBlanco: false)
                     switch pestana {
                     case .gastos: gastos(d)
                     case .eventos: eventos(d)

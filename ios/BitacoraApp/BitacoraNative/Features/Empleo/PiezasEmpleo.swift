@@ -147,11 +147,11 @@ struct FormEmpleo<Contenido: View>: View {
     }
 }
 
-/// Cabecera de sección de un formulario: etiqueta pequeña en mayúsculas.
+/// Cabecera de sección de un formulario: etiqueta pequeña en minúscula.
 struct CabeceraFormEmpleo: View {
     let texto: String
     var body: some View {
-        Text(texto.uppercased()).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+        Text(texto.lowercased().conPuntoFinal).font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
     }
 }
 

@@ -88,7 +88,7 @@ struct EmpleoView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "empleo.", subtitulo: subtitulo) {
                     BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nueva cita de trabajo") { modal = .cita(nil) }
                 }
@@ -150,7 +150,7 @@ struct EmpleoView: View {
                     VStack(alignment: .leading, spacing: Medida.s) {
                         HStack(spacing: Medida.s) {
                             IconoCuadrado(id: "empleo", tono: .translucido)
-                            Text("EMPLEO ACTUAL").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+                            Text("empleo actual.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                             Spacer()
                             if !modalidad.isEmpty { Text(modalidad).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave) }
                         }
@@ -184,7 +184,7 @@ struct EmpleoView: View {
 
     private func datoOscuro(_ etiqueta: String, _ valor: String, pie: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(etiqueta).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+            Text(etiqueta.lowercased().conPuntoFinal).font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
             Text(valor).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.sobreOscuro)
             if let pie { Text(pie).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).monospacedDigit() }
         }
@@ -193,7 +193,7 @@ struct EmpleoView: View {
     private func horarioDeHoy(_ v: VistaEmpleo) -> some View {
         let h = v.horario[diaDeHoy]
         return VStack(alignment: .trailing, spacing: 2) {
-            Text("HOY").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+            Text("hoy.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
             Text(h.map { "\($0.0)–\($0.1)" } ?? "libre.")
                 .font(Letra.numero).foregroundStyle(h == nil ? Lienzo.sobreOscuro : Lienzo.naranja)
         }

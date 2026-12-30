@@ -92,7 +92,7 @@ struct EnviosView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "envíos.", subtitulo: subtitulo) {
                     BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nuevo pedido") { nuevo() }
                 }

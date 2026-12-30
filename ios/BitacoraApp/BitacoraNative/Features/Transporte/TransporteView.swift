@@ -143,7 +143,7 @@ struct TransporteView: View {
                     }
                     Spacer(minLength: Medida.xs)
                     if enInicio == p.clave {
-                        Text("EN INICIO").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+                        Text("en inicio.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                             .accessibilityLabel("esta parada sale en inicio")
                     }
                 }

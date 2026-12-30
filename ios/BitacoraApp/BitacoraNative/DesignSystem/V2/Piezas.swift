@@ -336,7 +336,7 @@ struct EtiquetaSeccion: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(texto.conMayusculaInicial).font(Letra.rotulo).foregroundStyle(Lienzo.tintaSecundaria)
+            Text(texto.conMayusculaInicial.conPuntoFinal).font(Letra.rotulo).foregroundStyle(Lienzo.tintaSecundaria)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let accion {

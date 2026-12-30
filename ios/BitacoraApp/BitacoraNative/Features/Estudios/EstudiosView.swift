@@ -96,7 +96,7 @@ struct EstudiosView: View {
         let lista = asignaturas ?? []
         let proximos = proximosOrdenados(lista)
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "estudios.", subtitulo: asignaturas == nil ? nil : subtitulo(proximos))
                     .padding(.top, Medida.xs)
                 if let aviso {
@@ -256,7 +256,7 @@ struct EstudiosView: View {
             VStack(alignment: .leading, spacing: Medida.s) {
                 HStack(spacing: Medida.xs) {
                     IconoCuadrado(id: "estudios", tono: .translucido, tamano: Medida.iconoPequeno)
-                    Text(i.esTrabajo ? "ENTREGA" : "EXAMEN").font(Letra.etiqueta).tracking(Letra.espaciado)
+                    Text(i.esTrabajo ? "entrega." : "examen.").font(Letra.pieFuerte)
                         .foregroundStyle(Lienzo.sobreOscuroSuave)
                     Spacer()
                     if cerca { Puntito(color: Lienzo.naranja, tamano: 7) }

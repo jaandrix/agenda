@@ -74,7 +74,7 @@ struct DocumentosView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+            LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "documentos.", subtitulo: subtitulo) {
                     BotonRedondo(sistema: "plus", tono: .oscuro, etiqueta: "nueva ficha") { nuevaFicha() }
                 }

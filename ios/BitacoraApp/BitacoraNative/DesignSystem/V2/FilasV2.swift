@@ -39,15 +39,32 @@ struct TarjetaLista<Elemento: Identifiable, Fila: View>: View {
     @ViewBuilder var fila: (Elemento) -> Fila
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(elementos.enumerated()), id: \.element.id) { i, e in
-                if i > 0 { SeparadorFila() }
-                fila(e)
-            }
+        FilasPorTandas(elementos: elementos, alineacion: .leading) { i, e in
+            if i > 0 { SeparadorFila() }
+            fila(e)
         }
         .padding(.horizontal, Medida.rellenoTarjeta)
         .padding(.vertical, Medida.xxs)
         .tarjeta(relleno: 0)
+    }
+}
+
+/// 3.14: con muchas filas solo se crean las que se ven; con pocas, todas, que así la tarjeta se mide bien a la primera.
+struct FilasPorTandas<Elemento: Identifiable, Fila: View>: View {
+    let elementos: [Elemento]
+    var alineacion: HorizontalAlignment = .center
+    @ViewBuilder var fila: (Int, Elemento) -> Fila
+
+    var body: some View {
+        if elementos.count > 24 {
+            LazyVStack(alignment: alineacion, spacing: 0) { filas }
+        } else {
+            VStack(alignment: alineacion, spacing: 0) { filas }
+        }
+    }
+
+    private var filas: some View {
+        ForEach(Array(elementos.enumerated()), id: \.element.id) { i, e in fila(i, e) }
     }
 }
 

@@ -63,7 +63,8 @@ final class RecorridoUITests: XCTestCase {
         }
 
         // Desde otra pestaña: de Inicio directamente al apartado.
-        for v in vistas {
+        // «estado» y «buscar» solo se abren desde el menú: pedidas así abren la web y tapan todo lo que viene después.
+        for v in vistas where v != "estado" && v != "buscar" {
             try mandar("pestana inicio", espera: 0.5)
             try mandar("apartado " + v, espera: 1.4)
             let b = botonVolver()

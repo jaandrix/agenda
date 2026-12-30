@@ -89,7 +89,7 @@ struct ProfesoradoView: View {
                     } label: {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("SIN DAR").font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.sobreOscuroSuave)
+                                Text("sin dar.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                                 Text(lista.count == 1 ? "una tarea no se pudo dar." : "\(lista.count) tareas no se pudieron dar.")
                                     .font(Letra.tituloTarjeta).foregroundStyle(Lienzo.sobreOscuro).multilineTextAlignment(.leading)
                             }

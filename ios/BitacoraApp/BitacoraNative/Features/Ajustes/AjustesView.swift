@@ -19,8 +19,7 @@ struct AjustesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                Text("ajustes.").font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
-                    .accessibilityAddTraits(.isHeader)
+                CabeceraPagina(titulo: "ajustes.")
                 CabeceraPerfil(nombre: lectura.nombre, correo: c.sesion?.email ?? "", foto: foto, resumen: nil)
                     .padding(.top, Medida.s)
                     .entradaEscalonada(0)
@@ -64,9 +63,7 @@ struct AjustesView: View {
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
-        // El título va en la cabecera grande; la barra solo lo lleva para el botón de volver de las páginas.
         .navigationTitle("ajustes")
-        .toolbar { ToolbarItem(placement: .principal) { EmptyView() } }
         .tareaVisible(id: c.revision) { await cargarDocumento() }
         .task { await cargarRemoto() }
         .confirmationDialog("¿cerrar sesión?", isPresented: $confirmarSalida, titleVisibility: .visible) {

@@ -276,7 +276,7 @@ struct BandejaView: View {
             HStack(alignment: .top, spacing: Medida.s) {
                 IconoCuadrado(id: Self.icono(f.tipo), tono: f.tipo == "borrar" ? .oscuro : .claro)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(d.tipo.uppercased()).font(Letra.etiqueta).tracking(Letra.espaciado).foregroundStyle(Lienzo.tintaTerciaria)
+                    Text(d.tipo.lowercased().conPuntoFinal).font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaTerciaria)
                     Text(d.texto).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta)
                         .fixedSize(horizontal: false, vertical: true)
                     if !d.meta.isEmpty {
