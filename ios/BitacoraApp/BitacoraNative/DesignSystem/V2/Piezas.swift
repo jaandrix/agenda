@@ -16,6 +16,25 @@ struct Pulsable: ButtonStyle {
     }
 }
 
+/// 3.14 (toques que no se notaban): dentro de un scroll, iOS no avisa de que el dedo está apoyado hasta pasados unos 150 ms,
+/// así que un toque rápido se hundía y volvía en el mismo fotograma. Lo pulsado se mantiene a la vista 90 ms como mínimo.
+/// La acción no espera: esto es solo lo que se ve.
+struct PulsadoVisible: ViewModifier {
+    let pulsado: Bool
+    @Binding var visto: Bool
+    @State private var desde = Date.distantPast
+
+    func body(content: Content) -> some View {
+        content.onChange(of: pulsado) { _, ahora in
+            if ahora { desde = Date(); visto = true; return }
+            let resto = 0.09 - Date().timeIntervalSince(desde)
+            guard resto > 0 else { visto = false; return }
+            let mio = desde
+            DispatchQueue.main.asyncAfter(deadline: .now() + resto) { if desde == mio { visto = false } }
+        }
+    }
+}
+
 private struct CuerpoPulsable<Etiqueta: View>: View {
     let etiqueta: Etiqueta
     let pulsado: Bool
@@ -23,12 +42,14 @@ private struct CuerpoPulsable<Etiqueta: View>: View {
     let haptica: Bool
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.isEnabled) private var activo
+    @State private var visto = false
 
     var body: some View {
         etiqueta
-            .scaleEffect(pulsado && !sinMovimiento ? escala : 1)
+            .scaleEffect(visto && !sinMovimiento ? escala : 1)
             .opacity(activo ? 1 : 0.45)
-            .animation(pulsado ? Muelle.toque : Muelle.soltar, value: pulsado)
+            .animation(visto ? Muelle.toque : Muelle.soltar, value: visto)
+            .modifier(PulsadoVisible(pulsado: pulsado, visto: $visto))
             .sensoryFeedback(.impact(weight: .light, intensity: 0.55), trigger: pulsado) { _, ahora in haptica && ahora }
     }
 }
@@ -77,13 +98,15 @@ private struct CapsulaPulsada: ViewModifier {
     let pulsado: Bool
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.isEnabled) private var activo
+    @State private var visto = false
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(pulsado && !sinMovimiento ? 0.95 : 1)
-            .brightness(pulsado ? -0.04 : 0)
+            .scaleEffect(visto && !sinMovimiento ? 0.95 : 1)
+            .brightness(visto ? -0.04 : 0)
             .opacity(activo ? 1 : 0.45)
-            .animation(pulsado ? Muelle.toque : Muelle.soltar, value: pulsado)
+            .animation(visto ? Muelle.toque : Muelle.soltar, value: visto)
+            .modifier(PulsadoVisible(pulsado: pulsado, visto: $visto))
             .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: pulsado) { _, ahora in ahora }
     }
 }

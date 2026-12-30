@@ -156,27 +156,21 @@ enum LecturaConexiones {
     static func rango(_ ini: String, _ fin: String) -> String {
         guard let a = fecha(ini) else { return "" }
         let b = fecha(fin) ?? a
-        let f = DateFormatter(); f.locale = Locale(identifier: "es_ES"); f.timeZone = TimeZone(identifier: "Europe/Madrid")
-        f.dateFormat = "d MMM yyyy"
+        let f = Formatos.fecha("d MMM yyyy")
         if a == b { return f.string(from: a) }
         let cal = Calendar(identifier: .gregorian)
         let mismoMes = cal.component(.month, from: a) == cal.component(.month, from: b) && cal.component(.year, from: a) == cal.component(.year, from: b)
-        let corto = DateFormatter(); corto.locale = f.locale; corto.timeZone = f.timeZone
-        corto.dateFormat = mismoMes ? "d" : "d MMM"
+        let corto = Formatos.fecha(mismoMes ? "d" : "d MMM")
         return corto.string(from: a) + (mismoMes ? "–" : " – ") + f.string(from: b)
     }
 
     static func fecha(_ iso: String) -> Date? {
         guard iso.count >= 10 else { return nil }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Europe/Madrid")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.date(from: String(iso.prefix(10)))
+        return Formatos.fecha("yyyy-MM-dd", locale: "en_US_POSIX").date(from: String(iso.prefix(10)))
     }
 
     static func fechaCorta(_ iso: String) -> String {
         guard let d = fecha(iso) else { return "" }
-        let f = DateFormatter(); f.locale = Locale(identifier: "es_ES"); f.timeZone = TimeZone(identifier: "Europe/Madrid")
-        f.dateFormat = "d MMM yyyy"
-        return f.string(from: d)
+        return Formatos.fecha("d MMM yyyy").string(from: d)
     }
 }

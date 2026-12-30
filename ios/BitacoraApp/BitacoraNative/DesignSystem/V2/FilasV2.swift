@@ -70,10 +70,21 @@ struct TarjetaFilas<Contenido: View>: View {
 /// Pulsado de una fila dentro de una tarjeta: un velo gris suave con muelle, sin hundir la tarjeta entera.
 struct EstiloFila: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? Lienzo.sutilSuave : Color.clear)
+        FilaPulsada(etiqueta: configuration.label, pulsado: configuration.isPressed)
+    }
+}
+
+private struct FilaPulsada<Etiqueta: View>: View {
+    let etiqueta: Etiqueta
+    let pulsado: Bool
+    @State private var visto = false
+
+    var body: some View {
+        etiqueta
+            .background(visto ? Lienzo.sutilSuave : Color.clear)
             .contentShape(Rectangle())
-            .animation(configuration.isPressed ? Muelle.toque : Muelle.soltar, value: configuration.isPressed)
+            .animation(visto ? Muelle.toque : Muelle.soltar, value: visto)
+            .modifier(PulsadoVisible(pulsado: pulsado, visto: $visto))
     }
 }
 

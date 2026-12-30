@@ -127,9 +127,7 @@ enum LecturaViajes {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = CalendarioBitacora.madrid.zona
         guard let f = cal.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12)) else { return iso }
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "es_ES"); fmt.timeZone = CalendarioBitacora.madrid.zona; fmt.dateFormat = "EEEE d 'de' MMMM"
-        return fmt.string(from: f)
+        return Formatos.fecha("EEEE d 'de' MMMM").string(from: f)
     }
 
     static func nuevoId(_ prefijo: String) -> String {

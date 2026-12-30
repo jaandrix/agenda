@@ -54,8 +54,7 @@ enum LecturaEnvios {
         guard let d = LocalDay(iso: iso) else { return iso }
         var cal = Calendar(identifier: .gregorian); cal.timeZone = CalendarioBitacora.madrid.zona
         guard let f = cal.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12)) else { return iso }
-        let fmt = DateFormatter(); fmt.locale = Locale(identifier: "es_ES"); fmt.timeZone = CalendarioBitacora.madrid.zona; fmt.dateFormat = "EEE d MMM"
-        return fmt.string(from: f)
+        return Formatos.fecha("EEE d MMM").string(from: f)
     }
 
     // urlSeguimiento: la página del transportista si el número o el enlace lo es; si no, 17TRACK.

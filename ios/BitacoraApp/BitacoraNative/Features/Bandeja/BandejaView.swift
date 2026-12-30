@@ -362,6 +362,7 @@ struct BandejaView: View {
 
     private func cargarRegistro() async {
         guard let doc = await c.documentoVisible() else { return }
+        await doc.preparar("registroConector")
         registro = (((try? doc.valor(de: "registroConector")) ?? nil)?.lista ?? []).compactMap(\.objeto)
     }
 

@@ -370,6 +370,7 @@ struct EditorTareaView: View {
     // Lo que no viaja en EditorTarea: el recordatorio y las subtareas, leídos de la tarea guardada.
     private func leerExtras() async {
         guard !inicial.nueva, let doc = await c.documentoVisible() else { return }
+        await doc.preparar("dayPlanner")
         let p = AplicarOperaciones.planificador((try? doc.valor(de: "dayPlanner")) ?? nil)
         guard let sitio = AplicarOperaciones.buscar(inicial.id, en: p), let t = AplicarOperaciones.tareaEn(sitio, p) else { return }
         subtareas = (t["subtasks"]?.lista ?? []).compactMap { x in

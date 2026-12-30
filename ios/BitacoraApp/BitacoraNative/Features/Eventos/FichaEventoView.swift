@@ -262,6 +262,7 @@ struct FichaEventoView: View {
 
     private func cargarEntradas(forzar: Bool = false) async {
         guard forzar || evento.entradas > 0, let doc = await c.documentoVisible() else { return }
+        await doc.preparar("entries")
         let lista = ((try? doc.valor(de: "entries")) ?? nil)?.lista?.first { $0["id"]?.comoId == evento.idGuardado }?["entradas"]?.lista ?? []
         entradas = lista.compactMap(EntradaQR.desde)
         indice = min(indice, max(entradas.count - 1, 0))
