@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 val contexto = LocalContext.current
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { estado.sincronizar() }
                 LifecycleEventEffect(Lifecycle.Event.ON_STOP) { estado.alPausar() }
-                LaunchedEffect(Unit) { estado.avisos.collect { Toast.makeText(contexto, it, Toast.LENGTH_SHORT).show() } }
+                LaunchedEffect(Unit) { estado.avisos.collect { runOnUiThread { Toast.makeText(contexto, it, Toast.LENGTH_SHORT).show() } } }
                 Box(Modifier.fillMaxSize().background(Lienzo.fondo)) {
                     when (val f = fase) {
                         is Fase.Cargando -> Unit
