@@ -45,37 +45,10 @@ import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Separador
 import es.appbitacora.app.diseno.tarjeta
+import es.appbitacora.app.pantallas.HojaEditor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-
-/// Lo común de los dos editores: título, campos, guardar abajo, y preguntar antes de borrar o de perder cambios.
-@Composable
-private fun HojaEditor(titulo: String, cambiado: Boolean, vale: Boolean, borrar: Pair<String, Operacion>?, op: () -> Operacion, guardar: suspend (List<Operacion>) -> Boolean,
-                       cerrarHoja: () -> Unit, campos: @Composable ColumnScope.() -> Unit) {
-    var pide by remember { mutableStateOf<String?>(null) }
-    var guardando by remember { mutableStateOf(false) }
-    val alcance = rememberCoroutineScope()
-    Hoja(cerrarHoja, intentarCerrar = { if (cambiado) { pide = "descartar"; false } else true }) { cerrar ->
-        fun enviar(o: Operacion) {
-            if (guardando) return
-            guardando = true
-            alcance.launch { if (guardar(listOf(o))) cerrar() else guardando = false }
-        }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Medida.margen), verticalArrangement = Arrangement.spacedBy(Medida.entreTarjetas)) {
-            Text(titulo, style = Letra.titulo, color = Lienzo.tinta, modifier = Modifier.semantics { heading() })
-            campos()
-            if (borrar != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Enlace("borrar.", Lienzo.negativo) { pide = "borrar" } }
-        }
-        Box(Modifier.padding(horizontal = Medida.margen, vertical = Medida.s)) {
-            BotonCapsula(if (guardando) "guardando…" else "guardar.", ancho = true, activo = vale && !guardando) { if (cambiado) enviar(op()) else cerrar() }
-        }
-        when (pide) {
-            "borrar" -> Confirmar(borrar!!.first, si = "borrar.", alCancelar = { pide = null }) { pide = null; enviar(borrar.second) }
-            "descartar" -> Confirmar("¿descartar los cambios?", si = "descartar.", no = "seguir.", alCancelar = { pide = null }) { pide = null; cerrar() }
-        }
-    }
-}
 
 private data class CamposEntrega(val titulo: String, val fecha: LocalDate?, val hora: String?, val nota: String, val peso: String)
 

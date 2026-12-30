@@ -2,6 +2,9 @@ package es.appbitacora.app
 
 import kotlinx.coroutines.Dispatchers
 import es.appbitacora.app.datos.LecturaHorario
+import es.appbitacora.app.pantallas.despensa.DespensaAbierta
+import es.appbitacora.app.pantallas.despensa.DespensaPantalla
+import es.appbitacora.app.pantallas.despensa.HojaDespensa
 import es.appbitacora.app.pantallas.estudios.ClaseAbierta
 import es.appbitacora.app.pantallas.estudios.EditorClase
 import es.appbitacora.app.pantallas.estudios.EditorEntrega
@@ -213,6 +216,7 @@ private sealed class HojaAbierta {
     class Evento(val a: EventoAbierto) : HojaAbierta()
     class Entrega(val a: EntregaAbierta) : HojaAbierta()
     class Clase(val a: ClaseAbierta) : HojaAbierta()
+    class Despensa(val a: DespensaAbierta) : HojaAbierta()
     class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
 }
 
@@ -287,6 +291,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                 EstudiosPantalla(d, plegadas, { id, si -> plegadas = if (si) plegadas + id else plegadas - id; estado.preferencias.estudiosPlegadas = plegadas },
                                     { estado.hacer(it) }, { hoja = HojaAbierta.Entrega(it) }, { hoja = HojaAbierta.Clase(it) }, { estado.abrirWeb(contexto, it) }, alMenu)
                             }
+                            "despensa" -> DespensaPantalla(d, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
@@ -341,6 +346,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         is HojaAbierta.Evento -> androidx.compose.runtime.key(h) { EditorEvento(h.a, d, avisosEventos, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Entrega -> androidx.compose.runtime.key(h) { EditorEntrega(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Clase -> androidx.compose.runtime.key(h) { EditorClase(h.a, remember(d) { LecturaHorario.asignaturas(d) }, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Despensa -> androidx.compose.runtime.key(h) {
+            HojaDespensa(h.a, d, estado::guardar, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }) { if (hoja === h) hoja = null }
+        }
         is HojaAbierta.EditarCumple -> androidx.compose.runtime.key(h) { EditorCumple(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit

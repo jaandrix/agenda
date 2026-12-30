@@ -634,6 +634,69 @@ class RecorridoTest {
         }
     }
 
+    @Test
+    fun despensa() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("despensa")
+            fun lc() = nube.datos["listaCompra"]
+            fun cosas() = lc()["listas"].lista.orEmpty().firstOrNull()["items"].lista.orEmpty()
+            esperar("la lista está vacía.")
+            for (t in listOf("2 leches", "tomates", "pan 1,20 €")) {
+                ui.onNodeWithContentDescription("añadir: leche, 2 tomates…").performTextInput(t)
+                ui.onNodeWithContentDescription("añadir: leche, 2 tomates…").performImeAction()
+                ui.waitUntilDoesNotExist(hasText("añadir."), 5_000)
+            }
+            cuando("tres cosas") { cosas().size == 3 }
+            esperar("frutas y verduras.")
+            atras() // el teclado
+            Thread.sleep(700)
+            tocarIcono("marcar Tomates")
+            cuando("en la cesta") { cosas().any { it["texto"].texto == "Tomates" && it["hecho"].booleano == true } }
+            captura("70-despensa")
+
+            tocarIcono("listas y acciones")
+            tocar("nueva receta.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("nombre de la receta."), 10_000)
+            ui.onNodeWithContentDescription("nombre de la receta.").performTextInput("tortilla")
+            ui.onNodeWithContentDescription("ingredientes, uno por línea: 200 g arroz.").performScrollTo().performTextInput("6 huevos\n1 kg patatas\npan")
+            Thread.sleep(1_000)
+            captura("71-receta")
+            tocar("guardar.")
+            cuando("receta") { lc()["recetas"].lista.orEmpty().firstOrNull()["ingredientes"].lista.orEmpty().size == 3 }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            tocar("recetas.")
+            esperar("tortilla.")
+            captura("72-recetas")
+            tocar("a la lista.")
+            esperar("pasar 2 a la lista.")
+            captura("73-pasar")
+            tocar("pasar 2 a la lista.")
+            cuando("ingredientes") { cosas().size == 5 }
+            ui.waitUntilDoesNotExist(hasText("pasar 2 a la lista."), 10_000)
+
+            tocar("comidas.")
+            esperar("+ plato.")
+            ui.onAllNodesWithText("+ plato.").onFirst().performClick()
+            ui.waitUntilAtLeastOneExists(hasContentDescription("qué vas a comer."), 10_000)
+            tocar("tortilla")
+            captura("74-plato")
+            tocar("guardar.")
+            cuando("plato") { lc()["plan"].objeto.orEmpty().values.any { d -> d.lista.orEmpty().any { it["nombre"].texto == "Tortilla" && it["recetaId"].texto != null } } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("75-comidas")
+
+            tocar("lista.")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("terminar la compra."))
+            tocar("terminar la compra.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("tienda."), 10_000)
+            ui.onNodeWithContentDescription("tienda.").performTextInput("Mercado")
+            tocar("terminar.")
+            cuando("terminada") { lc()["historial"].lista.orEmpty().firstOrNull()["tienda"].texto == "Mercado" && cosas().size == 4 }
+        }
+    }
+
     /// Los widgets, pintados como los pinta el escritorio, en claro y en oscuro.
     @Test
     fun widgets() {
