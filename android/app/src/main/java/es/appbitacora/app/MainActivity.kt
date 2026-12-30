@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.appbitacora.app.datos.Apartados
 import es.appbitacora.app.datos.EventoDia
@@ -314,7 +315,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
                                 val bloqueo by estado.bloqueo.collectAsStateWithLifecycle()
                                 val huella = recordarHuella()
-                                val conPin = Huella.disponible(contexto)
+                                // Se vuelve a mirar al volver: quizá se acaba de poner el pin en los ajustes de android.
+                                var conPin by remember { mutableStateOf(Huella.disponible(contexto)) }
+                                LifecycleResumeEffect(Unit) { conPin = Huella.disponible(contexto); onPauseOrDispose { } }
                                 AjustesPantalla(d, f.correo, apariencia, estado::ponerApariencia, bloqueo, conPin, { si ->
                                     if (!si) estado.ponerBloqueo(false)
                                     else if (!conPin) estado.avisar("pon antes un pin o una huella en android.")

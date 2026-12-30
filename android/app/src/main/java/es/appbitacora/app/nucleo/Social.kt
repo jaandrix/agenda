@@ -79,9 +79,10 @@ class RepositorioSocial(private val servidor: Servidor) {
         val nombres = try {
             filas("perfiles_publicos", "select" to "user_id,nombre_publico", "user_id" to en(gente)).mapNotNull { x -> x["user_id"].texto?.let { u -> x["nombre_publico"].textoLleno?.let { u to it } } }.toMap()
         } catch (e: ErrorSocial) { emptyMap() }
+        val porAmistad = amigos.await().mapNotNull { a -> a["friend_id"].texto?.let { id -> a["friend_nombre"].textoLleno?.let { id to it } } }.toMap()
         DatosSocial(yo, nombres[yo] ?: "", grupos.await(),
-            eventos.await().mapNotNull { e -> e["id"].comoId?.let { EventoRecibido(it, nombres[e["remitente_id"].texto] ?: "Un amigo", e["evento"], e["nota"].texto ?: "") } },
-            amigos.await().mapNotNull { a -> a["friend_id"].texto?.let { AmigoSocial(it, nombres[it] ?: a["friend_nombre"].textoLleno ?: "Amigo sin nombre") } },
+            eventos.await().mapNotNull { e -> e["id"].comoId?.let { EventoRecibido(it, nombres[e["remitente_id"].texto] ?: porAmistad[e["remitente_id"].texto] ?: "Un amigo", e["evento"], e["nota"].texto ?: "") } },
+            amigos.await().mapNotNull { a -> a["friend_id"].texto?.let { AmigoSocial(it, nombres[it] ?: porAmistad[it] ?: "Amigo sin nombre") } },
             solicitudes.await().mapNotNull { s -> s["id"].comoId?.let { SolicitudSocial(it, nombres[otro(s)] ?: "Alguien", s["destinatario_id"].texto == yo) } },
             codigo.await().firstOrNull()["codigo"].texto)
     }

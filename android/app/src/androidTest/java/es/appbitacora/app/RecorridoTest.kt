@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -312,7 +313,8 @@ class RecorridoTest {
             if (r.isSuccess) break
             if (n == 20) throw r.exceptionOrNull()!!
         }
-        ui.onAllNodesWithText(nombre).onLast().performClick()
+        // Por accesibilidad y no con el dedo: la fila puede haber quedado justo debajo de la barra.
+        ui.onAllNodesWithText(nombre).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }
 
     // Lo que cuelga del menú, abriendo la app con un texto compartido desde otra.
@@ -755,7 +757,7 @@ class RecorridoTest {
             tocarIcono("nueva ficha")
             ui.waitUntilAtLeastOneExists(hasContentDescription("qué es: dni, seguro del coche…"), 10_000)
             ui.onNodeWithContentDescription("qué es: dni, seguro del coche…").performTextInput("garantía de la lavadora")
-            tocar("garantía.")
+            ui.onNodeWithText("garantía.").performScrollTo().performClick()
             Thread.sleep(700)
             captura("85-ficha")
             tocar("guardar.")
@@ -807,7 +809,7 @@ class RecorridoTest {
             esperar("concierto en la plaza")
             captura("95-recibido")
             tocar("añadir.")
-            cuando("evento añadido") { nube.compartidos == "[]" && nube.datos["entries"].lista!!.any { it["title"].texto == "concierto en la plaza" && it["categoryId"].texto == "cat_evento" } }
+            cuando("evento añadido") { nube.compartidos == "[]" && nube.datos["entries"].lista!!.any { it["title"].texto == "concierto en la plaza" && it["compartidoPor"].texto == "Marta" } }
             tocar("amigos. 1")
             esperar("Rocío")
             captura("96-amigos")
