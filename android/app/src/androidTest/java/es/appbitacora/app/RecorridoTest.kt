@@ -159,7 +159,12 @@ class RecorridoTest {
             esperar("nueva tarea.")
             ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
             Thread.sleep(1_000) // la hoja se recoloca al salir el teclado
-            ui.onNodeWithText("media.").performScrollTo().performClick()
+            captura("06a-antes")
+            println("ANTES ${hay("¿descartar los cambios?")} ${ui.onNodeWithText("media.").getBoundsInRoot()}")
+            ui.onNodeWithText("media.").performScrollTo()
+            captura("06b-desplazada")
+            println("DESPUES ${hay("¿descartar los cambios?")} ${ui.onNodeWithText("media.").getBoundsInRoot()}")
+            ui.onNodeWithText("media.").performClick()
             captura("06-editor")
             ui.onNodeWithText("nueva tarea.").performScrollTo()
             assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 60.dp)
