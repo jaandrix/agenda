@@ -1,9 +1,10 @@
 package es.appbitacora.app.diseno
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
@@ -77,18 +78,24 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
     // Alta como mucho hasta la barra de estado: con el teclado fuera, el título quedaba debajo de la hora.
     val densidad = LocalDensity.current
     val barras = WindowInsets.systemBars
-    val alto = with(densidad) { (LocalWindowInfo.current.containerSize.height - barras.getTop(densidad)).toDp() } - 4.dp - Medida.s * 3
+    val alto = LocalWindowInfo.current.containerSize.height - barras.getTop(densidad) - with(densidad) { (4.dp + Medida.s * 3).roundToPx() }
+    val teclado = WindowInsets.ime
     ModalBottomSheet(
         onDismissRequest = alCerrar,
         sheetState = estado,
         shape = RoundedCornerShape(topStart = Medida.radioModal, topEnd = Medida.radioModal),
         containerColor = color,
         scrimColor = Lienzo.velo,
-        // Los huecos de abajo (barra y teclado) van dentro del alto máximo, no sumados a él.
+        // El hueco de la barra va dentro del alto máximo; el del teclado ya lo descuenta Material del sitio de la hoja.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = { Box(Modifier.padding(vertical = Medida.s).width(36.dp).height(4.dp).clip(CircleShape).background(tirador)) },
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = alto).navigationBarsPadding().imePadding()) { contenido(cerrar) }
+        Column(
+            Modifier.fillMaxWidth().layout { medible, c ->
+                val p = medible.measure(c.copy(minHeight = 0, maxHeight = minOf(c.maxHeight, (alto - teclado.getBottom(this)).coerceAtLeast(0))))
+                layout(p.width, p.height) { p.place(0, 0) }
+            }.navigationBarsPadding().imePadding(),
+        ) { contenido(cerrar) }
     }
 }
 

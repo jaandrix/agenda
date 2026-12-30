@@ -78,13 +78,6 @@ fun Modifier.tarjetaOscura(relleno: Dp = Medida.rellenoTarjeta, radio: Dp = Medi
     this.fillMaxWidth().clip(RoundedCornerShape(radio)).background(Lienzo.oscuro).padding(relleno)
 }
 
-/// «este mes.» → «Este mes.»: solo la primera letra en mayúscula.
-fun String.conMayusculaInicial(): String {
-    val i = indexOfFirst { it.isLetter() }
-    if (i < 0) return this
-    return substring(0, i) + this[i].uppercase() + substring(i + 1)
-}
-
 enum class TonoIcono { CLARO, BLANCO, OSCURO, NARANJA, SUAVE, TRANSLUCIDO }
 
 /// Icono «cuadrangulado»: cuadrado de esquinas suaves con el dibujo del catálogo (`id`) o un símbolo (`imagen`).

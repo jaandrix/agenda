@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -157,6 +159,7 @@ class RecorridoTest {
             ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
             tocar("media.")
             captura("06-editor")
+            assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 40.dp)
             tocar("guardar.")
             cuando("creada") { dia("$hoy").any { it["title"].texto == "comprar pilas" && it["prioridad"].texto == "media" } }
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
