@@ -7,11 +7,13 @@ enum TipoRapido: String, Codable, Sendable {
 enum IntencionEntrante: Codable, Sendable, Equatable, Identifiable {
     case apuntar(texto: String, url: String?)
     case rapido(TipoRapido)
+    case presentar(codigo: String)
 
     var id: String {
         switch self {
         case .apuntar(let t, let u): return "apuntar:\(t.hashValue):\(u ?? "")"
         case .rapido(let t): return "rapido:\(t.rawValue)"
+        case .presentar(let c): return "presentar:\(c)"
         }
     }
 }
@@ -39,6 +41,8 @@ enum EnlaceProfundo {
         case "quick":
             guard let t = TipoRapido(rawValue: q["type"] ?? "") else { return nil }
             return .rapido(t)
+        case "presentar":
+            return CodigoPantalla.limpiar(q["codigo"] ?? "").map { .presentar(codigo: $0) }
         default:
             return nil
         }

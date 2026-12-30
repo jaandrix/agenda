@@ -965,6 +965,23 @@ test('posiciones: enlazar a la cuenta lo cobrado en una venta y pasado al banco 
     assert.equal(r.despues.ingresos, r.antes.ingresos, 'no cuenta como ingreso');
 });
 
+test('posiciones: con varios activos, la que más pesa primero y lo que es cada una de la cuenta', () => {
+    const { run } = cargarApp();
+    const h = run(`(() => {
+        __vaciar();
+        const tr = { id: 'i_tr', name: 'Trade Republic', contributions: [] }, en = new Date().toISOString();
+        financeProfile.investmentAccounts = [tr];
+        const a = (fuente, id, nombre, tipo) => ({ fuente, id, simbolo: nombre, nombre, tipo });
+        invApuntarOperacion(tr, a('coingecko', 'bitcoin', 'Bitcoin', 'cripto'), { fecha: '2026-12-06', tipo: 'compra', cantidad: 0.004, precio: 50000, comision: 0 });
+        invApuntarOperacion(tr, a('yahoo', 'VWCE.DE', 'VWCE', 'etf'), { fecha: '2026-12-07', tipo: 'compra', cantidad: 5, precio: 120, comision: 0 });
+        invApuntarOperacion(tr, a('yahoo', 'AAPL', 'Apple', 'accion'), { fecha: '2026-12-08', tipo: 'compra', cantidad: 1, precio: 200, comision: 0 });
+        invPrecios = { 'coingecko:bitcoin': { eur: 50000, en }, 'yahoo:VWCE.DE': { eur: 120, en }, 'yahoo:AAPL': { eur: 200, en } };
+        return invPosicionesHtml(tr);
+    })()`);
+    assert.deepEqual([...h.matchAll(/class="inv-pos-nombre"><b>([^<]+)<\/b><span>(\d+) %/g)].map(m => [m[1], m[2]]), [['VWCE', '60'], ['Bitcoin', '20'], ['Apple', '20']]);
+    assert.equal((h.match(/flex-grow/g) || []).length, 3);
+});
+
 test('posiciones: la ficha de la cuenta y el panel de todo tu dinero se abren', () => {
     const fallos = JSON.parse(runPos(`(() => {
         showModal = h => { globalThis.__modal = String(h); }; ponerModal = showModal; modoCapa = () => {}; openSheet = ({ content }) => showModal(content);

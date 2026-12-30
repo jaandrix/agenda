@@ -562,6 +562,7 @@
     border-radius: 16px;
 }
 .pdf-studio {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -573,13 +574,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px 12px;
     flex-wrap: wrap;
-    padding: 12px 16px;
+    padding: 14px 64px 14px 20px;
     border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
     background: var(--bg-card);
     flex-shrink: 0;
 }
+#modal-container .pdf-studio > .modal-close { position: absolute; top: 13px; right: 16px; z-index: 4; }
 .pdf-studio-titulo {
     font-size: var(--fs-cuerpo, 14px);
     font-weight: 600;
@@ -602,11 +604,13 @@
     font-family: var(--font-family);
     font-size: var(--fs-sub, 12.5px);
     font-weight: 500;
-    padding: 6px 10px;
+    height: 32px;
+    padding: 0 11px;
     border-radius: 10px;
     cursor: pointer;
-    transition: background-color .14s ease;
+    transition: background-color .14s ease, transform .16s var(--ease-out);
 }
+.pdf-btn:active { transform: scale(.96); }
 .pdf-btn:hover {
     background: color-mix(in srgb, var(--text-primary) 12%, transparent);
 }
@@ -636,11 +640,13 @@
     color: var(--text-secondary);
 }
 .pdf-pag-ir input {
+    box-sizing: border-box;
     width: 48px;
-    padding: 4px 6px;
+    height: 32px;
+    padding: 0 6px;
     border-radius: 10px;
-    border: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
-    background: var(--bg-app);
+    border: 0;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
     color: var(--text-primary);
     font-family: var(--font-family);
     font-size: var(--fs-sub, 12.5px);
@@ -653,21 +659,32 @@
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
 }
+.pdf-studio-controles { flex: 1 1 560px; }
 .pdf-buscar-wrap {
-    display: inline-flex;
+    display: flex;
+    flex: 1 1 200px;
     align-items: center;
     gap: 6px;
+    max-width: 380px;
 }
 .pdf-buscar-input {
-    width: 146px;
-    height: 31px;
-    padding: 4px 10px;
-    margin: 0;
-    font-size: var(--fs-sub, 12.5px);
-    border-radius: 10px;
     box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    color: var(--text-primary);
+    font: 500 var(--fs-sub, 12.5px) var(--font-family);
 }
+.pdf-buscar-input::placeholder { color: var(--text-secondary); }
+.pdf-buscar-input:focus-visible, .pdf-pag-ir input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+.pdf-buscar-cuenta:empty { display: none; }
 .pdf-buscar-cuenta {
+    white-space: nowrap;
     font-size: var(--fs-mini, 11px);
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -728,6 +745,8 @@
     align-items: flex-start;
     touch-action: pan-x pan-y;
     overscroll-behavior: contain;
+    overflow-anchor: none;
+    outline: none;
 }
 .pdf-studio-stage > * { margin-inline: auto; flex-shrink: 0; }
 .pdf-studio-cargando {
@@ -736,13 +755,23 @@
     color: var(--text-secondary);
 }
 .pdf-canvas-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+.pdf-pagina {
     position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
     background: #FFFFFF;
     border-radius: 6px;
-    border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
-.pdf-canvas-wrap canvas {
+.pdf-pagina > canvas {
     display: block;
+    width: 100%;
+    height: 100%;
 }
 .pdf-texto-capa {
     position: absolute;
@@ -790,6 +819,7 @@
     background: color-mix(in srgb, var(--azul-stoic, #7A94C7) 35%, transparent);
     border-radius: 3px;
 }
+.pdf-buscar-marca.actual { background: rgba(240, 180, 40, .5); }
 .pdf-studio-barra-edicion {
     display: flex;
     align-items: center;
@@ -833,9 +863,13 @@
 }
 @media (max-width: 720px) {
     .pdf-studio-thumbs, .pdf-studio-cab .pdf-sep { display: none; }
-    .pdf-studio-cab { gap: 6px 10px; }
+    .pdf-studio-cab { gap: 8px 10px; padding: 14px 16px 12px; }
+    .pdf-studio-titulo { flex: 1 0 100%; max-width: none; box-sizing: border-box; padding-right: 44px; line-height: 30px; }
+    #modal-container .pdf-studio > .modal-close { top: 7px; right: 6px; }
     .pdf-studio-stage { padding: 10px; }
-    .pdf-buscar-input { width: 110px; }
+    .pdf-studio-controles { flex-basis: 100%; }
+    .pdf-buscar-wrap { max-width: none; }
+    .pdf-buscar-input { font-size: 16px; }
 }
 
 /* 16-12: mejoras de Agente de carrera (resumen, filtros, encaje y estado en línea). */

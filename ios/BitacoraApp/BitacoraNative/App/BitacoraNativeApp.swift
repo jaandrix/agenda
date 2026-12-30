@@ -244,7 +244,7 @@ struct PrincipalView: View {
         }
         .animation(sinMovimiento ? .easeOut(duration: 0.16) : .spring(response: 0.27, dampingFraction: 0.8), value: masUsados?.map(\.vista).joined())
         .sensoryFeedback(.success, trigger: masUsados != nil) { _, abierto in abierto }
-        .onChange(of: c.modal) { _, m in if m != nil { masUsados = nil; if verPista { cerrarPista() } } }
+        .onChange(of: c.modal) { _, m in if m != nil { masUsados = nil; if verPista { cerrarPista() } } else { c.hojaCerrada() } }
         .onChange(of: fase) { _, f in if f != .active { masUsados = nil } }
         .onChange(of: c.pestana) { masUsados = nil }
         .onChange(of: c.rutaMas) { masUsados = nil }
@@ -253,6 +253,7 @@ struct PrincipalView: View {
             Medidas.cambioDePestana(p)
         }
         .fullScreenCover(item: Binding(get: { c.web.map(PaginaWeb.init) }, set: { c.web = $0?.url })) { NavegadorWeb(url: $0.url).ignoresSafeArea() }
+        .fullScreenCover(item: $c.pantalla) { ElegirPresentacionView(codigo: $0.codigo).environment(c) }
         .hoja(item: hojaModal) { m in
             // Las hojas son las del sistema (detents, arrastrar para cerrar) con el fondo, la tinta y la letra de Bitácora.
             Group {

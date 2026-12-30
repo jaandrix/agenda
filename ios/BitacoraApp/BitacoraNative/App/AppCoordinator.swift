@@ -149,6 +149,9 @@ final class AppCoordinator {
     // 3.5: el acceso «hoy.» del icono; Inicio lo escucha y vuelve del día elegido a hoy.
     private(set) var volverAHoy = 0
     @ObservationIgnored private var accesoPendiente: AccesoIcono?
+    // El código de una pantalla que espera (el QR de appbitacora.es/p). No va a la cola: caduca al cerrar esa pantalla.
+    @ObservationIgnored private var pantallaPendiente: String?
+    var pantalla: PantallaEsperando?
 
     // Sube a la raíz de una pestaña al tocarla otra vez (las vistas la escuchan con su ScrollViewReader).
     private(set) var subir: [Pestana: Int] = [:]
@@ -529,6 +532,11 @@ final class AppCoordinator {
             Registro.app.notice("Enlace no admitido, se ignora.")
             return
         }
+        if case .presentar(let codigo) = intencion {
+            pantallaPendiente = codigo
+            atenderIntenciones()
+            return
+        }
         do {
             try cola.anadir(intencion)
             intenciones = cola.leer()
@@ -558,6 +566,13 @@ final class AppCoordinator {
 
     private func atenderIntenciones() {
         guard fase == .lista, !bloqueada else { return }
+        // Con una hoja abierta espera a que se cierre (hojaCerrada): puede haber algo a medio escribir.
+        if modal == nil, let codigo = pantallaPendiente {
+            pantallaPendiente = nil
+            web = nil
+            pantalla = PantallaEsperando(codigo: codigo)
+            return
+        }
         if let a = accesoPendiente, a != .apuntar || modal == nil {
             accesoPendiente = nil
             usarAcceso(a)
@@ -574,6 +589,14 @@ final class AppCoordinator {
             // Siri, los enlaces y «Abrir en» abren la misma hoja que el +, con el texto puesto.
             let t = [texto, url ?? ""].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ")
             modal = .apuntar(ApuntarInicial(texto: String(t.prefix(2000)), intencion: primera))
+        }
+    }
+
+    func hojaCerrada() {
+        guard pantallaPendiente != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            atenderIntenciones()
         }
     }
 

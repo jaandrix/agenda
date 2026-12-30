@@ -101,7 +101,7 @@ export async function abrirChrome() {
     const exe = buscarChrome();
     if (!exe) { console.error('no encuentro Chrome ni Edge: ponlo en CHROME_PATH.'); process.exit(2); }
     const perfil = mkdtempSync(join(tmpdir(), 'bitacora-pruebas-'));
-    const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', ...(process.env.BARRAS ? [] : ['--hide-scrollbars']), '--force-color-profile=srgb', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
     const cerrar = () => {
         if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' }); else proc.kill('SIGKILL');
         try { rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { }

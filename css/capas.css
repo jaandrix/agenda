@@ -7,23 +7,49 @@
 @supports not selector(::-webkit-scrollbar) {
     * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-primary) 22%, transparent) transparent; }
 }
-::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar { width: 13px; height: 13px; }
 ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: transparent; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-track { background: transparent; margin: 6px; }
 ::-webkit-scrollbar-thumb {
     min-height: 44px; border: 4px solid transparent; border-radius: 8px; background-clip: padding-box;
     background-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
 }
 :hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text-primary) 24%, transparent); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: color-mix(in srgb, var(--text-primary) 48%, transparent); }
-.modal-sheet::-webkit-scrollbar-track { margin-block: 20px; }
+/* En una hoja o una tarjeta redondeada, la barra empieza y acaba donde ya no hay curva, y va separada del borde. */
+.modal-sheet::-webkit-scrollbar { width: 16px; }
+.modal-sheet::-webkit-scrollbar-track { margin-block: 36px; }
+.modal-sheet::-webkit-scrollbar-thumb { border-width: 4px 7px 4px 4px; border-radius: 10px; }
+.modal-sheet::-webkit-scrollbar-thumb:is(:hover, :active) { border-width: 4px 6px 4px 3px; }
+:is(.notif-panel, .selector-panel, .barra-panel, .wikilink-autocomplete, .compra-frec-lista, .compra-prod-lista, .est-elegir, .finance-viaje-lista, .bandeja-item-detalle pre)::-webkit-scrollbar-track { margin-block: 14px; }
+:is(.guia-contenido, .guia-indice, .pdf-studio-stage, .pdf-studio-thumbs)::-webkit-scrollbar-track { margin-block: 8px 30px; }
+
+/* ---------- Movimiento (30-12) ----------
+   Solo opacidad y transform. La hoja llega y lo de dentro se asienta un instante después; al pasar de una a otra, igual.
+   Lo que cambia de sitio al repintar una vista lo mueve suaveDespues (interfaz.js). */
+@keyframes hojaCuerpo { from { opacity: 0; transform: translateY(8px); } }
+@keyframes aparece { from { opacity: 0; transform: translateY(-4px); } }
+@media (min-width: 601px) and (prefers-reduced-motion: no-preference) {
+    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(*) { animation: hojaCuerpo .3s var(--ease-out) backwards; }
+    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(2)) { animation-delay: 25ms; }
+    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(3)) { animation-delay: 45ms; }
+    :where(body:not(.mobile-standalone)) :where(.modal-sheet:not(.modal-sheet-pdf)) > :where(:nth-child(n+4)) { animation-delay: 60ms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    :where(details[open]) > :where(:not(summary)) { animation: aparece .2s var(--ease-out); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :where(button) { transition: transform .16s var(--ease-out), background-color .14s ease, color .14s ease, opacity .14s ease; }
+    :where(button:not(:disabled):active) { transform: scale(.98); }
+    :is(.vista-btn, .vista-icono-btn, .modal-close, .docs2-archivo-acciones button) { transition: transform .16s var(--ease-out), background-color .14s ease, color .14s ease, opacity .14s ease; }
+    :is(.vista-btn, .vista-icono-btn, .modal-close, .docs2-archivo-acciones button):active { transform: scale(.95); }
+}
 
 /* ---------- La hoja ---------- */
 #modal-container .modal-sheet:focus, #modal-container .modal-sheet:focus-visible { outline: none; }
 #modal-container .modal-title { align-items: center; }
 #modal-container .modal-close {
     width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: none; color: var(--text-secondary);
-    transition: background-color .12s ease, color .12s ease;
 }
 #modal-container .modal-title > .modal-close:last-child { margin-right: -8px; }
 #modal-container .modal-close:hover { background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary); }
@@ -90,6 +116,12 @@ body:not(.papel) .inv-baja { color: #EDA398; }
 .inv-graf .puesto { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 4 5; }
 .inv-graf .franja { fill: var(--azul-stoic, var(--text-primary)); opacity: .16; }
 .inv-graf-pie { display: flex; justify-content: space-between; gap: 12px; margin-top: -4px; font-size: 12.5px; color: var(--text-secondary); }
+.inv-reparto { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; }
+.inv-reparto i { flex: 0 1 0; min-width: 3px; background: var(--azul-stoic, var(--text-primary)); }
+.inv-reparto i:nth-child(2) { opacity: .72; }
+.inv-reparto i:nth-child(3) { opacity: .52; }
+.inv-reparto i:nth-child(n+4) { opacity: .36; }
+.inv-reparto i.resto { opacity: 1; background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
 .inv-pos-lista { display: flex; flex-direction: column; margin: 0 -10px; }
 .inv-pos-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); align-items: center; gap: 4px 28px; padding: 10px; border: 0; border-radius: 12px; background: none; color: var(--text-primary); font-family: var(--font-family); text-align: left; cursor: pointer; }
 .inv-pos-fila:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
@@ -342,3 +374,41 @@ body.cifras-ocultas svg .cifra { fill: transparent !important; }
 /* El enlace de una ficha, debajo del título: arriba a la derecha está la X. */
 #modal-container .entry-detail-card .entry-detail-external { position: static; display: inline-flex; margin: 6px 0 0 -8px; padding: 4px 8px; }
 #inv-proy .inv-graf-pie { margin: 6px 0 18px; }
+
+/* ---------- Documentos: carpetas y fichas de archivo (30-12) ---------- */
+.docs-carpetas, .docs-carpetas-elegir { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.docs-carpeta { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary); font: 500 13px var(--font-family); cursor: pointer; }
+.docs-carpeta span { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.docs-carpeta.activa { background: var(--text-primary); color: var(--bg-app); }
+.docs-carpeta.activa span { color: inherit; opacity: .75; }
+.docs-carpeta.idea { background: none; color: var(--text-secondary); }
+.docs-carpeta .ico { width: 11px; height: 11px; }
+@media (hover: hover) { .docs-carpeta:not(.activa):hover { background: color-mix(in srgb, var(--text-primary) 11%, transparent); color: var(--text-primary); } }
+.docs2-archivo-saber { margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.docs-nueva { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.docs-nueva .modal-input { margin: 0; flex: 1; min-width: 0; }
+.docs-nueva .btn-modal-primary { width: auto; margin: 0; }
+.docs-marcar { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; margin: 0 -8px; }
+.docs-marcar label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 8px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+.docs-marcar label:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.docs-marcar input, .docs-permiso input { width: 18px; height: 18px; flex-shrink: 0; margin: 0; accent-color: var(--text-primary); }
+.docs-marcar span { min-width: 0; overflow-wrap: anywhere; }
+.docs-marcar small, .docs-permiso small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
+.docs-resumen { margin: 0 0 14px; font-size: 14.5px; line-height: 1.55; color: var(--text-primary); }
+.docs-datos { display: flex; flex-direction: column; margin-bottom: 8px; }
+.docs-datos details { border-bottom: 1px solid var(--border); }
+.docs-datos details:last-child { border-bottom: 0; }
+.docs-datos summary { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; font-size: 14px; cursor: pointer; list-style: none; }
+.docs-datos summary::-webkit-details-marker { display: none; }
+.docs-datos summary span { color: var(--text-secondary); }
+.docs-datos summary b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.docs-dato-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 12px; font-size: 12.5px; color: var(--text-secondary); }
+.docs-dato-pie .btn-secondary, .docs-ficha-acciones .btn-secondary, .docs-ficha-acciones .btn-modal-primary { width: auto; margin: 0; }
+#modal-container .btn-modal-primary + .btn-secondary[onclick*='docs'], #docs-ia-frase + .btn-secondary { margin-top: 8px; }
+#content .docs2-archivo-nombre { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.35; }
+.docs-nota { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.docs-ficha-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.docs-permiso { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 16px; margin-bottom: 14px; border-radius: 14px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); font-size: 14px; cursor: pointer; }
+.docs-prompt { margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+/* El relleno de la hoja no siempre coincide con el del título pegado arriba: sin esto asomaba una rendija de texto por encima. */
+.modal-sheet > .modal-title:first-child { box-shadow: 0 -5px 0 0 var(--bg-modal); }

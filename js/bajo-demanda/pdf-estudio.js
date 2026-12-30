@@ -15,8 +15,10 @@
 
         async function openPdfViewer(name, opts = {}) {
             const nombreVisible = String(name || 'documento.pdf').replace(/^\d{10,}_/, '');
+            pdfLiberar();
             showModal(`
                 <div class="pdf-studio" id="pdf-studio">
+                    <button type="button" class="modal-close" title="cerrar" onclick="cerrarPdfEstudio()"><i class='ico ico-x' aria-hidden=true></i></button>
                     <div class="pdf-studio-cab">
                         <div class="pdf-studio-titulo" title="${escapeHtml(nombreVisible)}">${escapeHtml(nombreVisible)}</div>
                         <div class="pdf-studio-controles">
@@ -33,7 +35,7 @@
                             <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioAjustar()">ajustar.</button>
                             <span class="pdf-sep" aria-hidden="true"></span>
                             <div class="pdf-buscar-wrap">
-                                <input type="search" id="pdf-buscar-input" class="modal-input pdf-buscar-input" placeholder="buscar texto..." oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(1);}">
+                                <input type="search" id="pdf-buscar-input" class="pdf-buscar-input" placeholder="buscar en el documento..." oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(event.shiftKey?-1:1);}">
                                 <span class="pdf-buscar-cuenta" id="pdf-buscar-cuenta"></span>
                                 <button type="button" class="pdf-btn" id="pdf-buscar-sig" style="display:none" onclick="pdfEstudioSiguienteCoincidencia(1)">sig.</button>
                             </div>
@@ -42,7 +44,6 @@
                             <button type="button" class="pdf-btn" id="pdf-btn-anotar" onclick="pdfEstudioAlternarAnotar()">anotar.</button>
                             <button type="button" class="pdf-btn" id="pdf-btn-editar" onclick="pdfEstudioAlternarEdicion()">editar.</button>
                             ${opts.bytes ? '' : `<button type="button" class="pdf-btn" onclick="downloadDocument('${jsAttr(name)}')">descargar.</button>`}
-                            <button type="button" class="pdf-btn" onclick="cerrarPdfEstudio()">cerrar.</button>
                         </div>
                     </div>
                     <div class="pdf-studio-barra-edicion" id="pdf-barra-anotar" style="display:none">
@@ -87,19 +88,15 @@
                     <div class="pdf-studio-cuerpo">
                         <div class="pdf-seleccion" id="pdf-seleccion" hidden><button type="button" class="pdf-btn pdf-btn-principal" onpointerdown="event.preventDefault()" onclick="pdfHacerTarjeta()">hacer tarjeta de repaso.</button></div>
                         <aside class="pdf-studio-thumbs" id="pdf-studio-thumbs" aria-label="Miniaturas de páginas"></aside>
-                        <div class="pdf-studio-stage" id="pdf-studio-stage">
+                        <div class="pdf-studio-stage" id="pdf-studio-stage" tabindex="0" role="region" aria-label="Páginas">
                             <div class="pdf-studio-cargando" id="pdf-studio-estado">cargando documento...</div>
-                            <div class="pdf-canvas-wrap" id="pdf-canvas-wrap" style="display:none">
-                                <div class="pdf-hoja" id="pdf-hoja"></div>
-                                <div class="pdf-texto-capa" id="pdf-texto-capa"></div>
-                                <canvas id="pdf-anotar-canvas" class="pdf-anotar-canvas"></canvas>
-                                <div class="pdf-buscar-capa" id="pdf-buscar-capa" aria-hidden="true"></div>
-                            </div>
+                            <div class="pdf-canvas-wrap" id="pdf-canvas-wrap" style="display:none"></div>
                         </div>
                     </div>
                 </div>
             `);
             document.querySelector('#modal-container .modal-sheet')?.classList.add('modal-sheet-pdf');
+            hojaAlCerrar = pdfLiberar;
             try {
                 await asegurarPdfJs();
                 let bytes = opts.bytes;
@@ -130,12 +127,14 @@
                     modoAnotar: 'resaltar',
                     anotaciones: {},
                     listas: new Map(),
+                    capas: new Map(),
                     pase: 0,
+                    destino: null,
                     onKey: (ev) => {
                         if (!document.getElementById('pdf-studio')) return;
                         if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
-                        if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); pdfEstudioCambiarPagina(1); }
-                        else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); pdfEstudioCambiarPagina(-1); }
+                        if (ev.key === 'ArrowRight') { ev.preventDefault(); pdfEstudioCambiarPagina(1); }
+                        else if (ev.key === 'ArrowLeft') { ev.preventDefault(); pdfEstudioCambiarPagina(-1); }
                         else if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); pdfEstudioZoom(0.2); }
                         else if (ev.key === '-') { ev.preventDefault(); pdfEstudioZoom(-0.2); }
                     }
@@ -144,12 +143,17 @@
                 const est = document.getElementById('pdf-studio-estado');
                 const wrap = document.getElementById('pdf-canvas-wrap');
                 if (est) est.style.display = 'none';
-                if (wrap) wrap.style.display = 'inline-block';
+                if (wrap) wrap.style.display = '';
                 pdfEstudioActualizarCab();
                 await pdfAnotarCargar();
                 if (!pdfEstudio) return;
                 pdfGestos();
-                pdfEstudio.escala = Math.min(1.15, await pdfEscalaAncho(1));
+                const ancho = await pdfEscalaAncho(1);
+                if (!pdfEstudio) return;
+                pdfEstudio.escala = Math.min(1.15, ancho);
+                await pdfMontarPaginas();
+                if (!pdfEstudio) return;
+                pdfEscenario()?.focus({ preventScroll: true });
                 const guardada = opts.pagina || pdfPaginaGuardada(name);
                 await pdfEstudioPintarPagina(guardada);
                 if (guardada > 1 && !opts.pagina && pdfEstudio) showToast(`Sigues en la página ${pdfEstudio.pagina}.`);
@@ -161,14 +165,18 @@
             }
         }
 
-        function cerrarPdfEstudio() {
-            if (pdfEstudio?.onKey) window.removeEventListener('keydown', pdfEstudio.onKey);
+        function cerrarPdfEstudio() { closeModal(); }
+        function pdfLiberar() {
+            const e = pdfEstudio;
+            if (!e) return;
+            pdfEstudio = null;
+            window.removeEventListener('keydown', e.onKey);
             document.removeEventListener('selectionchange', pdfAlSeleccionar);
             clearTimeout(pdfSeleccionTimer);
-            pdfSoltarListas();
-            if (pdfEstudio?.pdfDoc) { try { pdfEstudio.pdfDoc.destroy(); } catch (_) {} }
-            pdfEstudio = null;
-            closeModal();
+            clearTimeout(e.nitidez);
+            e.medidor?.disconnect();
+            document.querySelectorAll('#pdf-canvas-wrap canvas').forEach(c => { c.width = c.height = 0; });
+            e.pdfDoc?.destroy().catch(() => {});
         }
 
         function pdfEstudioActualizarCab() {
@@ -180,80 +188,194 @@
             if (tot) tot.textContent = `de ${pdfEstudio.total}`;
             if (zt) zt.textContent = `${Math.round(pdfEstudio.escala * 100)} %`;
             document.querySelectorAll('.pdf-thumb-item').forEach(el => {
-                el.classList.toggle('activo', Number(el.dataset.pag) === pdfEstudio.pagina);
+                const activa = Number(el.dataset.pag) === pdfEstudio.pagina;
+                if (activa && !el.classList.contains('activo')) {
+                    const tira = el.parentElement, y = el.offsetTop - tira.offsetTop;
+                    if (y < tira.scrollTop || y + el.offsetHeight > tira.scrollTop + tira.clientHeight) tira.scrollTop = y - tira.clientHeight / 2 + el.offsetHeight / 2;
+                }
+                el.classList.toggle('activo', activa);
             });
         }
 
+        // ---- todas las páginas en una columna: se leen deslizando ----
+        // Cada página tiene su hueco con su medida desde el principio; solo se pintan las que se ven y las de al lado.
         // iOS deja en blanco un lienzo de más de 16,7 millones de píxeles y se queda sin memoria antes: con un tope, a mucho
         // zoom la página pierde algo de nitidez en vez de desaparecer.
-        const PDF_MAX_PIXELES = 5_000_000, PDF_ZOOM_MIN = 0.3, PDF_ZOOM_MAX = 4;
+        const PDF_MAX_PIXELES = 5_000_000, PDF_ZOOM_MIN = 0.3, PDF_ZOOM_MAX = 4, PDF_HUECO = 14;
         const pdfAcotarEscala = v => Math.max(PDF_ZOOM_MIN, Math.min(PDF_ZOOM_MAX, v));
+        const pdfEscenario = () => document.getElementById('pdf-studio-stage');
+        const pdfPaginaEl = p => document.getElementById('pdf-canvas-wrap')?.children[p - 1] || null;
         function pdfDensidad(ancho, alto, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
             return Math.min(dpr, Math.sqrt(PDF_MAX_PIXELES / Math.max(1, ancho * alto)));
         }
 
-        // Una página ya pintada en su propio lienzo. Se guardan tres: la que se ve, la siguiente y la anterior.
-        function pdfPaginaLista(p, escala) {
-            const e = pdfEstudio, clave = `${p}@${escala}`;
+        async function pdfMontarPaginas() {
+            const e = pdfEstudio, wrap = document.getElementById('pdf-canvas-wrap');
+            const uno = (await e.pdfDoc.getPage(1)).getViewport({ scale: 1 });
+            if (pdfEstudio !== e || !wrap) return;
+            e.medidas = Array.from({ length: e.total }, () => ({ w: uno.width, h: uno.height }));
+            e.listas.clear();
+            e.capas.clear();
+            // Al editar el PDF, lo ya pintado se queda a la vista hasta que llega lo nuevo.
+            const viejas = [...wrap.children];
+            wrap.replaceChildren(...e.medidas.map((_, i) => {
+                const el = document.createElement('div');
+                el.className = 'pdf-pagina';
+                el.dataset.pag = i + 1;
+                const antes = viejas[i]?.querySelector('.pdf-hoja');
+                if (antes) el.append(antes);
+                return el;
+            }));
+            pdfColocar(e);
+            pdfMedirTodas(e);
+        }
+        function pdfColocar(e) {
+            let y = 0;
+            e.cajas = e.medidas.map((m, i) => {
+                const c = { w: Math.round(m.w * e.escala), h: Math.round(m.h * e.escala), y }, el = pdfPaginaEl(i + 1);
+                y += c.h + PDF_HUECO;
+                el.style.width = c.w + 'px';
+                el.style.height = c.h + 'px';
+                el.querySelector('.pdf-texto-capa')?.style.setProperty('--scale-factor', e.escala);
+                return c;
+            });
+        }
+        // Cambia tamaños sin que se mueva el punto (x, y) de la pantalla; sin punto, el centro de lo que se ve.
+        function pdfRecolocar(cambiar, x, y) {
+            const e = pdfEstudio, stage = pdfEscenario(), r = stage.getBoundingClientRect();
+            if (x === undefined) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
+            const paginas = [...document.getElementById('pdf-canvas-wrap').children];
+            const el = paginas.find(p => p.getBoundingClientRect().bottom > y) || paginas.at(-1);
+            if (!el) return;
+            const a = el.getBoundingClientRect(), fx = (x - a.left) / a.width, fy = (y - a.top) / a.height;
+            cambiar();
+            pdfColocar(e);
+            // Las hojas del móvil llevan zoom (tamaño de letra): la pantalla y el scroll no miden igual.
+            const b = el.getBoundingClientRect(), z = pdfZoomCss(stage);
+            stage.scrollLeft += (b.left + fx * b.width - x) / z;
+            stage.scrollTop += (b.top + fy * b.height - y) / z;
+        }
+        function pdfPonerMedida(e, p, page) {
+            const v = page.getViewport({ scale: 1 }), m = e.medidas[p - 1];
+            if (Math.abs(m.w - v.width) < 1 && Math.abs(m.h - v.height) < 1) return;
+            pdfRecolocar(() => { e.medidas[p - 1] = { w: v.width, h: v.height }; });
+        }
+        async function pdfMedirTodas(e) {
+            const doc = e.pdfDoc;
+            for (let p = 2; p <= e.total; p++) {
+                let page;
+                try { page = await doc.getPage(p); } catch (_) { continue; }
+                if (pdfEstudio !== e || e.pdfDoc !== doc) return;
+                pdfPonerMedida(e, p, page);
+            }
+        }
+
+        function pdfVisibles(e) {
+            const stage = pdfEscenario(), desde = stage.scrollTop - PDF_HUECO, hasta = desde + stage.clientHeight + PDF_HUECO;
+            const l = e.cajas.map((c, i) => c.y < hasta && c.y + c.h > desde ? i + 1 : 0).filter(Boolean);
+            return l.length ? l : [e.pagina];
+        }
+        function pdfQueridas(e) {
+            const v = pdfVisibles(e);
+            return [...new Set([e.quiero, ...v, v.at(-1) + 1, v[0] - 1])].filter(p => p >= 1 && p <= e.total);
+        }
+        // Una página, una sola vez por escala aunque la pidan dos.
+        function pdfPintarUna(e, p) {
+            const escala = e.escala, clave = `${p}@${escala}`;
             if (e.listas.has(clave)) return e.listas.get(clave);
             const doc = e.pdfDoc;
             const promesa = (async () => {
                 const page = await doc.getPage(p);
-                const vp = page.getViewport({ scale: escala });
-                const d = pdfDensidad(vp.width, vp.height);
+                if (pdfEstudio !== e || e.pdfDoc !== doc) return;
+                pdfPonerMedida(e, p, page);
+                const vp = page.getViewport({ scale: escala }), d = pdfDensidad(vp.width, vp.height);
                 const canvas = document.createElement('canvas');
+                canvas.className = 'pdf-hoja';
                 canvas.width = Math.max(1, Math.floor(vp.width * d));
                 canvas.height = Math.max(1, Math.floor(vp.height * d));
-                canvas.style.width = Math.round(vp.width) + 'px';
-                canvas.style.height = Math.round(vp.height) + 'px';
                 await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: d === 1 ? null : [d, 0, 0, d, 0, 0] }).promise;
-                return { page, vp, canvas };
+                const el = pdfPaginaEl(p);
+                if (pdfEstudio !== e || e.pdfDoc !== doc || e.escala !== escala || !el) { canvas.width = canvas.height = 0; return; }
+                const antes = el.querySelector('.pdf-hoja');
+                if (antes) { antes.replaceWith(canvas); antes.width = antes.height = 0; } else el.prepend(canvas);
+                pdfAnotarPreparar(p);
+                if (!el.querySelector('.pdf-texto-capa')) e.capas.set(p, pdfPonerTexto(e, p, page, vp, el));
             })();
             e.listas.set(clave, promesa);
-            promesa.catch(() => e.listas.delete(clave));
+            promesa.catch(() => {});
             return promesa;
         }
-        function pdfSoltarListas(menos = []) {
-            for (const [clave, promesa] of pdfEstudio?.listas || []) {
-                if (menos.includes(clave)) continue;
-                pdfEstudio.listas.delete(clave);
-                // Safari no devuelve la memoria de un lienzo suelto hasta mucho después: a cero, la suelta ya.
-                promesa.then(l => { if (!l.canvas.isConnected) l.canvas.width = l.canvas.height = 0; }, () => {});
+        async function pdfPintarVisibles() {
+            const e = pdfEstudio;
+            if (!e?.cajas || e.pintando) return;
+            e.pintando = true;
+            while (pdfEscenario()) {
+                const p = pdfQueridas(e).find(x => !e.listas.has(`${x}@${e.escala}`));
+                if (!p) break;
+                try { await pdfPintarUna(e, p); } catch (_) { /* esa página no se puede pintar: se queda en blanco */ }
+                if (pdfEstudio !== e) return;
             }
+            e.pintando = false;
+            if (pdfEscenario()) pdfSoltarLejanas(e);
+        }
+        function pdfSoltarLejanas(e) {
+            const cerca = pdfQueridas(e);
+            for (const clave of [...e.listas.keys()]) if (!cerca.includes(parseInt(clave, 10)) || !clave.endsWith(`@${e.escala}`)) e.listas.delete(clave);
+            document.querySelectorAll('#pdf-canvas-wrap > .pdf-pagina').forEach(el => {
+                const p = Number(el.dataset.pag);
+                if (!el.firstChild || cerca.includes(p)) return;
+                // Safari no devuelve la memoria de un lienzo suelto hasta mucho después: a cero, la suelta ya.
+                el.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; });
+                el.replaceChildren();
+                e.capas.delete(p);
+            });
         }
 
-        // La página de antes se queda a la vista hasta que la nueva está entera: así no parpadea en blanco.
-        async function pdfEstudioPintarPagina(num) {
-            if (!pdfEstudio) return;
+        function pdfAlDesplazar() {
             const e = pdfEstudio;
-            const p = Math.max(1, Math.min(e.total, Math.round(Number(num)) || 1));
-            const cambia = p !== e.pintada;
-            e.pagina = p;
-            const pase = ++e.pase, escala = e.escala;
-            pdfEstudioActualizarCab();
-            pdfRecordarPagina(e.name, p, e.total);
-            let lista;
-            try { lista = await pdfPaginaLista(p, escala); }
-            catch (err) {
-                if (pdfEstudio !== e || pase !== e.pase) return;
-                throw err;
-            }
-            const hoja = document.getElementById('pdf-hoja');
-            if (pdfEstudio !== e || pase !== e.pase || !hoja) return;
-            hoja.replaceChildren(lista.canvas);
-            e.pintada = p;
-            if (cambia) { const st = document.getElementById('pdf-studio-stage'); if (st) st.scrollTop = 0; }
-            pdfEstudioPintarResaltadoBusqueda(lista.page, lista.vp);
-            pdfAnotarSincronizarCanvas(lista.vp);
-            pdfPintarTexto(lista.page, lista.vp, pase);
-            const vecinas = [p + 1, p - 1].filter(x => x >= 1 && x <= e.total);
-            pdfSoltarListas([p, ...vecinas].map(x => `${x}@${escala}`));
-            (async () => {
-                for (const v of vecinas) {
-                    if (pdfEstudio !== e || pase !== e.pase) return;
-                    try { await pdfPaginaLista(v, escala); } catch (_) { return; }
+            if (!e || e.fotograma) return;
+            e.fotograma = requestAnimationFrame(() => {
+                e.fotograma = 0;
+                const stage = pdfEscenario();
+                if (pdfEstudio !== e || !e.cajas || !stage) return;
+                pdfPintarVisibles();
+                if (e.destino !== null) {
+                    if (Math.abs(stage.scrollTop - e.destino) < 2 || Date.now() > e.destinoHasta) e.destino = null;
+                    return;
                 }
-            })();
+                const linea = stage.scrollTop + stage.clientHeight * .4, fin = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2;
+                const n = e.cajas.findIndex(c => c.y + c.h + PDF_HUECO > linea);
+                const p = fin || n < 0 ? e.total : n + 1;
+                if (p !== e.pagina) pdfPonerPagina(e, p);
+            });
+        }
+        function pdfPonerPagina(e, p) {
+            e.pagina = e.pintada = p;
+            pdfEstudioActualizarCab();
+            clearTimeout(e.recordar);
+            e.recordar = setTimeout(() => pdfRecordarPagina(e.name, p, e.total), 300);
+        }
+        function pdfDeslizarA(e, y, suave) {
+            const stage = pdfEscenario();
+            e.destino = Math.max(0, Math.min(Math.round(y), stage.scrollHeight - stage.clientHeight));
+            e.destinoHasta = Date.now() + 700;
+            if (Math.abs(stage.scrollTop - e.destino) < 2) { e.destino = null; return; }
+            stage.scrollTo({ top: e.destino, behavior: suave && !vtReducido() ? 'smooth' : 'instant' });
+        }
+
+        // Ir a una página: se pinta antes de moverse, así no se llega a una hoja en blanco. Si se pide otra entretanto, manda la última.
+        async function pdfEstudioPintarPagina(num, suave) {
+            if (!pdfEstudio) return;
+            const e = pdfEstudio, p = Math.max(1, Math.min(e.total, Math.round(Number(num)) || 1)), pase = ++e.pase;
+            e.quiero = p;
+            e.destino = null;
+            pdfPonerPagina(e, p);
+            try { await pdfPintarUna(e, p); } catch (_) { /* se va igual, aunque esa página no se pueda pintar */ }
+            if (pdfEstudio !== e || pase !== e.pase || !pdfEscenario()) return;
+            e.quiero = null;
+            pdfPonerPagina(e, p);
+            pdfDeslizarA(e, e.cajas[p - 1].y, suave);
+            pdfPintarVisibles();
         }
 
         // Dónde se quedó la lectura, en este dispositivo.
@@ -271,52 +393,49 @@
             try { localStorage.setItem(PDF_PAGINAS_CLAVE, JSON.stringify(m)); } catch (_) {}
         }
 
-        // El texto de la página, transparente y encima del dibujo, para poder seleccionarlo.
-        async function pdfPintarTexto(page, vp, pase) {
-            const capa = document.getElementById('pdf-texto-capa');
-            if (!capa || !pdfjsLib.renderTextLayer) return;
-            pdfOcultarSeleccion();
-            const nueva = document.createElement('div');
-            nueva.className = 'pdf-texto-capa';
-            nueva.id = 'pdf-texto-capa';
-            nueva.style.setProperty('--scale-factor', vp.scale);
-            nueva.style.width = Math.round(vp.width) + 'px';
-            nueva.style.height = Math.round(vp.height) + 'px';
+        // El texto de la página, transparente y encima del dibujo, para poder seleccionarlo y buscar en él. Va en medidas
+        // relativas (--scale-factor): al cambiar el zoom no hay que rehacerlo.
+        async function pdfPonerTexto(e, p, page, vp, el) {
+            if (!pdfjsLib.renderTextLayer) return;
+            const capa = document.createElement('div'), trozos = [];
+            capa.className = 'pdf-texto-capa';
+            capa.style.setProperty('--scale-factor', vp.scale);
+            el.append(capa);
             try {
-                await pdfjsLib.renderTextLayer({ textContentSource: await page.getTextContent(), container: nueva, viewport: vp }).promise;
+                const tc = await page.getTextContent();
+                e.textos[p] ||= pdfIndiceTexto(tc.items);
+                await pdfjsLib.renderTextLayer({ textContentSource: tc, container: capa, viewport: vp, textDivs: trozos }).promise;
             } catch (_) { return; }
-            if (pdfEstudio?.pase === pase) document.getElementById('pdf-texto-capa')?.replaceWith(nueva);
+            if (!capa.isConnected) return;
+            capa.trozos = trozos;
+            pdfMarcar(e, p);
         }
 
-        // ---- gestos: pellizco y doble toque sobre el punto que se señala, y deslizar para pasar página ----
+        // ---- gestos: pellizco y doble toque sobre el punto que se señala, y deslizar a un lado para pasar página ----
         async function pdfEscalaAncho(p) {
-            const stage = document.getElementById('pdf-studio-stage');
+            const stage = pdfEscenario();
             const page = await pdfEstudio.pdfDoc.getPage(p);
             const margen = parseFloat(getComputedStyle(stage).paddingLeft) * 2 + 2;
             return pdfAcotarEscala(Math.floor((stage.clientWidth - margen) / page.getViewport({ scale: 1 }).width * 100) / 100);
         }
         const pdfZoomCss = el => el.getBoundingClientRect().width / el.offsetWidth || 1;
-        async function pdfZoomEn(nueva, x, y) {
-            const stage = document.getElementById('pdf-studio-stage'), hoja = document.getElementById('pdf-canvas-wrap');
-            if (!stage || !hoja || !pdfEstudio) return;
-            const antes = hoja.getBoundingClientRect();
-            // El punto señalado, en tanto por uno de la hoja: es lo que no se tiene que mover.
-            const fx = (x - antes.left) / antes.width, fy = (y - antes.top) / antes.height;
-            pdfEstudio.escala = pdfAcotarEscala(Math.round(nueva * 100) / 100);
-            const pase = pdfEstudio.pase + 1;
-            await pdfEstudioPintarPagina(pdfEstudio.pagina);
-            if (pdfEstudio?.pase !== pase) return;
-            hoja.style.transform = '';
-            const h = hoja.getBoundingClientRect();
-            // Las hojas del móvil llevan zoom (tamaño de letra): la pantalla y el scroll no miden igual.
-            const z = pdfZoomCss(stage);
-            stage.scrollLeft += (h.left + fx * h.width - x) / z;
-            stage.scrollTop += (h.top + fy * h.height - y) / z;
+        // La hoja cambia de tamaño al momento con lo que ya hay pintado, y se vuelve nítida en cuanto está la nueva.
+        function pdfZoomEn(nueva, x, y) {
+            const hoja = document.getElementById('pdf-canvas-wrap'), e = pdfEstudio;
+            if (!hoja || !e?.cajas) return;
+            e.destino = null;
+            pdfRecolocar(() => { hoja.style.transform = ''; e.escala = pdfAcotarEscala(Math.round(nueva * 100) / 100); }, x, y);
+            pdfEstudioActualizarCab();
+            clearTimeout(e.nitidez);
+            e.nitidez = setTimeout(pdfPintarVisibles, 90);
         }
         function pdfGestos() {
             const stage = document.getElementById('pdf-studio-stage'), hoja = document.getElementById('pdf-canvas-wrap');
             if (!stage || stage.dataset.gestos) return;
             stage.dataset.gestos = '1';
+            stage.addEventListener('scroll', pdfAlDesplazar, { passive: true });
+            pdfEstudio.medidor = new ResizeObserver(pdfAlDesplazar);
+            pdfEstudio.medidor.observe(stage);
             let pellizco = null, dedo = null, ultimo = null;
             const libre = () => pdfEstudio && !pdfEstudio.anotando;
             const dos = t => ({ d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
@@ -389,31 +508,27 @@
         function pdfAlSeleccionar() {
             clearTimeout(pdfSeleccionTimer);
             pdfSeleccionTimer = setTimeout(() => {
-                const sel = window.getSelection?.(), capa = document.getElementById('pdf-texto-capa');
+                const sel = window.getSelection?.(), pagina = (sel?.anchorNode?.parentElement || null)?.closest('#pdf-canvas-wrap .pdf-pagina');
                 const texto = String(sel || '').replace(/\s+/g, ' ').trim();
                 const barra = document.getElementById('pdf-seleccion');
                 if (!barra || !pdfEstudio) return;
-                const dentro = texto.length > 2 && capa && sel.anchorNode && capa.contains(sel.anchorNode);
-                if (dentro) pdfEstudio.seleccion = texto.slice(0, 1200);
+                const dentro = texto.length > 2 && !!pagina;
+                if (dentro) { pdfEstudio.seleccion = texto.slice(0, 1200); pdfEstudio.seleccionPagina = Number(pagina.dataset.pag); }
                 barra.hidden = !dentro || !apartadoVisible('estudiar');
             }, 180);
-        }
-        function pdfOcultarSeleccion() {
-            const barra = document.getElementById('pdf-seleccion');
-            if (barra) barra.hidden = true;
         }
         async function pdfHacerTarjeta() {
             const e = pdfEstudio;
             if (!e?.seleccion) return;
-            const texto = e.seleccion, fuente = e.name ? { doc: e.name, pagina: e.pagina } : null;
+            const texto = e.seleccion, fuente = e.name ? { doc: e.name, pagina: e.seleccionPagina } : null;
             try { await cargarBajoDemanda('repaso'); } catch (_) { showToast('No se pudo abrir Repaso. Inténtalo otra vez.', true); return; }
-            cerrarPdfEstudio();
             openEstTarjetaDePdf(texto, fuente);
+            pdfLiberar();
         }
 
         function pdfEstudioCambiarPagina(delta) {
             if (!pdfEstudio) return;
-            pdfEstudioPintarPagina(pdfEstudio.pagina + delta);
+            pdfEstudioPintarPagina(pdfEstudio.pagina + delta, true);
         }
 
         function pdfEstudioIrPagina(val) {
@@ -423,14 +538,12 @@
 
         function pdfEstudioZoom(delta) {
             if (!pdfEstudio) return;
-            pdfEstudio.escala = pdfAcotarEscala(Math.round((pdfEstudio.escala + delta) * 10) / 10);
-            pdfEstudioPintarPagina(pdfEstudio.pagina);
+            pdfZoomEn(Math.round((pdfEstudio.escala + delta) * 10) / 10);
         }
 
         async function pdfEstudioAjustar() {
             if (!pdfEstudio) return;
-            pdfEstudio.escala = await pdfEscalaAncho(pdfEstudio.pagina);
-            pdfEstudioPintarPagina(pdfEstudio.pagina);
+            pdfZoomEn(await pdfEscalaAncho(pdfEstudio.pagina));
         }
 
         async function pdfEstudioPintarMiniaturas() {
@@ -459,74 +572,96 @@
             }
         }
 
+        // Los trozos de un PDF no son palabras: se juntan en un solo texto que recuerda de qué trozo y qué letra viene cada una.
+        // Sin tildes ni mayúsculas y con los espacios seguidos en uno.
+        function pdfIndiceTexto(items) {
+            const letras = [], mapa = [];
+            items.filter(it => it.str !== undefined).forEach((it, i) => {
+                [...it.str].reduce((pos, l) => {
+                    const n = stripAccents(l.toLowerCase());
+                    if (/\s/.test(l)) { if (letras.length && letras.at(-1) !== ' ') { letras.push(' '); mapa.push([i, pos]); } }
+                    else for (const x of n) { letras.push(x); mapa.push([i, pos]); }
+                    return pos + l.length;
+                }, 0);
+                if (it.hasEOL && letras.length && letras.at(-1) !== ' ') { letras.push(' '); mapa.push([i, it.str.length]); }
+            });
+            return { texto: letras.join(''), mapa };
+        }
+        function pdfApariciones(indice, q) {
+            const l = [];
+            for (let i = indice.texto.indexOf(q); i >= 0; i = indice.texto.indexOf(q, i + q.length)) l.push(i);
+            return l;
+        }
+
         async function pdfEstudioBuscar(q) {
-            if (!pdfEstudio) return;
-            const query = stripAccents(String(q || '').trim().toLowerCase());
-            pdfEstudio.query = query;
-            pdfEstudio.coincidencias = [];
-            pdfEstudio.indiceCoincidencia = -1;
-            const cuentaEl = document.getElementById('pdf-buscar-cuenta');
-            const sigBtn = document.getElementById('pdf-buscar-sig');
-            if (!query) {
-                if (cuentaEl) cuentaEl.textContent = '';
-                if (sigBtn) sigBtn.style.display = 'none';
-                const capa = document.getElementById('pdf-buscar-capa');
-                if (capa) capa.innerHTML = '';
-                return;
+            const e = pdfEstudio;
+            if (!e) return;
+            const query = stripAccents(String(q || '').trim().toLowerCase()).replace(/\s+/g, ' ');
+            e.query = query.length > 1 ? query : '';
+            e.coincidencias = [];
+            e.indiceCoincidencia = -1;
+            const cuentaEl = document.getElementById('pdf-buscar-cuenta'), sigBtn = document.getElementById('pdf-buscar-sig');
+            const doc = e.pdfDoc, encontradas = [];
+            for (let i = 1; e.query && i <= e.total; i++) {
+                if (!e.textos[i]) e.textos[i] = pdfIndiceTexto((await (await doc.getPage(i)).getTextContent()).items);
+                if (pdfEstudio !== e || e.pdfDoc !== doc || (e.query !== query)) return;
+                pdfApariciones(e.textos[i], query).forEach((_, k) => encontradas.push({ p: i, k }));
             }
-            const docActual = pdfEstudio.pdfDoc;
-            for (let i = 1; i <= pdfEstudio.total; i++) {
-                if (!pdfEstudio || pdfEstudio.pdfDoc !== docActual) return;
-                if (!pdfEstudio.textos[i]) {
-                    const page = await docActual.getPage(i);
-                    const tc = await page.getTextContent();
-                    pdfEstudio.textos[i] = tc.items.map(it => it.str || '').join(' ');
-                }
-                const norm = stripAccents(pdfEstudio.textos[i].toLowerCase());
-                if (norm.includes(query)) pdfEstudio.coincidencias.push(i);
-            }
-            if (!pdfEstudio || pdfEstudio.query !== query) return;
-            if (!pdfEstudio.coincidencias.length) {
-                if (cuentaEl) cuentaEl.textContent = '0';
-                if (sigBtn) sigBtn.style.display = 'none';
-                const capa = document.getElementById('pdf-buscar-capa');
-                if (capa) capa.innerHTML = '';
-                return;
-            }
-            pdfEstudio.indiceCoincidencia = 0;
-            if (cuentaEl) cuentaEl.textContent = `1 / ${pdfEstudio.coincidencias.length}`;
-            if (sigBtn) sigBtn.style.display = pdfEstudio.coincidencias.length > 1 ? '' : 'none';
-            await pdfEstudioPintarPagina(pdfEstudio.coincidencias[0]);
+            e.coincidencias = encontradas;
+            if (cuentaEl) cuentaEl.textContent = e.query && !encontradas.length ? 'no aparece' : '';
+            if (sigBtn) sigBtn.style.display = encontradas.length > 1 ? '' : 'none';
+            const desde = encontradas.findIndex(c => c.p >= e.pagina);
+            if (encontradas.length) await pdfIrACoincidencia(Math.max(0, desde)); else pdfMarcarTodas(e);
         }
 
         async function pdfEstudioSiguienteCoincidencia(delta) {
-            if (!pdfEstudio || !pdfEstudio.coincidencias.length) return;
-            const n = pdfEstudio.coincidencias.length;
-            pdfEstudio.indiceCoincidencia = (pdfEstudio.indiceCoincidencia + delta + n) % n;
+            const n = pdfEstudio?.coincidencias.length;
+            if (n) await pdfIrACoincidencia((pdfEstudio.indiceCoincidencia + delta + n) % n);
+        }
+        async function pdfIrACoincidencia(i) {
+            const e = pdfEstudio, c = e.coincidencias[i], pase = ++e.pase;
+            e.indiceCoincidencia = i;
+            e.quiero = c.p;
             const cuentaEl = document.getElementById('pdf-buscar-cuenta');
-            if (cuentaEl) cuentaEl.textContent = `${pdfEstudio.indiceCoincidencia + 1} / ${n}`;
-            await pdfEstudioPintarPagina(pdfEstudio.coincidencias[pdfEstudio.indiceCoincidencia]);
+            if (cuentaEl) cuentaEl.textContent = `${i + 1} de ${e.coincidencias.length}`;
+            try { await pdfPintarUna(e, c.p); await e.capas.get(c.p); } catch (_) { /* sin pintar no hay marca que enseñar */ }
+            if (pdfEstudio !== e || pase !== e.pase) return;
+            e.quiero = null;
+            pdfMarcarTodas(e);
+            const marca = pdfPaginaEl(c.p)?.querySelector('.pdf-buscar-marca.actual'), stage = pdfEscenario(), caja = e.cajas[c.p - 1];
+            const y = caja.y + (marca ? parseFloat(marca.style.top) / 100 * caja.h : 0);
+            pdfPonerPagina(e, c.p);
+            if (y < stage.scrollTop + 20 || y > stage.scrollTop + stage.clientHeight - 80) pdfDeslizarA(e, y - stage.clientHeight * .35, true);
+            pdfPintarVisibles();
         }
 
-        async function pdfEstudioPintarResaltadoBusqueda(page, vp) {
-            const capa = document.getElementById('pdf-buscar-capa');
-            if (!capa) return;
-            capa.innerHTML = '';
-            if (!pdfEstudio?.query) return;
-            const tc = await page.getTextContent();
-            const q = pdfEstudio.query;
-            const boxes = [];
-            for (const it of tc.items) {
-                const txt = stripAccents(String(it.str || '').toLowerCase());
-                if (!txt || !txt.includes(q)) continue;
-                const tx = pdfjsLib.Util.transform(vp.transform, it.transform);
-                const h = Math.max(10, Math.hypot(tx[2], tx[3]));
-                const w = Math.max(12, (it.width || 0) * vp.scale);
-                const left = tx[4];
-                const top = tx[5] - h;
-                boxes.push(`<span class="pdf-buscar-marca" style="left:${left}px;top:${top}px;width:${w}px;height:${h + 2}px"></span>`);
-            }
-            capa.innerHTML = boxes.join('');
+        function pdfMarcarTodas(e) {
+            document.querySelectorAll('#pdf-canvas-wrap > .pdf-pagina').forEach(el => { if (el.firstChild) pdfMarcar(e, Number(el.dataset.pag)); });
+        }
+        // Solo la palabra buscada, medida sobre el texto de la capa: un trozo del PDF suele ser el renglón entero.
+        function pdfMarcar(e, p) {
+            const el = pdfPaginaEl(p), trozos = el?.querySelector('.pdf-texto-capa')?.trozos, indice = e.textos[p];
+            el?.querySelector('.pdf-buscar-capa')?.remove();
+            if (!e.query || !trozos || !indice) return;
+            const capa = document.createElement('div'), r = el.getBoundingClientRect(), actual = e.coincidencias[e.indiceCoincidencia];
+            capa.className = 'pdf-buscar-capa';
+            capa.setAttribute('aria-hidden', 'true');
+            pdfApariciones(indice, e.query).forEach((ini, k) => {
+                const porTrozo = new Map();
+                for (const [i, pos] of indice.mapa.slice(ini, ini + e.query.length)) { const t = porTrozo.get(i); if (t) t[1] = pos; else porTrozo.set(i, [pos, pos]); }
+                for (const [i, [a, b]] of porTrozo) {
+                    const texto = trozos[i]?.firstChild;
+                    if (!texto || a >= texto.length) continue;
+                    const rango = document.createRange();
+                    rango.setStart(texto, a);
+                    rango.setEnd(texto, Math.min(b + 1, texto.length));
+                    const c = rango.getBoundingClientRect(), m = document.createElement('span');
+                    m.className = `pdf-buscar-marca${actual?.p === p && actual.k === k ? ' actual' : ''}`;
+                    m.style.cssText = `left:${(c.left - r.left) / r.width * 100}%;top:${(c.top - r.top) / r.height * 100}%;width:${c.width / r.width * 100}%;height:${c.height / r.height * 100}%`;
+                    capa.append(m);
+                }
+            });
+            el.append(capa);
         }
 
         // ============================================================
@@ -554,7 +689,6 @@
             pdfEstudio.bytes = nuevosBytes instanceof Uint8Array ? nuevosBytes : new Uint8Array(nuevosBytes);
             pdfEstudio.modificado = true;
             pdfEstudio.textos = {};
-            pdfSoltarListas();
             const copia = new Uint8Array(pdfEstudio.bytes);
             pdfEstudio.pdfDoc = await pdfjsLib.getDocument({ data: copia, isEvalSupported: false }).promise;
             pdfEstudio.total = pdfEstudio.pdfDoc.numPages;
@@ -562,6 +696,7 @@
             if (anterior) { try { anterior.destroy(); } catch (_) {} }
             const g = document.getElementById('pdf-edicion-guardar');
             if (g) g.style.display = 'inline-flex';
+            await pdfMontarPaginas();
             await pdfEstudioPintarPagina(destino);
             pdfEstudioPintarMiniaturas();
         }
@@ -777,10 +912,9 @@
             pdfEstudio.anotando = !pdfEstudio.anotando;
             const barra = document.getElementById('pdf-barra-anotar');
             const btn = document.getElementById('pdf-btn-anotar');
-            const canvas = document.getElementById('pdf-anotar-canvas');
             if (barra) barra.style.display = pdfEstudio.anotando ? 'flex' : 'none';
             if (btn) btn.classList.toggle('activo', !!pdfEstudio.anotando);
-            if (canvas) canvas.classList.toggle('activa', !!pdfEstudio.anotando);
+            document.querySelectorAll('#pdf-canvas-wrap > .pdf-pagina').forEach(el => { if (el.querySelector('.pdf-hoja')) pdfAnotarPreparar(Number(el.dataset.pag)); });
         }
 
         function pdfAnotarModo(modo) {
@@ -834,17 +968,15 @@
         }
 
         let pdfAnotarTrazoActual = null;
-        function pdfAnotarSincronizarCanvas(vp) {
-            const c = document.getElementById('pdf-anotar-canvas');
-            if (!c || !pdfEstudio) return;
-            const dpr = pdfDensidad(vp.width, vp.height);
-            c.width = Math.round(vp.width * dpr);
-            c.height = Math.round(vp.height * dpr);
-            c.style.width = Math.round(vp.width) + 'px';
-            c.style.height = Math.round(vp.height) + 'px';
-            c.classList.toggle('activa', !!pdfEstudio.anotando);
-            if (!c.dataset.listo) {
-                c.dataset.listo = '1';
+        // El lienzo de notas de una página solo existe si se está anotando o si ya tiene algo.
+        function pdfAnotarPreparar(p) {
+            const e = pdfEstudio, el = pdfPaginaEl(p), caja = e?.cajas?.[p - 1];
+            if (!el || !caja) return;
+            let c = el.querySelector('.pdf-anotar-canvas');
+            if (!e.anotando && !e.anotaciones[p]?.length) { c?.remove(); return; }
+            if (!c) {
+                c = document.createElement('canvas');
+                el.append(c);
                 const normPt = ev => {
                     const r = c.getBoundingClientRect();
                     return [Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height))];
@@ -852,22 +984,26 @@
                 c.addEventListener('pointerdown', ev => {
                     if (!pdfEstudio?.anotando) return;
                     c.setPointerCapture(ev.pointerId);
-                    const p = pdfEstudio.pagina;
                     if (!Array.isArray(pdfEstudio.anotaciones[p])) pdfEstudio.anotaciones[p] = [];
                     pdfAnotarTrazoActual = { tipo: pdfEstudio.modoAnotar || 'resaltar', puntos: [normPt(ev)] };
                     pdfEstudio.anotaciones[p].push(pdfAnotarTrazoActual);
-                    pdfAnotarRedibujar();
+                    pdfEstudio.ultimaAnotada = p;
+                    pdfAnotarRedibujar(p);
                 });
                 c.addEventListener('pointermove', ev => {
                     if (!pdfAnotarTrazoActual) return;
                     pdfAnotarTrazoActual.puntos.push(normPt(ev));
-                    pdfAnotarRedibujar();
+                    pdfAnotarRedibujar(p);
                 });
                 const fin = () => { pdfAnotarTrazoActual = null; };
                 c.addEventListener('pointerup', fin);
                 c.addEventListener('pointercancel', fin);
             }
-            pdfAnotarRedibujar();
+            c.className = `pdf-anotar-canvas${e.anotando ? ' activa' : ''}`;
+            const d = pdfDensidad(caja.w, caja.h);
+            c.width = Math.round(caja.w * d);
+            c.height = Math.round(caja.h * d);
+            pdfAnotarRedibujar(p);
         }
 
         function pdfAnotarPintarTrazos(ctx, w, h, trazos) {
@@ -894,26 +1030,22 @@
             }
         }
 
-        function pdfAnotarRedibujar() {
-            const c = document.getElementById('pdf-anotar-canvas');
-            if (!c || !pdfEstudio) return;
-            const ctx = c.getContext('2d');
-            pdfAnotarPintarTrazos(ctx, c.width, c.height, pdfEstudio.anotaciones[pdfEstudio.pagina] || []);
+        function pdfAnotarRedibujar(p) {
+            const c = pdfPaginaEl(p)?.querySelector('.pdf-anotar-canvas');
+            if (c) pdfAnotarPintarTrazos(c.getContext('2d'), c.width, c.height, pdfEstudio.anotaciones[p] || []);
         }
 
+        // Con varias páginas a la vista, se deshace donde se ha dibujado por última vez.
         function pdfAnotarDeshacer() {
             if (!pdfEstudio) return;
-            const lista = pdfEstudio.anotaciones[pdfEstudio.pagina];
-            if (Array.isArray(lista) && lista.length) {
-                lista.pop();
-                pdfAnotarRedibujar();
-            }
+            const { anotaciones, ultimaAnotada, pagina } = pdfEstudio, p = anotaciones[ultimaAnotada]?.length ? ultimaAnotada : pagina;
+            if (anotaciones[p]?.length) { anotaciones[p].pop(); pdfAnotarRedibujar(p); }
         }
 
         function pdfAnotarLimpiarPagina() {
             if (!pdfEstudio) return;
             delete pdfEstudio.anotaciones[pdfEstudio.pagina];
-            pdfAnotarRedibujar();
+            pdfAnotarRedibujar(pdfEstudio.pagina);
         }
 
         async function pdfAnotarExportar() {

@@ -142,8 +142,8 @@ test('la app de iPhone lleva la misma tabla de lo que quita algo', () => {
 });
 
 test('todas las herramientas que cambian algo están probadas', () => {
-    // subir_archivo no pasa por la bandeja (conector-archivos.mjs).
-    const lectura = ['subir_archivo', 'agenda', 'finanzas', 'movimientos', 'buscar', 'apartado', 'resumen_periodo', 'detectar_suscripciones', 'puedo_permitirmelo', 'avisar', 'patrimonio', 'analisis'];
+    // Las de los archivos de Documentos se prueban con su almacén en conector-archivos.mjs.
+    const lectura = ['subir_archivo', 'leer_documentos', 'ordenar_documentos', 'agenda', 'finanzas', 'movimientos', 'buscar', 'apartado', 'resumen_periodo', 'detectar_suscripciones', 'puedo_permitirmelo', 'avisar', 'patrimonio', 'analisis'];
     const probadas = new Set(LLAMADAS.map(l => l[0]));
     assert.deepEqual(srv.HERRAMIENTAS.map(h => h.name).filter(n => !probadas.has(n) && !lectura.includes(n)), []);
 });

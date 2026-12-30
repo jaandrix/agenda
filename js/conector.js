@@ -512,6 +512,15 @@
                 if (entries.some(e => e.id === ref)) return null;
                 const datos = { ...(op.datos || {}) };
                 delete datos.sinValidar;
+                // Un archivo tiene una sola ficha: si ya la hay, se completa.
+                const suya = op.entryType === 'document' && datos.archivo && docsFichaDe(datos.archivo);
+                if (suya) {
+                    const antes = {};
+                    Object.keys(datos).forEach(k => { if (datos[k] === '' || (Array.isArray(datos[k]) && !datos[k].length)) delete datos[k]; else antes[k] = suya[k] ?? null; });
+                    Object.assign(suya, datos);
+                    filteredEntries = [...entries];
+                    return linea('documento', `documento «${corto(suya.title)}»: ficha al día.`, { accion: 'restaurar', id: suya.id, antes });
+                }
                 if ((op.entryType === 'subscription' || op.entryType === 'fixed_expense') && !datos.altaDesde) datos.altaDesde = todayISO();
                 entries.push({ id: ref, type: op.entryType, categoryId: getCategoryIdForType(op.entryType), tags: [], ...datos });
                 filteredEntries = [...entries];
@@ -526,7 +535,7 @@
                 const datosOp = cobroEsRecurrente(e) ? cobroAdaptarCambio(e, op.datos) : op.datos || {};
                 Object.keys(datosOp).forEach(k => { antes[k] = e[k]; });
                 // Lo que no tenía se guarda como null: un undefined se pierde al guardar y deshacer no lo quitaría.
-                ['cobro', 'avisoCobro'].forEach(k => { if (k in antes) antes[k] = antes[k] ?? null; });
+                ['cobro', 'avisoCobro', 'carpeta', 'resumen', 'datos', 'plazos'].forEach(k => { if (k in antes) antes[k] = antes[k] ?? null; });
                 const cambiaEstado = cobroEsRecurrente(e) && 'active' in datosOp && (e.active !== false) !== (datosOp.active !== false);
                 if (cambiaEstado) antes.bajas = e.bajas;
                 const { active: nuevoEstado, ...restoDatos } = datosOp;

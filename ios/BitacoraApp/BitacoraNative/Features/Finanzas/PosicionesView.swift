@@ -303,7 +303,8 @@ struct SeccionesPosiciones: View {
 
         Section {
             if let d, !d.posiciones.isEmpty {
-                ForEach(d.posiciones) { p in
+                if porPeso.count > 1 { reparto }
+                ForEach(porPeso) { p in
                     Button { abrir(.posicion(p.id)) } label: { filaPosicion(p) }
                         .buttonStyle(.pulsable)
                 }
@@ -321,11 +322,39 @@ struct SeccionesPosiciones: View {
         } header: { Text("posiciones.") }
     }
 
+    // Como la web: la que más pesa primero, y cuánto es cada una de la cuenta (lo que está sin invertir también cuenta).
+    private func vale(_ p: DatosPosiciones.Pos) -> Double { max(0, p.valor ?? p.coste) }
+    private var porPeso: [DatosPosiciones.Pos] { (d?.posiciones ?? []).sorted { vale($0) > vale($1) } }
+    private var totalCuenta: Double { porPeso.reduce(0) { $0 + vale($1) } + max(0, d?.efectivo ?? 0) }
+    private func peso(_ v: Double) -> String {
+        guard totalCuenta > 0 else { return "" }
+        let x = v / totalCuenta * 100
+        return x > 0 && x < 1 ? "menos del 1 %" : "\(Int(x.rounded())) %"
+    }
+    private var reparto: some View {
+        let partes = porPeso.map { vale($0) }.filter { $0 > 0 }
+        let sueltos = max(0, d?.efectivo ?? 0)
+        let huecos = CGFloat(max(0, partes.count - (sueltos > 0 ? 0 : 1))) * 2
+        return GeometryReader { g in
+            HStack(spacing: 2) {
+                ForEach(partes.indices, id: \.self) { i in
+                    Rectangle().fill(Lienzo.naranja.opacity([1, 0.72, 0.52, 0.36][min(i, 3)]))
+                        .frame(width: max(2, (g.size.width - huecos) * partes[i] / max(totalCuenta, 0.01)))
+                }
+                if sueltos > 0 { Rectangle().fill(Lienzo.filo) }
+            }
+        }
+        .frame(height: 8)
+        .clipShape(Capsule())
+        .padding(.vertical, 4)
+        .accessibilityHidden(true)
+    }
+
     private func filaPosicion(_ p: DatosPosiciones.Pos) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.nombre).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
-                Text([p.simbolo, p.tipo, "\(cantidadTexto(p.cantidad)) a \(din(p.medio)) de media"].filter { !$0.isEmpty }.joined(separator: ", "))
+                Text([porPeso.count > 1 ? peso(vale(p)) : "", p.simbolo, p.tipo, "\(cantidadTexto(p.cantidad)) a \(din(p.medio)) de media"].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                 Text(p.precio.map { "precio \(FormatoFin.dinero($0))" + (p.cambio24h.map { ", hoy \(pctTexto($0))" } ?? "") } ?? "sin precio.")
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)

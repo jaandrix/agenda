@@ -857,17 +857,23 @@
         }
 
         function invPosicionesHtml(acc) {
-            const pos = acc.posiciones || [];
             const v = invValorConPosiciones(acc);
+            // Con varias, la que más pesa primero y cuánto es de la cuenta (lo que está sin invertir también cuenta).
+            const vale = p => { const d = invPosicionDatos(p); return Math.max(0, d.valor === null ? d.coste : d.valor); };
+            const pos = [...(acc.posiciones || [])].sort((a, b) => vale(b) - vale(a));
+            const total = pos.reduce((s, p) => s + vale(p), 0) + Math.max(0, v?.efectivo || 0);
+            const peso = n => total > 0 ? n / total * 100 : 0, pesoTxt = n => { const x = peso(n); return x > 0 && x < 1 ? 'menos del 1 %' : `${Math.round(x)} %`; };
+            const trozos = pos.length > 1 ? [...pos.map(p => [p.nombre || p.simbolo, vale(p)]), ...(v?.efectivo > 0 ? [['sin invertir', v.efectivo]] : [])].filter(x => x[1] > 0) : [];
             const fecha = p => { const pr = invPrecio(p); return pr ? new Date(pr.en).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
             return `<section class="inv-bloque">
                 <div class="inv-bloque-cab"><h3>${pos.length === 1 ? 'tu posición.' : 'posiciones.'}</h3>
                     <button class="vista-btn" onclick="openInvOperacion('${jsAttr(acc.id)}')"><i class='ico ico-mas' aria-hidden=true></i>compra o venta.</button></div>
+                ${trozos.length > 1 ? `<div class="inv-reparto" role="img" aria-label="${escapeHtml('Reparto de la cuenta: ' + trozos.map(([n, x]) => `${n}, ${pesoTxt(x)}`).join('; '))}">${trozos.map(([n, x]) => `<i class="${n === 'sin invertir' ? 'resto' : ''}" style="flex-grow:${peso(x).toFixed(2)}" title="${escapeHtml(n)}, ${pesoTxt(x)}"></i>`).join('')}</div>` : ''}
                 <div class="inv-pos-lista">${pos.map(p => {
                     const d = invPosicionDatos(p), plan = p.plan || {};
                     const meta = plan.objetivo > 0 && d.precio ? `objetivo ${financeMoney(plan.objetivo)}, ${d.precio.eur >= plan.objetivo ? 'ya alcanzado' : 'le falta un ' + ((plan.objetivo / d.precio.eur - 1) * 100).toFixed(0) + ' %'}` : '';
                     return `<button type="button" class="inv-pos-fila" onclick="openInvPosicion('${jsAttr(acc.id)}','${jsAttr(p.id)}')" title="Ver sus operaciones y su plan">
-                        <span class="inv-pos-nombre"><b>${escapeHtml(p.nombre || p.simbolo)}</b><span>${escapeHtml([INV_TIPO[p.tipo], `${(p.operaciones || []).length} ${(p.operaciones || []).length === 1 ? 'operación' : 'operaciones'}`, meta].filter(Boolean).join(', '))}</span></span>
+                        <span class="inv-pos-nombre"><b>${escapeHtml(p.nombre || p.simbolo)}</b><span>${escapeHtml([trozos.length > 1 ? pesoTxt(vale(p)) : '', INV_TIPO[p.tipo], `${(p.operaciones || []).length} ${(p.operaciones || []).length === 1 ? 'operación' : 'operaciones'}`, meta].filter(Boolean).join(', '))}</span></span>
                         <span class="inv-pos-precio">${d.precio ? `<b>${financeMoney(d.precio.eur)}</b><span class="${invClase(d.precio.cambio24h)}">${d.precio.cambio24h === null || d.precio.cambio24h === undefined ? '' : invPct(d.precio.cambio24h, 2) + ' hoy'}</span>` : '<b>sin precio.</b><span>cuenta a coste</span>'}</span>
                         <span class="inv-pos-valor"><b>${financeMoney(d.valor === null ? d.coste : d.valor)}</b><span class="${invClase(d.ganancia)}">${d.ganancia === null ? '' : `${invSigno(d.ganancia, financeMoney(Math.abs(d.ganancia)))}`}</span></span>
                     </button>`;

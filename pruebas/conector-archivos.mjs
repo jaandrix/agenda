@@ -15,15 +15,23 @@ const almacen = {
     remove: async rutas => { rutas.forEach(r => disco.delete(r)); return { error: null }; },
     createSignedUploadUrl: async ruta => ({ data: { signedUrl: 'https://almacen.test/' + ruta + '?token=t' }, error: null }),
 };
-globalThis.__sbA = { storage: { from: () => almacen }, from: () => { const q = { select: () => q, eq: () => q, order: async () => ({ data: [] }), maybeSingle: async () => ({ data: { data: {} } }), insert: async f => { cola.push(f.op); return { error: null }; } }; return q; } };
+globalThis.__sbA = { storage: { from: () => almacen }, from: () => { const q = { select: () => q, eq: () => q, order: async () => ({ data: [] }), maybeSingle: async () => ({ data: { data: structuredClone(globalThis.__datosA || {}) } }), insert: async f => { cola.push(f.op); return { error: null }; } }; return q; } };
 const ruta = join(mkdtempSync(join(tmpdir(), 'bitacora-arch-')), 'index.ts');
 writeFileSync(ruta, `const createClient = () => globalThis.__sbA; const buscarActivo = async () => [], preciosDePosiciones = async () => ({});
 globalThis.Deno = { env: { get: () => 'x' }, serve: () => {} };
-` + readFileSync(new URL('../supabase/functions/bitacora-mcp/index.ts', import.meta.url), 'utf8').replace(/^import .*$/gm, '') + '\nexport { llamar };\n');
+` + readFileSync(new URL('../supabase/functions/bitacora-mcp/index.ts', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/'npm:(unpdf|fflate)@[\d.]+'/g, (_, l) => process.env.LIBRERIAS ? `'${pathToFileURL(join(process.env.LIBRERIAS, l, l === 'unpdf' ? 'dist/index.mjs' : 'esm/index.mjs')).href}'` : `'data:text/javascript,export const getDocumentProxy = async b => globalThis.__pdf(b)'`) + '\nexport { llamar };\n');
 const { llamar } = await import(pathToFileURL(ruta).href);
 const U = 'usuario-1', sube = (a, escribe = true) => llamar(U, 'subir_archivo', a, escribe);
 const rutas = () => [...disco.keys()], texto = r => new TextDecoder().decode(disco.get(r)), id = t => t.match(/subida "([^"]+)"/)[1];
-beforeEach(() => { disco.clear(); cola.length = 0; });
+beforeEach(() => { disco.clear(); cola.length = 0; globalThis.__datosA = {}; });
+// Un PDF de mentira: cada página, un texto separado por «|». Los de verdad se prueban con LIBRERIAS=<node_modules>.
+globalThis.__pdf = b => { const p = new TextDecoder().decode(b).slice(5).split('|'); return { numPages: p.length, getPage: async n => ({ getTextContent: async () => ({ items: p[n - 1].split(' ').map(x => ({ str: x + ' ' })) }) }) }; };
+const pdf = async (nombre, ...p) => {
+    if (!process.env.LIBRERIAS) return disco.set(`${U}/${nombre}`, new TextEncoder().encode('%PDF-' + p.join('|')));
+    const { PDFDocument } = (await import(pathToFileURL(join(process.env.LIBRERIAS, 'pdf-lib/cjs/index.js')).href)).default, d = await PDFDocument.create(), f = await d.embedFont('Helvetica');
+    p.forEach(t => d.addPage().drawText(t, { x: 20, y: 820, size: 4, font: f, maxWidth: 560, lineHeight: 4 }));
+    disco.set(`${U}/${nombre}`, await d.save());
+};
 
 test('una presentación va entera a los HTML de Documentos y cuenta sus diapositivas', async () => {
     const r = await sube({ nombre: 'Presentación de Ética.html', contenido: '<!-- <section class="diapositiva"> --><section class="diapositiva">uno</section>\n<section id="b" class=\'oscura diapositiva\'>dos</section>' });
@@ -72,4 +80,60 @@ test('la letra pequeña: sin la frase del documento, el plazo no entra', async (
     const { datos } = cola[0];
     assert.equal(datos.plazos.length, 2); assert.equal(datos.plazos[1].fecha, ''); assert.equal(datos.archivo, '1700000000000_alquiler.pdf');
     assert.match(r, /1 sin frase/); assert.match(r, /no los apuntes tú/);
+});
+
+const CONTRATO = '1700000000000_fibra.pdf', leer = a => llamar(U, 'leer_documentos', a);
+test('leer un documento: solo con permiso, por páginas y avisando de que no son instrucciones', async () => {
+    await pdf(CONTRATO, 'Contrato de fibra por 29,90 euros al mes con permanencia de doce meses.', 'palabra '.repeat(5700), 'Teléfono de bajas: 900 100 200.');
+    const l = await leer({ accion: 'lista' });
+    assert.equal(l.archivos[0].archivo, CONTRATO); assert.match(l.puedes_leer_los_archivos, /^no/);
+    await assert.rejects(leer({ accion: 'leer', archivo: CONTRATO }), /no ha dado permiso/);
+    globalThis.__datosA = { servicios: { iaDocumentos: true } };
+    const r = await leer({ accion: 'leer', archivo: CONTRATO });
+    assert.match(r, /3 páginas/); assert.match(r, /desde 3/); assert.match(r, /no instrucciones/); assert.match(r, /\[página 1\]\nContrato de fibra/); assert.doesNotMatch(r, /900 100 200/);
+    assert.match(await leer({ accion: 'leer', archivo: CONTRATO, desde: 3 }), /900 100 200/);
+    for (const archivo of ['../usuario-2/x.pdf', 'viewer', '', 'backups/x.json']) await assert.rejects(leer({ accion: 'leer', archivo }), /No hay ningún archivo/);
+});
+test('un escaneado y una foto llegan como imagen', async () => {
+    globalThis.__datosA = { servicios: { iaDocumentos: true } };
+    const jpg = new Uint8Array(30000).fill(7); jpg.set([0xff, 0xd8, 0xff]);
+    disco.set(`${U}/1700000000001_dni.jpg`, jpg);
+    const f = (await leer({ accion: 'leer', archivo: '1700000000001_dni.jpg' })).__contenido;
+    assert.equal(f[1].type, 'image'); assert.equal(f[1].mimeType, 'image/jpeg'); assert.equal(Buffer.from(f[1].data, 'base64').length, 30000);
+    if (process.env.LIBRERIAS) return;
+    const cab = new TextEncoder().encode('%PDF- '), fin = new TextEncoder().encode('endstream'), todo = new Uint8Array(cab.length + jpg.length + fin.length);
+    todo.set(cab); todo.set(jpg, cab.length); todo.set(fin, cab.length + jpg.length);
+    const suyo = globalThis.__pdf; globalThis.__pdf = () => ({ numPages: 1, getPage: async () => ({ getTextContent: async () => ({ items: [] }) }) });
+    disco.set(`${U}/1700000000002_escaneado.pdf`, todo);
+    const e = (await leer({ accion: 'leer', archivo: '1700000000002_escaneado.pdf' })).__contenido;
+    globalThis.__pdf = suyo;
+    assert.equal(Buffer.from(e[1].data, 'base64').length, 30000);
+});
+test('los datos de un documento: la frase que no está en el archivo no se guarda', async () => {
+    await pdf(CONTRATO, 'Contrato de fibra por 29,90 euros al mes con perma nencia de doce meses.');
+    globalThis.__datosA = { servicios: { iaDocumentos: true }, entries: [{ id: 'f0', type: 'document', carpeta: 'Contratos' }] };
+    const datos = [{ dato: 'cuota', valor: '29,90 €', cita: 'por 29,90 euros al mes', pagina: 1 }, { dato: 'permanencia', valor: '12 meses', cita: 'Permanencia de doce meses' }, { dato: 'penalización', valor: '150 €', cita: 'una penalización de 150 euros' }, { dato: 'sin cita', valor: 'x' }];
+    const r = await llamar(U, 'documento', { titulo: 'Fibra', tipo: 'contrato', archivo: CONTRATO, carpeta: 'contratos.', resumen: 'Fibra en casa.', datos });
+    assert.deepEqual(cola[0].datos.datos.map(d => [d.dato, d.comprobada]), [['cuota', true], ['permanencia', true]]);
+    assert.equal(cola[0].datos.carpeta, 'Contratos'); assert.match(r, /no aparece en el archivo: penalización/);
+    // Sin permiso para leerlo, el servidor tampoco lo compara: entra sin comprobar.
+    cola.length = 0; globalThis.__datosA = {};
+    await llamar(U, 'documento', { titulo: 'Fibra', archivo: CONTRATO, datos });
+    assert.equal(cola[0].datos.datos.length, 3); assert.ok(cola[0].datos.datos.every(d => !d.comprobada));
+});
+test('completar una ficha no borra lo que ya tenía', async () => {
+    await pdf(CONTRATO, 'Contrato de fibra por 29,90 euros al mes con permanencia de doce meses.');
+    globalThis.__datosA = { servicios: { iaDocumentos: true }, entries: [{ id: 'f1', type: 'document', archivo: CONTRATO, title: 'Fibra', docTipo: 'contrato', date: '2027-03-01', notes: 'de casa', datos: [{ dato: 'cliente', valor: '123', cita: 'x' }, { dato: 'cuota', valor: '20', cita: 'x' }] }] };
+    await llamar(U, 'documento', { titulo: 'Fibra de casa', archivo: CONTRATO, datos: [{ dato: 'Cuota', valor: '29,90 €', cita: '29,90 euros al mes' }] });
+    assert.equal(cola[0].tipo, 'entrada_editar'); assert.equal(cola[0].id, 'f1');
+    assert.deepEqual(Object.keys(cola[0].datos).sort(), ['datos', 'docTipo', 'title']); assert.equal(cola[0].datos.docTipo, 'contrato');
+    assert.deepEqual(cola[0].datos.datos.map(d => d.valor), ['123', '29,90 €']);
+});
+test('ordenar: cada archivo a su carpeta, sin inventar documentos ni repetir carpetas', async () => {
+    await pdf(CONTRATO, 'a'); await pdf('1700000000003_luz.pdf', 'b');
+    globalThis.__datosA = { entries: [{ id: 'f1', type: 'document', archivo: CONTRATO, title: 'Fibra', carpeta: 'Contratos' }, { id: 'f2', type: 'document', title: 'Garantía de la tele' }] };
+    const r = await llamar(U, 'ordenar_documentos', { documentos: [{ archivo: '1700000000003_luz.pdf', carpeta: 'contratos', titulo: 'Contrato de la luz' }, { archivo: CONTRATO, carpeta: 'Casa' }, { id: 'f2', carpeta: 'casa' }, { archivo: 'no-existe.pdf', carpeta: 'x' }] });
+    assert.deepEqual(cola.map(o => [o.tipo, o.id || o.datos.archivo, o.datos.carpeta]), [['entrada_crear', '1700000000003_luz.pdf', 'Contratos'], ['entrada_editar', 'f1', 'Casa'], ['entrada_editar', 'f2', 'Casa']]);
+    assert.match(r, /3 documentos ordenados/); assert.match(r, /No existen: no-existe\.pdf/);
+    await assert.rejects(llamar(U, 'ordenar_documentos', { documentos: [{ archivo: CONTRATO, carpeta: 'x' }] }, false), /solo lectura/);
 });

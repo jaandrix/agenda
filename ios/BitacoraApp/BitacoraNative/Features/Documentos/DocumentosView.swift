@@ -9,7 +9,12 @@ import UniformTypeIdentifiers
 // 3.11: las presentaciones en HTML (carpeta viewer) y cualquier PDF se presentan con el iPhone de mando (PresentarView).
 // Subir y borrar los HTML del visor, y las copias, siguen en la web («html y copias, en la web.»).
 
-struct FichaDocumento: Sendable, Identifiable, Equatable { let id, titulo, tipo, caduca, url, notas: String }
+struct FichaDocumento: Sendable, Identifiable, Equatable {
+    let id, titulo, tipo, caduca, url, notas: String
+    // 3.12: la carpeta, el archivo del que habla y lo que la IA ha sacado de él (documentos-orden.js en la web).
+    var carpeta = "", archivo = "", resumen = "", datos: [String] = []
+    var aparte = true
+}
 struct ArchivoDocumento: Sendable, Identifiable, Equatable { let nombre: String; let bytes: Int?; var id: String { nombre } }
 
 enum LecturaDocumentos {
@@ -17,7 +22,14 @@ enum LecturaDocumentos {
         (((try? doc.valor(de: "entries")) ?? nil)?.lista ?? []).compactMap { x -> FichaDocumento? in
             guard let o = x.objeto, o["type"]?.texto == "document", let id = o["id"]?.comoId else { return nil }
             let s = { (k: String) in o[k]?.texto ?? "" }
-            return FichaDocumento(id: id, titulo: s("title"), tipo: s("docTipo"), caduca: s("date"), url: s("url"), notas: s("notes"))
+            return FichaDocumento(id: id, titulo: s("title"), tipo: s("docTipo"), caduca: s("date"), url: s("url"), notas: s("notes"),
+                                  carpeta: s("carpeta"), archivo: s("archivo"), resumen: s("resumen"),
+                                  datos: (o["datos"]?.lista ?? []).compactMap { d in
+                                      guard let dato = d["dato"]?.texto, let valor = d["valor"]?.texto else { return nil }
+                                      return "\(dato): \(valor)"
+                                  },
+                                  // docsFichaAparte: una que solo dice dónde está su archivo ya se ve en el archivo.
+                                  aparte: s("archivo").isEmpty || !s("date").isEmpty || !s("url").isEmpty || !(o["plazos"]?.lista ?? []).isEmpty)
         }.sorted { ($0.caduca.isEmpty ? "9999" : $0.caduca) < ($1.caduca.isEmpty ? "9999" : $1.caduca) }
     }
 
@@ -52,6 +64,7 @@ struct DocumentosView: View {
     @State private var nuevoNombre = ""
     @State private var borrando: ArchivoDocumento?
     @State private var buscar = ""
+    @State private var carpeta = ""
     @State private var presentaciones: [Presentacion] = []
     @State private var presentando: Presentacion?
 
@@ -66,6 +79,9 @@ struct DocumentosView: View {
                 .padding(.bottom, Medida.xxs)
                 BuscadorCapsula(texto: $buscar, placeholder: "buscar en tus papeles")
                     .padding(.bottom, Medida.xs)
+                if !carpetas.isEmpty {
+                    ChipsEleccion(opciones: [(valor: "", titulo: "todo.")] + carpetas.map { (valor: $0, titulo: $0 + ".") }, elegido: $carpeta)
+                }
                 seccionFichas
                 seccionArchivos
                 seccionPresentaciones
@@ -119,14 +135,31 @@ struct DocumentosView: View {
 
     private var fichasVisibles: [FichaDocumento] {
         let q = consulta
-        guard !q.isEmpty else { return fichas ?? [] }
-        return (fichas ?? []).filter { Self.normal($0.titulo + " " + $0.tipo + " " + $0.notas).contains(q) }
+        let visibles = (fichas ?? []).filter { $0.aparte && enCarpeta($0) }
+        guard !q.isEmpty else { return visibles }
+        return visibles.filter { Self.normal($0.titulo + " " + $0.tipo + " " + $0.notas).contains(q) }
     }
 
     private var archivosVisibles: [ArchivoDocumento] {
         let q = consulta
-        guard !q.isEmpty else { return archivos ?? [] }
-        return (archivos ?? []).filter { Self.normal($0.nombre).contains(q) }
+        let visibles = (archivos ?? []).filter { enCarpeta(fichaDe($0)) }
+        guard !q.isEmpty else { return visibles }
+        return visibles.filter { a in
+            let f = fichaDe(a)
+            return Self.normal(([a.nombre, f?.titulo ?? "", f?.resumen ?? ""] + (f?.datos ?? [])).joined(separator: " ")).contains(q)
+        }
+    }
+
+    private func fichaDe(_ a: ArchivoDocumento) -> FichaDocumento? { fichas?.first { $0.archivo == a.nombre } }
+
+    private var carpetas: [String] {
+        var vistas: [String: String] = [:]
+        for f in fichas ?? [] where !f.carpeta.isEmpty && vistas[Self.normal(f.carpeta)] == nil { vistas[Self.normal(f.carpeta)] = f.carpeta }
+        return vistas.values.sorted()
+    }
+
+    private func enCarpeta(_ f: FichaDocumento?) -> Bool {
+        carpeta.isEmpty || !carpetas.contains(carpeta) || Self.normal(f?.carpeta ?? "") == Self.normal(carpeta)
     }
 
     private func nuevaFicha() {
@@ -140,7 +173,9 @@ struct DocumentosView: View {
         EtiquetaSeccion(texto: "fichas")
         if let fichas {
             let visibles = fichasVisibles
-            if fichas.isEmpty {
+            if visibles.isEmpty && consulta.isEmpty && !carpeta.isEmpty {
+                EmptyView()
+            } else if !fichas.contains(where: \.aparte) {
                 TarjetaInvitacion(frase: "garantías, contratos, seguros, el dni...", destacado: "con su caducidad.", boton: "+ ficha.") { nuevaFicha() }
                     .transition(.opacity)
             } else if visibles.isEmpty {
@@ -253,9 +288,11 @@ struct DocumentosView: View {
     // La vista previa: Vista Rápida a pantalla completa; aquí, la miniatura es el icono cuadrado.
     private func filaArchivo(_ a: ArchivoDocumento) -> some View {
         let peso = a.bytes.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+        let f = fichaDe(a)
+        let detalle = (f?.datos.isEmpty == false ? Array(f!.datos.prefix(2)) : [f?.carpeta ?? "", peso ?? ""]).filter { !$0.isEmpty }.joined(separator: ", ")
         return HStack(spacing: 0) {
             Button { Task { await ver(a) } } label: {
-                FilaTarjeta(icono: "documentos", titulo: a.nombre, detalle: peso) {
+                FilaTarjeta(icono: "documentos", titulo: f?.titulo ?? Presentacion(nombre: a.nombre).titulo, detalle: detalle.isEmpty ? nil : detalle) {
                     if bajando == a.nombre { ProgressView().tint(Lienzo.tintaTerciaria) }
                 }
             }

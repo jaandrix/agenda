@@ -7,7 +7,7 @@ const PAGINA_APP = './app/';
 const SHELL_URLS = ['./', PAGINA_APP, './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
 
 // Lo que se carga al abrirlo también se guarda al instalar, para que funcione sin conexión aunque no se haya abierto nunca.
-const BAJO_DEMANDA = ['guia', 'guia-ia', 'tumes', 'cv', 'profesorado', 'profesorado-aula', 'estudiar', 'test', 'coleccionables', 'classroom', 'actualizaciones', 'conexiones', 'metodo', 'transporte', 'pdf-estudio', 'calendarios', 'coste-plan', 'ensayo-mes', 'dia', 'papel', 'carta', 'dos-pasos', 'viaje-antes', 'gente', 'anuario', 'papelera-vista', 'importar-tareas', 'presentar-nucleo', 'presentar', 'cocina', 'recibos'];
+const BAJO_DEMANDA = ['documentos-orden', 'guia', 'guia-ia', 'tumes', 'cv', 'profesorado', 'profesorado-aula', 'estudiar', 'test', 'coleccionables', 'classroom', 'actualizaciones', 'conexiones', 'metodo', 'transporte', 'pdf-estudio', 'calendarios', 'coste-plan', 'ensayo-mes', 'dia', 'papel', 'carta', 'dos-pasos', 'viaje-antes', 'gente', 'anuario', 'papelera-vista', 'importar-tareas', 'presentar-nucleo', 'presentar', 'cocina', 'recibos'];
 async function guardarEnCola(cache, urls, aLaVez = 5) {
     let i = 0;
     await Promise.all(Array.from({ length: aLaVez }, async () => { while (i < urls.length) await cache.add(urls[i++]).catch(() => {}); }));

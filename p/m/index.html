@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>mando. Bitácora</title>
+<meta name="description" content="El móvil, de mando de tu presentación.">
+<meta name="theme-color" content="#12233A">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png?v=4">
+<script>
+// El código va detrás de la almohadilla: no sale del teléfono. Una web no puede saber si la app está instalada, así que en el
+// iPhone se pregunta una vez y se recuerda; en lo demás, directo a la app web.
+const codigo = (location.hash.match(/^#presentar=([A-Z0-9]{12})$/) || [])[1] || '';
+const enWeb = '/app/' + (codigo ? '#presentar=' + codigo : '');
+const enApp = 'bitacora://presentar?codigo=' + codigo;
+const iphone = /iPhone|iPod/.test(navigator.userAgent);
+let recordado = false;
+try { recordado = localStorage.getItem('bitacora-presentar-app') === '1'; } catch (_) { }
+if (!iphone || !codigo) location.replace(enWeb);
+</script>
+<link rel="stylesheet" href="../../herramientas/paginas.css?v=20261230-lp40">
+<style>
+body { min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; background: var(--ink); color: var(--claro); }
+main { width: 100%; max-width: 440px; padding: 32px var(--m); display: grid; gap: 12px; }
+h1 { color: var(--claro); }
+p { color: var(--suave); margin-bottom: 12px; }
+.boton { width: 100%; min-height: 56px; }
+.nota-pie { margin: 12px 0 0; color: var(--suave); }
+</style>
+</head>
+<body>
+<main>
+    <h1>tu móvil, de mando.</h1>
+    <p>Ábrelo donde ya tengas tu cuenta y elige qué presentas.</p>
+    <a class="boton" id="app" href="/app/">abrir en la app del iphone.</a>
+    <a class="boton claro" id="web" href="/app/">seguir en el navegador.</a>
+    <p class="nota-pie" id="nota" role="status" hidden>¿No se abre? Hace falta la versión 3.12 de la app. Mientras, dentro de ella: documentos, «presentar.» y apunta al mismo código.</p>
+</main>
+<script>
+const app = document.getElementById('app'), web = document.getElementById('web');
+app.href = enApp;
+web.href = enWeb;
+const recordar = v => { try { if (v) localStorage.setItem('bitacora-presentar-app', '1'); else localStorage.removeItem('bitacora-presentar-app'); } catch (_) { } };
+const siNoAbre = () => setTimeout(() => { if (document.visibilityState === 'visible') document.getElementById('nota').hidden = false; }, 2500);
+app.onclick = () => { recordar(true); siNoAbre(); };
+web.onclick = () => recordar(false);
+if (iphone && codigo && recordado) { location.href = enApp; siNoAbre(); }
+</script>
+</body>
+</html>

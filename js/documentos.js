@@ -4,8 +4,60 @@
         const DOC_ICONO = '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M22 6h38l22 22v60a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6zm36 4v20h20z"/></svg>';
         const DOC_ICONO_FICHA = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M14 18a8 8 0 0 1 8-8h56a8 8 0 0 1 8 8v64a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8zM26 30h48v8H26zm0 16h48v8H26zm0 16h30v8H26z"/></svg>';
 
+        // Las carpetas son el campo `carpeta` de las fichas; la ficha de un archivo lleva su nombre en `archivo`. Lo que se hace
+        // con ellas está en js/bajo-demanda/documentos-orden.js.
+        let docsCarpeta = '';
+        const docsIgual = (a, b) => stripAccents(String(a || '').trim().toLowerCase()) === stripAccents(String(b || '').trim().toLowerCase());
+        const docsNombreVisible = n => String(n || '').replace(/^\d{10,}_/, '');
+        const docsTitulo = n => docsNombreVisible(n).replace(/\.\w{1,5}$/, '').replace(/_/g, ' ');
+        const docsArchivos = () => [...documents, ...viewerFiles];
+        const docsFichaDe = archivo => entries.find(e => e.type === 'document' && e.archivo === archivo) || null;
+        function docsCarpetas() {
+            const l = [];
+            entries.forEach(e => { if (e.type === 'document' && e.carpeta && !l.some(c => docsIgual(c, e.carpeta))) l.push(e.carpeta); });
+            return l.sort((a, b) => a.localeCompare(b, 'es'));
+        }
+        function docsAsegurarFicha(archivo) {
+            let f = docsFichaDe(archivo);
+            if (!f) {
+                f = { id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), type: 'document', categoryId: getCategoryIdForType('document'), tags: [], title: docsTitulo(archivo), date: '', notes: '', archivo };
+                entries.push(f);
+            }
+            return f;
+        }
+        async function docsPonerCarpeta(archivos, carpeta) {
+            const c = docsCarpetas().find(x => docsIgual(x, carpeta)) || carpeta;
+            [].concat(archivos).forEach(a => {
+                if (c) docsAsegurarFicha(a).carpeta = c;
+                else { const f = docsFichaDe(a); if (f) delete f.carpeta; }
+            });
+            await docsGuardar();
+        }
+        async function docsGuardar() {
+            filteredEntries = [...entries];
+            invalidarCachesDerivadas();
+            if (currentView === 'documents') repintarTrasModal();
+            await saveData();
+        }
+        const docsAbrirDe = n => /\.pdf$/i.test(n) ? `openPdfViewer('${jsAttr(n)}')` : /\.html?$/i.test(n) ? `openViewerFile('${jsAttr(n)}')` : `downloadDocument('${jsAttr(n)}')`;
+        function docsElegirCarpeta(c) { docsCarpeta = c; render(); }
+        function renderDocsCarpetas() {
+            const hay = docsCarpetas();
+            if (docsCarpeta && docsCarpeta !== '-' && !hay.some(c => docsIgual(c, docsCarpeta))) docsCarpeta = '';
+            const n = c => entries.filter(e => e.type === 'document' && docsIgual(e.carpeta, c)).length;
+            const boton = (id, texto, num) => `<button type="button" class="docs-carpeta ${id && id !== '-' ? 'con-icono' : ''} ${docsIgual(docsCarpeta, id) ? 'activa' : ''}" aria-pressed="${docsIgual(docsCarpeta, id)}" onclick="docsElegirCarpeta('${jsAttr(id)}')">${escapeHtml(texto)}.${num ? `<span>${num}</span>` : ''}</button>`;
+            return `<div class="docs-carpetas">
+                ${hay.length ? boton('', 'todo') + hay.map(c => boton(c, c, n(c))).join('') + boton('-', 'sin carpeta') : ''}
+                <button type="button" class="docs-carpeta idea" onclick="openNuevaCarpeta()"><i class='ico ico-mas' aria-hidden=true></i>carpeta.</button>
+                ${docsCarpeta && docsCarpeta !== '-' ? `<button type="button" class="docs-carpeta idea" onclick="openNuevaCarpeta('${jsAttr(docsCarpeta)}')"><i class='ico ico-lapiz' aria-hidden=true></i>cambiar ${escapeHtml(docsCarpeta)}.</button>` : ''}
+            </div>`;
+        }
+        const docsEnCarpeta = f => !docsCarpeta || (docsCarpeta === '-' ? !f?.carpeta : docsIgual(f?.carpeta, docsCarpeta));
+        // Una ficha que solo dice en qué carpeta está su archivo, o lo que se ha sacado de él, ya se ve en el propio archivo.
+        const docsFichaAparte = f => !f.archivo || !!f.date || !!f.url || !!f.plazos?.length;
+
         function renderDocuments() {
-            const fichas = entries.filter(e => e.type === 'document');
+            const fichas = entries.filter(e => e.type === 'document' && docsFichaAparte(e));
             const pronto = fichas.filter(f => f.date && diasHasta(f.date) <= 30).length;
             const archivos = documents.length + viewerFiles.length;
             return `
@@ -17,10 +69,12 @@
                         </div>
                         <div class="docs2-acciones">
                             <button class="btn-secondary" style="width:auto" onclick="openBackupsModal()">copias.</button>
+                            <button class="btn-secondary" style="width:auto" onclick="openDocsIA()">tu ia.</button>
                             <button class="btn-secondary" style="width:auto" onclick="openNewEntry('document')">+ ficha.</button>
                             <button class="btn-modal-primary docs2-subir" onclick="document.getElementById('doc-upload-input').click()">subir archivo.</button>
                         </div>
                     </div>
+                    ${renderDocsCarpetas()}
                     ${renderFichasDocumentos()}
                     <div class="docs2-seccion-cab">
                         <div class="docs2-seccion-titulo">archivos.</div>
@@ -32,12 +86,12 @@
         }
 
         // Arrastrar y soltar sobre la vista: reutiliza la misma subida que
-        // el botón, con el primer archivo que se suelte.
+        // el botón, con todo lo que se suelte.
         function soltarDocumento(event) {
             event.preventDefault();
             event.currentTarget.classList.remove('soltando');
-            const file = event.dataTransfer?.files?.[0];
-            if (file) handleDocUpload({ target: { files: [file], value: '' } });
+            const files = [...event.dataTransfer?.files || []];
+            if (files.length) handleDocUpload({ target: { files, value: '' } });
         }
 
         // Fichas de documentos sin archivo (garantías, contratos, seguros...)
@@ -49,15 +103,17 @@
         }
 
         function renderFichasDocumentos() {
-            const fichas = entries.filter(e => e.type === 'document')
+            const todas = entries.filter(e => e.type === 'document' && docsFichaAparte(e));
+            const fichas = todas.filter(docsEnCarpeta)
                 .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
             const estado = f => {
-                if (!f.date) return { cifra: '—', texto: 'sin caducidad.', clase: '' };
+                if (!f.date) return { cifra: '', texto: 'sin caducidad.', clase: '' };
                 const d = diasHasta(f.date);
                 if (d < 0) return { cifra: -d, texto: `${d === -1 ? 'día caducada' : 'días caducada'}, ${financeDateLabelShort(f.date)}`, clase: 'caducada' };
                 if (d === 0) return { cifra: 'hoy', texto: 'caduca hoy.', clase: 'pronto' };
                 return { cifra: d, texto: `${d === 1 ? 'día' : 'días'}, ${financeDateLabelShort(f.date)}`, clase: d <= 30 ? 'pronto' : '' };
             };
+            if (!fichas.length && docsCarpeta) return '';
             if (!fichas.length) {
                 return `<div class="docs2-fichas-vacio" onclick="openNewEntry('document')">${DOC_ICONO_FICHA}<div><b>fichas.</b> Garantías, contratos, seguros, el DNI... con su fecha de caducidad: Bitácora te avisa cuando se acerca. Claude también puede apuntarlas por ti.</div></div>`;
             }
@@ -70,7 +126,7 @@
                         <div class="docs2-ficha ${st.clase}" onclick="openEditEntry('${f.id}')">
                             <div class="docs2-ficha-top">
                                 <span class="docs2-ficha-tipo">${escapeHtml((f.docTipo || 'documento').toLowerCase())}.</span>
-                                ${f.url ? `<a class="docs2-ficha-enlace" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir el enlace">abrir ↗</a>` : ''}
+                                ${f.url ? `<a class="docs2-ficha-enlace" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir el enlace">abrir.</a>` : ''}
                             </div>
                             <div class="docs2-ficha-titulo">${escapeHtml(f.title || '')}</div>
                             ${Array.isArray(f.plazos) && f.plazos.length ? `<button type="button" class="letra-abrir" onclick="event.stopPropagation();openLetraPequena('${jsAttr(f.id)}')">letra pequeña${(n => n ? `, ${n} por comprobar.` : '.')(f.plazos.filter(p => !p.estado).length)}</button>` : ''}
@@ -172,42 +228,54 @@
             ].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
             const q = stripAccents(docSearchQuery.toLowerCase().trim());
-            const filtered = q ? all.filter(d => stripAccents(d.name.toLowerCase()).includes(q)) : all;
+            const enCarpeta = all.filter(d => docsEnCarpeta(docsFichaDe(d.name)));
+            // Se busca también en lo que la IA ha sacado del documento: el nombre de la compañía, el importe...
+            const texto = d => { const f = docsFichaDe(d.name); return stripAccents([d.name, f?.title, f?.docTipo, f?.carpeta, f?.resumen, ...(f?.datos || []).map(x => `${x.dato} ${x.valor}`)].filter(Boolean).join(' ').toLowerCase()); };
+            const filtered = q ? enCarpeta.filter(d => texto(d).includes(q)) : enCarpeta;
             const contador = document.getElementById('docs2-n-archivos');
             if (contador) contador.textContent = `${all.length} ${all.length === 1 ? 'archivo' : 'archivos'}`;
 
             if (!all.length) {
-                listEl.innerHTML = `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube un PDF, una presentación en HTML, una imagen o un documento con el botón de arriba o arrastrándolo aquí. Claude también puede hacerlos y subirlos.</div></div>`;
+                listEl.innerHTML = `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube contratos, facturas, un PDF, una presentación en HTML o una imagen con el botón de arriba o arrastrándolos aquí, varios a la vez si quieres. Claude también puede hacerlos y subirlos.</div></div>`;
                 return;
             }
             if (!filtered.length) {
-                listEl.innerHTML = `<div class="docs2-vacio">${DOC_ICONO}<div>Nada coincide con "${escapeHtml(docSearchQuery)}".</div></div>`;
+                listEl.innerHTML = `<div class="docs2-vacio">${DOC_ICONO}<div>${q ? `Nada coincide con "${escapeHtml(docSearchQuery)}"${docsCarpeta ? ' en esta carpeta' : ''}.` : docsCarpeta === '-' ? 'Todo está ya en su carpeta.' : 'Aquí solo hay fichas, sin archivos.'}</div></div>`;
                 return;
             }
             listEl.innerHTML = `<div class="docs2-archivos">${filtered.map(doc => {
                 const sizeKb = doc.metadata?.size ? (doc.metadata.size > 1048576 ? (doc.metadata.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(doc.metadata.size / 1024) + ' KB') : '';
                 const date = doc.created_at ? new Date(doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-                const n = escapeHtml(doc.name);
-                const nombreVisible = n.replace(/^\d{10,}_/, '');
-                const abrir = doc.kind === 'pdf' ? `openPdfViewer('${n}')` : doc.kind === 'html' ? `openViewerFile('${n}')` : `downloadDocument('${n}')`;
-                const ext = doc.kind === 'otro' ? (n.match(/\.(\w{1,5})$/)?.[1] || 'archivo').toUpperCase() : doc.kind.toUpperCase();
-                const renameFn = doc.kind === 'html' ? 'renameViewerFile' : 'renameDocument';
-                const deleteFn = doc.kind === 'html' ? 'deleteViewerFile' : 'deleteDocument';
+                const n = jsAttr(doc.name), f = docsFichaDe(doc.name);
+                const titulo = escapeHtml(f?.title || docsTitulo(doc.name));
+                const ext = doc.kind === 'otro' ? (doc.name.match(/\.(\w{1,5})$/)?.[1] || 'archivo').toUpperCase() : doc.kind.toUpperCase();
+                const saber = f?.datos?.length ? f.datos.slice(0, 2).map(d => `${d.dato}: ${d.valor}`).join(', ') : f?.resumen || '';
                 return `
-                    <div class="docs2-archivo" onclick="${abrir}">
-                        <div class="docs2-archivo-icono ${doc.kind}">${DOC_ICONO}<span>${ext}</span></div>
+                    <div class="docs2-archivo" data-id="${escapeHtml(doc.name)}" onclick="${docsAbrirDe(doc.name)}">
+                        <div class="docs2-archivo-icono ${doc.kind}">${DOC_ICONO}<span>${escapeHtml(ext)}</span></div>
                         <div class="docs2-archivo-cuerpo">
-                            <div class="docs2-archivo-nombre" title="${nombreVisible}">${nombreVisible}</div>
-                            <div class="docs2-archivo-meta">${date}${sizeKb ? ', ' + sizeKb : ''}</div>
+                            <div class="docs2-archivo-nombre" title="${titulo}">${titulo}</div>
+                            <div class="docs2-archivo-meta">${escapeHtml([f?.carpeta && !docsCarpeta ? f.carpeta : '', date, sizeKb].filter(Boolean).join(', '))}</div>
+                            ${saber ? `<div class="docs2-archivo-saber">${escapeHtml(saber)}</div>` : ''}
                         </div>
                         <div class="docs2-archivo-acciones">
-                            ${doc.kind === 'otro' ? '' : `<button class="docs2-presentar" onclick="event.stopPropagation();openPresentar('${n}')">presentar.</button>`}
-                            ${doc.kind !== 'html' ? `<button title="Descargar" onclick="event.stopPropagation();downloadDocument('${n}')"><i class='ico ico-bajar' aria-hidden=true></i></button>` : `<button title="Ver" onclick="event.stopPropagation();${abrir}"><i class='ico ico-abrir' aria-hidden=true></i></button>`}
-                            <button title="Renombrar" onclick="event.stopPropagation();${renameFn}('${n}')"><i class='ico ico-lapiz' aria-hidden=true></i></button>
-                            <button title="Eliminar" class="borrar" onclick="event.stopPropagation();${deleteFn}('${n}')"><i class='ico ico-x' aria-hidden=true></i></button>
+                            ${doc.kind !== 'html' ? '' : `<button class="docs2-presentar" onclick="event.stopPropagation();openPresentar('${n}')">presentar.</button>`}
+                            <button title="Más" aria-label="Más opciones" onclick="event.stopPropagation();docsMenu(this,'${n}')"><i class='ico ico-puntos' aria-hidden=true></i></button>
                         </div>
                     </div>`;
             }).join('')}</div>`;
+        }
+        function docsMenu(boton, nombre) {
+            const html = /\.html?$/i.test(nombre);
+            abrirMenuAcciones(boton, [
+                ['ver su ficha.', () => openFichaDocumento(nombre)],
+                ['mover a una carpeta.', () => openMoverDocumento(nombre)],
+                ...(/\.(pdf|html?)$/i.test(nombre) ? [['presentar.', () => openPresentar(nombre)]] : []),
+                ['preguntar a tu ia.', () => docsPreguntar(nombre)],
+                ...(html ? [] : [['descargar.', () => downloadDocument(nombre)]]),
+                ['renombrar.', () => (html ? renameViewerFile : renameDocument)(nombre)],
+                ['eliminar.', () => (html ? deleteViewerFile : deleteDocument)(nombre)],
+            ]);
         }
 
         // Lo mismo que admite el conector (subir_archivo): se guarda y se descarga; solo PDF y HTML se abren y se presentan aquí.
@@ -221,31 +289,35 @@
         }
 
         async function handleDocUpload(event) {
-            const file = event.target.files[0];
+            const files = [...event.target.files];
             event.target.value = '';
-            if (!file) return;
-            const isHtml = file.type === 'text/html' || /\.html?$/i.test(file.name);
-            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-            if (!isPdf && !isHtml && !DOC_OTROS.test(file.name)) { showToast('Se admiten PDF, HTML, imágenes, Word, Excel, PowerPoint, CSV y texto.', true); return; }
+            const tipo = f => f.type === 'text/html' || /\.html?$/i.test(f.name) ? 'html' : f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : DOC_OTROS.test(f.name) ? 'otro' : '';
+            const buenos = files.filter(tipo), carpeta = docsCarpeta === '-' ? '' : docsCarpeta;
+            if (!files.length) return;
+            if (!buenos.length) { showToast('Se admiten PDF, HTML, imágenes, Word, Excel, PowerPoint, CSV y texto.', true); return; }
+            const subidos = [];
+            let fallo = null;
             try {
                 const { data: { user } } = await sb.auth.getUser();
                 if (!user) return;
-                if (!isHtml) {
-                    const path = `${user.id}/${Date.now()}_${sanitizeStorageFilename(file.name)}`;
-                    const { error } = await sb.storage.from('documents').upload(path, file, { upsert: false });
+                for (const file of buenos) {
+                    const html = tipo(file) === 'html', nombre = `${Date.now()}_${sanitizeStorageFilename(file.name)}`;
+                    if (buenos.length > 1) showToast(`Subiendo ${subidos.length + 1} de ${buenos.length}...`);
+                    const { error } = await sb.storage.from('documents').upload(`${user.id}/${html ? 'viewer/' : ''}${nombre}`, file, html ? { upsert: false, contentType: 'text/html' } : { upsert: false });
                     if (error) throw error;
-                    await loadDocuments();
-                } else {
-                    const path = `${user.id}/viewer/${Date.now()}_${sanitizeStorageFilename(file.name)}`;
-                    const { error } = await sb.storage.from('documents').upload(path, file, { upsert: false, contentType: 'text/html' });
-                    if (error) throw error;
-                    await loadViewerFiles();
+                    subidos.push(nombre);
                 }
-                showToast('Documento subido correctamente');
             } catch (e) {
                 console.error('Error subiendo documento:', e);
-                showToast('Error al subir: ' + (e?.message || 'desconocido'), true);
+                fallo = e;
             }
+            if (subidos.length) {
+                await Promise.all([loadDocuments(), loadViewerFiles()]);
+                if (carpeta) await docsPonerCarpeta(subidos, carpeta);
+            }
+            const cuantos = n => n === 1 ? 'Documento subido correctamente' : `${n} documentos subidos`;
+            if (fallo) showToast(`${subidos.length ? `${cuantos(subidos.length)}; el resto no: ` : 'Error al subir: '}${fallo.message || 'desconocido'}`, true);
+            else showToast(cuantos(subidos.length) + (carpeta ? ` en ${carpeta}` : '') + (buenos.length < files.length ? `; ${files.length - buenos.length} de un tipo que no se admite` : ''));
         }
 
         async function renameDocument(oldName) {
@@ -293,7 +365,10 @@
             const txs = financePro.transactions.filter(t => t.recibo === viejo), fichas = entries.filter(e => e.type === 'document' && e.archivo === viejo);
             if (!txs.length && !fichas.length) return;
             txs.forEach(t => { if (nuevo) t.recibo = nuevo; else delete t.recibo; });
-            fichas.forEach(f => { if (nuevo) f.archivo = nuevo; else delete f.archivo; });
+            // Sin su archivo, una ficha que solo guardaba su carpeta o lo leído de él no sirve para nada.
+            const sobran = nuevo ? [] : fichas.filter(f => !docsFichaAparte(f) && !f.notes);
+            fichas.forEach(f => { if (nuevo) { if (f.title === docsTitulo(viejo)) f.title = docsTitulo(nuevo); f.archivo = nuevo; } else delete f.archivo; });
+            if (sobran.length) { entries = entries.filter(e => !sobran.includes(e)); filteredEntries = [...entries]; }
             await saveData();
         }
 
@@ -505,6 +580,7 @@
                 const toPath = `${user.id}/viewer/${newName}`;
                 const { error } = await sb.storage.from('documents').move(fromPath, toPath);
                 if (error) throw error;
+                await documentoCambiado(oldName, newName);
                 showToast('Nombre actualizado');
                 await loadViewerFiles();
             } catch (e) {
@@ -558,6 +634,7 @@
                 const path = `${user.id}/viewer/${name}`;
                 const { error } = await sb.storage.from('documents').remove([path]);
                 if (error) throw error;
+                await documentoCambiado(name, '');
                 showToast('Archivo eliminado');
                 await loadViewerFiles();
             } catch (e) {

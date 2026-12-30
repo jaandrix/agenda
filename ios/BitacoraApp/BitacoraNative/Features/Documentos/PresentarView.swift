@@ -5,12 +5,92 @@ import Vision
 import VisionKit
 import WebKit
 
+struct PantallaEsperando: Identifiable, Equatable {
+    let codigo: String
+    var id: String { codigo }
+}
+
+// La cámara del iPhone ha leído el código de la pantalla y la web ha abierto la app: solo falta elegir qué se presenta.
+struct ElegirPresentacionView: View {
+    @Environment(AppCoordinator.self) private var c
+    @Environment(\.dismiss) private var cerrar
+    let codigo: String
+    @State private var lista: [Presentacion]?
+    @State private var fallo = false
+    @State private var elegida: Presentacion?
+
+    var body: some View {
+        if let elegida { PresentarView(presentacion: elegida, codigo: codigo) } else { eleccion }
+    }
+
+    private var eleccion: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("¿qué presentas?").font(Letra.titulo).kerning(-0.4).foregroundStyle(Lienzo.tinta).accessibilityAddTraits(.isHeader)
+                        Text("la pantalla está esperando.").font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                    }
+                    Spacer(minLength: Medida.s)
+                    BotonRedondo(sistema: "xmark", etiqueta: "cerrar") { cerrar() }
+                }
+                if fallo {
+                    Text("no se han podido leer tus archivos.").font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria)
+                    Button("otra vez.") { Task { await cargar() } }.buttonStyle(.capsula(.oscuro))
+                } else if let lista, lista.isEmpty {
+                    Text("aún no tienes ninguna. sube un PDF en documentos o pídesela a Claude.")
+                        .font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria).fixedSize(horizontal: false, vertical: true)
+                } else if let lista {
+                    VStack(spacing: 0) {
+                        ForEach(Array(lista.enumerated()), id: \.element.id) { i, p in
+                            if i > 0 { SeparadorFila() }
+                            Button { Haptica.ligera(); elegida = p } label: {
+                                FilaTarjeta(icono: "documentos", titulo: p.titulo, detalle: p.esPDF ? "PDF." : "presentación.") { FlechaFila() }
+                            }
+                            .buttonStyle(.pulsable(0.98))
+                        }
+                    }
+                    .tarjeta(relleno: Medida.s)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, Medida.xl)
+                }
+            }
+            .padding(.horizontal, Medida.margen)
+            .padding(.vertical, Medida.m)
+        }
+        .background(Lienzo.fondo.ignoresSafeArea())
+        .task { await cargar() }
+    }
+
+    // presElegir: lo de la carpeta del visor y los PDF, lo más nuevo primero.
+    private func cargar() async {
+        fallo = false
+        do {
+            let s = try await c.entorno.auth.sesionValida()
+            let cliente = c.entorno.cliente
+            var todos: [(String, Presentacion)] = []
+            for carpeta in [s.userId + "/viewer", s.userId] {
+                let cuerpo = try JSONSerialization.data(withJSONObject: ["prefix": carpeta, "limit": 200, "offset": 0,
+                                                                          "sortBy": ["column": "created_at", "order": "desc"]])
+                let (d, estado) = try await cliente.enviar(cliente.peticion("storage/v1/object/list/documents", metodo: "POST", token: s.accessToken, cuerpo: cuerpo, tiempo: 15))
+                guard estado == 200, let l = try JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { throw ErrorRed.respuestaInvalida }
+                todos += l.compactMap { o in
+                    guard let n = o["name"] as? String, o["id"] is String, Presentacion.vale(n) else { return nil }
+                    return (o["created_at"] as? String ?? "", Presentacion(nombre: n))
+                }
+            }
+            lista = todos.sorted { $0.0 > $1.0 }.map { $0.1 }
+        } catch { fallo = lista == nil }
+    }
+}
+
 // «presentar.» en el iPhone: leer el código de la pantalla (o escribirlo) y, conectado, el mando con las notas.
 struct PresentarView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.dismiss) private var cerrar
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     let presentacion: Presentacion
+    var codigo: String?
     @State private var mando: Mando?
 
     var body: some View {
@@ -20,6 +100,7 @@ struct PresentarView: View {
             else { ConectarPantalla(presentacion: presentacion, elegido: conectar) { cerrar() }.transition(.opacity) }
         }
         .animation(Muelle.o(Muelle.suave, reducido: sinMovimiento), value: mando == nil)
+        .onAppear { if let codigo { conectar(codigo) } }
         .onDisappear { mando?.soltar() }
     }
 

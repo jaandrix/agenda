@@ -71,6 +71,9 @@ final class Pendientes311Tests: XCTestCase {
         XCTAssertNil(CodigoPantalla.limpiar("ABCDEFGHJKM0"))
         XCTAssertNil(CodigoPantalla.delQR("ABCDEFGHJKMN"))
         XCTAssertEqual(CodigoPantalla.delQR("https://appbitacora.es/app/#presentar=ABCDEFGHJKMN"), "ABCDEFGHJKMN")
+        XCTAssertEqual(CodigoPantalla.delQR("https://appbitacora.es/p/m/#presentar=ABCDEFGHJKMN"), "ABCDEFGHJKMN")
+        XCTAssertEqual(EnlaceProfundo.interpretar(URL(string: "bitacora://presentar?codigo=ABCDEFGHJKMN")!), .presentar(codigo: "ABCDEFGHJKMN"))
+        XCTAssertNil(EnlaceProfundo.interpretar(URL(string: "bitacora://presentar?codigo=ABC")!))
     }
 
     func testPasosDeUnaPresentacion() {

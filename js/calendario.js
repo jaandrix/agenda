@@ -37,6 +37,7 @@
             // Lo que hay en pantalla se queda hasta que llega el archivo de la vista (suele ser cuestión de milisegundos).
             const grupoPorCargar = vistaPorCargar(currentView);
             if (grupoPorCargar) { cargarVistaYPintar(grupoPorCargar); return; }
+            const suave = suaveAntes();
             contarApartado(currentView);
             actualizarFranjaEjemplo();
             pintarAvatarCabecera();
@@ -103,6 +104,7 @@
             updateFabIcon();
 
             if (mobileStandaloneActive) renderMobileShell(); else financeVigilarCifras();
+            suaveDespues(suave);
         }
 
         // ============================================================

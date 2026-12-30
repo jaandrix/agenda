@@ -99,7 +99,7 @@ const html = readFileSync(join(raiz, 'app', 'index.html'), 'utf8');
 // Solo los .js y .css propios: iconos, manifiesto e imágenes llevan su propia versión.
 const versiones = [...html.matchAll(/(?:src|href)="(?:js\/[^"?]+\.js|styles\.css|css\/[^"?]+\.css)\?v=([^"'&\s>]+)/g)].map(m => m[1]);
 // La pantalla de presentar comparte presentar-nucleo.js con la app: con versiones distintas podrían no entenderse.
-for (const v of [...readFileSync(join(raiz, 'p/index.html'), 'utf8').matchAll(/\?v=(\d{8}-\w+)/g)].map(m => m[1])) if (v !== versiones[0]) fallos.push(`p/index.html lleva ?v=${v} y la app ${versiones[0]}`);
+for (const f of ['p/index.html', 'p/m/index.html']) for (const v of [...readFileSync(join(raiz, f), 'utf8').matchAll(/\?v=(\d{8}-\w+)/g)].map(m => m[1])) if (v !== versiones[0]) fallos.push(`${f} lleva ?v=${v} y la app ${versiones[0]}`);
 if (new Set(versiones).size > 1) fallos.push(`valores ?v= distintos en index.html: ${[...new Set(versiones)].join(', ')}`);
 
 // El service worker sirve su copia de cada ?v=: sin subirlo, lo nuevo no llega a quien ya tiene la app (pasó con cuatro commits seguidos).

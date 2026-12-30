@@ -145,8 +145,49 @@
             t.onfinish = t.oncancel = () => { if (vtActiva === t) vtActiva = null; };
         }
 
+        // Repintar una vista rehace su HTML entero: lo que cambiaba de sitio saltaba. Se apunta dónde estaba cada fila o
+        // tarjeta (las que se pulsan, por lo que abren), y al acabar las que se han movido van de un sitio a otro y las
+        // nuevas aparecen. Solo lo que está a la vista; cambiar de vista, de mes o de pestaña ya tiene su movimiento.
+        let suaveVista = '', suaveParado = false, suavePestana = 0;
+        function suaveMirar() {
+            const raiz = document.getElementById(mobileStandaloneActive ? 'mobile-shell' : 'content'), m = new Map(), dobles = new Set();
+            const els = raiz?.querySelectorAll('[data-id], [onclick]') || [];
+            for (let i = 0; i < els.length && m.size < 90 && i < 400; i++) {
+                const el = els[i], clave = `${el.classList[0] || el.tagName}|${el.dataset.id || el.getAttribute('onclick')}`;
+                if (dobles.has(clave)) continue;
+                if (m.has(clave)) { m.delete(clave); dobles.add(clave); continue; }
+                const r = el.getBoundingClientRect();
+                if (r.width < 130 || r.height < 18 || r.height > 420 || r.bottom < 0 || r.top > innerHeight) continue;
+                m.set(clave, { el, x: r.left, y: r.top });
+            }
+            return m;
+        }
+        function suaveAntes() {
+            const igual = suaveVista === currentView;
+            suaveVista = currentView;
+            if (!igual || suaveParado || Date.now() - suavePestana < 600 || document.hidden || vtReducido() || modalEnPantalla() || vtActiva) return null;
+            const m = suaveMirar();
+            return m.size ? m : null;
+        }
+        function suaveDespues(antes) {
+            if (!antes) return;
+            const ahora = suaveMirar(), movidas = [], nuevas = [];
+            for (const [clave, d] of ahora) {
+                const a = antes.get(clave);
+                if (!a) nuevas.push(d.el);
+                else { const dx = a.x - d.x, dy = a.y - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) movidas.push([d.el, dx, dy]); }
+            }
+            // Si casi todo es otro (otro día, otro filtro), no hay nada que seguir con la vista.
+            if (nuevas.length > 12 || nuevas.length > ahora.size / 2) return;
+            const hechas = [], dentro = el => hechas.some(h => h.contains(el));
+            const o = { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+            for (const [el, dx, dy] of movidas) if (!dentro(el)) { hechas.push(el); el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], o); }
+            for (const el of nuevas) if (!dentro(el)) { hechas.push(el); el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], o); }
+        }
+
         function conTransicion(tipo, cambio) {
-            cambio();
+            suaveParado = true;
+            try { cambio(); } finally { suaveParado = false; }
             if (!vtReducido()) vtAnimar(tipo);
         }
 
@@ -677,6 +718,7 @@
             const boton = e.target.closest?.('button');
             const grupo = boton?.closest(PESTANAS_ANIMADAS);
             if (!grupo || boton.matches('.active, .activa, .activo') || vtReducido()) return;
+            suavePestana = Date.now();
             const botones = [...grupo.querySelectorAll('button')];
             const nueva = botones.indexOf(boton), actual = botones.findIndex(b => b.matches('.active, .activa, .activo'));
             // En el móvil, sin desplazamiento lateral: solo funde (06-11, a petición tras probarlo en el iPhone).
