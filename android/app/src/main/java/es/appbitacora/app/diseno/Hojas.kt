@@ -124,11 +124,13 @@ fun <T> Chips(opciones: List<Pair<T, String>>, elegido: T, modifier: Modifier = 
 /// Un carril con la elegida encima («por hacer / hechas / sin día»).
 @Composable
 fun <T> Segmento(opciones: List<Pair<T, String>>, elegido: T, elegir: (T) -> Unit) {
+    // En oscuro la tarjeta es más oscura que el carril: la elegida se aclara para que destaque.
+    val elegida = if (LocalLienzo.current.esOscuro) Lienzo.filoFuerte else Lienzo.tarjeta
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lienzo.sutil).padding(3.dp)) {
         opciones.forEach { (v, texto) ->
             val on = v == elegido
             Box(
-                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Lienzo.tarjeta else Color.Transparent)
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(9.dp)).background(if (on) elegida else Color.Transparent)
                     .pulsable(0.97f) { elegir(v) }.semantics { selected = on },
                 contentAlignment = Alignment.Center,
             ) { Text(texto, style = Letra.pieFuerte, color = if (on) Lienzo.tinta else Lienzo.tintaSecundaria, maxLines = 1) }

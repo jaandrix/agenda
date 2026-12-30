@@ -4,14 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -20,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.DocumentoBitacora
@@ -40,15 +35,14 @@ import es.appbitacora.app.diseno.ElegirFecha
 import es.appbitacora.app.diseno.Enlace
 import es.appbitacora.app.diseno.EstadoVacio
 import es.appbitacora.app.diseno.Icono
-import es.appbitacora.app.diseno.Letra
 import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Segmento
 import es.appbitacora.app.diseno.Separador
+import es.appbitacora.app.diseno.TarjetaPlegable
 import es.appbitacora.app.diseno.TipoPunto
 import es.appbitacora.app.diseno.TonoCapsula
 import es.appbitacora.app.diseno.TonoRedondo
-import es.appbitacora.app.diseno.pulsable
 import es.appbitacora.app.diseno.tarjeta
 import es.appbitacora.app.nucleo.EstadoSync
 import es.appbitacora.app.pantallas.FilaTarea
@@ -126,16 +120,7 @@ fun PlanPantalla(doc: DocumentoBitacora, sync: EstadoSync, abrir: (TareaPlan) ->
 
     @Composable
     fun Tarjeta(id: String, titulo: String, detalle: String, contenido: @Composable () -> Unit) {
-        val abierta = id !in plegadas
-        Column(Modifier.tarjeta(relleno = Medida.xs)) {
-            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 36.dp).pulsable(0.99f) { if (abierta) plegadas.add(id) else plegadas.remove(id) }
-                .padding(horizontal = Medida.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
-                Icono(if (abierta) "abajo" else "derecha", Lienzo.tintaTerciaria, tamano = 12.dp)
-                Text(titulo, style = Letra.rotulo, color = Lienzo.tintaSecundaria, modifier = Modifier.weight(1f))
-                Text(detalle, style = Letra.pieFuerte, color = Lienzo.tintaTerciaria)
-            }
-            if (abierta) contenido()
-        }
+        TarjetaPlegable(titulo, detalle, id !in plegadas, { if (!plegadas.remove(id)) plegadas.add(id) }) { contenido() }
     }
 
     @Composable

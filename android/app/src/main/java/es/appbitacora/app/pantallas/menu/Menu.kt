@@ -35,11 +35,9 @@ import es.appbitacora.app.datos.CrearApunte
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.LecturaPlan
-import es.appbitacora.app.datos.booleano
+import es.appbitacora.app.datos.LecturaRutinas
 import es.appbitacora.app.datos.get
 import es.appbitacora.app.datos.lista
-import es.appbitacora.app.datos.objeto
-import es.appbitacora.app.datos.Pausas
 import es.appbitacora.app.datos.texto
 import es.appbitacora.app.diseno.CampoTexto
 import es.appbitacora.app.diseno.Chips
@@ -73,10 +71,7 @@ private fun cuentas(doc: DocumentoBitacora): Map<String, Int> {
     val plan = LecturaPlan.vista(doc, hoy, hoy)
     return mapOf(
         "planner" to plan.tareas.count { !it.hecha } + plan.recurrentes.count { !it.hecha },
-        "habits" to doc.valor("habits").lista.orEmpty().count { h ->
-            val o = h.objeto ?: return@count false
-            o["activo"].booleano != false && !Pausas.enPausa(o, hoy.toString()) && o["completadas"][hoy.toString()].booleano != true
-        },
+        "habits" to LecturaRutinas.vista(doc, hoy).rutinas.count { !it.hecha },
         "actualizaciones" to doc.valor("pedidos").lista.orEmpty().count { it["estado"].texto != "entregado" },
     )
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -278,6 +279,20 @@ fun CasillaMarcar(hecha: Boolean, etiqueta: String = "", marcar: () -> Unit) {
                 Icono("hecho", Lienzo.tarjeta, tamano = 15.dp)
             }
         }
+    }
+}
+
+/// Una tarjeta con su rótulo y su cuenta, que se pliega al tocarlos.
+@Composable
+fun TarjetaPlegable(titulo: String, detalle: String, abierta: Boolean, alternar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.tarjeta(relleno = Medida.xs)) {
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 36.dp).pulsable(0.99f, alTocar = alternar).padding(horizontal = Medida.xs),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
+            Icono(if (abierta) "abajo" else "derecha", Lienzo.tintaTerciaria, tamano = 12.dp)
+            Text(titulo, style = Letra.rotulo, color = Lienzo.tintaSecundaria, modifier = Modifier.weight(1f))
+            Text(detalle, style = Letra.pieFuerte, color = Lienzo.tintaTerciaria)
+        }
+        if (abierta) contenido()
     }
 }
 

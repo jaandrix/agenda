@@ -55,6 +55,7 @@ private fun DrawScope.pequeno(id: String, k: Float, tinta: Color) {
     fun punto(x: Float, y: Float, d: Float) = drawCircle(tinta, d / 2 * k, Offset(x * k, y * k))
     when (id) {
         "mas" -> { linea(12f, 5f, 12f, 19f); linea(5f, 12f, 19f, 12f) }
+        "menos" -> linea(5f, 12f, 19f, 12f)
         "cerrar" -> { linea(6.5f, 6.5f, 17.5f, 17.5f); linea(17.5f, 6.5f, 6.5f, 17.5f) }
         "izquierda" -> linea(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f)
         "derecha" -> linea(9.5f, 5.5f, 16f, 12f, 9.5f, 18.5f)

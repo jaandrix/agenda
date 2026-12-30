@@ -46,6 +46,8 @@ object AplicarOperaciones {
         is Operacion.MarcarTarea -> Planificador.marcar(op, valores)
         is OperacionPlan -> op.aplicar(valores)
         is OperacionApunte -> op.aplicar(valores)
+        is OperacionRutina -> op.aplicar(valores)
+        is OperacionNota -> op.aplicar(valores)
     }
 }
 

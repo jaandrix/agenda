@@ -42,7 +42,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.appbitacora.app.datos.Apartados
+import es.appbitacora.app.datos.FichaNota
 import es.appbitacora.app.datos.RecurrenteHoy
+import es.appbitacora.app.datos.RutinaHoy
 import es.appbitacora.app.datos.TareaPlan
 import es.appbitacora.app.diseno.BarraBitacora
 import es.appbitacora.app.diseno.BotonCapsula
@@ -62,11 +64,17 @@ import es.appbitacora.app.pantallas.apuntar.ApuntarHoja
 import es.appbitacora.app.pantallas.apuntar.RecientesHoja
 import es.appbitacora.app.pantallas.menu.MasUsadosHoja
 import es.appbitacora.app.pantallas.menu.MenuPantalla
+import es.appbitacora.app.pantallas.notas.CerrarCartaHoja
+import es.appbitacora.app.pantallas.notas.NotasPantalla
 import es.appbitacora.app.pantallas.plan.EditorRecurrente
 import es.appbitacora.app.pantallas.plan.EditorTarea
 import es.appbitacora.app.pantallas.plan.PlanPantalla
 import es.appbitacora.app.pantallas.plan.RecurrenteAbierta
 import es.appbitacora.app.pantallas.plan.TareaAbierta
+import es.appbitacora.app.pantallas.rutinas.CuentaRutinaHoja
+import es.appbitacora.app.pantallas.rutinas.EditorRutina
+import es.appbitacora.app.pantallas.rutinas.RutinaAbierta
+import es.appbitacora.app.pantallas.rutinas.RutinasPantalla
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -134,6 +142,9 @@ private sealed class HojaAbierta {
     class Recurrente(val a: RecurrenteAbierta) : HojaAbierta()
     class Apuntar(val a: ApuntarAbierto) : HojaAbierta()
     object Recientes : HojaAbierta()
+    class Rutina(val a: RutinaAbierta) : HojaAbierta()
+    class CuentaRutina(val r: RutinaHoy) : HojaAbierta()
+    class CerrarCarta(val n: FichaNota) : HojaAbierta()
     object MasUsados : HojaAbierta()
 }
 
@@ -163,7 +174,10 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         val t = compartido
         if (t != null && d != null) { hoja = HojaAbierta.Apuntar(ApuntarAbierto(t)); recibido.value = null }
     }
-    BackHandler(activa != "inicio") { activa = "inicio" }
+    // Los apartados sin pestaña cuelgan del menú: atrás vuelve a él, y de una pestaña, a inicio.
+    val enPestana = pestanas.any { it.id == activa }
+    BackHandler(activa != "inicio") { activa = if (enPestana) "inicio" else "menu" }
+    val alMenu = { activa = "menu" }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -178,6 +192,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "plan" -> PlanPantalla(d, sync, abrirTarea, { hoja = HojaAbierta.Tarea(TareaAbierta(null, it)) },
                                 { r: RecurrenteHoy? -> hoja = HojaAbierta.Recurrente(RecurrenteAbierta(r)) }, { estado.hacer(it) })
                             "calendario" -> CalendarioPantalla(d, abrirTarea, { hoja = HojaAbierta.Apuntar(ApuntarAbierto(dia = it)) }, estado::marcar)
+                            "rutinas" -> RutinasPantalla(d, alMenu, { hoja = HojaAbierta.Rutina(RutinaAbierta(it)) }, { hoja = HojaAbierta.CuentaRutina(it) }) { estado.hacer(it) }
+                            "notas" -> NotasPantalla(d, alMenu, estado::avisar, { hoja = HojaAbierta.CerrarCarta(it) }, estado::guardar)
                             else -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
                                 MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, apariencia, estado::ponerApariencia,
@@ -192,7 +208,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         if (WindowInsets.ime.getBottom(LocalDensity.current) == 0 || hoja != null) {
             BarraBitacora(
                 pestanas = pestanas,
-                activa = activa,
+                activa = if (enPestana) activa else "menu",
                 elegir = { activa = it },
                 apuntar = { if (d != null) hoja = HojaAbierta.Apuntar(ApuntarAbierto()) },
                 mantener = { if (it == "menu" && d != null) hoja = HojaAbierta.MasUsados },
@@ -204,6 +220,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     if (d != null) when (val h = hoja) {
         is HojaAbierta.Tarea -> androidx.compose.runtime.key(h) { EditorTarea(h.a, d, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Recurrente -> androidx.compose.runtime.key(h) { EditorRecurrente(h.a, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Rutina -> androidx.compose.runtime.key(h) { EditorRutina(h.a, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.CuentaRutina -> androidx.compose.runtime.key(h) { CuentaRutinaHoja(h.r, { estado.hacer(it) }) { if (hoja === h) hoja = null } }
+        is HojaAbierta.CerrarCarta -> androidx.compose.runtime.key(h) { CerrarCartaHoja(h.n, d, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Apuntar -> androidx.compose.runtime.key(h) {
             val uid = f.motor.uid
             ApuntarHoja(h.a, d, uid, estado.interprete, remember { estado.preferencias.borrador(uid) }, { estado.preferencias.guardarBorrador(uid, it) },

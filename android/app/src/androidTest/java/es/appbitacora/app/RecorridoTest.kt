@@ -1,5 +1,6 @@
 package es.appbitacora.app
 
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -93,7 +95,11 @@ class RecorridoTest {
           {"id":"e2","type":"birthday","title":"Marta","birthDate":"1996-${hoy.toString().drop(5).replace("02-29", "02-28")}"},
           {"id":"e3","type":"event","title":"clase de inglés","date":"${hoy.minusDays(7)}","time":"18:00","eventType":"estudios","repite":{"cada":"semana"}},
           {"id":"e4","type":"subscription","title":"Música","amount":10.99,"renewalDay":${hoy.dayOfMonth}}],
-        "notes":[],"apuntesRecientes":[],"studies":{"subjects":[{"id":"a1","name":"Historia"}],"schedule":{}},
+        "notes":[{"id":"n1","date":"${hoy.minusDays(1)}","content":"ideas para el viaje\\nllevar la guía","createdAt":"${hoy.minusDays(1)}T09:00:00.000Z"}],
+        "habits":[{"id":"h1","texto":"estirar","activo":true,"momento":"manana","frecuencia":{"tipo":"diaria"},"completadas":{"${hoy.minusDays(1)}":true,"${hoy.minusDays(2)}":true}},
+          {"id":"h2","texto":"beber agua","activo":true,"momento":"","objetivoDia":8,"unidad":"vasos","cuentas":{"$hoy":2},"completadas":{}},
+          {"id":"h3","texto":"nadar","activo":true,"momento":"tarde","frecuencia":{"tipo":"semana","veces":2},"completadas":{}}],
+        "apuntesRecientes":[],"studies":{"subjects":[{"id":"a1","name":"Historia"}],"schedule":{}},
         "financePro":{"accounts":[],"categories":[],"transactions":[]},"listaCompra":{"listas":[],"actual":null}}""").datos)
 
     private fun captura(nombre: String) {
@@ -240,6 +246,117 @@ class RecorridoTest {
             escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].salir() }
             esperar("entra con tu cuenta.")
             cuando("sin copia") { !File(contexto.filesDir, "bitacora/prueba").exists() }
+        }
+    }
+
+    private fun entrar() {
+        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("ajustes", 0).edit().clear().commit()
+        Entorno.transporte = { _, url, _, cuerpo, _ -> nube.responder(url, cuerpo) }
+    }
+
+    private fun acceder() {
+        esperar("entra con tu cuenta.")
+        ui.onNodeWithContentDescription("correo.").performTextInput("prueba@ejemplo.test")
+        ui.onNodeWithContentDescription("contraseña.").performTextInput("inventada")
+        tocar("entrar.")
+        esperar("dos pasos.")
+        ui.onNodeWithContentDescription("código de seis cifras.").performTextInput("123456")
+        tocar("entrar.")
+        esperar("hola, lucía.")
+    }
+
+    private fun abrirDelMenu(nombre: String) {
+        tocarIcono("menú")
+        esperar("general.")
+        ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(nombre))
+        ui.onAllNodesWithText(nombre).onLast().performClick()
+    }
+
+    // Lo que cuelga del menú, abriendo la app con un texto compartido desde otra.
+    @Test
+    fun apartados() {
+        entrar()
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val compartir = Intent(contexto, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "comprar entradas mañana")
+        ActivityScenario.launch<MainActivity>(compartir).use { escena ->
+            acceder()
+            esperar("comprar entradas mañana")
+            captura("20-compartido")
+            ui.onAllNodesWithText("apuntar.").onLast().performClick()
+            cuando("lo compartido, en el plan") { dia("${hoy.plusDays(1)}").any { "entradas" in it["title"].texto.orEmpty() } }
+            ui.waitUntilDoesNotExist(hasContentDescription("¿qué quieres apuntar?"), 10_000)
+
+            // Rutinas.
+            abrirDelMenu("rutinas")
+            esperar("0 de 3 hoy.")
+            captura("21-rutinas")
+            tocarIcono("marcar estirar")
+            cuando("rutina marcada") { nube.datos["habits"].lista!![0]["completadas"]["$hoy"].booleano == true }
+            esperar("3 días seguidos.")
+            tocarIcono("sumar uno a beber agua")
+            cuando("un vaso más") { nube.datos["habits"].lista!![1]["cuentas"]["$hoy"].entero == 3 }
+            ui.onNodeWithContentDescription("sumar uno a beber agua").performTouchInput { longClick() }
+            esperar("poner el valor.")
+            tocar("poner el valor.")
+            esperar("hoy, de 8 vasos.")
+            repeat(5) { tocarIcono("uno más") }
+            captura("22-rutina-valor")
+            tocar("guardar.")
+            cuando("al llegar cuenta como hecha") { nube.datos["habits"].lista!![1]["completadas"]["$hoy"].booleano == true }
+            ui.waitUntilDoesNotExist(hasText("hoy, de 8 vasos."), 10_000)
+            tocarIcono("nueva rutina")
+            esperar("cómo se marca.")
+            ui.onNodeWithContentDescription("beber agua, leer, estirar…").performTextInput("leer")
+            Thread.sleep(1_000)
+            tocar("con un número.")
+            captura("23-rutina-nueva")
+            tocar("guardar.")
+            cuando("rutina creada") { nube.datos["habits"].lista!!.any { it["texto"].texto == "leer" && it["objetivoDia"].entero == 8 } }
+            ui.waitUntilDoesNotExist(hasText("cómo se marca."), 10_000)
+            atras()
+            esperar("general.")
+
+            // Notas, con una carta con llave.
+            abrirDelMenu("notas")
+            esperar("1 nota.")
+            tocar("ideas para el viaje")
+            esperar("copiar.")
+            ui.onNodeWithContentDescription("escribe una nota.").performTextInput("para mí, dentro de un tiempo")
+            esperar("suelta.")
+            tocar("suelta.")
+            captura("24-notas")
+            tocar("guardar.")
+            cuando("nota suelta") { nube.datos["notes"].lista!!.any { it["suelta"].booleano == true && it["content"].texto == "para mí, dentro de un tiempo" } }
+            esperar("sueltas.")
+            ui.onNode(hasText("para mí, dentro de un tiempo") and hasSetTextAction().not()).performClick()
+            esperar("cerrar con llave.")
+            tocar("cerrar con llave.")
+            esperar("se abre.")
+            captura("25-carta")
+            tocar("cerrarla.")
+            cuando("carta cerrada") { nube.datos["notes"].lista!!.any { it["carta"]["texto"].texto == "para mí, dentro de un tiempo" && it["content"].texto == "" } }
+            esperar("carta con llave.")
+            assertTrue("se ve el texto de una carta cerrada", !hay("para mí, dentro de un tiempo"))
+            captura("26-notas-carta")
+            ui.waitUntilDoesNotExist(hasText("se abre."), 10_000)
+            ui.waitUntilAtLeastOneExists(hasText("abrir la carta."), 10_000)
+            tocar("abrir la carta.")
+            esperar("aún no es el momento.")
+            tocar("abrirla ya.")
+            cuando("carta abierta") { nube.datos["notes"].lista!!.any { it["carta"]["abierta"].texto != null && it["content"].texto == "para mí, dentro de un tiempo" } }
+
+            // Mantener pulsado el menú enseña lo que más se abre.
+            ui.onNodeWithContentDescription("menú").performTouchInput { longClick() }
+            esperar("más usados.")
+            captura("27-mas-usados")
+            volverDeHoja("más usados.")
+
+            escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].ponerApariencia("oscuro") }
+            abrirDelMenu("rutinas")
+            esperar("de 4 hoy.")
+            captura("28-rutinas-oscuro")
+            escena.onActivity { ViewModelProvider(it)[AppEstado::class.java].salir() }
+            esperar("entra con tu cuenta.")
         }
     }
 
