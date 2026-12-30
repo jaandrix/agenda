@@ -1102,8 +1102,8 @@
             return `<section class="${clase}" id="${id}">
                 <div class="tud-cab"><h3>todo tu dinero.</h3><b>${financeMoney(total)}</b>${g.fuera ? `<p>De ahí, <strong>${financeMoney(patrimonioOperativo())}</strong> son tu patrimonio.</p>` : ''}</div>
                 ${total > 0 && trozos.length > 1 ? `<div class="tud-barra" aria-hidden="true">${trozos.map(x => `<i class="${x.id}" style="flex-grow:${x.suma}"></i>`).join('')}</div>` : ''}
-                ${grupos.map(x => `<div class="tud-grupo">
-                    <div class="tud-grupo-cab"><h4><i class="${x.id}" aria-hidden="true"></i>${x.nombre}.</h4>${x.mas ? `<button class="vista-icono-btn" aria-label="${x.mas[0]}" title="${x.mas[0]}" onclick="${x.mas[1]}"><i class='ico ico-mas' aria-hidden=true></i></button>` : ''}<span class="tud-pct">${!x.aparte && total > 0 && x.suma > 0 ? Math.round(x.suma / total * 100) + ' %' : ''}</span><b class="tud-valor">${financeMoney(x.suma)}</b></div>
+                ${grupos.map(x => `<div class="tud-grupo" style="--c:var(--${x.id})">
+                    <div class="tud-grupo-cab"><h4><i class="${x.id}" aria-hidden="true"></i><span>${x.nombre}.</span></h4>${x.mas ? `<button class="vista-icono-btn" aria-label="${x.mas[0]}" title="${x.mas[0]}" onclick="${x.mas[1]}"><i class='ico ico-mas' aria-hidden=true></i></button>` : ''}<span class="tud-pct">${!x.aparte && total > 0 && x.suma > 0 ? Math.round(x.suma / total * 100) + ' %' : ''}</span><b class="tud-valor">${financeMoney(x.suma)}</b></div>
                     ${x.filas.length ? x.filas.map(fila).join('') : `<p class="tud-vacio">${x.vacio || ''}</p>`}
                 </div>`).join('')}
             </section>`;

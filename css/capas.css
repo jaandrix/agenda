@@ -214,9 +214,11 @@ body:not(.papel) .inv-pos-fila span span.inv-baja { color: #EDA398; }
 }
 
 /* ---------- Todo tu dinero ---------- */
-.tud { --liq: var(--text-primary); --aho: color-mix(in srgb, var(--text-primary) 38%, transparent); --inv: var(--azul-stoic, var(--m-acento)); --fue: color-mix(in srgb, var(--inv) 45%, transparent); }
+/* Un color suave por bloque, el mismo en la barra, el cuadrito y el subrayado del título. */
+.tud { --liq: #DDBB78; --aho: #8DBB9F; --inv: var(--azul-stoic, #7A94C7); --fue: #B7A2CE; --con: #CFA396; }
 .tud i.liq { background: var(--liq); } .tud i.aho { background: var(--aho); } .tud i.inv { background: var(--inv); } .tud i.fue { background: var(--fue); }
-.tud i.con { background: none; box-shadow: inset 0 0 0 2px var(--aho); }
+.tud i.con { background: none; box-shadow: inset 0 0 0 2px var(--con); }
+.tud-grupo-cab h4 span { padding: 0 4px 1px; margin-left: -4px; border-radius: 3px; background: linear-gradient(color-mix(in srgb, var(--c) 50%, transparent) 0 0) 0 88% / 100% 38% no-repeat; }
 .tud.fin-patrimonio { padding: 24px 28px 18px; border-radius: 16px; background: var(--bg-card); }
 .tud-cab h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .tud-cab > b { display: block; margin-top: 8px; font-size: 32px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
