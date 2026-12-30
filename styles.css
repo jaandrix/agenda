@@ -7240,6 +7240,7 @@ a { text-underline-offset:3px; }
 .ico-rejilla { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 10h34v34H10zM56 10h34v34H56zM10 56h34v34H10zM56 56h34v34H56z'/%3E%3C/svg%3E"); }
 .ico-lista { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M10 14h14v14H10zM34 15h56v12H34zM10 43h14v14H10zM34 44h56v12H34zM10 72h14v14H10zM34 73h56v12H34z'/%3E%3C/svg%3E"); }
 .ico-mas { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M43 10h14v33h33v14H57v33H43V57H10V43h33z'/%3E%3C/svg%3E"); }
+.ico-menos { --ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M8 42h84v16H8z'/%3E%3C/svg%3E"); }
 .m-fila-hora .ico { width:15px; height:15px; }
 
 /* Inicio del móvil: el día en renglones de cuaderno, con puntos guía,

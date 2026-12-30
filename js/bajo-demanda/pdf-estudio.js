@@ -21,29 +21,32 @@
                     <button type="button" class="modal-close" title="cerrar" onclick="cerrarPdfEstudio()"><i class='ico ico-x' aria-hidden=true></i></button>
                     <div class="pdf-studio-cab">
                         <div class="pdf-studio-titulo" title="${escapeHtml(nombreVisible)}">${escapeHtml(nombreVisible)}</div>
-                        <div class="pdf-studio-controles">
-                            <button type="button" class="pdf-btn" onclick="pdfEstudioCambiarPagina(-1)" title="Página anterior">anterior.</button>
-                            <label class="pdf-pag-ir">
-                                <input type="number" id="pdf-pag-num" min="1" value="1" onchange="pdfEstudioIrPagina(this.value)" aria-label="Número de página">
-                                <span id="pdf-pag-total">de 1</span>
-                            </label>
-                            <button type="button" class="pdf-btn" onclick="pdfEstudioCambiarPagina(1)" title="Página siguiente">siguiente.</button>
-                            <span class="pdf-sep" aria-hidden="true"></span>
-                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioZoom(-0.2)" aria-label="Alejar">menos.</button>
-                            <span class="pdf-zoom-txt pdf-con-dedos" id="pdf-zoom-txt">100 %</span>
-                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioZoom(0.2)" aria-label="Acercar">más.</button>
-                            <button type="button" class="pdf-btn pdf-con-dedos" onclick="pdfEstudioAjustar()">ajustar.</button>
-                            <span class="pdf-sep" aria-hidden="true"></span>
-                            <div class="pdf-buscar-wrap">
-                                <input type="search" id="pdf-buscar-input" class="pdf-buscar-input" placeholder="buscar en el documento..." oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(event.shiftKey?-1:1);}">
-                                <span class="pdf-buscar-cuenta" id="pdf-buscar-cuenta"></span>
-                                <button type="button" class="pdf-btn" id="pdf-buscar-sig" style="display:none" onclick="pdfEstudioSiguienteCoincidencia(1)">sig.</button>
-                            </div>
-                        </div>
                         <div class="pdf-studio-der">
                             <button type="button" class="pdf-btn" id="pdf-btn-anotar" onclick="pdfEstudioAlternarAnotar()">anotar.</button>
                             <button type="button" class="pdf-btn" id="pdf-btn-editar" onclick="pdfEstudioAlternarEdicion()">editar.</button>
                             ${opts.bytes ? '' : `<button type="button" class="pdf-btn" onclick="downloadDocument('${jsAttr(name)}')">descargar.</button>`}
+                        </div>
+                    </div>
+                    <div class="pdf-studio-herr">
+                        <div class="pdf-grupo" role="group" aria-label="Páginas">
+                            <button type="button" onclick="pdfEstudioCambiarPagina(-1)" title="página anterior" aria-label="Página anterior"><i class="ico ico-izq" aria-hidden="true"></i></button>
+                            <label class="pdf-pag-ir"><input type="number" id="pdf-pag-num" min="1" value="1" onchange="pdfEstudioIrPagina(this.value)" aria-label="Número de página"><span id="pdf-pag-total">de 1</span></label>
+                            <button type="button" onclick="pdfEstudioCambiarPagina(1)" title="página siguiente" aria-label="Página siguiente"><i class="ico ico-der" aria-hidden="true"></i></button>
+                        </div>
+                        <label class="pdf-buscar-wrap">
+                            <i class="ico ico-buscar" aria-hidden="true"></i>
+                            <input type="search" id="pdf-buscar-input" class="pdf-buscar-input" placeholder="buscar en el documento..." aria-label="Buscar en el documento" oninput="pdfEstudioBuscar(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();pdfEstudioSiguienteCoincidencia(event.shiftKey?-1:1);}">
+                            <span class="pdf-buscar-cuenta" id="pdf-buscar-cuenta" role="status"></span>
+                            <span class="pdf-buscar-ir" id="pdf-buscar-sig" style="display:none">
+                                <button type="button" onclick="pdfEstudioSiguienteCoincidencia(-1)" title="anterior" aria-label="Coincidencia anterior"><i class="ico ico-izq" aria-hidden="true"></i></button>
+                                <button type="button" onclick="pdfEstudioSiguienteCoincidencia(1)" title="siguiente" aria-label="Coincidencia siguiente"><i class="ico ico-der" aria-hidden="true"></i></button>
+                            </span>
+                        </label>
+                        <div class="pdf-grupo pdf-con-dedos" role="group" aria-label="Tamaño">
+                            <button type="button" onclick="pdfEstudioZoom(-0.2)" title="alejar" aria-label="Alejar"><i class="ico ico-menos" aria-hidden="true"></i></button>
+                            <span class="pdf-zoom-txt" id="pdf-zoom-txt">100 %</span>
+                            <button type="button" onclick="pdfEstudioZoom(0.2)" title="acercar" aria-label="Acercar"><i class="ico ico-mas" aria-hidden="true"></i></button>
+                            <button type="button" class="pdf-grupo-texto" onclick="pdfEstudioAjustar()" title="ajustar al ancho">ajustar.</button>
                         </div>
                     </div>
                     <div class="pdf-studio-barra-edicion" id="pdf-barra-anotar" style="display:none">
@@ -670,6 +673,7 @@
         // ============================================================
         function pdfEstudioAlternarEdicion() {
             if (!pdfEstudio) return;
+            if (!pdfEstudio.editando && pdfEstudio.anotando) pdfEstudioAlternarAnotar();
             pdfEstudio.editando = !pdfEstudio.editando;
             const barra = document.getElementById('pdf-barra-edicion');
             const btn = document.getElementById('pdf-btn-editar');
@@ -909,6 +913,7 @@
         // ============================================================
         function pdfEstudioAlternarAnotar() {
             if (!pdfEstudio) return;
+            if (!pdfEstudio.anotando && pdfEstudio.editando) pdfEstudioAlternarEdicion();
             pdfEstudio.anotando = !pdfEstudio.anotando;
             const barra = document.getElementById('pdf-barra-anotar');
             const btn = document.getElementById('pdf-btn-anotar');

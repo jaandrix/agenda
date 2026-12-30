@@ -570,33 +570,74 @@
     background: var(--bg-card);
     color: var(--text-primary);
 }
+/* Dos renglones que no cambian con el ancho ni con la letra: arriba, qué es y qué se hace con ello; abajo, moverse por él
+   (páginas sobre las miniaturas, buscar en el centro y tamaño a la derecha). */
 .pdf-studio-cab {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px 12px;
-    flex-wrap: wrap;
-    padding: 14px 64px 14px 20px;
-    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    gap: 16px;
+    padding: 14px 64px 10px 20px;
     background: var(--bg-card);
     flex-shrink: 0;
 }
-#modal-container .pdf-studio > .modal-close { position: absolute; top: 13px; right: 16px; z-index: 4; }
+#modal-container .pdf-studio > .modal-close { position: absolute; top: 14px; right: 16px; z-index: 4; width: 34px; height: 34px; }
 .pdf-studio-titulo {
-    font-size: var(--fs-cuerpo, 14px);
-    font-weight: 600;
-    max-width: 220px;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.pdf-studio-controles,
 .pdf-studio-der {
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-shrink: 0;
 }
+.pdf-studio-herr {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 420px) 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 0 20px 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+    background: var(--bg-card);
+    flex-shrink: 0;
+}
+.pdf-grupo, .pdf-buscar-wrap {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    font: 500 var(--fs-sub, 12.5px) var(--font-family);
+    color: var(--text-secondary);
+}
+.pdf-grupo { justify-self: start; }
+.pdf-grupo:last-child { justify-self: end; }
+:is(.pdf-grupo, .pdf-buscar-ir) button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color .14s ease, transform .16s var(--ease-out);
+}
+:is(.pdf-grupo, .pdf-buscar-ir) button:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+:is(.pdf-grupo, .pdf-buscar-ir) button:active { transform: scale(.94); }
+.pdf-studio-herr .ico { width: 11px; height: 11px; }
+.pdf-grupo .pdf-grupo-texto { width: auto; padding: 0 12px; }
 .pdf-btn {
     border: 0;
     background: color-mix(in srgb, var(--text-primary) 6%, transparent);
@@ -604,9 +645,10 @@
     font-family: var(--font-family);
     font-size: var(--fs-sub, 12.5px);
     font-weight: 500;
-    height: 32px;
-    padding: 0 11px;
+    height: 34px;
+    padding: 0 13px;
     border-radius: 10px;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color .14s ease, transform .16s var(--ease-out);
 }
@@ -632,63 +674,43 @@
     background: color-mix(in srgb, var(--text-primary) 12%, transparent);
     margin: 0 2px;
 }
-.pdf-pag-ir {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-sub, 12.5px);
-    color: var(--text-secondary);
-}
+.pdf-pag-ir { display: flex; align-items: center; gap: 4px; padding-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pdf-pag-ir input {
     box-sizing: border-box;
-    width: 48px;
-    height: 32px;
-    padding: 0 6px;
-    border-radius: 10px;
+    width: 34px;
+    height: 26px;
+    padding: 0 2px;
     border: 0;
-    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    border-radius: 7px;
+    background: var(--bg-card);
     color: var(--text-primary);
-    font-family: var(--font-family);
-    font-size: var(--fs-sub, 12.5px);
+    font: inherit;
     text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
 }
-.pdf-zoom-txt {
-    min-width: 44px;
-    text-align: center;
-    font-size: var(--fs-sub, 12.5px);
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-}
-.pdf-studio-controles { flex: 1 1 560px; }
-.pdf-buscar-wrap {
-    display: flex;
-    flex: 1 1 200px;
-    align-items: center;
-    gap: 6px;
-    max-width: 380px;
-}
+.pdf-pag-ir input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.pdf-zoom-txt { min-width: 48px; text-align: center; white-space: nowrap; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.pdf-buscar-wrap { gap: 8px; padding: 0 0 0 12px; cursor: text; }
+.pdf-buscar-wrap:focus-within { box-shadow: 0 0 0 2px var(--text-primary); }
 .pdf-buscar-input {
     box-sizing: border-box;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
-    height: 32px;
+    height: 100%;
     margin: 0;
-    padding: 0 11px;
+    padding: 0 8px 0 0;
     border: 0;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    outline: 0 !important;
+    background: none;
     color: var(--text-primary);
-    font: 500 var(--fs-sub, 12.5px) var(--font-family);
+    font: inherit;
 }
 .pdf-buscar-input::placeholder { color: var(--text-secondary); }
-.pdf-buscar-input:focus-visible, .pdf-pag-ir input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+.pdf-pag-ir input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+.pdf-buscar-cuenta { padding-right: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pdf-buscar-cuenta:empty { display: none; }
-.pdf-buscar-cuenta {
-    white-space: nowrap;
-    font-size: var(--fs-mini, 11px);
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-}
+.pdf-buscar-ir { display: flex; margin-left: -8px; }
 .pdf-studio-cuerpo {
     position: relative;
     flex: 1;
@@ -862,14 +884,22 @@
     cursor: crosshair;
 }
 @media (max-width: 720px) {
-    .pdf-studio-thumbs, .pdf-studio-cab .pdf-sep { display: none; }
-    .pdf-studio-cab { gap: 8px 10px; padding: 14px 16px 12px; }
-    .pdf-studio-titulo { flex: 1 0 100%; max-width: none; box-sizing: border-box; padding-right: 44px; line-height: 30px; }
-    #modal-container .pdf-studio > .modal-close { top: 7px; right: 6px; }
-    .pdf-studio-stage { padding: 10px; }
-    .pdf-studio-controles { flex-basis: 100%; }
-    .pdf-buscar-wrap { max-width: none; }
+    .pdf-studio-thumbs { display: none; }
+    .pdf-studio-cab { flex-wrap: wrap; gap: 8px; padding: 12px 16px 8px; }
+    .pdf-studio-titulo { flex: 1 0 100%; box-sizing: border-box; padding-right: 44px; line-height: 34px; }
+    .pdf-studio-der { width: 100%; }
+    .pdf-studio-der .pdf-btn { flex: 1 1 auto; }
+    #modal-container .pdf-studio > .modal-close { top: 7px; right: 6px; width: 44px; height: 44px; }
+    .pdf-studio-herr { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 0 16px 12px; }
+    .pdf-studio-herr .pdf-grupo:last-child { display: none; }
+    /* Buscando, el renglón entero es del buscador: con las páginas al lado no se veía lo escrito. */
+    .pdf-studio-herr:has(.pdf-buscar-input:not(:placeholder-shown)) .pdf-grupo { display: none; }
+    .pdf-studio-herr:has(.pdf-buscar-input:not(:placeholder-shown)) .pdf-buscar-wrap { grid-column: 1 / -1; }
+    .pdf-buscar-wrap { padding-left: 10px; }
     .pdf-buscar-input { font-size: 16px; }
+    .pdf-studio :is(.pdf-grupo, .pdf-buscar-wrap, .pdf-studio-cab .pdf-btn) { height: 40px; }
+    .pdf-grupo button { height: 40px; }
+    .pdf-studio-stage { padding: 10px; }
 }
 
 /* 16-12: mejoras de Agente de carrera (resumen, filtros, encaje y estado en línea). */
