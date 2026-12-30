@@ -85,9 +85,9 @@ struct GraficaPatrimonio: View {
         .onChange(of: g.ver) { _, _ in trazo = 0; dibujar() }
     }
 
-    // El título es el selector: la marca se desliza al que se elige y la línea se vuelve a trazar.
+    // El selector, pequeño: tres palabras con la elegida sobre un gris suave; la línea se vuelve a trazar.
     private var vistas: some View {
-        HStack(spacing: Medida.l) {
+        HStack(spacing: 2) {
             ForEach(g.vistas) { v in
                 let on = v.id == ver
                 Button {
@@ -95,13 +95,14 @@ struct GraficaPatrimonio: View {
                     Haptica.seleccion()
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { ver = v.id }
                 } label: {
-                    Text(v.nombre).font(Letra.cuerpoFuerte)
+                    Text(v.nombre).font(on ? Letra.pieFuerte : Letra.pie)
                         .foregroundStyle(on ? Lienzo.tinta : Lienzo.tintaSecundaria)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(minHeight: Medida.toque)
-                        .overlay(alignment: .bottom) {
-                            if on { Capsule().fill(Lienzo.naranja).frame(height: 3).padding(.bottom, 4).matchedGeometryEffect(id: "marca", in: marca) }
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .background {
+                            if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Lienzo.sutil).matchedGeometryEffect(id: "marca", in: marca) }
                         }
+                        .frame(minHeight: Medida.toque)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pulsable(0.94))

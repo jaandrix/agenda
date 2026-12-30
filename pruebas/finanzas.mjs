@@ -483,7 +483,7 @@ test('importes y fechas no válidos: se corrigen si se puede, se avisan si no y 
     assert.deepEqual(JSON.parse(run('JSON.stringify(financeProIncidencias().map(i => i.id).sort())')), ['basura', 'sinfecha']);
     assert.equal(run('saldoLiquido()'), 87.5);
     const pantallas = ["financeTab = 'resumen'; renderFinanceProDashboard()", "financeTab = 'cuentas'; renderFinanceProDashboard()", "financeTab = 'movimientos'; renderFinanceProDashboard()", "financeTab = 'planificacion'; renderFinanceProDashboard()",
-        "financeTab = 'resumen'; renderMobileFinances()", "financeTab = 'cuentas'; renderMobileFinances()", "financeTab = 'movimientos'; renderMobileFinances()", 'openFinanceProAllTxModal()', 'openFinanceProStatsModal()'];
+        "financeTab = 'resumen'; renderMobileFinances()", "financeTab = 'cuentas'; renderMobileFinances()", "financeTab = 'movimientos'; renderMobileFinances()", 'openFinanceProAllTxModal()', 'openGestorSuscripciones()', 'openFinanceRitmoModal()', 'openFinanceYearlyChangeModal()', 'openFinanceProAccountsSettings()', "financeTab = 'planificacion'; renderMobileFinances()"];
     const fallos = pantallas.flatMap(p => { try { run(p); return []; } catch (e) { return [`${p}: ${e.message}`]; } });
     assert.deepEqual(fallos, []);
     assert.match(run(`financeTab = 'movimientos'; renderFinanceProDashboard()`), /no cuentan en los saldos/);

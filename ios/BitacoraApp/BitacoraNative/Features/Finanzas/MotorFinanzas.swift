@@ -33,7 +33,7 @@ actor MotorFinanzas {
     static let compartido = MotorFinanzas()
 
     // El orden importa (como en index.html): cada archivo usa lo de los anteriores. pruebas/finanzas-ios.mjs lee esta lista.
-    static let archivos = ["nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion", "finanzas-salud", "asistente"]
+    static let archivos = ["nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion", "finanzas-salud", "asistente", "objetivos"]
     static let claves = ["financePro", "entries", "financeProfile", "investmentData"]
     // Lecturas puras: su resultado vale mientras no cambie el estado.
     private static let lecturas: Set<String> = ["cuentasExtra", "logos", "logoPendientes", "gestor", "gestion", "revisar", "buscar", "movimientoDatos",
@@ -55,7 +55,7 @@ actor MotorFinanzas {
         let t0 = Date()
         guard let c = JSContext() else { throw ErrorMotorFinanzas.sinArchivos("JavaScriptCore") }
         let paquete = Bundle(for: MarcaPaquete.self)
-        for nombre in ["finanzas-entorno"] + Self.archivos + ["finanzas-puente"] {
+        for nombre in ["finanzas-entorno"] + Self.archivos + ["finanzas-puente", "objetivos-puente"] {
             guard let url = paquete.url(forResource: nombre, withExtension: "js") ?? Bundle.main.url(forResource: nombre, withExtension: "js"),
                   let s = try? String(contentsOf: url, encoding: .utf8) else { throw ErrorMotorFinanzas.sinArchivos(nombre + ".js") }
             c.exception = nil
@@ -129,6 +129,19 @@ actor MotorFinanzas {
     func crudo(_ funcion: String, _ args: [String] = []) throws -> Data {
         guard Self.lecturas.contains(funcion) else { return try texto(funcion, args) }
         return try calculado(funcion + "\u{1}" + args.joined(separator: "\u{1}"), medida: funcion) { try self.texto(funcion, args) }
+    }
+
+    // Objetivos (objetivos-puente.js): los mide la web con lo que ya hay cargado y con rutinas, notas y estudios.
+    func objetivos(_ doc: DocumentoBitacora) throws -> Data {
+        try cargar(doc)
+        let t = { (k: String) -> Any in doc.bytes(de: k).flatMap { String(data: $0, encoding: .utf8) } ?? NSNull() }
+        return try texto("objetivosDatos", [t("habits"), t("notes"), t("studies"), t("estudiar")])
+    }
+
+    // { poner, quitar } de un objetivo (objetivosCambiar, objetivosGuardar), con todo recién cargado.
+    func cambioObjetivo(_ doc: DocumentoBitacora, _ funcion: String, _ args: [String]) throws -> Data {
+        _ = try objetivos(doc)
+        return try texto(funcion, args)
     }
 
     // Lo que tarda algo fuera del motor (guardar desde que se toca hasta que está en la cola...), para la misma lista.

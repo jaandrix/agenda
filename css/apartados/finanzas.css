@@ -48,20 +48,6 @@
     .finance-dashboard .asist-suscripcion { border: 0; box-shadow: none; background: none; padding: 14px 0; }
     .finance-dashboard .asist-suscripcion .pedido-btn { border: 0; background: none; box-shadow: none; color: var(--text-secondary); }
     .finance-dashboard .asist-suscripcion .pedido-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
-    .finance-dashboard .finance-networth-compact {
-        display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 24px;
-    }
-    .finance-dashboard .finance-networth-compact-note,
-    .finance-dashboard .finance-networth-compact-icon { display: none; }
-    .finance-dashboard .finance-networth-compact-foot { grid-column: 2; grid-row: 1; }
-    .finance-dashboard .finance-networth-action-btn {
-        border: 0; background: none; box-shadow: none; color: var(--text-secondary); border-radius: 10px;
-        padding: 8px 14px; font: inherit; font-size: var(--fs-sub); font-weight: 600; cursor: pointer;
-    }
-    .finance-dashboard .finance-networth-action-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
-    .finance-dashboard .finance-networth-pct-btn { background: none; padding: 0 0 0 10px; align-self: center; }
-    .finance-dashboard .finance-networth-pct-btn.positive,
-    .finance-dashboard .finance-networth-pct-btn.negative { background: none; }
 
     /* ---------- Planificación ---------- */
     .finance-dashboard .pres { padding: 28px 32px; margin-bottom: 20px; gap: 20px; }
@@ -85,14 +71,6 @@
     .finance-dashboard .pres-compromiso-icono { background: none; }
 
     /* Atajos de largo plazo, metas, fondo...: tarjetas blancas en rejilla, todas iguales */
-    .finance-dashboard .finance-bitacora-row {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; overflow: visible; padding: 0;
-    }
-    .finance-dashboard .finance-bitacora-card,
-    .finance-dashboard .finance-plan-btn {
-        width: auto; min-width: 0; aspect-ratio: auto; min-height: 124px; border: 0; border-radius: 16px; box-shadow: none;
-        background: var(--bg-card); color: var(--text-primary); padding: 18px 20px;
-    }
     .finance-dashboard .finance-plan-btn-solid,
     .finance-dashboard .finance-plan-btn-outline { background: var(--bg-card); color: var(--text-primary); border: 0; }
     @media (hover: hover) and (pointer: fine) {
@@ -100,9 +78,7 @@
     }
     .finance-dashboard .finance-plan-btn-label { font-size: var(--fs-cuerpo); }
     .finance-dashboard .finance-plan-btn-icon { color: var(--text-muted); }
-    .finance-dashboard .finance-bitacora-add { background: none; color: var(--text-muted); box-shadow: none; min-height: 124px; }
     @media (hover: hover) and (pointer: fine) {
-        .finance-dashboard .finance-bitacora-add:hover { background: var(--bg-card-hover); }
     }
     /* «corregir registros.» ya está en el menú de acciones */
     .finance-dashboard .finance-dashboard-foot-actions { display: none; }
@@ -180,7 +156,6 @@
     .finance-dashboard .pres-fila-plan, .finance-dashboard .pres-fila-gasto, .finance-dashboard .pres-estado,
     .finance-dashboard .asist-suscripcion { font-size: var(--fs-cuerpo); }
     .finance-dashboard .finance-pro-tx-month-net, .finance-dashboard .pres-compromiso b,
-    .finance-dashboard .finance-networth-compact-value { font-size: var(--fs-cifra); }
 
     /* ---------- Modales propios de Finanzas ---------- */
     .modal-sheet .finance-stats-card,
@@ -199,25 +174,12 @@
     @media (min-width: 1280px) {
         .finance-dashboard #finance-tab-cuerpo.con-grafica { grid-template-rows: auto 1fr; }
         .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-patrimonio { grid-row: 1 / span 2; }
-        .finance-dashboard #finance-tab-cuerpo.con-grafica > .finance-networth-compact { grid-column: 1; grid-row: 2; }
     }
 
 
 
 
 
-    .finance-dashboard .finance-networth-compact { grid-template-columns: minmax(0, 1fr) auto; padding: 22px 28px; }
-    .finance-dashboard .finance-networth-compact .finance-networth-compact-note { display: block; grid-column: 1 / -1; grid-row: 2; margin-top: 8px; font-size: var(--fs-sub); color: var(--text-secondary); line-height: 1.45; }
-    .finance-dashboard .finance-networth-compact .finance-panel-head { display: flex; align-items: flex-end; gap: 14px; margin: 0; }
-    .finance-dashboard .finance-networth-compact .finance-kicker { margin-bottom: 4px; font-size: var(--fs-sub); font-weight: 600; color: var(--text-secondary); text-transform: none; letter-spacing: 0; }
-    .finance-dashboard .finance-networth-compact-value { line-height: 1.1; letter-spacing: -.6px; }
-    .finance-dashboard .finance-networth-pct-btn {
-        padding: 4px 9px; margin-bottom: 3px; border: 0; border-radius: 8px; font: inherit; font-size: var(--fs-sub); font-weight: 700; cursor: pointer;
-        background: color-mix(in srgb, var(--text-primary) 6%, transparent) !important; color: var(--text-secondary);
-    }
-    .finance-dashboard .finance-networth-pct-btn.positive { background: color-mix(in srgb, var(--verde-stoic) 14%, transparent) !important; color: var(--verde-texto); }
-    .finance-dashboard .finance-networth-pct-btn.negative { background: color-mix(in srgb, var(--rojo-stoic) 12%, transparent) !important; color: var(--rojo-texto); }
-    .finance-dashboard .finance-networth-compact-foot { display: flex; align-items: center; gap: 2px; }
 
     .finance-dashboard .asist-presupuesto {
         margin: 0; padding: 16px 28px; border: 0; border-radius: 16px; background: var(--bg-card);
@@ -453,3 +415,13 @@
 .fin-graf-sub { display: block; min-height: 18px; margin-top: 2px; font-size: 12.5px; color: var(--text-secondary); }
 .fin-grafica .fin-graf-rango { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { .fin-graf-ver.lista::before, .fin-graf-ver button { transition: none; } }
+
+/* Planificación: ritmo, deseos y metas, debajo del presupuesto (30-12) */
+.fin-plan-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+.fin-plan-extras > .finance-panel { margin: 0; }
+.fin-plan-frase { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; color: var(--text-primary); }
+.fin-deseos .finance-oneoff-btn { align-self: flex-start; width: auto; }
+.fin-res-nota b { font-weight: 600; color: var(--text-primary); }
+.fin-res-botones { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.m-app .fin-plan-extras { gap: 12px; margin-top: 20px; }
+.inv-eliminar { margin-top: 14px; color: var(--rojo-texto, #c2455c); }

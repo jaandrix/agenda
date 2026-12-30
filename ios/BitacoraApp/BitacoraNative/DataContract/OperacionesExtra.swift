@@ -21,7 +21,7 @@ enum OperacionesExtra {
         case entradaQR, quitarEntradaQR, FichaDocumentoOp.tipo, FichaCumpleOp.tipo, FichaEmpleoOp.tipo, CoordsItinerarioOp.tipo: return ["entries"]
         case quitarConector, conector, descartarConector: return clavesConector
         case CambioFinanzas.tipo: return CambioFinanzas.claves
-        case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado: return MetodoOp.claves(tipo)
+        case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado, MetodoOp.campos: return MetodoOp.claves(tipo)
         case ValorarOcio.tipo: return ValorarOcio.claves
         case RecetaALista.tipo, OperacionesDespensa.marcar, OperacionesDespensa.editar: return ["listaCompra"]
         case OperacionesAjustes.aviso, OperacionesAjustes.feed, OperacionesAjustes.token: return OperacionesAjustes.claves(tipo)
@@ -115,7 +115,7 @@ enum OperacionesExtra {
             r = FichaCumpleOp.aplicar(d, r)
         case FichaEmpleoOp.tipo:
             r = FichaEmpleoOp.aplicar(d, r)
-        case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado:
+        case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado, MetodoOp.campos:
             r = MetodoOp.aplicar(tipo, d, r)
         case OperacionesAjustes.aviso, OperacionesAjustes.feed, OperacionesAjustes.token:
             r = OperacionesAjustes.aplicar(tipo, d, r)

@@ -2032,42 +2032,6 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="rutinas rutinas-en-movil">${renderRutinasCuerpo(true)}</div>`;
         }
 
-        // Las piezas del mes en el móvil: cada pestaña pide solo las suyas. Antes se calculaban todas (y una lista por
-        // categorías que ya no se enseñaba) en las tres pestañas: con 5.000 movimientos, unos 80 ms por pintado.
-        function mobileFinRitmo() {
-            const ahora = new Date();
-            const mes = financeMonthKey();
-            const pasado = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-            const mesPasado = `${pasado.getFullYear()}-${String(pasado.getMonth() + 1).padStart(2, '0')}`;
-            const dia = ahora.getDate();
-            const diasMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
-            let ahoraGasto = 0, antes = 0;
-            financePro.transactions.forEach(x => {
-                if (x.type !== 'expense' || financeProNeutro(x) || x.viaje) return;
-                const clave = x.date.slice(0, 7);
-                if (clave === mes) ahoraGasto += Number(x.amount) || 0;
-                else if (clave === mesPasado && Number(x.date.slice(8)) <= dia) antes += Number(x.amount) || 0;
-            });
-            if (!ahoraGasto && !antes) return '';
-            const previsto = dia >= 5 ? ahoraGasto / dia * diasMes : null;
-            const dif = ahoraGasto - antes;
-            return `
-                <div class="m-bloque-cab"><div class="m-etiqueta">ritmo.</div></div>
-                <div class="m-finanzas-ritmo m-superficie">
-                    <div><b>${financeMoney(ahoraGasto)}</b> gastados hasta hoy${antes ? `, <span class="${dif > 0 ? 'negativa' : 'positiva'}">${financeMoney(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'}</span> que a día ${dia} de ${MOBILE_MESES[pasado.getMonth()]}` : ''}.</div>
-                    ${previsto ? `<small>A este ritmo, unos ${financeMoney(Math.round(previsto))} a final de mes.</small>` : ''}
-                </div>`;
-        }
-
-        function mobileFinCargos(max, conTotal) {
-            // 3.2: los de este mes que el banco aún no ha cobrado salen como «por cobrar».
-            const cargos = suscripcionesPrevistas(14);
-            if (!cargos.length) return '';
-            return `
-                <div class="m-bloque-cab"><div class="m-etiqueta">próximos cargos.</div>${conTotal ? `<span class="m-fila-meta">${financeMoney(cargos.reduce((t, x) => t + x.importe, 0))} en 14 días.</span>` : ''}</div>
-                <div class="m-lista">${cargos.slice(0, max).map(x => `<div class="m-fila"><span class="m-fila-hora">${x.faltan < 0 ? 'por cobrar' : x.faltan === 0 ? 'hoy' : x.faltan === 1 ? 'mañana' : `${x.fecha.getDate()} ${MOBILE_MESES[x.fecha.getMonth()].slice(0, 3)}`}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${escapeHtml(x.e.title || '')}</div></div><span class="m-fila-cifra">${financeMoney(x.importe)}</span></div>`).join('')}</div>`;
-        }
-
         function mobileFinPorAjustar() {
             const n = financeProPendingReviewCount();
             return renderFinanceProIncidencias() + (n ? `<button class="m-finanzas-aviso" onclick="openFinanceProReviewModal()"><b>${n} ${n === 1 ? 'movimiento' : 'movimientos'} por ajustar.</b><span>ponles categoría y revisa la cuenta.</span></button>` : '');
@@ -2088,19 +2052,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             render();
         }
 
-        function mobileFinMenu(boton) {
-            abrirMenuAcciones(boton, [
-                ['cuentas y saldos iniciales.', openFinanceProAccountsSettings],
-                ['ajustar el saldo de una cuenta.', openFinanceProBalanceAdjustModal],
-                ['categorías.', openFinanceProCategoriesModal],
-                ['reglas de importación.', openFinanceProRulesModal],
-                ['resumen fiscal.', () => openResumenFiscal()],
-                ['posibles duplicados.', openFinanceProDuplicatesModal],
-                ['recibos.', () => openRecibos()],
-                ['inversión desde.', openInversionDesde],
-                ['deshacer importación.', openDeshacerImportacion],
-            ]);
-        }
+        function mobileFinMenu(boton) { abrirMenuAcciones(boton, [...finAccionesMovimientos(), ...finAcciones()]); }
 
         function mobileFinFilaMov(t) {
             const cat = financeProNeutro(t) ? { name: financeProEtiquetaNeutro(t).replace(/\.$/, '') } : financeProCategoryById(t.category);
@@ -2144,30 +2096,16 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (tab === 'planificacion') {
                 return `${cab}
                 ${renderPresupuestoMovil() || '<div class="m-vacio m-vacio-peque">este mes no tienes presupuestos. Se reparten desde el ordenador, en Finanzas, planificación.</div>'}
-                <button class="m-enlace asist-permitir-enlace" onclick="openPuedoPermitirme()">¿me lo puedo permitir?</button>`;
+                <div class="m-fin-resumen">${renderFinPlanExtras()}</div>`;
             }
 
-            const { income, expense } = financeProMonthTotals(financeMonthKey());
-            const ratio = income > 0 ? expense / income : (expense > 0 ? 1 : 0);
-            const ultimos = financeProOrdenados().slice(0, 5);
             return `${cab}
                 ${renderFinanzasGrafica(true)}
                 <div class="m-acciones m-acciones-uno">
                     <button class="m-boton m-boton-acento" onclick="openFinanceProTransactionModal()">+ movimiento.</button>
                 </div>
                 ${mobileFinPorAjustar()}${renderAvisoPresupuestos()}${renderSuscripcionesDetectadas()}
-                <div class="m-bloque-cab"><div class="m-etiqueta">este mes.</div></div>
-                <div class="m-dos">
-                    <div><div class="m-etiqueta">entra.</div><div class="m-cifra-media">${financeMoney(income)}</div></div>
-                    <div><div class="m-etiqueta">sale.</div><div class="m-cifra-media">${financeMoney(expense)}</div></div>
-                </div>
-                ${income || expense ? `<div class="m-gastado"><i class="m-gastado-barra"><i style="width:${Math.min(100, Math.round(ratio * 100))}%"></i></i><span>${income > 0 ? `${Math.round(ratio * 100)} % de lo que ha entrado, ya gastado.` : 'Este mes todavía no ha entrado nada.'}</span></div>` : ''}
-                ${mobileFinRitmo()}
-                ${renderPatrimonioMovil()}
-                ${mobileFinCargos(3, false)}
-                <div class="m-bloque-cab"><div class="m-etiqueta">últimos movimientos.</div></div>
-                ${ultimos.length ? `<div class="m-lista">${ultimos.map(mobileFinFilaMov).join('')}</div>
-                <button class="m-enlace" onclick="mobileFinPestana('movimientos')">ver todos.</button>` : '<div class="m-vacio m-vacio-peque">todavía no hay movimientos. Añade uno o importa un extracto.</div>'}`;
+                ${renderPatrimonioMovil()}`;
         }
 
         // El horario de la semana, un día cada vez: los días arriba y, debajo,
@@ -2411,10 +2349,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             { view: 'culture', text: 'Series', setter: 'setCultureTab', value: 'series' },
             { view: 'culture', text: 'Películas', setter: 'setCultureTab', value: 'movies' },
             { view: 'culture', text: 'Videojuegos', setter: 'setCultureTab', value: 'games' },
-            { view: 'finances', text: 'Sueldo y aportaciones', anchor: 'finance-forecast-section' },
-            { view: 'finances', text: 'Inversión', anchor: 'finance-investment-section' },
-            { view: 'finances', text: 'Patrimonio operativo', anchor: 'finance-networth-section' },
-            { view: 'finances', text: 'Cuentas', anchor: 'finance-accounts-section' },
+            { view: 'finances', text: 'Todo tu dinero', setter: 'finBuscarPestana', value: 'cuentas' },
+            { view: 'finances', text: 'Presupuesto del mes, ritmo y deseos', setter: 'finBuscarPestana', value: 'planificacion' },
+            { view: 'finances', text: 'Movimientos', setter: 'finBuscarPestana', value: 'movimientos' },
+            { view: 'finances', text: 'Resumen y objetivo de patrimonio', setter: 'finBuscarPestana', value: 'resumen' },
+            { view: 'finances', text: 'Suscripciones y gastos fijos', action: 'openGestorSuscripciones' },
             { view: 'travels', text: 'Viajes', setter: 'setTravelPlacesTab', value: 'travels' },
             { view: 'travels', text: 'Lugares', setter: 'setTravelPlacesTab', value: 'places' },
             { view: 'calendar', text: 'Vista Día', setter: 'setCalView', value: 'day' },

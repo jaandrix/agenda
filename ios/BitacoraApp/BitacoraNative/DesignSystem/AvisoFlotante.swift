@@ -139,12 +139,13 @@ private struct AvisoFlotante: View {
 
     private static func fijo(_ hex: UInt32) -> Color { Color(claro: hex, oscuro: hex) }
     private var fondo: Color {
-        switch aviso.tono { case .bien: Self.fijo(0xD9EDDC); case .neutro: Paleta.texto; case .error: Self.fijo(0xC2211F) }
+        switch aviso.tono { case .bien: Self.fijo(0x8FA8DB); case .neutro: Paleta.texto; case .error: Self.fijo(0xC2211F) }
     }
     private var tinta: Color {
-        switch aviso.tono { case .bien: Self.fijo(0x1D4429); case .neutro: Paleta.fondo; case .error: .white }
+        switch aviso.tono { case .bien: Self.fijo(0x0B0F17); case .neutro: Paleta.fondo; case .error: .white }
     }
-    private var sello: Color { aviso.tono == .bien ? Self.fijo(0x3B8655) : tinta }
+    // Como en la web (30-12): sello blanco con la marca en azul, y reborde negro grueso en los tres.
+    private var sello: Color { aviso.tono == .bien ? .white : tinta }
 
     private var tarjeta: some View {
         let grande = letra.isAccessibilitySize
@@ -153,7 +154,7 @@ private struct AvisoFlotante: View {
             HStack(alignment: aviso.detalle.isEmpty ? .center : .top, spacing: 12) {
                 Image(systemName: aviso.tono == .error ? "exclamationmark" : aviso.tono == .neutro ? "info" : "checkmark")
                     .font(.system(size: 13, weight: .heavy))
-                    .foregroundStyle(aviso.tono == .bien ? Color.white : fondo)
+                    .foregroundStyle(aviso.tono == .bien ? Self.fijo(0x4A69AD) : fondo)
                     .frame(width: 26, height: 26)
                     .background(sello, in: Circle())
                     .accessibilityHidden(true)
@@ -186,6 +187,7 @@ private struct AvisoFlotante: View {
         .foregroundStyle(tinta)
         .padding(.leading, 14).padding(.trailing, aviso.conVer ? 4 : 14).padding(.vertical, 14)
         .background(fondo, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Self.fijo(0x0B0F17), lineWidth: 3))
         .shadow(color: .black.opacity(0.28), radius: 16, y: 6)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 8)

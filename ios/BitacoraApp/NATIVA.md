@@ -281,3 +281,10 @@ Lo de cada versión, en su `PLAN-0.xx.md` (la última, `PLAN-0.27.md`: listas de
 - Portada «ahora» y cuatro pestañas (inicio, plan, calendario, más), como propone la auditoría.
 - Revisión monotónica del servidor para no bajar la fila entera en cada vuelta.
 - Accesibilidad en el dispositivo, medir arranque y memoria, recortar símbolos antes de TestFlight.
+
+**3.13.0 (30-12-2026): objetivos que se cuentan solos y Finanzas ordenada.** `js/objetivos.js` entra en el contexto de
+`MotorFinanzas` con `objetivos-puente.js` (`objetivosDatos`, `objetivosVista`, `objetivosGuardar`, `objetivosCambiar`),
+que recibe además rutinas, notas y estudios. Las escrituras son la operación `camposObjetivo` ({ poner, quitar }), que no
+toca lo que no conoce ni resucita un objetivo borrado. Un repaso al día al abrir la app (`repasoDelDia`) da por conseguido
+lo que haya llegado. Finanzas reparte como la web: el ritmo pasa a planificación y «tus activos.» queda en «rentabilidad.».
+Los deseos de la web no están en el iPhone.

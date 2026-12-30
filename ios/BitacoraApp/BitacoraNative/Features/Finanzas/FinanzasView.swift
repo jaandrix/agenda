@@ -160,14 +160,14 @@ struct FinanzasView: View {
     @ViewBuilder private var contenido: some View {
         switch pestana {
         case .cuentas:
-            if let m = cuentas { PestanaCuentas(m: m, oculto: escondido, rango: $rango, ver: $verGrafica, hoja: $hoja, logos: logos,
-                                                 abrir: abrirMovimiento, nuevo: nuevoMovimiento, verTodos: { pestanaGuardada = PestanaFinanzas.movimientos.rawValue },
+            if let m = cuentas { PestanaCuentas(m: m, oculto: escondido, rango: $rango, ver: $verGrafica, hoja: $hoja,
+                                                 nuevo: nuevoMovimiento,
                                                  detectada: detectada, cobroVisto: { id in suscripcion(id, "visto") }, alta: { id in suscripcion(id, "alta") }) } else { cargando }
         case .movimientos:
             if let m = movs { PestanaMovimientos(m: m, oculto: escondido, hoja: $hoja, abrir: abrirMovimiento, nuevo: nuevoMovimiento,
                                                   mas: { nMov += 30 }, web: { abrirURL(Apartados.webURL("finances")) }) } else { cargando }
         case .planificacion:
-            if let m = plan { PestanaPlanificacion(m: m, oculto: escondido, hoja: $hoja) } else { cargando }
+            if let m = plan { PestanaPlanificacion(m: m, ritmo: cuentas?.ritmo, oculto: escondido, hoja: $hoja) } else { cargando }
         case .resumen:
             if let m = resumen { PestanaResumen(m: m, oculto: escondido, hoja: $hoja, logos: logos, web: { abrirURL(Apartados.webURL("finances")) }) } else { cargando }
         }
@@ -602,10 +602,7 @@ private struct PestanaCuentas: View {
     @Binding var rango: String
     @Binding var ver: String
     @Binding var hoja: HojaFinanzas?
-    let logos: LogosFinanzas
-    let abrir: (FilaMov) -> Void
     let nuevo: (String) -> Void
-    let verTodos: () -> Void
     let detectada: (String, String) -> Void
     let cobroVisto: (String) -> Void
     let alta: (String) -> Void
@@ -655,33 +652,6 @@ private struct PestanaCuentas: View {
                               texto: "unos \(din(s.importe)) cada mes, hacia el día \(s.dia) (\(s.meses) meses seguidos).",
                               botones: [("añadir.", { detectada(s.clave, "anadir") }), ("no es.", { detectada(s.clave, "ignorar") })])
         }
-        TarjetaSeccion(titulo: "este mes.") {
-            HStack(alignment: .top, spacing: Medida.s) {
-                cifraMes("entra.", m.ingresos, color: Lienzo.positivo)
-                Rectangle().fill(Lienzo.filo).frame(width: 1, height: 40)
-                cifraMes("sale.", m.gastos, color: Lienzo.tinta)
-            }
-            .accessibilityElement(children: .combine)
-            if m.ingresos != 0 || m.gastos != 0 {
-                VStack(alignment: .leading, spacing: Medida.xs) {
-                    BarraFina(valor: min(1, m.ratio), color: m.ratio > 1 ? Lienzo.negativo : Lienzo.naranja)
-                    Text(m.ingresos > 0 ? "\(Int((m.ratio * 100).rounded())) % de lo que ha entrado, ya gastado." : "Este mes todavía no ha entrado nada.")
-                        .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
-                }
-                .padding(.top, Medida.m)
-            }
-            if let r = m.ritmo {
-                VStack(alignment: .leading, spacing: Medida.xxs) {
-                    textoRitmo(r).font(Letra.detalle).foregroundStyle(Lienzo.tinta)
-                    if let p = r.previsto, p != 0 {
-                        Text("A este ritmo, unos \(din(p)) a final de mes.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
-                    }
-                }
-                .padding(.top, Medida.s)
-                .overlay(alignment: .top) { Rectangle().fill(Lienzo.filo).frame(height: 1) }
-                .padding(.top, Medida.s)
-            }
-        }
         if !m.cuentas.isEmpty {
             TarjetaSeccion(titulo: "cuentas.", enTarjeta: false) {
                 // 3.4 (petición de Alejandro: «es lo que más se mira»): las cuentas como tarjetas de cartera, dos por fila.
@@ -694,48 +664,6 @@ private struct PestanaCuentas: View {
         if let p = m.patrimonio {
             TodoTuDinero(p: p, oculto: oculto, abrir: { hoja = .inversion($0) }, nueva: { hoja = .nuevaInversion })
         }
-        if !m.cargos.lista.isEmpty {
-            TarjetaSeccion(titulo: "próximos cargos.", detalle: din(m.cargos.total), enTarjeta: false) {
-                TarjetaLista(elementos: m.cargos.lista) { x in
-                    HStack(spacing: Medida.s) {
-                        LogoSuscripcion(id: x.id, titulo: x.titulo, logos: logos, lado: Medida.icono)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(x.titulo).font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1)
-                            Text(x.cuando).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
-                        }
-                        Spacer(minLength: Medida.xs)
-                        Text(din(x.importe)).font(Letra.numero).foregroundStyle(Lienzo.tinta)
-                    }
-                    .frame(minHeight: 54)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        if m.ultimos.isEmpty {
-            TarjetaSeccion(titulo: "últimos movimientos.") {
-                EstadoVacio(texto: "todavía no hay movimientos. Añade uno o importa un extracto.", icono: "finanzas")
-            }
-        } else {
-            VStack(alignment: .leading, spacing: Medida.xs) {
-                EtiquetaSeccion(texto: "últimos movimientos.", accion: ("ver todos.", verTodos))
-                ListaMovs(filas: m.ultimos, oculto: oculto, abrir: abrir)
-            }
-            .padding(.top, Medida.entreSecciones)
-        }
-    }
-
-    private func cifraMes(_ nombre: String, _ v: Double, color: Color) -> some View {
-        CifraGrande(texto: din(v), etiqueta: nombre, punto: color)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func textoRitmo(_ r: ModeloCuentas.Ritmo) -> Text {
-        var t = Text(din(r.gasto)).fontWeight(.semibold) + Text(" gastados hasta hoy")
-        if r.antes != 0 {
-            let dif = (oculto ? "•••" : FormatoFin.dinero(abs(r.dif))) + (r.dif > 0 ? " más" : " menos")
-            t = t + Text(", ") + Text(dif).foregroundColor(r.dif > 0 ? Lienzo.negativo : Lienzo.positivo) + Text(" que a día \(r.dia) de \(r.mesPasado)")
-        }
-        return t + Text(".")
     }
 
     private func tarjetaSugerencia(titulo: String, texto: String, botones: [(String, () -> Void)]) -> some View {
@@ -1004,6 +932,7 @@ private struct PestanaMovimientos: View {
 
 private struct PestanaPlanificacion: View {
     let m: ModeloPlanificacion
+    let ritmo: ModeloCuentas.Ritmo?
     let oculto: Bool
     @Binding var hoja: HojaFinanzas?
 
@@ -1032,7 +961,28 @@ private struct PestanaPlanificacion: View {
             }
             BotonFin(texto: "editar presupuestos.", acento: true) { hoja = .presupuesto }.padding(.top, Medida.l)
         }
+        // El ritmo del gasto va con el plan del mes; en cuentas y en resumen se repetía (30-12).
+        if let r = ritmo {
+            TarjetaSeccion(titulo: "ritmo.") {
+                VStack(alignment: .leading, spacing: Medida.xxs) {
+                    textoRitmo(r).font(Letra.cuerpo).foregroundStyle(Lienzo.tinta)
+                    if let p = r.previsto, p != 0 {
+                        Text("A este ritmo, unos \(din(p)) a final de mes.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                    }
+                }
+            }
+            .padding(.bottom, Medida.s)
+        }
         Button("¿me lo puedo permitir?") { hoja = .permitir }.buttonStyle(.capsula(.blanco, ancho: true)).padding(.top, Medida.xs)
+    }
+
+    private func textoRitmo(_ r: ModeloCuentas.Ritmo) -> Text {
+        var t = Text(din(r.gasto)).fontWeight(.semibold) + Text(" gastados hasta hoy")
+        if r.antes != 0 {
+            let dif = (oculto ? "•••" : FormatoFin.dinero(abs(r.dif))) + (r.dif > 0 ? " más" : " menos")
+            t = t + Text(", ") + Text(dif).foregroundColor(r.dif > 0 ? Lienzo.negativo : Lienzo.positivo) + Text(" que a día \(r.dia) de \(r.mesPasado)")
+        }
+        return t + Text(".")
     }
 
     private func filaCategoria(_ cat: ModeloPlanificacion.Categoria) -> some View {
@@ -1081,10 +1031,10 @@ private struct PestanaResumen: View {
         panelMes("mes anterior.", m.mesAnterior, conSueldo: false)
         GastosPorCategoriaView(oculto: oculto)
         panelAhorro
-        panelObjetivo
-        panelActivos
-        panelSuscripciones
         panelPrevision
+        panelObjetivo
+        panelRentabilidad
+        panelSuscripciones
     }
 
     private func cifra(_ t: String, negativa: Bool = false) -> some View {
@@ -1164,6 +1114,13 @@ private struct PestanaResumen: View {
         }()
         return TarjetaSeccion(titulo: "camino al objetivo.", accion: (o.objetivo != 0 ? "cambiar." : "poner objetivo.", { hoja = .objetivo })) {
             VStack(alignment: .leading, spacing: Medida.xs) {
+                if o.objetivo > 0 {
+                    let parte = max(0, min(1, o.actual / o.objetivo))
+                    HStack(spacing: Medida.s) {
+                        BarraFina(valor: parte, color: Lienzo.naranja)
+                        Text(oculto ? "•••" : "\(Int(parte * 100)) %").font(Letra.pieFuerte).monospacedDigit().foregroundStyle(Lienzo.tinta)
+                    }
+                }
                 Text(frase).font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
                 if o.puntos.count < 2 {
                     Text("La previsión aparece en cuanto haya un par de meses de movimientos.").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
@@ -1174,46 +1131,35 @@ private struct PestanaResumen: View {
         }
     }
 
-    private var panelActivos: some View {
-        let total = m.activos.reduce(0) { $0 + $1.valor }
-        return TarjetaSeccion(titulo: "tus activos.", detalle: "en directo.") {
-            ForEach(Array(m.activos.enumerated()), id: \.offset) { _, f in
-                // Las cuentas de inversión abren su ficha (openFichaInversion).
-                Button { if !f.ficha.isEmpty { hoja = .inversion(f.ficha) } } label: {
-                    HStack(alignment: .center, spacing: Medida.xs) {
-                        Text(f.nombre + ".").font(Letra.cuerpo).foregroundStyle(Lienzo.tinta).lineLimit(1)
-                        if !f.ficha.isEmpty { FlechaFila() }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(din(f.valor)).font(Letra.numero).foregroundStyle(Lienzo.tinta)
+    // Cuánto rinde cada inversión; cuánto hay en cada sitio está en «todo tu dinero.» (cuentas.).
+    @ViewBuilder private var panelRentabilidad: some View {
+        let filas = m.activos.filter { !$0.ficha.isEmpty }
+        if !filas.isEmpty {
+            TarjetaSeccion(titulo: "rentabilidad.") {
+                ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
+                    Button { hoja = .inversion(f.ficha) } label: {
+                        HStack(alignment: .center, spacing: Medida.xs) {
+                            Text(f.nombre + ".").font(Letra.cuerpo).foregroundStyle(Lienzo.tinta).lineLimit(1)
+                            FlechaFila()
+                            Spacer()
                             variacion(f)
                         }
+                        .frame(minHeight: 48)
+                        .overlay(alignment: .bottom) { if i < filas.count - 1 { Rectangle().fill(Lienzo.filo).frame(height: 1) } }
+                        .contentShape(Rectangle())
                     }
-                    .frame(minHeight: 48)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Lienzo.filo).frame(height: 1) }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.pulsable(0.98))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("abrir la ficha de la inversión.")
                 }
-                .buttonStyle(.pulsable(0.98))
-                .disabled(f.ficha.isEmpty)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(f.ficha.isEmpty ? "" : "abrir la ficha de la inversión.")
             }
-            FilaDato(etiqueta: "total.", valor: din(total), separador: false)
         }
     }
 
-    @ViewBuilder private func variacion(_ f: ModeloResumen.Activo) -> some View {
-        if oculto {
-            EmptyView()
-        } else if f.pct == nil, let c = f.cambio, abs(c) >= 0.5 {
-            Text((c >= 0 ? "+" : "−") + FormatoFin.dinero(abs(c))).font(Letra.pie).monospacedDigit().foregroundStyle(c < 0 ? Lienzo.negativo : Lienzo.positivo)
-        } else if let p = f.pct {
-            let clase = abs(p) < 0.05 ? 0 : p > 0 ? 1 : -1
-            Text(FormatoFin.pct(p)).font(Letra.pie).monospacedDigit()
-                .foregroundStyle(clase > 0 ? Lienzo.positivo : clase < 0 ? Lienzo.negativo : Lienzo.tintaSecundaria)
-        } else {
-            Text("sin datos").font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
-        }
+    private func variacion(_ f: ModeloResumen.Activo) -> some View {
+        let p = f.pct ?? 0
+        return Text(oculto ? "•••" : f.pct.map { FormatoFin.pct($0) } ?? "sin datos").font(Letra.numero).monospacedDigit()
+            .foregroundStyle(oculto || f.pct == nil || abs(p) < 0.05 ? Lienzo.tintaSecundaria : p > 0 ? Lienzo.positivo : Lienzo.negativo)
     }
 
     private var panelSuscripciones: some View {

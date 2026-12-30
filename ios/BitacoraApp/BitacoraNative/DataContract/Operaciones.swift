@@ -599,12 +599,22 @@ enum AplicarOperaciones {
                 if !t.isEmpty, !hitos.contains(where: { igual($0["text"]?.texto ?? "", t) }) { hitos.append(.object(["text": .string(t), "done": .bool(false)])) }
             case let .hitoHecho(texto, hecho):
                 if let m = hitos.firstIndex(where: { igual($0["text"]?.texto ?? "", texto) }), var h = hitos[m].objeto { h["done"] = .bool(hecho); hitos[m] = .object(h) }
+                // Como toggleGoalMilestone: sin cifra, con todos los hitos hechos está conseguido y al soltar uno se abre.
+                if g["goalType"]?.texto != "numeric", !hitos.isEmpty {
+                    if hitos.allSatisfy({ $0["done"]?.booleano == true }) {
+                        if g["status"]?.texto != "Completado" { MetodoOp.conseguido(&g) }
+                    } else if g["status"]?.texto == "Completado" { MetodoOp.abierto(&g, "En progreso") }
+                }
             case let .quitarHito(texto):
                 if let m = hitos.firstIndex(where: { igual($0["text"]?.texto ?? "", texto) }) { hitos.remove(at: m) }
             case let .progreso(actual):
-                guard let d = Dinero.decimal(texto: actual) else { break }
+                // Lo automático no se apunta a mano. Al llegar a la meta se da por conseguido (objetivoApuntar).
+                guard g["auto"]?.objeto == nil, let d = Dinero.decimal(texto: actual) else { break }
                 g["goalType"] = .string("numeric")
                 g["currentValue"] = .number(NSDecimalNumber(decimal: d).stringValue)
+                let meta = Dinero.decimal(g["targetValue"]) ?? 0
+                if meta > 0, d >= meta { if g["status"]?.texto != "Completado" { MetodoOp.conseguido(&g) } }
+                else { MetodoOp.abierto(&g, d > 0 ? "En progreso" : "Pendiente") }
             }
             g["milestones"] = .array(hitos)
             lista[n] = .object(g)

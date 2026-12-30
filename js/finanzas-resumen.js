@@ -27,16 +27,6 @@
             return Math.max(0, previsto - cobrado);
         }
 
-        function finResPct(v) {
-            return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')} %`;
-        }
-
-        function finResVariacion(pct) {
-            if (pct === null || !isFinite(pct)) return '<span class="fin-res-var neutra">sin datos</span>';
-            const clase = Math.abs(pct) < 0.05 ? 'neutra' : pct > 0 ? 'sube' : 'baja';
-            return `<span class="fin-res-var ${clase}">${clase === 'neutra' ? '' : FIN_RES_FLECHA[clase]}${finResPct(pct)}</span>`;
-        }
-
         // Saldo de una cuenta hace n días: el de hoy menos lo que ha movido desde entonces (misma regla que financeProSaldos)
         function finResSaldoHace(cuenta, dias) {
             const desde = isoLocal(new Date(Date.now() - dias * 864e5));
@@ -52,6 +42,7 @@
             return saldo;
         }
 
+        // La usa el resumen de la app de iPhone (finanzas-puente.js); en la web, «todo tu dinero.» ya lo enseña.
         function finResActivos() {
             const filas = financeProCuentas().map(k => {
                 const ahora = financeProAccountBalance(k), antes = finResSaldoHace(k, 30);
@@ -76,6 +67,10 @@
                 filas.push({ nombre: String(financeProfile.emergencyName || '').trim().toLowerCase() || 'fondo de emergencia', valor: emergencia, pct: prev ? (emergencia - prev) / prev * 100 : null, nota: 'último mes' });
             }
             return filas;
+        }
+
+        function finResPct(v) {
+            return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')} %`;
         }
 
         // Patrimonio a fin de cada mes, con inversión y emergencia, y la tendencia de los últimos seis meses
@@ -209,14 +204,16 @@
 
         function finResPanelObjetivo() {
             const c = finResCaminoObjetivo();
+            const pct = c.objetivo > 0 ? Math.max(0, Math.min(100, Math.floor(c.actual / c.objetivo * 100))) : 0;
             let frase;
             if (!c.objetivo) frase = `Tu patrimonio es de ${financeMoney(c.actual)}. Ponte un objetivo para ver cuándo llegas.`;
             else if (c.conseguido) frase = `Objetivo conseguido: tienes ${financeMoney(c.actual)} de ${financeMoney(c.objetivo)}.`;
             else if (c.ritmo <= 0) frase = `A este ritmo no llegas: en los últimos meses tu patrimonio ${c.ritmo < 0 ? 'baja' : 'no crece'}. Te faltan ${financeMoney(c.objetivo - c.actual)}.`;
             else frase = `Al ritmo de los últimos meses (${financeMoney(c.ritmo)} al mes) llegarías en ${c.mesesHasta} ${c.mesesHasta === 1 ? 'mes' : 'meses'}. Te faltan ${financeMoney(c.objetivo - c.actual)}.`;
             return `<section class="finance-panel fin-res-panel fin-res-ancho">
-                <div class="fin-res-cab"><h3>camino al objetivo.</h3><button class="vista-btn" onclick="openFinanceTargetEditor()">${c.objetivo ? 'cambiar objetivo.' : 'poner objetivo.'}</button></div>
-                <div class="fin-res-nota">${frase}</div>
+                <div class="fin-res-cab"><h3>camino al objetivo.</h3><span class="fin-res-botones"><button class="vista-btn" onclick="openFinanceYearlyChangeModal()">mes a mes.</button><button class="vista-btn" onclick="openFinanceTargetEditor()">${c.objetivo ? 'cambiar objetivo.' : 'poner objetivo.'}</button></span></div>
+                ${c.objetivo > 0 ? `<div class="fin-obj-barra" aria-hidden="true"><span style="width:${pct}%"></span></div>` : ''}
+                <div class="fin-res-nota">${c.objetivo > 0 && !c.conseguido ? `<b>${pct} %.</b> ` : ''}${frase}</div>
                 ${finResGraficaObjetivo(c)}
             </section>`;
         }
@@ -278,33 +275,21 @@
             return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')} %`;
         }
 
-        function finResPanelActivos() {
-            const filas = finResActivos();
+        // Cuánto rinde cada inversión. Cuánto hay en cada sitio ya está en «todo tu dinero.» (30-12: aquí se repetía).
+        function finResPanelRentabilidad() {
             const rents = finResRentabilidades();
-            const liquidas = filas.filter(f => !f.ficha);
-            const total = filas.reduce((s, f) => s + f.valor, 0);
+            if (!rents.length) return '';
             return `<section class="finance-panel fin-res-panel">
-                <div class="fin-res-cab"><h3>tus activos.</h3>${rents.length ? `<button class="vista-btn" onclick="openRentabilidadesHistorico()">histórico.</button>` : '<span class="fin-res-sub">en directo.</span>'}</div>
-                ${rents.length ? `<div class="fin-res-nota" style="margin-bottom:8px">rentabilidad del mes y entre paréntesis la acumulada del año.</div>
-                <div class="fin-res-activos">${rents.map(r => {
-                    const sinDatos = r.pctMes === null && r.pctAnio === null;
-                    const varHtml = sinDatos
-                        ? `<span class="fin-res-var" style="color:var(--text-muted);font-weight:500">sin datos</span>`
-                        : `<span class="fin-res-var ${r.pctMes === null ? '' : r.pctMes < 0 ? 'baja' : 'sube'}">${finResFmtPct(r.pctMes)}${r.pctAnio !== null ? ` <small>(${finResFmtPct(r.pctAnio)})</small>` : ''}</span>`;
-                    return `
+                <div class="fin-res-cab"><h3>rentabilidad.</h3><button class="vista-btn" onclick="openRentabilidadesHistorico()">histórico.</button></div>
+                <div class="fin-res-nota">la del último mes y, entre paréntesis, la del año.</div>
+                <div class="fin-res-activos">${rents.map(r => `
                     <div class="fin-res-activo con-ficha fin-res-activo-rent" role="button" tabindex="0" title="Abrir ficha de ${escapeHtml(r.nombre)}" onclick="openFichaInversion('${jsAttr(r.ficha)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}">
                         <span class="fin-res-activo-nombre">${escapeHtml(r.nombre)}.</span>
-                        <div class="fin-res-activo-der">
-                            <b>${financeMoney(r.valor)}</b>
-                            ${varHtml}
-                        </div>
-                    </div>`;
-                }).join('')}
-                </div>` : ''}
-                ${liquidas.length ? `<div class="fin-res-activos" style="${rents.length ? 'margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)' : ''}">${liquidas.map(f => `
-                    <div class="fin-res-activo fin-res-activo-liq"><span class="fin-res-activo-nombre">${escapeHtml(f.nombre.toLowerCase())}.</span><b>${financeMoney(f.valor)}</b></div>`).join('')}
-                </div>` : ''}
-                <div class="fin-res-pie"><span>total.</span><b>${financeMoney(total)}</b></div>
+                        <div class="fin-res-activo-der">${r.pctMes === null && r.pctAnio === null
+                            ? '<span class="fin-res-var neutra">sin datos</span>'
+                            : `<span class="fin-res-var ${r.pctMes === null ? '' : r.pctMes < 0 ? 'baja' : 'sube'}">${finResFmtPct(r.pctMes)}${r.pctAnio !== null ? ` <small>(${finResFmtPct(r.pctAnio)})</small>` : ''}</span>`}</div>
+                    </div>`).join('')}
+                </div>
             </section>`;
         }
 
@@ -379,7 +364,7 @@
                         <b>${financeMoney(cobroDe(x.e).importe)}</b>
                         <span class="fin-res-sub-dia">${cobroDe(x.e).cada > 1 || x.faltan > 1 ? cobroCuando(x.e) : cobroFaltanTexto(x.faltan)}.</span>
                     </div>`).join('')}</div>` : '<p class="fin-res-vacio">No tienes suscripciones ni gastos fijos activos.</p>'}
-                <div class="fin-res-pie"><button class="vista-btn" onclick="openGestorSuscripciones()">gestionar suscripciones.</button></div>
+                <div class="fin-res-pie"><button class="vista-btn" onclick="openGestorSuscripciones()">gestionar.</button></div>
             </section>`;
         }
 
@@ -424,9 +409,9 @@
                 ${finResPanelMes('este mes.', finResMes(0), true)}
                 ${finResPanelMes('mes anterior.', finResMes(-1), false)}
                 ${finResPanelAhorro()}
-                ${finResPanelActivos()}
-                ${finResPanelObjetivo()}
-                ${finResPanelSuscripciones()}
                 ${finResPanelPrevision()}
+                ${finResPanelObjetivo()}
+                ${finResPanelRentabilidad()}
+                ${finResPanelSuscripciones()}
             </div>`;
         }

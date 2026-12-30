@@ -14,12 +14,16 @@ struct Objetivo: Sendable, Identifiable, Equatable {
     var pilares: [PilarMandala] = []
     var kaizen: KaizenObjetivo?
     var proposito = ""
+    var auto: AutoObjetivo?
+    var fijado = false
+    var limite = "", completadoEn = ""
+    var medida: MedidaObjetivo?
 
     // goalProgressPct: solo los numéricos con meta.
     var porcentaje: Int? {
         guard numerico, meta > 0 else { return nil }
         let p = NSDecimalNumber(decimal: actual / meta * 100).doubleValue
-        return max(0, min(100, Int(p.rounded())))
+        return max(0, min(100, Int((p + 1e-9).rounded(.down))))
     }
 }
 
@@ -44,6 +48,10 @@ enum LecturaObjetivos {
                             actual: Dinero.decimal(o["currentValue"]) ?? 0, meta: Dinero.decimal(o["targetValue"]) ?? 0, hitos: hitos,
                             pilares: LecturaMetodo.pilares(o), kaizen: LecturaMetodo.kaizen(o, habits: habits))
             g.proposito = (o["proposito"]?.texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if let a = o["auto"]?.objeto { g.auto = AutoObjetivo(fuente: a["fuente"]?.texto ?? "", ref: a["ref"]?.comoId ?? "", desde: a["desde"]?.texto ?? "") }
+            g.fijado = o["fijado"]?.booleano == true
+            g.limite = o["limite"]?.texto ?? ""
+            g.completadoEn = o["completadoEn"]?.texto ?? ""
             return g
         }
     }
@@ -148,7 +156,7 @@ struct ObjetivosView: View {
                 Button { abrir(g) } label: {
                     VStack(alignment: .leading, spacing: Medida.s) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("el principal.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
+                            Text(g.fijado ? "lo primero." : "el principal.").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
                             Spacer()
                             Text(plazo(g)).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave)
                         }
@@ -156,13 +164,11 @@ struct ObjetivosView: View {
                             .multilineTextAlignment(.leading)
                         if let a = g.avance {
                             HStack(spacing: Medida.s) {
-                                BarraFinaObjetivos(valor: a, sobreOscuro: true)
+                                BarraFinaObjetivos(valor: a, sobreOscuro: true, color: ColorObjetivo.de(g.medida?.grupo))
                                 if let t = g.avanceTexto { Text(t).font(Letra.hora).foregroundStyle(Lienzo.tinta) }
                             }
                         }
-                        if g.numerico {
-                            Text(cifras(g)).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave)
-                        }
+                        Text(detalle(g)).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).multilineTextAlignment(.leading)
                         if !g.proposito.isEmpty {
                             Text("para qué. " + g.proposito).font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave).lineLimit(3)
                                 .multilineTextAlignment(.leading)
@@ -201,10 +207,11 @@ struct ObjetivosView: View {
                         Text(g.titulo.lowercased() + ".").font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: Medida.xs)
-                        Chip(texto: g.estado.lowercased() + ".", tono: g.estado == "En progreso" ? .oscuro : .sutil)
+                        if let t = g.avanceTexto { Text(t).font(Letra.tituloTarjeta).monospacedDigit().foregroundStyle(Lienzo.tinta) }
                     }
-                    Text(detalle(g)).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
-                    if let a = g.avance { BarraFinaObjetivos(valor: a).padding(.vertical, 2) }
+                    if let a = g.avance { BarraFinaObjetivos(valor: a, color: ColorObjetivo.de(g.medida?.grupo)).padding(.vertical, 2) }
+                    Text(detalle(g)).font(Letra.pie).foregroundStyle(g.medida?.vencido == true ? Lienzo.negativo : Lienzo.tintaSecundaria)
+                        .multilineTextAlignment(.leading)
                     if !g.proposito.isEmpty {
                         Text("para qué. " + g.proposito).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -252,10 +259,12 @@ struct ObjetivosView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(g.titulo.lowercased() + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tintaSecundaria)
                             .multilineTextAlignment(.leading)
-                        Text(plazo(g)).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                        Text(g.tiempo.isEmpty ? plazo(g) : g.tiempo + ".").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                     }
                     Spacer(minLength: Medida.xs)
-                    Chip(texto: "cumplido.", tono: .verde)
+                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Lienzo.tinta)
+                        .frame(width: 26, height: 26).background(ColorObjetivo.de(g.medida?.grupo).opacity(0.45), in: Circle())
+                        .accessibilityLabel("cumplido")
                 }
                 .tarjeta(relleno: Medida.s)
                 .contentShape(RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous))
@@ -269,8 +278,15 @@ struct ObjetivosView: View {
     // MARK: - Acciones
 
     @ViewBuilder private func menu(_ g: Objetivo) -> some View {
+        Button(g.cumplido ? "volver a abrir." : "marcar como conseguido.") { alternar(g) }
+        if !g.cumplido { Button(g.fijado ? "quitar de lo primero." : "poner en lo primero.") { Task { await MemoriaObjetivos.cambiar(c, g.id, "fijar") } } }
         Button("editar.") { edicion = EdicionObjetivo(objetivo: g) }
         Button("eliminar.", role: .destructive) { Task { await c.guardar(.borrarEntrada(id: g.id)) } }
+    }
+
+    private func alternar(_ g: Objetivo) {
+        Haptica.ligera()
+        Task { await MemoriaObjetivos.cambiar(c, g.id, g.cumplido ? "abrir" : "conseguir") }
     }
 
     private func nuevo() { edicion = EdicionObjetivo(objetivo: nil) }
@@ -286,29 +302,15 @@ struct ObjetivosView: View {
 
     private func plazo(_ g: Objetivo) -> String { (LecturaObjetivos.plazos.first { $0.0 == g.plazo }?.1 ?? g.plazo) + "." }
 
-    private func cifras(_ g: Objetivo) -> String {
-        "\(LecturaObjetivos.cifra(g.actual)) de \(LecturaObjetivos.cifra(g.meta))\(g.unidad.isEmpty ? "" : " " + g.unidad)."
-    }
-
     private func detalle(_ g: Objetivo) -> String {
-        var partes = [String(plazo(g).dropLast())]
-        if g.numerico { partes.append(String(cifras(g).dropLast())) }
-        if !g.hitos.isEmpty { partes.append("\(g.hitos.filter(\.hecho).count) de \(g.hitos.count) hitos") }
-        return partes.joined(separator: ", ") + "."
+        let frase = g.frase(oculto: pantalla?.oculto == true)
+        return ([frase, g.tiempo.isEmpty ? "" : g.tiempo + ".", g.auto != nil ? "se cuenta solo." : ""]).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     private func cargar() async {
-        let uid = c.sesion?.userId ?? ""
-        let r = c.revision
-        if let m = MemoriaObjetivos.valor(MemoriaObjetivos.objetivos, uid: uid, revision: r) {
-            if leida != m { leida = m }
-            return
-        }
-        let doc = await c.documentoVisible()
-        guard let nuevo = await ultimaGana({ doc.map { PantallaObjetivos(LecturaObjetivos.objetivos($0)) } }) else { return }
-        if let nuevo { MemoriaObjetivos.objetivos = MemoriaObjetivos.Hueco(uid: uid, revision: r, valor: nuevo) }
         // Solo si cambió: cada revisión (de cualquier apartado) repintaba la pantalla entera.
-        if leida != nuevo || leida == nil { leida = nuevo }
+        guard let nuevo = await MemoriaObjetivos.leer(c, mientras: { if leida != $0 { leida = $0 } }) else { return }
+        if leida != nuevo { leida = nuevo }
     }
 }
 
@@ -330,8 +332,14 @@ private struct FichaObjetivo: View {
                     if let g = objetivo {
                         cabecera(g).entradaEscalonada(0)
                         if !g.proposito.isEmpty || !g.notas.isEmpty { texto(g).entradaEscalonada(1) }
-                        if g.numerico { progreso(g).entradaEscalonada(2) }
+                        if g.auto != nil { contado(g).entradaEscalonada(2) }
+                        if g.numerico, g.auto == nil, !g.cumplido { progreso(g).entradaEscalonada(2) }
                         hitos(g).entradaEscalonada(3)
+                        Button(g.cumplido ? "volver a abrir." : "marcar como conseguido.") {
+                            Haptica.ligera()
+                            Task { await MemoriaObjetivos.cambiar(c, g.id, g.cumplido ? "abrir" : "conseguir") }
+                        }
+                        .buttonStyle(.capsula(.blanco, ancho: true))
                         MetodoSecciones(objetivo: g).entradaEscalonada(4)
                     } else {
                         ProgressView().tint(Lienzo.tintaSecundaria).frame(maxWidth: .infinity).padding(.top, Medida.xl)
@@ -374,12 +382,36 @@ private struct FichaObjetivo: View {
                     .accessibilityAddTraits(.isHeader)
                 if let a = g.avance {
                     HStack(spacing: Medida.s) {
-                        BarraFinaObjetivos(valor: a, sobreOscuro: true)
+                        BarraFinaObjetivos(valor: a, sobreOscuro: true, color: ColorObjetivo.de(g.medida?.grupo))
                         if let t = g.avanceTexto { Text(t).font(Letra.hora).foregroundStyle(Lienzo.tinta) }
                     }
                 }
+                Text([g.frase(oculto: oculto), g.tiempo.isEmpty ? "" : g.tiempo + "."].filter { !$0.isEmpty }.joined(separator: " "))
+                    .font(Letra.pie).foregroundStyle(Lienzo.sobreOscuroSuave)
             }
         }
+    }
+
+    private var oculto: Bool { MemoriaObjetivos.valor(MemoriaObjetivos.objetivos, uid: c.sesion?.userId)?.oculto == true }
+
+    // De dónde sale la cuenta y lo último que ha sumado.
+    private func contado(_ g: Objetivo) -> some View {
+        VStack(alignment: .leading, spacing: Medida.xs) {
+            EtiquetaSeccion(texto: "se cuenta solo")
+            if let m = g.medida {
+                Text("lo cuenta Bitácora: " + m.cuenta + ".").font(Letra.detalle).foregroundStyle(Lienzo.tintaSecundaria)
+                if m.sinFecha > 0 {
+                    Text("\(m.sinFecha) sin fecha no \(m.sinFecha == 1 ? "cuenta" : "cuentan").").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
+                }
+                ForEach(Array(m.contado.enumerated()), id: \.offset) { n, x in
+                    FilaDato(etiqueta: x.titulo, valor: x.dia, separador: n < m.contado.count - 1)
+                }
+            } else {
+                ProgressView().tint(Lienzo.tintaSecundaria)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tarjeta()
     }
 
     private func texto(_ g: Objetivo) -> some View {
@@ -463,86 +495,10 @@ private struct FichaObjetivo: View {
     private func enviar(_ cambio: CambioObjetivo) { Task { await c.guardar(.cambiarObjetivo(objetivoId: id, cambio: cambio)) } }
 
     private func cargar() async {
-        let uid = c.sesion?.userId ?? ""
-        let r = c.revision
         let gid = id
-        if let m = MemoriaObjetivos.valor(MemoriaObjetivos.objetivos, uid: uid, revision: r) {
-            let g = m.todos.first { $0.id == gid }
-            if leido != g || leido == nil { leido = g }
-            return
-        }
-        let doc = await c.documentoVisible()
-        guard let nuevo = await ultimaGana({ doc.map { PantallaObjetivos(LecturaObjetivos.objetivos($0)) } }) else { return }
-        if let nuevo { MemoriaObjetivos.objetivos = MemoriaObjetivos.Hueco(uid: uid, revision: r, valor: nuevo) }
-        let g = nuevo?.todos.first { $0.id == gid }
-        if leido != g || leido == nil { leido = g }
-    }
-}
-
-private struct EditorObjetivo: View {
-    @Environment(AppCoordinator.self) private var c
-    @Environment(\.dismiss) private var cerrar
-    let objetivo: Objetivo?
-    @State private var titulo: String
-    @State private var plazo: String
-    @State private var estado: String
-    @State private var numerico: Bool
-    @State private var actual: String
-    @State private var meta: String
-    @State private var unidad: String
-    @State private var notas: String
-    @State private var id: String
-    @State private var confirmarBorrado = false
-    @State private var descartar = false
-    @State private var original: [String]?
-
-    // B10: el borrador frente a lo que había al abrir (`original` se toma al aparecer).
-    private var clave: [String] { [titulo, plazo, estado, numerico ? "1" : "", actual, meta, unidad, notas].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } }
-    private var cambiado: Bool { original.map { $0 != clave } ?? false }
-
-    init(objetivo: Objetivo?) {
-        self.objetivo = objetivo
-        _titulo = State(initialValue: objetivo?.titulo ?? ""); _plazo = State(initialValue: objetivo?.plazo ?? "short")
-        _estado = State(initialValue: objetivo?.estado ?? "Pendiente"); _numerico = State(initialValue: objetivo?.numerico ?? false)
-        _actual = State(initialValue: objetivo.map { NSDecimalNumber(decimal: $0.actual).stringValue } ?? "")
-        _meta = State(initialValue: objetivo.map { NSDecimalNumber(decimal: $0.meta).stringValue } ?? "")
-        _unidad = State(initialValue: objetivo?.unidad ?? ""); _notas = State(initialValue: objetivo?.notas ?? "")
-        _id = State(initialValue: objetivo?.id ?? OperacionBitacora.nuevoIdEntrada())
-    }
-
-    var body: some View {
-        NavigationStack {
-            FormCasa {
-                TextField("qué quieres conseguir.", text: $titulo)
-                Picker("plazo.", selection: $plazo) { ForEach(LecturaObjetivos.plazos, id: \.0) { p in Text(p.1 + ".").tag(p.0) } }
-                Picker("estado.", selection: $estado) { ForEach(LecturaObjetivos.estados, id: \.self) { e in Text(e.lowercased() + ".").tag(e) } }
-                Toggle("con una cifra.", isOn: $numerico)
-                if numerico {
-                    TextField("llevas.", text: $actual).keyboardType(.decimalPad)
-                    TextField("meta.", text: $meta).keyboardType(.decimalPad)
-                    TextField("unidad (libros, €, km).", text: $unidad)
-                }
-                Section("notas.") { TextEditor(text: $notas).frame(minHeight: 80) }
-                if objetivo != nil { Section { Button("eliminar objetivo.", role: .destructive) { confirmarBorrado = true } } }
-            }
-            .navigationTitle(objetivo == nil ? "nuevo objetivo." : "objetivo.").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("cancelar.") { if cambiado { descartar = true } else { cerrar() } } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("guardar.") {
-                        // «1.234,5» (como lo enseña cifra) o «12.5»: con coma, el punto es de miles.
-                        let num = { (t: String) in t.contains(",") ? t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") : t }
-                        Task { if await c.guardar(.guardarObjetivo(id: id, titulo: titulo, plazo: plazo, numerico: numerico, actual: num(actual), meta: num(meta),
-                                                                       unidad: unidad, estado: estado, notas: notas.trimmingCharacters(in: .whitespacesAndNewlines))) { cerrar() } }
-                    }.disabled(titulo.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .confirmationDialog("¿eliminar este objetivo?", isPresented: $confirmarBorrado, titleVisibility: .visible) {
-                Button("eliminar.", role: .destructive) { Task { if await c.guardar(.borrarEntrada(id: id)) { cerrar() } } }
-                Button("cancelar.", role: .cancel) {}
-            }
-            .onAppear { if original == nil { original = clave } }
-            .preguntarAlDescartar(cambiado, preguntar: $descartar) { cerrar() }
-        }
+        let nuevo = await MemoriaObjetivos.leer(c, mientras: { p in if let g = p.todos.first(where: { $0.id == gid }), leido != g { leido = g } })
+        guard let nuevo else { return }
+        let g = nuevo.todos.first { $0.id == gid }
+        if leido != g { leido = g }
     }
 }

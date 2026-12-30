@@ -148,55 +148,37 @@ struct TodoTuDinero: View {
 
     private func din(_ v: Double) -> String { CifraFin.texto(v, oculto: oculto) }
     private var partes: [(String, Double, Color)] {
-        [("líquido", p.liquido, Lienzo.tinta), ("apartado", p.apartado, Lienzo.tintaTerciaria),
-         ("invertido", p.dentro, Lienzo.naranja), ("fuera del patrimonio", p.fuera, Lienzo.aviso)].filter { $0.1 > 0 }
+        [("líquido", p.liquido, ColorObjetivo.oro), ("apartado", p.apartado, ColorObjetivo.salvia),
+         ("invertido", p.dentro, Lienzo.naranja), ("fuera del patrimonio", p.fuera, ColorObjetivo.lila)].filter { $0.1 > 0 }
     }
 
+    // Cada bloque con su franja de color hasta la cifra; las cuentas líquidas ya están arriba, en sus tarjetas.
     var body: some View {
         TarjetaSeccion(titulo: "todo tu dinero.", detalle: din(p.total)) {
             if let pat = p.patrimonio {
-                FilaDato(etiqueta: "tu patrimonio, sin lo que has sacado de él", valor: din(pat))
+                Text("tu patrimonio, \(din(pat)).").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).padding(.bottom, Medida.xs)
             }
             if p.total > 0 {
                 GeometryReader { g in
                     HStack(spacing: 2) {
                         ForEach(partes, id: \.0) { x in
-                            Capsule().fill(x.2).frame(width: max(4, (g.size.width - CGFloat(partes.count - 1) * 2) * x.1 / p.total))
+                            RoundedRectangle(cornerRadius: 3).fill(x.2).frame(width: max(4, (g.size.width - CGFloat(partes.count - 1) * 2) * x.1 / p.total))
                         }
                     }
                 }
                 .frame(height: 8)
-                .padding(.top, Medida.s)
                 .accessibilityHidden(true)
-                FlowLeyenda(items: partes.map { ($0.0 + " " + String(Int((($0.1 / p.total) * 100).rounded())) + " %", $0.2) })
-                    .padding(.top, Medida.xs)
-                    .accessibilityElement(children: .combine)
             }
-            ForEach(p.ahorro) { a in
-                FilaDato(etiqueta: a.nombre + ", apartado.", valor: din(a.valor))
+            cabeza("líquido", p.liquido, ColorObjetivo.oro)
+            if p.apartado > 0 || !p.ahorro.isEmpty {
+                cabeza("apartado", p.apartado, ColorObjetivo.salvia)
+                ForEach(p.ahorro) { a in FilaDato(etiqueta: a.nombre + ".", valor: din(a.valor), separador: false) }
             }
-            ForEach(p.inversiones) { i in
-                Button { abrir(i.id) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(i.nombre + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
-                            Text(([i.etiquetas.isEmpty ? "sin horizonte ni riesgo" : i.etiquetas] + (i.vivo ? ["en directo"] : [])).joined(separator: ", "))
-                                .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
-                        }
-                        Spacer(minLength: Medida.xs)
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(din(i.valor)).font(Letra.numero).foregroundStyle(Lienzo.tinta).monospacedDigit()
-                            Text(oculto ? "•••" : CifraFin.texto(i.ganancia, oculto: false, signo: true) + (i.pct.map { ", " + pctTexto($0, 1) } ?? ""))
-                                .font(Letra.pie).monospacedDigit()
-                                .foregroundStyle(i.ganancia < 0 ? Lienzo.negativo : Lienzo.tintaSecundaria)
-                        }
-                    }
-                    .padding(.vertical, Medida.xs)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Lienzo.filo).frame(height: 1) }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pulsable)
-                .accessibilityHint("abre la cuenta de inversión")
+            cabeza("invertido", p.dentro, Lienzo.naranja)
+            ForEach(p.inversiones.filter { !$0.fuera }) { fila($0) }
+            if p.fuera > 0 {
+                cabeza("fuera del patrimonio", p.fuera, ColorObjetivo.lila)
+                ForEach(p.inversiones.filter { $0.fuera }) { fila($0) }
             }
             Button(action: nueva) {
                 Label("nueva cuenta de inversión.", systemImage: "plus")
@@ -206,19 +188,43 @@ struct TodoTuDinero: View {
             .buttonStyle(.pulsable(0.94))
         }
     }
-}
 
-private struct FlowLeyenda: View {
-    let items: [(String, Color)]
-    var body: some View {
-        HStack(spacing: Medida.s) {
-            ForEach(items, id: \.0) { x in
-                HStack(spacing: 4) {
-                    Circle().fill(x.1).frame(width: 7, height: 7)
-                    Text(x.0).font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1).minimumScaleFactor(0.8)
+    private func cabeza(_ nombre: String, _ v: Double, _ color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
+            Text(nombre + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+            Spacer(minLength: Medida.xs)
+            if p.total > 0, v > 0 {
+                Text("\(Int((v / p.total * 100).rounded())) %").font(Letra.pie).monospacedDigit().foregroundStyle(Lienzo.tinta.opacity(0.75))
+            }
+            Text(din(v)).font(Letra.numero).monospacedDigit().foregroundStyle(Lienzo.tinta)
+        }
+        .padding(.horizontal, Medida.xxs)
+        .background(alignment: .bottom) { color.opacity(0.45).frame(height: 9).padding(.bottom, 1) }
+        .padding(.top, Medida.m)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func fila(_ i: PatrimonioFin.Inversion) -> some View {
+        Button { abrir(i.id) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(i.nombre + ".").font(Letra.cuerpo).foregroundStyle(Lienzo.tinta)
+                    if i.vivo { Text("en directo.").font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria) }
+                }
+                Spacer(minLength: Medida.xs)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(din(i.valor)).font(Letra.numero).foregroundStyle(Lienzo.tinta).monospacedDigit()
+                    Text(oculto ? "•••" : CifraFin.texto(i.ganancia, oculto: false, signo: true) + (i.pct.map { ", " + pctTexto($0, 1) } ?? ""))
+                        .font(Letra.pie).monospacedDigit()
+                        .foregroundStyle(i.ganancia < 0 ? Lienzo.negativo : Lienzo.tintaSecundaria)
                 }
             }
+            .padding(.vertical, Medida.xs)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.pulsable)
+        .accessibilityHint("abre la cuenta de inversión")
     }
 }
 

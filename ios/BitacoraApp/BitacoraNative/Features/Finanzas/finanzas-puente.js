@@ -233,7 +233,7 @@
         return cobroCadaTexto(c.cada) + (f ? ', el ' + Number(f.slice(8)) + ' ' + MESES[Number(f.slice(5, 7)) - 1].slice(0, 3) + (f.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + f.slice(0, 4) : '') : '');
     }
 
-    // 3.2: suscripcionesPrevistas (como mobileFinCargos): los de este mes que el banco aún no ha cobrado, «por cobrar».
+    // 3.2: suscripcionesPrevistas: los de este mes que el banco aún no ha cobrado, «por cobrar».
     function cargos(max) {
         var l = suscripcionesPrevistas(14);
         return {

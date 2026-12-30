@@ -164,7 +164,7 @@ function renderFinanceBudgetCommitments(m) {
             <span class="pres-compromiso-icono" aria-hidden="true">${icono(c.tipo)}</span>
             <span><small>${escapeHtml(c.nombre)}.</small><b>${financeMoney(c.planned)}</b><small>${c.n} ${c.n === 1 ? 'cargo previsto' : 'cargos previstos'}, ${financeMoney(c.charged)} cargados, ${c.confirmados} confirmados por el banco.${c.apartar ? ` Para los que no son mensuales, ${financeMoney(c.apartar)} al mes si lo apartas poco a poco.` : ''}</small></span>
         </div>`).join('')}
-        <button class="asig-enlace" onclick="openRecurringExpensesModal()">ver compromisos.</button>
+        <button class="asig-enlace" onclick="openGestorSuscripciones()">ver compromisos.</button>
     </div>`;
 }
 
@@ -323,12 +323,4 @@ async function presupuestoReabrir() {
     const month = presupuestoMes || financeMonthKey();
     await editBudgetHistoryMonth(month);
     presupuestoRepintar();
-}
-
-// Desde «largo plazo»: la planificación vive ahora en Finanzas (pestaña planificación; en el móvil, en Finanzas).
-function presupuestoAbrir() {
-    closeModal();
-    if (mobileStandaloneActive) mobileIr('finances');
-    else { if (currentView !== 'finances') switchView('finances'); cambiarPestanaFinanzas('planificacion'); }
-    setTimeout(() => document.getElementById('pres-panel')?.scrollIntoView({ block: 'start', behavior: vtReducido() ? 'auto' : 'smooth' }), 350);
 }

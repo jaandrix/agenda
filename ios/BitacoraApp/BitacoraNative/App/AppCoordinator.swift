@@ -241,6 +241,10 @@ final class AppCoordinator {
     private func precalentarFinanzas() {
         Task(priority: .utility) { await InterpreteApuntar.compartido.precalentar() }
         Task(priority: .utility) { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if let self, self.sesion != nil { await MemoriaObjetivos.repasoDelDia(self) }
+        }
+        Task(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .seconds(2.5))
             guard let self, self.sesion != nil, let doc = await self.documentoVisible(), Apartados.visible("finances", doc) else { return }
             // 3.9.0: con Finanzas en Swift y este estado ya preparado otra vez, no hace falta arrancar JavaScriptCore.

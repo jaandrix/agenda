@@ -348,8 +348,7 @@ body.cifras-ocultas svg .cifra { fill: transparent !important; }
     .culture-barra .culture-tabs { flex-shrink: 1 !important; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
 }
 /* Una cifra oculta se tapa una sola vez: su bloque ya no pinta otro por detrás. */
-.finance-dashboard.blurred :is(.fin-graf-cifra, .fin-graf-delta b, .fin-res-cifra, .fin-res b, .finance-networth-compact-value, .finance-networth-compact-note, .finance-networth-pct-btn, .finance-pro-tx-amount, .finance-pro-tx-month-net, .tud-cab > b, .tud-cab strong, .tud-valor, .tud-pct):has(.cifra) { background: none !important; }
-.finance-dashboard.blurred .finance-networth-compact-note:has(.cifra) { color: var(--text-secondary) !important; }
+.finance-dashboard.blurred :is(.fin-graf-cifra, .fin-graf-delta b, .fin-res-cifra, .fin-res b, .finance-pro-tx-amount, .finance-pro-tx-month-net, .tud-cab > b, .tud-cab strong, .tud-valor, .tud-pct):has(.cifra) { background: none !important; }
 
 /* Sobre el carril gris, el texto de la pestaña sin elegir y sus contadores necesitan más tinta que sobre el fondo. */
 #mobile-shell .m-pestanas-fin button:not(.activa), :is(.culture-tabs, .vista-seg) > button .vista-contador, .culture-tab .culture-tab-count, .vista-seg .vista-contador { color: color-mix(in srgb, var(--text-primary) 40%, var(--text-secondary)); }

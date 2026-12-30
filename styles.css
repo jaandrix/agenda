@@ -1611,9 +1611,15 @@
         #toast.bien, #aviso-vivo.bien { background: #8FA8DB; color: #0B0F17; }
         #toast, #aviso-vivo { border: 3px solid #0B0F17 !important; box-shadow: 0 14px 30px -14px rgba(0,0,0,.5) !important; }
         #toast.bien { font-weight: 600; }
+        /* La marca va centrada en su círculo (el trazo de antes caía 4 puntos por debajo) y en el azul de la casa sobre
+           blanco: el disco casi negro pesaba más que el texto (30-12). */
+        #toast.bien::before {
+            background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 12.4 10.4 15.8 17 8.2' fill='none' stroke='%234A69AD' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+            -webkit-mask: none; mask: none;
+        }
         #toast.neutro::before { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 0a50 50 0 1 0 0 100A50 50 0 0 0 50 0zM43 20h14v14H43zM43 42h14v38H43z'/%3E%3C/svg%3E"); }
         @media (min-width: 601px) {
-            #aviso-vivo.bien .aviso-vivo-ico { background: #0B0F17; color: #8FA8DB; }
+            #aviso-vivo.bien .aviso-vivo-ico { background: #fff; color: #4A69AD; }
             #aviso-vivo.bien .aviso-vivo-texto, #aviso-vivo.bien .aviso-vivo-texto b { color: inherit; }
         }
         @media (prefers-reduced-motion: reduce) { #toast, #toast.show { transition: opacity .2s ease; } }
@@ -3159,9 +3165,6 @@ body.papel {
 }
 @media (hover: hover) and (pointer: fine) { .finance-blur-toggle:hover { background: var(--bg-card-hover); border-color: var(--border-strong); color: var(--text-primary);  } }
 .finance-dashboard .finance-metric-value,
-.finance-dashboard .finance-networth-value,
-.finance-dashboard .finance-networth-meta,
-.finance-dashboard .finance-networth-side small,
 .finance-dashboard .finance-income-highlight strong,
 .finance-dashboard .finance-account-value,
 .finance-dashboard .finance-stat-box strong,
@@ -3171,16 +3174,10 @@ body.papel {
 .finance-dashboard .finance-oneoff-row strong,
 .finance-dashboard .finance-pro-tx-amount,
 .finance-dashboard .finance-pro-tx-month-net,
-.finance-dashboard .finance-pro-tx-month-summary-legend span,
-.finance-dashboard .finance-networth-compact-value,
-.finance-dashboard .finance-networth-compact-note,
-.finance-dashboard .finance-networth-pct-btn {
+.finance-dashboard .finance-pro-tx-month-summary-legend span {
     transition: filter .4s var(--ease-in-out);
 }
 .finance-dashboard.blurred .finance-metric-value,
-.finance-dashboard.blurred .finance-networth-value,
-.finance-dashboard.blurred .finance-networth-meta,
-.finance-dashboard.blurred .finance-networth-side small,
 .finance-dashboard.blurred .finance-income-highlight strong,
 .finance-dashboard.blurred .finance-account-value,
 .finance-dashboard.blurred .finance-stat-box strong,
@@ -3190,10 +3187,7 @@ body.papel {
 .finance-dashboard.blurred .finance-oneoff-row strong,
 .finance-dashboard.blurred .finance-pro-tx-amount,
 .finance-dashboard.blurred .finance-pro-tx-month-net,
-.finance-dashboard.blurred .finance-pro-tx-month-summary-legend span,
-.finance-dashboard.blurred .finance-networth-compact-value,
-.finance-dashboard.blurred .finance-networth-compact-note,
-.finance-dashboard.blurred .finance-networth-pct-btn {
+.finance-dashboard.blurred .finance-pro-tx-month-summary-legend span {
     color: transparent !important;
     background: var(--border);
     border-radius: 6px;
@@ -3203,27 +3197,12 @@ body.papel {
 .finance-oneoff-btn { width:auto; white-space:nowrap; padding:10px 16px; border:0; border-radius:10px; background:var(--bg-card); color:var(--text-primary); font-size:11px; font-weight:600; cursor:pointer; transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease, opacity .15s ease; box-shadow:inset 0 0 0 1px var(--border-strong); }
 @media (hover: hover) and (pointer: fine) { .finance-oneoff-btn:hover { background:var(--bg-card-hover);  } }
 :root { --bone-surface:#f3eee3; --bone-border:#ded6c7; --bone-text:#171717; --bone-muted:#6f695f; }
-.finance-networth-value { font-size:48px; line-height:1; font-weight:700; letter-spacing:-1.5px; margin:10px 0; }
-.finance-networth-side { border-top:1px solid rgba(255,255,255,0.12); padding-top:16px; display:flex; flex-direction:column; justify-content:center; gap:5px; }
-.finance-networth-side span,.finance-networth-side small { color:var(--text-secondary); font-size:10px; }
-.finance-networth-side strong { font-size:30px; font-weight:700; }
 .finance-progress { height:6px; background:var(--border); border-radius:99px; overflow:hidden; margin-top:8px; }
 .finance-progress span { display:block; height:100%; background:var(--accent); border-radius:inherit; }
 
 /* Tarjeta de Patrimonio operativo — mismo lenguaje visual que el resto
    del panel (.finance-panel), compacta (sin el anillo de progreso) y
    con el mismo icono en chip sólido que el resto de tarjetas nuevas. */
-.finance-networth-compact { gap:8px; padding:14px 16px; }
-.finance-networth-compact .finance-panel-head { align-items:flex-start; }
-.finance-networth-pct-btn { border:0; border-radius:10px; padding:6px 13px; font-size:12px; font-weight:700; cursor:pointer; background:var(--bg-input); color:var(--text-secondary); transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease, opacity .15s ease; }
-.finance-networth-pct-btn:hover { background:var(--bg-card-hover); }
-.finance-networth-pct-btn.positive { background:rgba(79,206,143,.16); color:#2f9e6b; }
-.finance-networth-pct-btn.negative { background:rgba(194,69,92,.14); color:#c2455c; }
-.finance-networth-compact-value { font-size:26px; font-weight:700; letter-spacing:-.8px; line-height:1.15; margin-top:2px; }
-.finance-networth-compact-note { font-size:11.5px; color:var(--text-secondary); line-height:1.4; }
-.finance-networth-compact-foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.finance-networth-compact-icon { width:30px; height:30px; flex-shrink:0; margin-left:auto; background:var(--accent); color:var(--accent-contrast); border-radius:9px; padding:6px; box-sizing:border-box; }
-.finance-networth-compact-icon svg { width:100%; height:100%; display:block; }
 
 /* TARJETA BITACORA: el molde único — tarjeta cuadrada de alto
    contraste (nombre arriba a la izquierda, icono abajo a la izquierda,
@@ -3237,7 +3216,6 @@ body.papel {
 /* padding-top: overflow-x:auto activa también el recorte vertical
    (overflow-y pasa a "auto"), y sin este margen el translateY(-2px)
    del :hover de las tarjetas se comía el borde superior. */
-.finance-bitacora-row { display:flex; gap:8px; overflow-x:auto; padding-top:4px; padding-bottom:4px; }
 .finance-plan-btn {
     position:relative; flex:0 0 auto; width:112px; aspect-ratio:1/1; border-radius:18px; padding:12px;
     display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start;
@@ -3247,19 +3225,14 @@ body.papel {
 .finance-plan-btn-solid { background:var(--accent); color:var(--accent-contrast); border:0; }
 .finance-plan-btn-outline { background:var(--bg-card); color:var(--text-primary); border:1.5px solid var(--border-strong); }
 .finance-plan-btn-label { font-weight:700; font-size:14px; letter-spacing:-.2px; line-height:1.2; text-align:left; }
-.finance-bitacora-card-foot { width:100%; display:flex; align-items:flex-end; justify-content:flex-end; gap:6px; }
 /* Icono siempre al final (abajo a la derecha) de la fila del pie — al
    haber una cifra de por medio, es "justify-content:space-between" lo
    que la empuja a la izquierda dejando el icono pegado a la derecha. */
-.finance-bitacora-card-with-value .finance-bitacora-card-foot { justify-content:space-between; }
 .finance-plan-btn-icon { width:30%; max-width:34px; flex-shrink:0; }
 .finance-plan-btn-icon svg { width:100%; height:auto; display:block; }
-.finance-bitacora-card-value { font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 /* Las tarjetas con cifra llevan nombre + número en el mismo espacio que
    las que solo tienen nombre — un poco más pequeño para que quepan
    bien las dos cosas sin desbordar la tarjeta. */
-.finance-bitacora-card-with-value .finance-plan-btn-label { font-size:12px; overflow-wrap:break-word; }
-.finance-bitacora-add { align-items:center; justify-content:center; font-size:28px; font-weight:300; color:var(--text-secondary); }
 
 /* "Tu uso en Bitácora" — gráfica circular de barras en Centro resumen.
    Fondo negro y barras blancas fijos (no siguen el tema): es una
@@ -3331,7 +3304,6 @@ body.papel {
 .finance-metric-icon.fin-pink { background:rgba(236,72,153,.14); color:#db2777; }
 .finance-panel-head-icon { display:flex; align-items:center; gap:10px; min-width:0; flex:1; }
 .finance-section-head { display:flex; justify-content:space-between; align-items:center; margin:0 0 10px; }
-.finance-networth-side small { display:block; margin-top:6px; }
 .finance-edit-btn,.finance-icon-btn { width:22px; height:22px; border:0; border-radius:10px; background:transparent; color:var(--text-secondary); cursor:pointer; }
 .finance-edit-btn:hover,.finance-icon-btn:hover { background:var(--bg-card-hover); color:var(--text-primary); }
 
@@ -3349,8 +3321,7 @@ body.papel {
 .finance-budget-row-head span:first-child { color:var(--text-primary); font-weight:500; }
 .finance-budget-row-head span:last-child { color:var(--text-secondary); font-variant-numeric:tabular-nums; }
 .finance-dashboard-foot,.finance-empty-state,.finance-empty-line,.finance-modal-note { color:var(--text-secondary); font-size:10px; line-height:1.5; }
-@media(max-width:850px){.finance-networth-side{border-left:0;border-top:1px solid rgba(255,255,255,0.1);padding:14px 0 0} }
-@media(max-width:600px){.finance-networth-value{font-size:34px} .finance-correction-inputs{grid-template-columns:1fr} }
+@media(max-width:600px){.finance-correction-inputs{grid-template-columns:1fr} }
 
 /* ============================================================
    PLANIFICADOR DEL DÍA
@@ -3449,10 +3420,6 @@ body.papel {
 .finance-chart-config-btn:hover { background:var(--accent); opacity:.85; }
 
 /* Patrimonio operativo — su propia fila a todo el ancho */
-.finance-networth-card-wide { display:flex; flex-direction:column; gap:18px; }
-.finance-networth-main { display:flex; justify-content:space-between; align-items:center; gap:28px; flex-wrap:wrap; }
-.finance-networth-action-btn { width:auto; padding:9px 16px; border-radius:12px; border:1px solid var(--border-strong); background:transparent; color:var(--text-secondary); font-size:12px; font-weight:600; cursor:pointer; }
-.finance-networth-action-btn:hover { color:var(--text-primary); border-color:var(--border-strong); }
 
 /* Inversión a largo plazo: tarjeta-lanzadera simple, sin desglose —
    el detalle vive en el popup "largo plazo." */
@@ -3565,21 +3532,10 @@ body.papel {
     .budget-alloc-row-head { display:none; }
 }
 
-.wishlist-available { font-size:11px; font-weight:600; color:var(--text-secondary); white-space:nowrap; }
-.wishlist-row { display:grid; grid-template-columns:1.3fr 0.8fr auto auto; gap:8px; align-items:center; margin-bottom:8px; }
+.wishlist-row { display:grid; grid-template-columns:minmax(0,1fr) 92px 62px auto; gap:8px; align-items:center; margin-bottom:8px; }
 .wishlist-row .modal-input { margin:0; }
-.wishlist-badge {
-    width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    font-size:14px; font-weight:800; flex-shrink:0; color:#fff;
-}
-.wishlist-badge-yes { background:#1f6b45; }
-.wishlist-badge-no { background:#7c2836; }
-@media (max-width:640px) {
-    .wishlist-row { grid-template-columns:1fr auto auto; }
-    .wishlist-row .wishlist-price { grid-column:1/2; }
-}
-
-.investment-account-row { display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--border); }
+.wishlist-badge { font-size:12px; font-weight:600; color:var(--text-secondary); }
+.wishlist-badge-yes { color:var(--verde-stoic); }
 .investment-account-row:last-child { border-bottom:none; }
 .investment-account-main { flex:1; min-width:0; }
 .investment-account-name { font-size:13px; font-weight:600; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

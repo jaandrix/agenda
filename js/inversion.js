@@ -678,6 +678,7 @@
                     ${campo('tae (%), si da intereses', `<input type="number" class="modal-input" step="0.01" min="0" max="100" value="${acc.tae != null && acc.tae !== '' ? escapeHtml(String(acc.tae)) : ''}" placeholder="2,5" onchange="invCambiarAjuste('${id}','tae',this.value)">`)}
                     ${acc.esEmergencia ? '' : `<label class="inv-ajuste-check"><input type="checkbox" ${acc.enPatrimonio === false ? '' : 'checked'} onchange="invCambiarAjuste('${id}','enPatrimonio',this.checked)"><span>cuenta en tu patrimonio.</span></label>`}
                 </div>
+                <button class="asig-enlace inv-eliminar" onclick="deleteInvestmentAccount('${id}')">eliminar la cuenta.</button>
                 ${invRiesgo(acc) === 'alto' && acc.riesgo && acc.riesgo !== 'alto' ? `<p class="inv-texto">La tienes como ${INV_RIESGO[acc.riesgo]}, pero lo que hay dentro son ${(acc.posiciones || []).some(p => p.tipo === 'cripto') ? 'criptomonedas' : 'acciones sueltas'}: Bitácora la trata como riesgo alto.</p>` : ''}
             </details>`;
         }
@@ -1052,11 +1053,11 @@
         // «fuera del patrimonio» suma en el total de activos pero no en el patrimonio del objetivo.
         function finPatrimonioGrupos() {
             const ahorro = [
-                [String(financeProfile.emergencyName || '').trim().toLowerCase() || 'fondo de emergencia', financeProfile.emergency, "openFinanceTargetEditor()"],
-                ['reserva de vacaciones', financeProfile.vacation, null],
-                ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [['reserva de estabilización', financeProfile.estabilizacion.saldo, null]] : []),
-                ...(financeProfile.customAccounts || []).map(a => [String(a.name || 'cuenta').toLowerCase(), a.balance, null]),
-            ].filter(([, v]) => Number(v) > 0).map(([nombre, v]) => ({ nombre, valor: invRedondo(v) }));
+                [String(financeProfile.emergencyName || '').trim().toLowerCase() || 'fondo de emergencia', financeProfile.emergency],
+                ['reserva de vacaciones', financeProfile.vacation],
+                ...(Number(financeProfile.estabilizacion?.saldo) > 0 ? [['reserva de estabilización', financeProfile.estabilizacion.saldo]] : []),
+                ...(financeProfile.customAccounts || []).map(a => [String(a.name || 'cuenta').toLowerCase(), a.balance, a.id]),
+            ].filter(([, v, id]) => Number(v) > 0 || id).map(([nombre, v, id]) => ({ nombre, valor: invRedondo(v), ...(id ? { mano: id } : {}) }));
             const todasInv = (financeProfile.investmentAccounts || []).map(acc => {
                 const valor = invRedondo(investmentAccountValue(acc)), aportado = invRedondo(investmentAccountInvested(acc));
                 return { acc, valor, aportado, ganancia: invRedondo(valor - aportado), vivo: !!invValorConPosiciones(acc) };
@@ -1083,7 +1084,7 @@
                     const s = conjuntaSaldo(c), p = conjuntaMiParte(c), otros = (c.miembros || []).filter(m => m.user_id !== copiaUid).map(m => m.nombre).join(', ');
                     return { nombre: c.nombre, valor: p, nota: Math.abs(p - s) >= .01 ? `de ${financeMoney(s)}` : '', titulo: otros ? 'con ' + otros : 'cuenta compartida', clic: `openCuentaConjunta('${jsAttr(c.id)}')` };
                 }) }] : []),
-                { id: 'aho', nombre: 'apartado', suma: g.sumaAhorro, mas: ['nueva cuenta remunerada de emergencia', 'openAddInvestmentAccountModal(true)'], vacio: 'sin dinero apartado.', filas: [...g.ahorro.map(x => ({ ...x, clic: 'openMonthlyFinanceUpdate()', titulo: 'cambiar el saldo' })), ...g.emergenciaCuentas.map(inv)] },
+                { id: 'aho', nombre: 'apartado', suma: g.sumaAhorro, mas: ['nueva cuenta remunerada de emergencia', 'openAddInvestmentAccountModal(true)'], vacio: 'sin dinero apartado.', filas: [...g.ahorro.map(x => ({ ...x, clic: x.mano ? `openCustomAccountEditor('${jsAttr(x.mano)}')` : 'openMonthlyFinanceUpdate()', titulo: 'cambiar el saldo' })), ...g.emergenciaCuentas.map(inv)] },
                 { id: 'inv', nombre: 'invertido', suma: g.dentro, mas: ['nueva cuenta de inversión', 'openAddInvestmentAccountModal()'], vacio: 'sin cuentas de inversión.', filas: dentro.map(inv) },
                 ...(fuera.length ? [{ id: 'fue', nombre: 'fuera del patrimonio', suma: g.fuera, filas: fuera.map(inv) }] : []),
             ] };

@@ -335,21 +335,6 @@
             await saveFinanceDashboard();
         }
 
-        function openRecurringExpensesModal() {
-            showModal(`
-                <div class="modal-title">Gastos recurrentes</div>
-                <div class="finance-recurring-modal-cols">
-                    ${renderRecurringColumn('subscription','Suscripciones',"<i class='ico ico-repetir' aria-hidden=true></i>")}
-                    ${renderRecurringColumn('fixed_expense','Gastos fijos',"<i class='ico ico-lista' aria-hidden=true></i>")}
-                </div>
-                <button class="btn-secondary" style="width:auto;margin-top:16px" onclick="closeModal()">cerrar.</button>
-            `);
-        }
-
-        function financeCollectiblesTotal() {
-            return (Array.isArray(collectibles) ? collectibles : []).reduce((s, c) => s + (Number(c.value) || 0), 0);
-        }
-
         // ============================================================
         //  CORREGIR REGISTROS: permite rellenar/ajustar a mano los
         //  3 meses anteriores de la gráfica (el mes en curso se
@@ -712,17 +697,6 @@
             syncInvestedTotal();
         }
 
-        function financeInvestmentStats() {
-            const accounts = financeProfile.investmentAccounts || [];
-            const totalAportado = accounts.reduce((s, a) => s + investmentAccountInvested(a), 0);
-            const valorActual = accounts.reduce((s, a) => s + investmentAccountValue(a), 0);
-            const gain = valorActual - totalAportado;
-            const gainPct = totalAportado > 0 ? (gain / totalAportado) * 100 : null;
-            const months = new Set();
-            accounts.forEach(a => (a.contributions || []).forEach(c => months.add(c.month)));
-            return { meses: months.size, totalAportado, valorActual, gain, gainPct, cuentas: accounts.length };
-        }
-
         // ---- Popup "largo plazo." ----
         function ensureLongTermData() {
             if (!Array.isArray(financeProfile.budgetHistory)) financeProfile.budgetHistory = [];
@@ -849,113 +823,23 @@
             </div>`;
         }
 
-        function openLongTermModal() {
-            ensureLongTermData();
-            longtermViewMonth = financeMonthKey();
-            showModal(renderLongTermModalBody());
-        }
-
-        // Fila de 12 puntos (uno por mes del año) — relleno = mes con
-        // alguna aportación de inversión registrada, en color de acento =
-        // mes actual, vacío = todavía sin nada. Lectura del año de un
-        // vistazo, como la tarjeta-heatmap de la referencia visual.
-        function renderLongTermYearDots() {
-            const year = new Date().getFullYear();
-            const currentMonth = new Date().getMonth();
-            const monthsWithData = new Set();
-            (financeProfile.investmentAccounts || []).forEach(acc => (acc.contributions || []).forEach(c => { if (String(c.month).startsWith(String(year))) monthsWithData.add(c.month); }));
-            const dots = Array.from({ length: 12 }, (_, i) => {
-                const mk = `${year}-${String(i + 1).padStart(2, '0')}`;
-                const isCurrent = i === currentMonth;
-                const hasData = monthsWithData.has(mk);
-                const cls = isCurrent ? 'lt-dot-today' : hasData ? 'lt-dot-filled' : '';
-                return `<span class="lt-dot ${cls}" title="${escapeHtml(financeMonthLabel(mk))}"></span>`;
-            }).join('');
-            return `<div class="lt-dots-row">${dots}</div>`;
-        }
-
-        function renderLongTermModalBody() {
-            const stats = financeInvestmentStats();
-            const month = longtermViewMonth || financeMonthKey();
-            const { income, assigned } = budgetPlanningRemaining();
-            const pctAssigned = income > 0 ? Math.min(100, Math.round((assigned / income) * 100)) : 0;
-            return `
-            <div class="longterm-modal">
-                <div class="longterm-modal-head">
-                    <div class="longterm-modal-title">largo plazo.</div>
-                    <div class="longterm-modal-head-actions">
-                        <button class="vista-icono-btn" title="Nueva cuenta de inversión" aria-label="nueva cuenta de inversión" onclick="openAddInvestmentAccountModal()"><i class='ico ico-mas' aria-hidden=true></i></button>
-                        <button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button>
-                    </div>
-                </div>
-
-                <div class="longterm-grid">
-                    <div class="lt-card lt-card-number">
-                        <div class="lt-card-number-value">${pctAssigned} %</div>
-                        <div class="lt-card-title">sueldo asignado.</div>
-                        <div class="lt-card-sub">${escapeHtml(financeMonthLabel(month).toLowerCase())}.</div>
-                    </div>
-                    <div class="lt-card lt-card-number">
-                        <div class="lt-card-number-value">${financeMoney(stats.valorActual)}</div>
-                        <div class="lt-card-title">carteras de inversiones a largo.</div>
-                        <div class="lt-card-sub">${stats.cuentas} cuenta${stats.cuentas === 1 ? '' : 's'}</div>
-                    </div>
-                </div>
-
-                <div class="lt-card lt-card-heatmap">
-                    <div class="lt-card-title" style="margin-bottom:10px">meses con seguimiento.</div>
-                    ${renderLongTermYearDots()}
-                </div>
-
-                <div class="lt-card" id="longterm-planning-section">
-                    <div class="longterm-section-head"><div class="longterm-section-title">planificación del sueldo.</div></div>
-                    <div class="finance-empty-line" style="margin:8px 0">Ahora está junto a los presupuestos, en Finanzas: el sueldo, cómo lo repartes y cómo va cada categoría, en una sola vista.</div>
-                    <button class="longterm-cta" onclick="presupuestoAbrir()">abrir la planificación.</button>
-                </div>
-
-                <div class="lt-card">
-                    <div class="longterm-section-head">
-                        <div class="longterm-section-title">cuentas de inversión.</div>
-                    </div>
-                    <div id="longterm-accounts-list">
-                        ${stats.cuentas ? (financeProfile.investmentAccounts || []).map(a => renderInvestmentAccountRow(a)).join('') : '<div class="finance-empty-line" style="margin:8px 0">Todavía no tienes ninguna cuenta.</div>'}
-                    </div>
-                    <button class="finance-oneoff-btn" style="margin-top:8px" onclick="openAddInvestmentAccountModal()">+ nueva cuenta.</button>
-                </div>
-
-                ${stats.totalAportado ? `
-                <div class="lt-strip">
-                    <div>
-                        <div class="lt-strip-label">aportado en total.</div>
-                        <div class="lt-strip-value">${financeMoney(stats.totalAportado)}</div>
-                    </div>
-                    <span class="lt-strip-icon">${FINANCE_ICON_TREND}</span>
-                </div>` : ''}
-
-                ${renderWishlistSection()}
-            </div>`;
-        }
-
-        // -- Whishlist --
+        // -- Deseos --
         // Marca cada deseo como ya alcanzable (✓) o todavía no (✕)
         // comparando su precio contra el colchón de sueldo sin asignar
         // acumulado en los meses ya cerrados (wishlistAvailableSavings) —
         // nunca contra el mes en curso, que aún puede cambiar.
         function renderWishlistSection() {
-            ensureLongTermData();
             const available = wishlistAvailableSavings();
             const items = financeProfile.wishlist || [];
             return `
-            <div class="lt-card">
-                <div class="longterm-section-head">
-                    <div class="longterm-section-title">whishlist.</div>
-                    <div class="wishlist-available" title="Sueldo sin asignar acumulado en los meses ya cerrados">${financeMoney(available)} disponibles</div>
-                </div>
+            <section class="finance-panel fin-res-panel fin-deseos">
+                <div class="fin-res-cab"><h3>deseos.</h3><button class="vista-btn" onclick="openPuedoPermitirme()">¿me lo puedo permitir?</button></div>
+                <div class="fin-res-nota">tienes <b>${financeMoney(available)}</b> de sueldo sin asignar en los meses ya cerrados.</div>
                 <div id="wishlist-list">
                     ${items.length ? items.map(it => renderWishlistRow(it, available)).join('') : '<div class="finance-empty-line" style="margin:8px 0">Todavía no has añadido nada: apunta aquí lo que te gustaría comprarte más adelante.</div>'}
                 </div>
-                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addWishlistItem()">+ añadir deseo.</button>
-            </div>`;
+                <button class="finance-oneoff-btn" style="margin-top:8px" onclick="addWishlistItem()">añadir.</button>
+            </section>`;
         }
 
         function renderWishlistRow(item, available) {
@@ -965,7 +849,7 @@
             <div class="wishlist-row">
                 <input class="modal-input wishlist-label" value="${escapeHtml(item.title || '')}" placeholder="Ej. Auriculares, viaje, videoconsola..." oninput="updateWishlistItem('${item.id}','title',this.value,false)" onchange="updateWishlistItem('${item.id}','title',this.value,true)">
                 <input class="modal-input wishlist-price" type="number" min="0" step="0.01" value="${item.price || ''}" placeholder="0.00" oninput="updateWishlistItem('${item.id}','price',this.value,false)" onchange="updateWishlistItem('${item.id}','price',this.value,true)">
-                <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" title="${affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento'}"><i class="ico ${affordable ? 'ico-ok' : 'ico-x'}" aria-hidden="true"></i></span>
+                <span id="wishlist-badge-${item.id}" class="wishlist-badge ${affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no'}" >${affordable ? 'te llega.' : 'aún no.'}</span>
                 <button class="doc-action-delete-btn" title="Eliminar" onclick="removeWishlistItem('${item.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
                 <small id="wishlist-horas-${item.id}" class="wishlist-horas">${wishlistHoras(price)}</small>
             </div>`;
@@ -981,8 +865,7 @@
             const price = Number(it.price) || 0;
             const affordable = price > 0 && wishlistAvailableSavings() >= price;
             badge.className = 'wishlist-badge ' + (affordable ? 'wishlist-badge-yes' : 'wishlist-badge-no');
-            badge.title = affordable ? 'Ya es buen momento para comprarlo' : 'Todavía no es buen momento';
-            badge.innerHTML = `<i class="ico ${affordable ? 'ico-ok' : 'ico-x'}" aria-hidden="true"></i>`;
+            badge.textContent = affordable ? 'te llega.' : 'aún no.';
             const horas = document.getElementById('wishlist-horas-' + id);
             if (horas) horas.textContent = wishlistHoras(price);
         }
@@ -1281,26 +1164,6 @@
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        // -- Cuentas de inversión --
-        function renderInvestmentAccountRow(acc) {
-            const invested = investmentAccountInvested(acc);
-            const value = investmentAccountValue(acc);
-            const gain = value - invested;
-            const monthKey = financeMonthKey();
-            const updatedThisMonth = (acc.contributions || []).some(c => c.month === monthKey);
-            return `
-            <div class="investment-account-row">
-                <span class="lt-dot ${updatedThisMonth ? 'lt-dot-today' : ''}" title="${updatedThisMonth ? 'Actualizada este mes' : 'Sin actualizar este mes'}"></span>
-                <div class="investment-account-main" role="button" tabindex="0" onclick="openFichaInversion('${acc.id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click()}" style="cursor:pointer">
-                    <div class="investment-account-name">${escapeHtml(acc.name)}</div>
-                    <div class="investment-account-meta">${financeMoney(invested)} aportado${gain !== 0 ? `, ${gain >= 0 ? '+' : ''}${financeMoney(gain)}` : ''}</div>
-                </div>
-                <div class="investment-account-value">${financeMoney(value)}</div>
-                <button class="finance-oneoff-btn" style="width:auto" onclick="openFichaInversion('${acc.id}')">abrir.</button>
-                <button class="doc-action-delete-btn" title="Eliminar cuenta" onclick="deleteInvestmentAccount('${acc.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
-            </div>`;
-        }
-
         function openAddInvestmentAccountModal(esEmergenciaDefecto) {
             showModal(`
                 <div class="modal-title">${esEmergenciaDefecto ? 'nueva cuenta remunerada.' : 'nueva cuenta de inversión.'}</div>
@@ -1323,59 +1186,19 @@
             if (!name) { showToast('Ponle un nombre a la cuenta', true); return; }
             const notes = (document.getElementById('inv-acc-notes')?.value || '').trim();
             const esEmergencia = document.getElementById('inv-acc-tipo')?.value === 'emergencia';
-            invCrearCuenta(name, notes, esEmergencia);
+            const acc = invCrearCuenta(name, notes, esEmergencia);
             syncInvestedTotal();
-            openLongTermModal();
+            openFichaInversion(acc.id);
+            repintarTrasModal();
             try { await saveData(); showToast('Cuenta creada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         async function deleteInvestmentAccount(id) {
             financeProfile.investmentAccounts = (financeProfile.investmentAccounts || []).filter(a => a.id !== id);
             syncInvestedTotal();
-            openLongTermModal();
-            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
-        }
-
-        // Mismo ritual que el antiguo "una vez al mes": aportación + valor
-        // total a fecha de hoy, con opción de corregir los 2 meses
-        // anteriores si se te olvidó registrarlo a tiempo.
-        function openAccountMonthlyUpdate(accountId, monthKey) {
-            const acc = (financeProfile.investmentAccounts || []).find(a => a.id === accountId);
-            if (!acc) return;
-            monthKey = monthKey || financeMonthKey();
-            const now = new Date();
-            const monthOptions = [0, 1, 2].map(back => financeMonthKey(new Date(now.getFullYear(), now.getMonth() - back, 1)));
-            const existing = (acc.contributions || []).find(c => c.month === monthKey);
-            showModal(`
-                <div class="modal-title">${escapeHtml(acc.name)}</div>
-                <div class="modal-label">Mes</div>
-                <select class="modal-input" onchange="openAccountMonthlyUpdate('${accountId}',this.value)">
-                    ${monthOptions.map(m => `<option value="${m}" ${m === monthKey ? 'selected' : ''}>${escapeHtml(financeMonthLabel(m))}</option>`).join('')}
-                </select>
-                <div class="modal-label">Aportación de ${escapeHtml(financeMonthLabel(monthKey))} (€)</div>
-                <input id="inv-acc-update-amount" class="modal-input" type="number" min="0" step="0.01" value="${existing ? existing.amount : ''}" placeholder="0.00">
-                <div class="modal-label">Valor total de la cuenta a fecha de hoy (€)</div>
-                <input id="inv-acc-update-value" class="modal-input" type="number" min="0" step="0.01" value="${existing && existing.value !== undefined ? existing.value : ''}" placeholder="0.00">
-                <button class="btn-modal-primary" style="margin-top:10px" onclick="saveAccountMonthlyUpdate('${accountId}','${monthKey}')">guardar.</button>
-            `);
-            enfocarSiTeclado(() => document.getElementById('inv-acc-update-amount'));
-        }
-
-        async function saveAccountMonthlyUpdate(accountId, monthKey) {
-            const acc = (financeProfile.investmentAccounts || []).find(a => a.id === accountId);
-            if (!acc) return;
-            const amount = Math.max(0, Number(document.getElementById('inv-acc-update-amount')?.value) || 0);
-            const valueRaw = document.getElementById('inv-acc-update-value')?.value;
-            const value = valueRaw === '' ? undefined : Math.max(0, Number(valueRaw) || 0);
-            acc.contributions = (acc.contributions || []).filter(c => c.month !== monthKey);
-            const entry = { month: monthKey, amount };
-            if (value !== undefined) entry.value = value;
-            acc.contributions.push(entry);
-            syncInvestedTotal();
-            if (monthKey === financeMonthKey()) refreshCurrentMonthSnapshot();
             closeModal();
-            openLongTermModal();
-            try { await saveData(); showToast('Aportación guardada'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            repintarTrasModal();
+            try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
         // Lo que antes hacía el pintado de Finanzas (auditoría F-05: abrir la pantalla cambiaba datos y guardaba, y el

@@ -85,4 +85,53 @@ final class ObjetivosTests: XCTestCase {
         XCTAssertEqual(h["activo"], .bool(false))
         XCTAssertEqual(h["completadas"]?.objeto?.count, 2)
     }
+
+    // 3.13: lo que devuelve objetivos-puente.js se guarda campo a campo; lo demás del objetivo se queda.
+    func testCamposDeUnObjetivoAutomatico() throws {
+        let doc = try DocumentoBitacora(datos: Data(#"""
+        {"entries": [{"id": "g1", "type": "goal", "title": "Leer", "status": "En progreso", "goalType": "numeric", "currentValue": 1, "targetValue": 2,
+                      "auto": {"fuente": "libros", "desde": "2026-01-01"}, "mandala": {"pilares": []}},
+                     {"id": "e1", "type": "event", "title": "cine"}]}
+        """#.utf8))
+        let hecho = Data(#"{"poner": {"status": "Completado", "completadoEn": "2026-12-30", "currentValue": 2, "id": "otro"}, "quitar": []}"#.utf8)
+        let crear = Data(#"{"poner": {"title": "Correr", "goalType": "numeric", "targetValue": 10, "date": "2026-12-30"}, "quitar": []}"#.utf8)
+        let ops = [try XCTUnwrap(MetodoOp.opCampos(objetivo: "g1", cambio: hecho)),
+                   try XCTUnwrap(MetodoOp.opCampos(objetivo: "e1", cambio: hecho)),
+                   try XCTUnwrap(MetodoOp.opCampos(objetivo: "borrado", cambio: hecho)),
+                   try XCTUnwrap(MetodoOp.opCampos(objetivo: "g2", cambio: crear, nuevo: true)),
+                   .cambiarObjetivo(objetivoId: "g1", cambio: .progreso(actual: "9"))]
+        let (r, _) = AplicarOperaciones.sobre(doc, ops)
+        let (dos, _) = AplicarOperaciones.sobre(r, ops)
+        let crudo = try XCTUnwrap(dos.valor(de: "entries")?.lista)
+        XCTAssertEqual(crudo.count, 3)
+        let g1 = try XCTUnwrap(crudo.first { $0["id"]?.comoId == "g1" })
+        XCTAssertEqual(g1["status"], .string("Completado"))
+        XCTAssertEqual(g1["currentValue"], .number("2"))
+        XCTAssertNotNil(g1["mandala"])
+        XCTAssertNil(crudo.first { $0["id"]?.comoId == "e1" }?["status"])
+        XCTAssertEqual(crudo.first { $0["id"]?.comoId == "g2" }?["date"], .string("2026-12-30"))
+        XCTAssertNil(MetodoOp.opCampos(objetivo: "g1", cambio: Data(#"{"poner": {}, "quitar": []}"#.utf8)))
+
+        // Volver a abrir con el tablero: queda anotado para que no se complete solo otra vez con la misma meta.
+        let (abierto, _) = AplicarOperaciones.sobre(dos, [MetodoOp.opEstado(objetivo: "g1", estado: "En progreso")])
+        let g = try XCTUnwrap(abierto.valor(de: "entries")?.lista?.first { $0["id"]?.comoId == "g1" })
+        XCTAssertNil(g["completadoEn"])
+        XCTAssertEqual(g["auto"]?["reabierto"], .number("2"))
+    }
+
+    // El motor de verdad: carga objetivos.js y su puente dentro de la app y mide.
+    func testElMotorMideLosObjetivos() async throws {
+        let doc = try DocumentoBitacora(datos: Data(#"""
+        {"entries": [{"id": "b1", "type": "book", "title": "Uno", "status": "Completado", "endDate": "2026-02-01"},
+                     {"id": "g1", "type": "goal", "title": "Leer", "status": "En progreso", "goalType": "numeric", "currentValue": 0, "targetValue": 4,
+                      "auto": {"fuente": "libros", "desde": ""}}]}
+        """#.utf8))
+        let d = try await MotorFinanzas.compartido.objetivos(doc)
+        let datos = try JSONDecoder().decode(DatosObjetivos.self, from: d)
+        let m = try XCTUnwrap(datos.objetivos.first)
+        XCTAssertEqual(m.pct, 25)
+        XCTAssertEqual(m.avance, "1 de 4 libros, faltan 3.")
+        XCTAssertFalse(m.llega)
+        XCTAssertTrue(datos.fuentes.contains { $0.id == "libros" })
+    }
 }

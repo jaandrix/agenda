@@ -51,9 +51,10 @@ enum MetodoOp {
     static let quitarKaizen = "quitarKaizenObjetivo"
     static let pilar = "pilarObjetivo"
     static let estado = "estadoObjetivo"
-    static let tipos: Set<String> = [kaizen, quitarKaizen, pilar, estado]
+    static let campos = "camposObjetivo"
+    static let tipos: Set<String> = [kaizen, quitarKaizen, pilar, estado, campos]
 
-    static func claves(_ tipo: String) -> [String] { tipo == pilar || tipo == estado ? ["entries"] : ["entries", "habits"] }
+    static func claves(_ tipo: String) -> [String] { tipo == pilar || tipo == estado || tipo == campos ? ["entries"] : ["entries", "habits"] }
 
     static func opKaizen(objetivo: String, habito: String, texto: String) -> OperacionBitacora {
         OperacionesExtra.op(kaizen, ["id": .string(objetivo), "habito": .string(habito), "texto": .string(texto)])
@@ -62,9 +63,49 @@ enum MetodoOp {
     static func opPilar(objetivo: String, indice: Int, texto: String, acciones: [String]) -> OperacionBitacora {
         OperacionesExtra.op(pilar, ["id": .string(objetivo), "i": .number(String(indice)), "texto": .string(texto), "acciones": .array(acciones.map { .string($0) })])
     }
+    // Los campos que cambian de un objetivo ({ poner, quitar } de objetivos-puente.js). nil si no cambia ninguno.
+    static func opCampos(objetivo: String, cambio: Data, nuevo: Bool = false) -> OperacionBitacora? {
+        guard let r = try? LectorJSON.valor(cambio) else { return nil }
+        let poner = r["poner"]?.objeto ?? [:], quitar = r["quitar"]?.lista ?? []
+        guard nuevo || !poner.isEmpty || !quitar.isEmpty else { return nil }
+        return OperacionesExtra.op(campos, ["id": .string(objetivo), "nuevo": .bool(nuevo), "poner": .object(poner), "quitar": .array(quitar)])
+    }
+    private static let editables: Set<String> = ["title", "term", "notes", "goalType", "targetValue", "currentValue", "unit", "auto", "limite", "status", "completadoEn", "fijado"]
+    private static let alCrear: Set<String> = ["categoryId", "tags", "milestones", "date"]
+
+    private static func aplicarCampos(_ d: [String: JSONValue], _ valores: [String: JSONValue?]) -> [String: JSONValue?] {
+        guard let gid = d["id"]?.texto, !gid.isEmpty else { return valores }
+        var lista = (valores["entries"] ?? nil)?.lista ?? []
+        let n = lista.firstIndex { $0["id"]?.comoId == gid }
+        if let n, lista[n]["type"]?.texto != "goal" { return valores }
+        // Si se borró mientras tanto, un cambio no lo resucita; solo la operación que lo crea lo añade.
+        guard n != nil || d["nuevo"]?.booleano == true else { return valores }
+        var g = n.flatMap { lista[$0].objeto } ?? ["id": .string(gid), "type": .string("goal")]
+        for (k, v) in d["poner"]?.objeto ?? [:] where editables.contains(k) || (n == nil && alCrear.contains(k)) { g[k] = v }
+        for k in (d["quitar"]?.lista ?? []).compactMap(\.texto) where editables.contains(k) { g.removeValue(forKey: k) }
+        if let n { lista[n] = .object(g) } else { lista.append(.object(g)) }
+        var r = valores
+        r["entries"] = .some(.array(lista))
+        return r
+    }
+
+    // objetivoPonerHecho y objetivoReabrir.
+    static func conseguido(_ g: inout [String: JSONValue]) {
+        g["status"] = .string("Completado")
+        g["completadoEn"] = .string(CalendarioBitacora.madrid.dia(de: Date()).iso)
+        if var a = g["auto"]?.objeto { a.removeValue(forKey: "reabierto"); g["auto"] = .object(a) }
+    }
+    static func abierto(_ g: inout [String: JSONValue], _ e: String) {
+        let estaba = g["status"]?.texto == "Completado"
+        g["status"] = .string(e)
+        g.removeValue(forKey: "completadoEn")
+        if estaba, var a = g["auto"]?.objeto { a["reabierto"] = g["targetValue"] ?? .number("0"); g["auto"] = .object(a) }
+    }
+
     static func opEstado(objetivo: String, estado e: String) -> OperacionBitacora { OperacionesExtra.op(estado, ["id": .string(objetivo), "estado": .string(e)]) }
 
     static func aplicar(_ tipo: String, _ d: [String: JSONValue], _ valores: [String: JSONValue?]) -> [String: JSONValue?] {
+        if tipo == campos { return aplicarCampos(d, valores) }
         guard let gid = d["id"]?.texto, var lista = (valores["entries"] ?? nil)?.lista,
               let n = lista.firstIndex(where: { $0["id"]?.comoId == gid && $0["type"]?.texto == "goal" }), var g = lista[n].objeto else { return valores }
         var r = valores
@@ -72,7 +113,7 @@ enum MetodoOp {
         switch tipo {
         case estado:
             guard let e = d["estado"]?.texto, LecturaObjetivos.estados.contains(e), g["status"]?.texto != e else { return valores }
-            g["status"] = .string(e)
+            if e == "Completado" { conseguido(&g) } else { abierto(&g, e) }
         case pilar:
             guard case .number(let s)? = d["i"], let i = Int(s), (0..<8).contains(i) else { return valores }
             var m = g["mandala"]?.objeto ?? [:]
@@ -285,7 +326,7 @@ struct TableroObjetivos: View {
             Button { abrir(g) } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(g.titulo.lowercased() + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).multilineTextAlignment(.leading)
-                    if let a = g.avance { BarraFinaObjetivos(valor: a) }
+                    if let a = g.avance { BarraFinaObjetivos(valor: a, color: ColorObjetivo.de(g.medida?.grupo)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

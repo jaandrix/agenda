@@ -4,17 +4,32 @@ import SwiftUI
 // con muelle) y `CampoObjetivos` (campo de alta con botón en cápsula sobre una tarjeta blanca).
 
 extension Objetivo {
-    // El avance que se dibuja: la cifra si es numérico; si no, los hitos hechos.
+    // El avance que se dibuja: lo medido si se cuenta solo; si no, la cifra o los hitos hechos.
     var avance: Double? {
+        if cumplido { return 1 }
+        if let m = medida { return m.pct.map { Double($0) / 100 } }
         if let p = porcentaje { return Double(p) / 100 }
         guard !hitos.isEmpty else { return nil }
         return Double(hitos.filter(\.hecho).count) / Double(hitos.count)
     }
 
-    var avanceTexto: String? {
-        if let p = porcentaje { return "\(p) %" }
-        guard !hitos.isEmpty else { return nil }
-        return "\(hitos.filter(\.hecho).count)/\(hitos.count)"
+    var avanceTexto: String? { avance.map { "\(Int(($0 * 100 + 1e-6).rounded(.down))) %" } }
+
+    // «2 de 4 libros, faltan 2.» y, al lado, lo que queda de plazo.
+    func frase(oculto: Bool) -> String {
+        if let m = medida, !(oculto && m.dinero) { return m.avance }
+        if oculto && (medida?.dinero == true || unidad.contains("€") || unidad.lowercased().contains("euro")) { return "cifras ocultas." }
+        if numerico { return "\(LecturaObjetivos.cifra(actual)) de \(LecturaObjetivos.cifra(meta))\(unidad.isEmpty ? "" : " " + unidad)." }
+        if !hitos.isEmpty { return "\(hitos.filter(\.hecho).count) de \(hitos.count) hitos." }
+        return cumplido ? "conseguido." : "márcalo cuando lo consigas."
+    }
+
+    var tiempo: String {
+        if let m = medida { return m.tiempo }
+        let hoy = CalendarioBitacora.madrid.dia(de: Date())
+        if cumplido { return completadoEn.isEmpty ? "" : "conseguido el " + CuentaEstudios.fechaCorta(completadoEn) }
+        guard let fin = LocalDay(iso: limite) else { return "" }
+        return fin < hoy ? "el plazo ya acabó" : fin == hoy ? "acaba hoy" : "hasta el " + CuentaEstudios.fechaCorta(limite)
     }
 
     var siguienteHito: HitoObjetivo? { hitos.first { !$0.hecho } }
@@ -26,6 +41,7 @@ extension Objetivo {
 struct BarraFinaObjetivos: View {
     let valor: Double
     var sobreOscuro = false
+    var color: Color = Lienzo.naranja
     @State private var visible = false
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
@@ -35,10 +51,11 @@ struct BarraFinaObjetivos: View {
         Capsule()
             .fill(sobreOscuro ? Lienzo.filoOscuro : Lienzo.sutil)
             .overlay(alignment: .leading) {
-                Capsule().fill(Lienzo.naranja)
+                Capsule().fill(color)
                     .scaleEffect(x: visible || sinMovimiento ? fraccion : 0.001, y: 1, anchor: .leading)
             }
-            .frame(height: 4)
+            .clipShape(Capsule())
+            .frame(height: 6)
             .animation(Muelle.o(Muelle.suave, reducido: sinMovimiento), value: valor)
             .onAppear {
                 withAnimation(Muelle.o(Muelle.entrada, reducido: sinMovimiento).delay(0.08)) { visible = true }
@@ -194,13 +211,16 @@ struct PantallaObjetivos: Sendable, Equatable {
     let principal: Objetivo?
     let grupos: [Grupo]
     let cumplidos: [Objetivo]
+    var oculto = false
 
-    init(_ todos: [Objetivo]) {
+    init(_ todos: [Objetivo], oculto: Bool = false) {
         self.todos = todos
+        self.oculto = oculto
         let vivos = todos.filter { !$0.cumplido }
         let orden = LecturaObjetivos.plazos.map(\.0)
-        // El principal: el primero en progreso y, si no hay, el de plazo más corto.
-        let p = vivos.first { $0.estado == "En progreso" }
+        // El principal: el puesto en «lo primero.»; si no, el primero en progreso y, si no hay, el de plazo más corto.
+        let p = vivos.first { $0.fijado }
+            ?? vivos.first { $0.estado == "En progreso" }
             ?? vivos.min { (orden.firstIndex(of: $0.plazo) ?? 9) < (orden.firstIndex(of: $1.plazo) ?? 9) }
         principal = p
         let resto = vivos.filter { $0.id != p?.id }
@@ -213,7 +233,7 @@ struct PantallaObjetivos: Sendable, Equatable {
             n += lista.count
         }
         self.grupos = grupos
-        cumplidos = todos.filter(\.cumplido)
+        cumplidos = todos.filter(\.cumplido).sorted { $0.completadoEn > $1.completadoEn }
     }
 }
 

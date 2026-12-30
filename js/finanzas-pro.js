@@ -706,28 +706,6 @@
             });
         }
 
-        // Tooltip flotante compartido por todas las gráficas PRO — un único
-        // div reutilizado (no uno por punto) para no ensuciar el DOM.
-        function financeProChartTooltipShow(evt, pointId, text) {
-            let tip = document.getElementById('finance-pro-chart-tooltip');
-            if (!tip) {
-                tip = document.createElement('div');
-                tip.id = 'finance-pro-chart-tooltip';
-                tip.className = 'finance-pro-chart-tooltip';
-                document.body.appendChild(tip);
-            }
-            tip.dataset.point = pointId;
-            tip.textContent = text;
-            tip.style.display = 'block';
-            const x = evt.clientX, y = evt.clientY;
-            tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 10) + 'px';
-            tip.style.top = Math.max(y - 34, 6) + 'px';
-        }
-        function financeProChartTooltipHide(pointId) {
-            const tip = document.getElementById('finance-pro-chart-tooltip');
-            if (tip && (!pointId || tip.dataset.point === pointId)) tip.style.display = 'none';
-        }
-
         // ============================================================
         //  FINANZAS PRO — la gráfica de patrimonio
         //  Saldo día a día (no un punto por mes: así se ven el sueldo, el alquiler o un viaje), relleno rayado, los
@@ -848,10 +826,6 @@
         // repetían cada vez que entrabas en Finanzas o volvías a «cuentas.», y en el ordenador daban tirones. Ahora la
         // gráfica se dibuja quieta y en el mismo momento que la página.
         let financeYaAnimado = true;
-        function animateFinanceProChartPanel() {
-            financeDibujarGrafica();
-        }
-
         // Lo que dicen las cuentas sin las transferencias entre ellas, con el resto del patrimonio (inversión y
         // emergencia, que se apuntan a mano una vez al mes) sumado si se pide.
         function financeSerieDiaria(meses, conExtras) {
@@ -935,24 +909,6 @@
                 if (antes !== JSON.stringify(cats)) { hist[mes] = { categorias: cats, actualizado: todayISO() }; cambio = true; }
             });
             return cambio;
-        }
-
-        function openHistorialPresupuestos() {
-            if (actualizarHistorialPresupuestos()) saveData().catch(e => console.error(e));
-            const hist = financePro.historialPresupuestos || {};
-            const meses = Object.keys(hist).sort().reverse();
-            showModal(`
-                <div class="modal-title">presupuestos, mes a mes.</div>
-                ${meses.length ? meses.map(m => {
-                    const cats = Object.values(hist[m].categorias || {}).sort((a, b) => (b.gastado - b.limite) - (a.gastado - a.limite));
-                    const pasado = cats.reduce((n, c) => n + Math.max(0, c.gastado - c.limite), 0);
-                    return `<details class="presu-mes" ${m === meses[0] ? 'open' : ''}><summary><b>${escapeHtml(financeMonthLabel(m))}.</b><span>${pasado > 0 ? `te pasaste ${financeMoney(pasado)}` : 'dentro de lo previsto'}</span></summary>
-                        <div class="presu-tabla">${cats.map(c => {
-                            const dif = c.gastado - c.limite;
-                            return `<div class="presu-fila"><span>${escapeHtml(c.nombre.toLowerCase())}.</span><span>${financeMoney(c.gastado)} de ${financeMoney(c.limite)}</span><b class="${dif > 0 ? 'neg' : ''}">${dif > 0 ? '+' + financeMoney(dif) : financeMoney(-dif) + ' libres'}</b></div>`;
-                        }).join('')}</div></details>`;
-                }).join('') : '<p class="finance-modal-note">Todavía no hay meses con presupuesto. Se apuntan solos en cuanto pones límites a tus categorías o casillas en largo plazo.</p>'}
-            `);
         }
 
         function renderFinanceProChartPanel() {
@@ -1063,11 +1019,6 @@
             return { income, expense };
         }
 
-        function financeProPctLabel(pct) {
-            if (pct === null || !Number.isFinite(pct)) return 'sin datos';
-            return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1).replace('.', ',')} %`;
-        }
-
         function financeProStatsData() {
             const now = financeMonthKey();
             const prevDate = new Date(); prevDate.setMonth(prevDate.getMonth() - 1);
@@ -1095,45 +1046,6 @@
             Object.keys(catTotals).forEach(k => { if (catTotals[k] > topAmt) { topAmt = catTotals[k]; topCat = k; } });
             const savingsRate = curTotals.income ? ((curTotals.income - curTotals.expense) / curTotals.income) * 100 : null;
             return { now, curTotals, prevTotals, avgExpense, avgIncome, pctSinceStart, pctVsPrevMonth, topCat, topAmt, savingsRate };
-        }
-
-        function openFinanceProStatsModal() {
-            const s = financeProStatsData();
-            const expVsPrev = s.prevTotals.expense ? ((s.curTotals.expense - s.prevTotals.expense) / s.prevTotals.expense) * 100 : null;
-            const incVsPrev = s.prevTotals.income ? ((s.curTotals.income - s.prevTotals.income) / s.prevTotals.income) * 100 : null;
-            const expVsAvg = s.avgExpense ? ((s.curTotals.expense - s.avgExpense) / s.avgExpense) * 100 : null;
-            const incVsAvg = s.avgIncome ? ((s.curTotals.income - s.avgIncome) / s.avgIncome) * 100 : null;
-            const topCatObj = s.topCat && s.topCat !== '_none' ? financeProCategoryById(s.topCat) : null;
-            showModal(`
-                <div class="modal-title">Estadísticas de ${escapeHtml(financeMonthLabel(s.now))}</div>
-                <div class="finance-stats-grid">
-                    <div class="finance-stats-card">
-                        <div class="finance-stats-label">Gastos este mes</div>
-                        <div class="finance-stats-value finance-negative">${financeMoney(s.curTotals.expense)}</div>
-                        <div class="finance-stats-sub">${financeProPctLabel(expVsPrev)} que el mes pasado, ${financeProPctLabel(expVsAvg)} que tu media</div>
-                    </div>
-                    <div class="finance-stats-card">
-                        <div class="finance-stats-label">Ingresos este mes</div>
-                        <div class="finance-stats-value finance-positive">${financeMoney(s.curTotals.income)}</div>
-                        <div class="finance-stats-sub">${financeProPctLabel(incVsPrev)} que el mes pasado, ${financeProPctLabel(incVsAvg)} que tu media</div>
-                    </div>
-                    <div class="finance-stats-card">
-                        <div class="finance-stats-label">Evolución del saldo</div>
-                        <div class="finance-stats-value">${financeProPctLabel(s.pctVsPrevMonth)}</div>
-                        <div class="finance-stats-sub">este mes, ${financeProPctLabel(s.pctSinceStart)} desde el primer registro</div>
-                    </div>
-                    <div class="finance-stats-card">
-                        <div class="finance-stats-label">Tasa de ahorro</div>
-                        <div class="finance-stats-value">${s.savingsRate === null ? 'sin datos' : financeProPctLabel(s.savingsRate)}</div>
-                        <div class="finance-stats-sub">de lo ingresado este mes que no se ha gastado</div>
-                    </div>
-                    <div class="finance-stats-card" style="grid-column:1/-1">
-                        <div class="finance-stats-label">Categoría con más gasto este mes</div>
-                        <div class="finance-stats-value">${topCatObj ? escapeHtml(topCatObj.name) : (s.topCat === '_none' ? 'Sin categoría' : 'ninguna')}</div>
-                        <div class="finance-stats-sub">${s.topAmt ? financeMoney(s.topAmt) + ' este mes' : 'Sin gastos registrados todavía'}</div>
-                    </div>
-                </div>
-            `);
         }
 
         const FINANCE_PRO_ACCOUNT_ICONO = { efectivo: FINANCE_ICON_CASH, bancos: FINANCE_ICON_CARD, online: FINANCE_ICON_GLOBE };
@@ -1233,52 +1145,6 @@
                 .reduce((s, t) => s + (Number(t.amount) || 0), 0);
         }
 
-        // Las categorías con límite este mes: las casillas de largo plazo vinculadas a ellas (el único límite que hay).
-        // Sin ninguna, el panel entero desaparece en vez de quedar vacío ocupando sitio.
-        function renderFinanceProBudgetsPanel() {
-            const monthKey = financeMonthKey();
-            const limitesMes = typeof asistLimitesDelMes === 'function' ? asistLimitesDelMes(monthKey) : {};
-            const budgets = Object.fromEntries(Object.entries(limitesMes).map(([id, l]) => [id, l.limite]));
-            const ids = Object.keys(budgets).filter(id => budgets[id] > 0 && financeProCategoryById(id));
-            if (!ids.length) return '';
-            return `<section class="finance-panel" style="margin-top:16px">
-                <div class="finance-panel-head">
-                    ${financePanelHeadIcon(FINANCE_ICON_TARGET, 'fin-pink', financeMonthLabel(monthKey), 'Presupuestos')}
-                </div>
-                ${ids.map(id => {
-                    const cat = financeProCategoryById(id);
-                    const { gastado: spent, devuelto, limite: budget } = financeProPresupuestoConDevoluciones(id, monthKey, budgets[id], limitesMes[id].cuenta);
-                    const pct = Math.min(100, (spent / budget) * 100);
-                    const over = spent > budget;
-                    const near = !over && pct >= 80;
-                    const barColor = over ? '#dc2626' : near ? '#d97706' : financeProCategoryColor(cat);
-                    return `<div class="finance-budget-row" style="cursor:default">
-                        <div class="finance-budget-row-head">
-                            <span style="display:flex;align-items:center;gap:8px;color:var(--text-primary)">${financeProCategoryBadge(cat)}${escapeHtml(cat.name)}</span>
-                            <span class="${over ? 'finance-negative' : ''}">${financeMoney(spent)} / ${financeMoney(budget)}</span>
-                        </div>
-                        <div class="finance-progress"><span style="width:${pct}%;background:${colorTema(barColor)}"></span></div>
-                        ${devuelto > 0 ? `<div class="finance-devuelto">+${financeMoney(devuelto)} devuelto este mes.</div>` : ''}
-                        ${over ? `<div class="finance-metric-note" style="color:var(--c-dc2626);margin-top:4px">Presupuesto superado en ${financeMoney(spent - budget)}</div>` : near ? `<div class="finance-metric-note" style="color:var(--c-d97706);margin-top:4px">Cerca del límite</div>` : ''}
-                    </div>`;
-                }).join('')}
-            </section>`;
-        }
-
-        function financeUnifiedPatrimonyChange() {
-            const total = patrimonioOperativo();
-            const now = financeMonthKey();
-            const [y, m] = now.split('-').map(Number);
-            const prevMonthKey = financeMonthKey(new Date(y, m - 2, 1));
-            const prevPoint = financeProMonthlyBalances(null).find(p => p.month === prevMonthKey);
-            const prevSnap = [...(financeProfile.history || [])].find(h => h.month === prevMonthKey);
-            if (!prevPoint && !prevSnap) return { total, change: null };
-            const prevProBalance = prevPoint ? prevPoint.balance : 0;
-            const prevInvested = prevSnap ? Number(prevSnap.invested || 0) : Number(financeProfile.invested || 0);
-            const prevEmergency = prevSnap ? Number(prevSnap.emergency || 0) : fondoEmergenciaTotal();
-            return { total, change: financePctChange(total, prevProBalance + prevInvested + prevEmergency) };
-        }
-
         // Sustituye la antigua "Previsión" (sueldo/aportaciones editados a
         // mano) por una señal calculada del ritmo real de los últimos meses
         // en las cuentas PRO frente al objetivo fijado.
@@ -1291,7 +1157,7 @@
             if (!deltas.length) return null;
             const avgDelta = deltas.reduce((s, d) => s + d, 0) / deltas.length;
             const target = financeTargetTotal();
-            if (target <= 0) return { text: 'Pon un objetivo (botón «objetivo.») para ver tu previsión automática.' };
+            if (target <= 0) return { text: 'Pon un objetivo en Finanzas, resumen, para ver tu previsión automática.' };
             const remaining = target - patrimonioOperativo();
             if (remaining <= 0) return { text: 'Objetivo alcanzado.' };
             if (avgDelta <= 0) return { text: `A tu ritmo actual (${financeMoney(avgDelta)}/mes de media) no te acercas al objetivo: te faltan ${financeMoney(remaining)}.` };
@@ -1397,90 +1263,6 @@
                     }).join('')}
                 </div>
             `;
-        }
-
-        // ============================================================
-        //  FINANZAS PRO — tarjeta de Patrimonio operativo
-        // ============================================================
-        function renderFinanceNetworthCard() {
-            const { total, change: totalChange } = financeUnifiedPatrimonyChange();
-            const target = financeTargetTotal();
-            const remainingToTarget = Math.max(0, target - total);
-            const pctBtnClass = totalChange === null ? 'neutral' : totalChange >= 0 ? 'positive' : 'negative';
-            const liq = saldoLiquido(), emer = fondoEmergenciaTotal(), inv = finRedondo(financeProfile.invested);
-            const desglose = `líquido ${financeMoney(liq)}, emergencia ${financeMoney(emer)}, inversión ${financeMoney(inv)}`;
-            const pctObj = target > 0 ? Math.min(100, Math.round(total / target * 100)) : 0;
-            const metaTxt = target > 0
-                ? (remainingToTarget <= 0 ? `objetivo de ${financeMoney(target)} alcanzado.` : `${pctObj} % de tu objetivo (${financeMoney(target)}), faltan ${financeMoney(remainingToTarget)}.`)
-                : 'pon un objetivo para seguir tu progreso.';
-            const noteText = `${desglose}. ${metaTxt}`;
-            return `<section class="finance-panel finance-networth-compact" id="finance-networth-section">
-                <div class="finance-panel-head">
-                    <div>
-                        <div class="finance-kicker">patrimonio operativo.</div>
-                        <div class="finance-networth-compact-value">${financeMoney(total)}</div>
-                    </div>
-                    <button class="finance-networth-pct-btn ${pctBtnClass}" onclick="openFinanceYearlyChangeModal()" title="Ver variación mes a mes">
-                        ${totalChange === null ? 'variación.' : `${totalChange >= 0 ? '+' : '−'}${Math.abs(totalChange).toFixed(1).replace('.', ',')} %`}
-                    </button>
-                </div>
-                <div class="finance-networth-compact-note">
-                    ${target > 0 ? `<div class="fin-obj-barra" aria-hidden="true"><span style="width:${pctObj}%"></span></div>` : ''}
-                    <div>${escapeHtml(noteText)}</div>
-                </div>
-                <div class="finance-networth-compact-foot">
-                    <button class="finance-networth-action-btn" onclick="openFinanceTargetEditor()">objetivo.</button>
-                    <button class="finance-networth-action-btn" onclick="openFinanceMonthlyBalancesModal()">saldos.</button>
-                    <div class="finance-networth-compact-icon">${FINANCE_ICON_ARROW_UP}</div>
-                </div>
-            </section>`;
-        }
-
-        // Saldo neto (ingresos − gastos) de cada uno de los últimos 6 meses,
-        // del más antiguo al más reciente.
-        function financeLast6MonthsNetBalances() {
-            const now = new Date();
-            const months = [];
-            for (let i = 5; i >= 0; i--) {
-                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-                months.push(financeMonthKey(d));
-            }
-            return months.map(month => {
-                const { income, expense } = financeProMonthTotals(month);
-                return { month, net: income - expense };
-            });
-        }
-
-        // Gráfica de barras redondeadas con línea base al centro: las barras
-        // de meses en positivo suben, las de meses en negativo cuelgan hacia
-        // abajo — mismo lenguaje visual que los iconos sólidos TARJETA
-        // BITACORA (ver FINANCE_ICON_PULSE), aplicado aquí a datos reales.
-        function renderFinanceMonthlyBalancesChart() {
-            const data = financeLast6MonthsNetBalances();
-            const maxAbs = Math.max(1, ...data.map(d => Math.abs(d.net)));
-            const W = 340, H = 180, baseY = H / 2, maxBarH = H / 2 - 24;
-            const barW = 34, gap = (W - barW * data.length) / (data.length + 1);
-            const bars = data.map((d, i) => {
-                const x = gap + i * (barW + gap);
-                const h = Math.max(2, (Math.abs(d.net) / maxAbs) * maxBarH);
-                const y = d.net >= 0 ? baseY - h : baseY;
-                const rx = 4;
-                const label = FINANCE_PRO_MONTH_NAMES[Number(d.month.slice(5, 7)) - 1].slice(0, 3);
-                return `
-                    <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="${rx}" fill="var(--text-primary)" opacity="${d.net >= 0 ? '1' : '.45'}"/>
-                    <text x="${(x + barW / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--text-secondary)">${label.toLowerCase()}</text>
-                    <text x="${(x + barW / 2).toFixed(1)}" y="${(d.net >= 0 ? y - 6 : y + h + 13).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-primary)">${financeMoney(d.net).replace(/,\d\d/, '')}</text>`;
-            }).join('');
-            return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:400px;margin:0 auto">
-                <line x1="0" y1="${baseY}" x2="${W}" y2="${baseY}" stroke="var(--border)" stroke-width="1"/>
-                ${bars}
-            </svg>`;
-        }
-
-        function openFinanceMonthlyBalancesModal() {
-            showModal(`<div class="modal-title">Saldos netos, últimos 6 meses</div>
-                <div class="finance-modal-note" style="margin-bottom:6px">Ingresos menos gastos de cada mes en tus cuentas PRO. Las barras tenues por debajo de la línea son meses en negativo.</div>
-                ${renderFinanceMonthlyBalancesChart()}`);
         }
 
         // Antes iba debajo de la gráfica: es un dato que se pone una vez.
@@ -1623,18 +1405,34 @@
             </svg>`;
         }
 
+        const RITMO_VEREDICTOS = {
+            contenido: 'vas más contenido que de costumbre.',
+            normal: 'vas en tu ritmo de siempre.',
+            alto: 'este mes vas por encima de lo habitual.',
+            muy: 'este mes estás gastando bastante más de lo que es normal en ti.'
+        };
+
+        // Planificar, sin repetir lo que ya está en otra pestaña (30-12): cómo va el gasto, lo que te quieres comprar y las
+        // huchas que ya tengas. Una meta nueva se pone en Objetivos, que cuenta sola.
+        function renderFinPlanExtras() {
+            const r = financeRitmoDatos(), metas = financeProfile.savingsGoals || [];
+            return `<div class="fin-plan-extras">
+                <section class="finance-panel fin-res-panel">
+                    <div class="fin-res-cab"><h3>ritmo.</h3><button class="vista-btn" onclick="openFinanceRitmoModal()">ver a fondo.</button></div>
+                    <p class="fin-plan-frase">${r.suficiente ? RITMO_VEREDICTOS[r.nivel] : 'todavía te estoy conociendo.'}</p>
+                    <div class="fin-res-nota">${r.suficiente ? `Llevas <b>${financeMoney(r.llevas)}</b> de gasto del día a día; a estas alturas lo normal son <b>${financeMoney(r.hoyFranja.medio)}</b>.` : `Este mes llevas <b>${financeMoney(r.llevas)}</b> de gasto del día a día. Con dos meses completos te digo si es lo normal en ti.`}</div>
+                </section>
+                ${renderWishlistSection()}
+                ${metas.length ? renderFinanceSavingsGoals() : ''}
+            </div>`;
+        }
+
         function renderRitmoBody() {
             const r = financeRitmoDatos();
             if (!r.suficiente) {
                 return `<div class="ritmo-veredicto">todavía te estoy conociendo.</div>
                     <div class="ritmo-frase">Para saber qué es normal en ti necesito al menos dos meses completos de movimientos${r.meses ? ` y por ahora tengo ${r.meses}` : ''}. Mientras tanto: este mes llevas <b>${financeMoney(r.llevas)}</b> de gasto del día a día.</div>`;
             }
-            const veredictos = {
-                contenido: 'vas más contenido que de costumbre.',
-                normal: 'vas en tu ritmo de siempre.',
-                alto: 'este mes vas por encima de lo habitual.',
-                muy: 'este mes estás gastando bastante más de lo que es normal en ti.'
-            };
             const nombreCat = id => id ? (financeProCategoryById(id)?.name || 'otros').toLowerCase() : 'sin categoría';
             const frases = [];
             const restantes = r.diasMes - r.dia;
@@ -1654,7 +1452,7 @@
             if (ahorro && ahorro.diff < 0) frases.push(`En <b>${escapeHtml(nombreCat(ahorro.cat))}</b> vas ${financeMoney(-ahorro.diff)} por debajo de lo habitual.`);
             if (r.otrosAnios) frases.push(`En ${r.mesNombre} de ${r.otrosAnios.n === 1 ? 'otro año' : 'otros años'}, a día ${r.dia} solías llevar <b>${financeMoney(r.otrosAnios.valor)}</b>.`);
             return `
-                <div class="ritmo-veredicto ${r.nivel}">${veredictos[r.nivel]}</div>
+                <div class="ritmo-veredicto ${r.nivel}">${RITMO_VEREDICTOS[r.nivel]}</div>
                 <div class="ritmo-frase">A día ${r.dia} sueles llevar <b>${financeMoney(r.hoyFranja.medio)}</b> de gasto del día a día. Este mes llevas <b>${financeMoney(r.llevas)}</b>.</div>
                 ${r.fueraMes && (r.fueraMes.viaje || r.fueraMes.fijos || r.fueraMes.otros) ? `<div class="ritmo-frase ritmo-fuera">El día a día no cuenta ${[r.fueraMes.viaje && `<b>${financeMoney(r.fueraMes.viaje)}</b> de viajes`, r.fueraMes.fijos && `<b>${financeMoney(r.fueraMes.fijos)}</b> de suscripciones y gastos fijos`, r.fueraMes.otros && `<b>${financeMoney(r.fueraMes.otros)}</b> de inversión y coleccionables`].filter(Boolean).join(", ")}, ni los traspasos entre tus cuentas. Por eso es menos que el gasto total del mes.</div>` : ""}
                 ${renderRitmoGrafica(r)}
@@ -1887,53 +1685,6 @@
             `);
         }
 
-        // Resto en desuso desde el rediseño: esto abría la tarjeta
-        // resumen (renderInvestmentPanel) metida dentro de otro modal —
-        // un doble popup sin sentido. Va directa al modal real.
-        function openFinanceLargoPlazoModal() {
-            openLongTermModal();
-        }
-
-        function openFinanceMetasModal() {
-            showModal(renderFinanceSavingsGoals());
-        }
-
-        // TARJETA BITACORA: el molde único (nombre arriba a la izquierda,
-        // icono SIEMPRE abajo a la derecha, cifra abajo a la izquierda del
-        // icono cuando la hay, sólido/contorno alternando). "Planificación
-        // a futuro" y "Otros ahorros" ya no van separados (uno inline, el
-        // otro en un popup aparte) — las 7 tarjetas fijas + las cuentas
-        // propias viven todas juntas en una sola fila con scroll horizontal.
-        function renderFinanceBitacoraCard(label, iconSvg, variant, onClick, value, negative) {
-            const hasValue = value !== undefined;
-            const valueText = negative ? `(${financeMoney(value)})` : financeMoney(value);
-            return `
-                <button class="finance-plan-btn finance-plan-btn-${variant} finance-bitacora-card ${hasValue ? 'finance-bitacora-card-with-value' : ''}" ${onClick ? `onclick="${onClick}"` : ''}>
-                    <div class="finance-plan-btn-label">${escapeHtml(label)}</div>
-                    <div class="finance-bitacora-card-foot">
-                        ${hasValue ? `<div class="finance-bitacora-card-value">${valueText}</div>` : ''}
-                        <div class="finance-plan-btn-icon">${iconSvg}</div>
-                    </div>
-                </button>`;
-        }
-
-        function renderFinancePlanRow() {
-            const recurring = financeRecurringTotal();
-            const cards = [
-                renderFinanceBitacoraCard('ritmo.', FINANCE_ICON_PULSE, 'solid', 'openFinanceRitmoModal()'),
-                renderFinanceBitacoraCard('metas.', FINANCE_ICON_CROSSHAIR, 'solid', 'openFinanceMetasModal()'),
-                renderFinanceBitacoraCard('recurrentes.', FINANCE_ICON_REFRESH_BOLD, 'outline', 'openRecurringExpensesModal()', recurring, true),
-                collectibles.length ? renderFinanceBitacoraCard('coleccionables.', FINANCE_ICON_CLUSTER_BOLD, 'solid', "closeModal();switchView('collectibles')", financeCollectiblesTotal()) : ''
-            ];
-            const customCards = (financeProfile.customAccounts || []).map((a, i) =>
-                renderFinanceBitacoraCard(`${a.name.toLowerCase()}.`, FINANCE_ICON_CARD, i % 2 === 0 ? 'outline' : 'solid', `openCustomAccountEditor('${a.id}')`, a.balance)
-            );
-            return `<div class="finance-bitacora-row">
-                ${cards.join('') + customCards.join('')}
-                <button class="finance-plan-btn finance-plan-btn-outline finance-bitacora-add" onclick="openFinanceAccountsConfig()" title="Cuenta propia">+</button>
-            </div>`;
-        }
-
         function mdEscape(s) {
             return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
         }
@@ -2113,6 +1864,7 @@
         // de la barra de pestañas en pantalla, para que no salte el scroll al pasar a una más corta o más larga.
         let financeTab = 'cuentas';
         const financeConGrafica = html => /class="finance-panel fin-grafica/.test(html);
+        function finBuscarPestana(tab) { (document.getElementById('finance-tab-cuerpo') ? cambiarPestanaFinanzas : mobileFinPestana)(tab); }
         function cambiarPestanaFinanzas(tab) {
             if (tab === financeTab) return;
             financeTab = tab;
@@ -2166,42 +1918,38 @@
             if (financeTab === 'movimientos') return renderFinanceProIncidencias() + renderFinanceProTxSection();
             if (financeTab === 'planificacion') return `
                 ${renderFinanceBudgetUnifiedPanel()}
-                ${renderFinancePlanRow()}`;
+                ${renderFinPlanExtras()}`;
             return `
                 ${renderFinanceProChartPanel()}
                 ${renderFinanzasPatrimonio()}
                 ${renderFinanceProReviewBanner()}
                 ${renderAvisoPresupuestos()}
-                ${renderSuscripcionesDetectadas()}
-                ${renderFinanceNetworthCard()}`;
+                ${renderSuscripcionesDetectadas()}`;
         }
 
         // Lo que se usa de vez en cuando, en un menú: seis botones iguales delante de las pestañas hacían que Finanzas
         // pareciera un panel de administración. Importar está a la vista en movimientos.
-        function finAccionesMenu(boton) {
-            abrirMenuAcciones(boton, [
-                ['salud.', () => openSaludFinanzas()],
-                ['cuentas y saldos iniciales.', openFinanceProAccountsSettings],
-                ['categorías.', openFinanceProCategoriesModal],
-                ['reglas de importación.', openFinanceProRulesModal],
-                ['recibos.', () => openRecibos()],
-                ['resumen fiscal.', () => openResumenFiscal()],
-                ...(document.body.classList.contains('dev-mode') && typeof openNuevaCuentaConjunta === 'function' ? [['cuentas conjuntas.', openNuevaCuentaConjunta]] : []),
-                ['corregir registros.', openFinanceHistoryCorrectionModal],
-                ['inversión desde.', openInversionDesde],
-                ['exportar para tu ia.', exportFinanceMarkdown],
-                ['deshacer importación.', openDeshacerImportacion],
-            ]);
-        }
-
-        function finMovimientosMenu(boton) {
-            abrirMenuAcciones(boton, [
-                ['registro rápido.', openFinanceProQuickCaptureModal],
-                ['buscar duplicados.', openFinanceProDuplicatesModal],
-                ['gastos de un viaje.', openFinanceProViajeModal],
-                ['¿me lo puedo permitir?', openPuedoPermitirme],
-            ]);
-        }
+        // Cada cosa en un solo menú, y los mismos en el móvil: aquí lo que es de Finanzas entera; en movimientos, lo que se
+        // hace con ellos. Lo de arreglar el histórico está con las cuentas.
+        const finAcciones = () => [
+            ['salud.', () => openSaludFinanzas()],
+            ['cuentas y saldos.', openFinanceProAccountsSettings],
+            ['categorías.', openFinanceProCategoriesModal],
+            ['reglas de importación.', openFinanceProRulesModal],
+            ['resumen fiscal.', () => openResumenFiscal()],
+            ...(document.body.classList.contains('dev-mode') && typeof openNuevaCuentaConjunta === 'function' ? [['cuentas conjuntas.', openNuevaCuentaConjunta]] : []),
+            ['exportar para tu ia.', exportFinanceMarkdown],
+        ];
+        const finAccionesMovimientos = () => [
+            ['registro rápido.', openFinanceProQuickCaptureModal],
+            ['gastos programados.', openFinanceProProgramadosModal],
+            ['recibos.', () => openRecibos()],
+            ['buscar duplicados.', openFinanceProDuplicatesModal],
+            ['gastos de un viaje.', openFinanceProViajeModal],
+            ['deshacer importación.', openDeshacerImportacion],
+        ];
+        function finAccionesMenu(boton) { abrirMenuAcciones(boton, finAcciones()); }
+        function finMovimientosMenu(boton) { abrirMenuAcciones(boton, finAccionesMovimientos()); }
 
         function renderFinanceProDashboard() {
             window._finAnimar = !document.querySelector('#content .finance-dashboard');
@@ -2248,6 +1996,10 @@
                 }).join('')}
                 <button class="btn-secondary" style="margin-bottom:10px" onclick="openNuevaCuentaProModal()">+ nueva cuenta.</button>
                 <button class="btn-modal-primary" onclick="saveFinanceProAccountsSettings()">guardar.</button>
+                <div class="modal-label" style="margin-top:22px">otras cuentas y el histórico.</div>
+                <button class="btn-secondary" onclick="openFinanceAccountsConfig()">cuentas a mano, sin movimientos.</button>
+                <button class="btn-secondary" style="margin-top:8px" onclick="openFinanceHistoryCorrectionModal()">corregir los últimos meses de la gráfica.</button>
+                <button class="btn-secondary" style="margin-top:8px" onclick="openInversionDesde()">desde cuándo inviertes.</button>
                 <button class="btn-secondary" style="margin-top:14px;color:var(--c-dc2626)" onclick="openRestablecerFinanzas()">restablecer finanzas.</button>
             `);
         }
@@ -2509,7 +2261,7 @@
                     <div class="finance-kicker">movimientos.</div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
                         <button class="finance-oneoff-btn" onclick="openFinanceProImportModal()">importar extracto.</button>
-                        <button class="finance-oneoff-btn" onclick="openFinanceProProgramadosModal()">programar gastos.${financePro.programados?.length ? ` <span class="finance-programados-count">${financePro.programados.length}</span>` : ''}</button>
+                        <button class="finance-oneoff-btn" onclick="openFinanceProProgramadosModal()">gastos programados.${financePro.programados?.length ? ` <span class="finance-programados-count">${financePro.programados.length}</span>` : ''}</button>
                         <button class="finance-oneoff-btn finance-chart-config-btn" onclick="openFinanceProTransactionModal()">nuevo movimiento.</button>
                         <button class="vista-icono-btn" onclick="finMovimientosMenu(this)" aria-label="más acciones" title="más acciones"><i class='ico ico-puntos' aria-hidden=true></i></button>
                     </div>
@@ -3088,7 +2840,7 @@
             financeProNewCatColor = FINANCE_PRO_PALETTE[0];
             showModal(`
                 <div class="modal-title">Categorías</div>
-                <div class="finance-modal-note" style="margin-bottom:10px">Los límites de gasto se ponen en la planificación de largo plazo, vinculando una casilla a la categoría.</div>
+                <div class="finance-modal-note" style="margin-bottom:10px">Los límites de gasto se ponen en el presupuesto del mes, vinculando una casilla a la categoría.</div>
                 <div id="finance-pro-cat-list">${renderFinanceProCategoryList()}</div>
                 <div class="modal-label" style="margin-top:14px">Nueva categoría</div>
                 <input id="new-cat-name" class="modal-input" placeholder="Nombre">
@@ -4400,39 +4152,6 @@
             financePro.lotes = [{ id: lote, cuando: Date.now(), cuenta: m.account, archivo: imp.huellaArchivo || '', filas: rows.length, nuevos },
                 ...(Array.isArray(financePro.lotes) ? financePro.lotes : [])].slice(0, 30);
             return { added, skipped, conciliados, completados, anulados, categorizados, traspasos, lote };
-        }
-
-        // ============================================================
-        //  SUSCRIPCIONES Y GASTOS FIJOS (paralelas)
-        // ============================================================
-        function renderRecurringColumn(type, label, icon) {
-            const items = entries.filter(e => e.type === type);
-            const active = items.filter(i => i.active !== false);
-            const total = active.reduce((s, e) => s + cobroAlMes(e), 0);
-            const hoy = todayISO(), proximo = e => cobroProximo(e, hoy) || '9999';
-            if (active.length) suscripcionesPedirLogos();
-            const sorted = [...active].sort((a, b) => proximo(a).localeCompare(proximo(b)));
-            return `
-            <div style="flex:1;min-width:260px">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                    <div style="font-weight:700;font-size:14px">${icon} ${label}</div>
-                    ${type === 'subscription' ? `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openGestorSuscripciones()">gestionar.</button>` : `<button class="btn-secondary" style="width:auto;padding:4px 10px;font-size:12px" onclick="openNewEntry('${type}')">+ añadir.</button>`}
-                </div>
-                <div class="card" style="margin-bottom:12px">
-                    <div class="card-title">${active.some(e => cobroDe(e).cada > 1) ? 'Media al mes' : 'Total mensual'}</div>
-                    <div class="card-value">${financeMoney(total)}</div>
-                    <div class="card-sub">${active.length} activos, ${financeMoney(total * 12)} al año</div>
-                </div>
-                ${sorted.length ? sorted.map(s => `
-                    <div class="entry-item" data-open-entry="${s.id}">
-                        ${logoSuscripcionHtml(s, 'entry-logo')}
-                        <div class="entry-info">
-                            <div class="entry-title">${escapeHtml(s.title)}</div>
-                            <div class="entry-meta">${cobroCuando(s)}</div>
-                        </div>
-                        <span style="font-weight:600;font-size:13px">${financeMoney(cobroDe(s).importe)}</span>
-                    </div>`).join('') : `<div style="font-size:12px;color:var(--text-secondary);padding:8px 0">Nada por aquí todavía</div>`}
-            </div>`;
         }
 
         // ============================================================

@@ -329,10 +329,14 @@ function renderGestorSuscripciones() {
         <div class="subs-fila-importe">${financeMoney(cobroDe(e).importe)}</div>
         <div class="subs-fila-botones">${botones}</div>
     </div>`;
+    const fijos = entries.filter(e => e.type === 'fixed_expense' && e.active !== false).sort((a, b) => proximo(a).localeCompare(proximo(b)));
     return `
         <p class="subs-resumen">${activas.length ? `${activas.length} ${activas.length === 1 ? 'activa' : 'activas'}, ${financeMoney(total)} al mes${activas.some(e => cobroDe(e).cada > 1) ? ' de media' : ''}, ${financeMoney(total * 12)} al año.` : 'Ninguna activa.'}</p>
         ${[...activas].sort((a, b) => proximo(a).localeCompare(proximo(b))).map(e => fila(e, cobroCuando(e), `<button class="subs-btn" onclick="suscripcionDarDeBaja('${jsAttr(e.id)}')">dar de baja.</button>`)).join('')}
         <button class="subs-anadir" onclick="closeModal();openNewEntry('subscription')">+ añadir.</button>
+        <div class="subs-seccion">gastos fijos.${fijos.length ? ` ${financeMoney(fijos.reduce((s, e) => s + cobroAlMes(e), 0))} al mes.` : ''}</div>
+        ${fijos.map(e => fila(e, cobroCuando(e), `<button class="subs-btn" onclick="openEditEntry('${jsAttr(e.id)}')">editar.</button>`)).join('')}
+        <button class="subs-anadir" onclick="closeModal();openNewEntry('fixed_expense')">+ añadir.</button>
         ${deBaja.length ? `<div class="subs-seccion">dadas de baja.</div>${deBaja.map(e => {
             const baja = suscripcionBajaAbierta(e), cobros = suscripcionCobrosTrasBaja(e);
             const texto = (baja ? `desde el ${suscripcionFechaCorta(baja.desde)}` : 'de baja') + (cobros.length ? `, <em>sigue cobrando: ${financeMoney(cobros[0].amount)} el ${suscripcionFechaCorta(cobros[0].date)}</em>` : '');
@@ -343,7 +347,7 @@ function renderGestorSuscripciones() {
 function openGestorSuscripciones() {
     // Mismo aspecto que el modal de un día (hoja-dia): X gruesa y sin marcar al abrir.
     openSheet({ mode: 'detalle', clase: 'hoja-dia', content: `
-        <div class="modal-title">suscripciones.<button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
+        <div class="modal-title">suscripciones y fijos.<button class="modal-close" onclick="closeModal()"><i class='ico ico-x' aria-hidden=true></i></button></div>
         <div id="gestor-suscripciones">${renderGestorSuscripciones()}</div>
     ` });
 }
