@@ -183,11 +183,11 @@ fun TituloSeccion(texto: String, detalle: String? = null, accion: Pair<String, (
     }
 }
 
-/// Título de sección que precede a una tarjeta: «Este mes.» en tinta secundaria.
+/// Título de sección que precede a una tarjeta: «este mes.» en tinta secundaria.
 @Composable
 fun EtiquetaSeccion(texto: String, accion: Pair<String, () -> Unit>? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Medida.xxs), verticalAlignment = Alignment.CenterVertically) {
-        Text(texto.conMayusculaInicial(), style = Letra.rotulo, color = Lienzo.tintaSecundaria, modifier = Modifier.semantics { heading() })
+        Text(texto, style = Letra.rotulo, color = Lienzo.tintaSecundaria, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.weight(1f))
         if (accion != null) {
             Text(accion.first, style = Letra.enlace, color = Lienzo.tinta, modifier = Modifier.pulsable(0.94f) { accion.second() })

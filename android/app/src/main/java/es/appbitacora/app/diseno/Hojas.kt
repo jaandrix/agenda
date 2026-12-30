@@ -1,5 +1,10 @@
 package es.appbitacora.app.diseno
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +73,10 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
         forzado[0] = true
         alcance.launch { estado.hide() }.invokeOnCompletion { alCerrar() }
     }
+    // Alta como mucho hasta la barra de estado: con el teclado fuera, el título quedaba debajo de la hora.
+    val densidad = LocalDensity.current
+    val barras = WindowInsets.systemBars
+    val alto = with(densidad) { (LocalWindowInfo.current.containerSize.height - barras.getTop(densidad) - barras.getBottom(densidad)).toDp() } - 4.dp - Medida.s * 3
     ModalBottomSheet(
         onDismissRequest = alCerrar,
         sheetState = estado,
@@ -76,7 +85,7 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
         scrimColor = Lienzo.velo,
         dragHandle = { Box(Modifier.padding(vertical = Medida.s).width(36.dp).height(4.dp).clip(CircleShape).background(tirador)) },
     ) {
-        Column(Modifier.fillMaxWidth().imePadding()) { contenido(cerrar) }
+        Column(Modifier.fillMaxWidth().heightIn(max = alto).imePadding()) { contenido(cerrar) }
     }
 }
 
