@@ -67,12 +67,12 @@ final class AppCoordinator {
     let entorno: AppEnvironment
     private(set) var fase: FaseApp = .arrancando
     private(set) var sesion: Sesion?
-    var pestana: Pestana = .inicio
+    var pestana: Pestana = .inicio { didSet { if pestana != oldValue { Fluidez.vigilar("abrir " + Medidas.nombre(pestana)) } } }
     var modal: Modal?
     // Lo que aún no es nativo: su página concreta de la web, a pantalla completa.
     var web: URL?
     // La pila de «más.»: los apartados se abren por su vista de la web («transporte», «events»...).
-    var rutaMas: [String] = []
+    var rutaMas: [String] = [] { didSet { if rutaMas != oldValue, let v = rutaMas.last { Fluidez.vigilar("abrir " + Apartados.nombre(v)) } } }
     private(set) var bloqueada = false
     private(set) var velo = false
     private(set) var intenciones: [IntencionEntrante]

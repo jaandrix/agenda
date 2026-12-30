@@ -73,6 +73,7 @@ struct BitacoraNativeApp: App {
                     .task {
                         await coordinador.arrancar()
                         if DemoPortada.activa, let p = DemoPortada.pestana { coordinador.pestana = p }
+                        if DemoPortada.activa { await DemoPortada.atenderOrdenes(coordinador) }
                     }
             }
         }
