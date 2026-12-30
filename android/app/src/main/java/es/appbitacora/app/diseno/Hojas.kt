@@ -1,5 +1,6 @@
 package es.appbitacora.app.diseno
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -32,6 +33,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
@@ -87,10 +89,13 @@ fun Hoja(alCerrar: () -> Unit, intentarCerrar: () -> Boolean = { true }, color: 
         scrimColor = Lienzo.velo,
         // El hueco de la barra va dentro del alto máximo; el del teclado ya lo descuenta Material del sitio de la hoja.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        // Material, con «atrás», cierra aunque se le diga que no: se atiende aquí abajo.
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         dragHandle = { Box(Modifier.padding(vertical = Medida.s).width(36.dp).height(4.dp).clip(CircleShape).background(tirador)) },
     ) {
         // Se lee aquí dentro: la hoja es otra ventana y el teclado solo cuenta en ella.
         val teclado = WindowInsets.ime
+        BackHandler { if (puede()) cerrar() }
         Column(
             Modifier.fillMaxWidth().layout { medible, c ->
                 val p = medible.measure(c.copy(minHeight = 0, maxHeight = minOf(c.maxHeight, (alto - teclado.getBottom(this)).coerceAtLeast(0))))

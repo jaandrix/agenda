@@ -159,15 +159,15 @@ class RecorridoTest {
             esperar("nueva tarea.")
             ui.onNodeWithContentDescription("qué hay que hacer.").performTextInput("comprar pilas")
             Thread.sleep(1_000) // la hoja se recoloca al salir el teclado
-            captura("06a-antes")
-            println("ANTES ${hay("¿descartar los cambios?")} ${ui.onNodeWithText("media.").getBoundsInRoot()}")
-            ui.onNodeWithText("media.").performScrollTo()
-            captura("06b-desplazada")
-            println("DESPUES ${hay("¿descartar los cambios?")} ${ui.onNodeWithText("media.").getBoundsInRoot()}")
-            ui.onNodeWithText("media.").performClick()
             captura("06-editor")
-            ui.onNodeWithText("nueva tarea.").performScrollTo()
             assertTrue("el título queda bajo la hora", ui.onNodeWithText("nueva tarea.").getBoundsInRoot().top >= 60.dp)
+            ui.onNodeWithText("fecha límite.").performScrollTo()
+            tocar("media.")
+            // Atrás con cambios pregunta, y «seguir.» los conserva.
+            repeat(3) { if (!hay("¿descartar los cambios?")) atras() }
+            esperar("¿descartar los cambios?")
+            tocar("seguir.")
+            ui.waitUntilDoesNotExist(hasText("¿descartar los cambios?"), 5_000)
             tocar("guardar.")
             cuando("creada") { dia("$hoy").any { it["title"].texto == "comprar pilas" && it["prioridad"].texto == "media" } }
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
