@@ -453,15 +453,20 @@ const GUIA = [
     {
         id: 'objetivos', grupo: 'desarrollo', titulo: 'objetivos.',
         lema: 'Lo que quieres conseguir, y cómo.',
-        intro: 'Objetivos a corto, medio y largo plazo: numéricos (con progreso, por ejemplo «leer 20 libros») o con hitos.',
+        intro: 'Ponte una meta y mira cuánto llevas. Muchas las cuenta Bitácora sola con lo que ya apuntas: libros, series y películas, patrimonio, inversiones, ahorro, rutinas, tareas, exámenes o viajes.',
+        pasos: ['Pulsa <b>añadir.</b> y elige cómo se mide: <b>automático.</b>, <b>con un número.</b>, <b>con hitos.</b> o <b>sí o no.</b>', 'Si es automático, di qué cuenta, la meta y desde cuándo. Antes de guardar ves lo que llevas ahora mismo.', 'Al llegar a la meta se marca solo como conseguido y te avisa. Si no estás de acuerdo, vuelve a abrirlo.'],
         botones: [
-            [guiaBoton('Lista, Tablero'), 'Por plazo o en columnas por estado.'],
+            [guiaBoton('en curso. / conseguidos. / todos.'), 'Lo que tienes entre manos, por plazos, con lo que acaba antes arriba; y lo conseguido, por años.'],
+            [guiaBoton('○'), 'Márcalo tú como conseguido, o vuelve a abrirlo. También se puede deshacer.'],
+            [guiaBoton('poner en lo primero.'), 'En los tres puntos de cada objetivo: lo sube arriba del todo.'],
+            [guiaBoton('tablero.'), 'En columnas por estado, para arrastrarlos.'],
             [guiaBoton('Método'), 'Cuatro prácticas japonesas para trabajar cada objetivo (debajo).'],
             [guiaBoton('mandala.'), 'Método Harada (el de Shohei Ohtani): el objetivo en el centro, ocho pilares y ocho acciones por pilar. <b>→ rutina.</b> convierte una acción en hábito.'],
             [guiaBoton('paso kaizen.'), 'El gesto más pequeño que te acerca, cada día. Se lleva como rutina con su racha.'],
             [guiaBoton('para qué.'), 'Por qué lo quieres, para ti y para los demás: lo que te sostiene cuando cuesta.'],
             [guiaBoton('hansei.'), 'Cada semana: qué salió bien, qué no y qué parte fue tuya, y qué cambias.'],
         ],
+        trucos: ['Pulsa un objetivo automático para ver qué ha contado. Un libro o una serie sin fecha de fin no entra en «este año».', 'Lo conseguido se queda así aunque la cifra baje después.'],
     },
     {
         id: 'proyectos', grupo: 'desarrollo', titulo: 'proyectos.',

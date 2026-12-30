@@ -740,6 +740,7 @@
         function saveData() {
             ajustarPausasDeViajes();
             invalidarCachesDerivadas();
+            try { objetivosRevisar(); } catch (e) { console.error(e); }
             if (saveEnCola) return saveEnCola;
             const empezar = () => { saveEnCola = null; return doSaveData(); };
             cambiosHechos++;

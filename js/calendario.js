@@ -47,6 +47,7 @@
             // doble (y dejaba ids repetidos). Solo se lanzan las cargas de
             // datos que rellenan esos apartados, como antes.
             if (currentView === 'finances') prepararFinanzasYGuardar();
+            if (currentView === 'goals') objetivosRevisarYGuardar();
             if (mobileStandaloneActive) {
                 if (content.firstChild) content.innerHTML = '';
                 ({

@@ -56,7 +56,7 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   guardar, borrar, exportar) → `calendario` (dispatcher `render()`, Home, tiempo) →
   `resumen` (panorama, patrones, avisos) → `ocio` → `viajes` →
   `trabajo-estudios` → `agenda-laboral` → `enlaces-proyectos` → `eventos` → `ajustes` (y notificaciones
-  push) → `notas-objetivos` → `finanzas` → `finanzas-pro` → `documentos` → `vault` →
+  push) → `notas-objetivos` → `objetivos` → `finanzas` → `finanzas-pro` → `documentos` → `vault` →
   `conector` → `inicio` (init) → `nativo` → `actualizaciones` → `compra` → `estudiar` → `test` → `conexiones` → `metodo` → `universidad` → `profesorado` → `profesorado-aula` → `cv` → `social` → `perfil` → `bienvenida` → `ejemplo` → `invitar` → `asistente` → `tumes` → `servicios` → `compartir` → `guia` → `guia-ia` → `landing`.
   - Todas las funciones y variables de primer nivel son globales y compartidas entre
     archivos, así que **los nombres no pueden repetirse** entre archivos (un `let`/`const`
@@ -123,7 +123,7 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   `vtCortar()` lo acaba al abrir una capa. **No poner clases de estado en `body` con reglas que acaben en `> *`**: rehacían los estilos de toda
   la página en cada cambio (`en-portada`, que ahora va en `#main-header`).
   Lo mismo con `:has(...) > *`: una regla así rehacía los estilos enteros con cualquier cambio, incluido el reloj de cada segundo (143 ms frente a
-  9,5). El estado va en una clase del contenedor (`.con-grafica`, `.con-metas`); `comprobar.mjs` lo vigila. Renderizar no anima. Al volver a la app, `alVolverEscalonado`
+  9,5). El estado va en una clase del contenedor (`.con-grafica`); `comprobar.mjs` lo vigila. Renderizar no anima. Al volver a la app, `alVolverEscalonado`
   (inicio.js) reparte la nube, la bandeja y lo demás, y se cancela si se vuelve a ocultar. Finanzas cachea los saldos por pintado
   (`financeSaldosCache`, se vacía en `render()` e `invalidarCachesDerivadas()`).
 - **Avisos dentro de la app (`js/avisos.js`, 28-12):** la campana y «para ti.» del apartado `avisos` pintan `computeNotifItems()` (grupos hoy,
@@ -433,6 +433,7 @@ a menor resolución.
 - **Conexiones (`js/conexiones.js`, vista `graph`, antes "grafo"):** relaciones sacadas
   de los datos (lo que pasa durante cada viaje, partidos por equipo, personas, etiquetas,
   asignaturas, lugares, [[enlaces]]) con una constelación por centro.
+- **Objetivos (30-12, `js/objetivos.js`):** se miden de cuatro formas: automático (`auto: { fuente, desde, hasta?, ref?, reabierto? }`, fuentes en `OBJETIVO_FUENTES`), con número, con hitos o sí/no. `objetivoMedida(g)` calcula al pintar; `objetivosRevisar()` (en cada `saveData`, al arrancar y al abrir el apartado) pone la copia (`currentValue`, `status`, `completadoEn`) que leen el iPhone y el conector, y da por conseguido lo que llega. Uno reabierto a mano no se vuelve a completar con la misma meta. **Una fuente nueva se añade también a `OBJETIVO_AUTO` en bitacora-mcp.** `fijado` = «lo primero.»; `limite` = fecha. Pruebas: `node --test pruebas/objetivos.mjs`.
 - **Objetivos → método (`js/metodo.js`):** mandala del método Harada (8 pilares × 8
   acciones, cada acción puede pasar a Hábitos), paso kaizen (hábito ligado al
   objetivo), "para qué" y hansei semanal (lista global `hansei`).

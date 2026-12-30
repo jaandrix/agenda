@@ -5,6 +5,7 @@
         //  OPEN NEW ENTRY (FAB)
         // ============================================================
         function openNewEntry(type) {
+            if (type === 'goal') { openEditarObjetivo(null); return; }
             editId = null;
             editSerie = null;
             editType = type;
@@ -77,26 +78,6 @@
                 }
                 if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
                 fields+=renderEntryDocsSection('projects',entry.id,'Documentos');
-            }else if(entry.type==='goal'){
-                const termLabel = { short:'Corto plazo', medium:'Medio plazo', long:'Largo plazo' }[entry.term] || '';
-                fields+=detailField('Plazo',termLabel);
-                fields+=detailField('Estado',escapeHtml(entry.status||''));
-                const gPct = goalProgressPct(entry);
-                if(gPct!==null){
-                    fields+=`<div class="entry-detail-field" style="grid-column:1/-1"><div class="entry-detail-label">Progreso</div>
-                        <div class="progress-bar-bg" style="margin-bottom:6px"><div class="progress-bar-fill" style="width:${gPct}%;background:var(--c-2563eb)"></div></div>
-                        <div class="entry-detail-value">${goalNumber(entry.currentValue)} / ${goalNumber(entry.targetValue)} ${escapeHtml(entry.unit||'')}, ${gPct}%</div></div>`;
-                }
-                const milestones=Array.isArray(entry.milestones)?entry.milestones:[];
-                if(milestones.length){
-                    const msDone=milestones.filter(m=>m.done).length;
-                    fields+=`<div class="entry-detail-field" style="grid-column:1/-1"><div class="entry-detail-label">Hitos: ${msDone}/${milestones.length}</div>
-                        ${milestones.map((m,i)=>`<label class="project-task-row" onclick="event.stopPropagation()"><input type="checkbox" ${m.done?'checked':''} onchange="toggleGoalMilestone('${entry.id}',${i})"><span class="${m.done?'done':''}">${escapeHtml(m.text)}</span></label>`).join('')}</div>`;
-                }
-                fields+=renderGoalLinkedProjects(entry.id,entry.title||'');
-                if(entry.tags?.length)fields+=detailField('Etiquetas',entry.tags.map(t=>escapeHtml(t)).join(', '));
-                if(entry.notes)fields+=detailField('Notas',linkifyText(entry.notes));
-                fields+=renderEntryDocsSection('goals',entry.id,'Documentos');
             }else if(entry.type==='work'){
                 if(entry.company)fields+=detailField('Empresa',escapeHtml(entry.company));
                 if(entry.position)fields+=detailField('Cargo',escapeHtml(entry.position));
@@ -149,19 +130,13 @@
             const recomendarBtn = recomendable
                 ? `<button class="btn-secondary" style="width:auto;margin-left:auto" onclick="abrirRecomendarModal('${entry.id}')">recomendar.</button>`
                 : '';
-            return `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-sheet entry-detail-card"><div class="modal-title modal-title-contenido">${escapeHtml(entry.title||label)}</div><div style="font-size:11px;color:var(--text-secondary)">${label}</div>${detailExternalBtn}<div class="entry-detail-grid">${fields||detailField('Información','Sin información adicional')}</div>${renderBacklinksBlock(entry.id, entry.type==='goal' ? ['project'] : null)}${entry.portada ? `<div class="entry-detail-portada"><img src="${escapeHtml(entry.portada)}" alt="" style="background:url('${escapeHtml(portadaMiniatura(entry.portada).replace(/['()\\\s]/g, encodeURIComponent))}') center/cover"></div>` : ''}<div class="entry-detail-actions"><button class="btn-modal-primary" onclick="openEditEntry('${entry.id}')">editar.</button>${['book', 'movie', 'series', 'game'].includes(entry.type) ? `<button class="btn-secondary" style="width:auto" onclick="openElegirPortada('${entry.id}')">portada.</button>` : ''}<button class="btn-secondary" style="width:auto" onclick="deleteEntry('${entry.id}')">eliminar.</button><button class="btn-secondary" style="width:auto" onclick="closeModal()">cerrar.</button>${recomendarBtn}${entry.type==='event' && !entry.repite && entry.date >= todayISO() && amigos.length ? `<button class="btn-secondary" style="width:auto" onclick="openCompartirEvento('${entry.id}')">compartir.</button>` : ''}</div></div></div>`;
+            return `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-sheet entry-detail-card"><div class="modal-title modal-title-contenido">${escapeHtml(entry.title||label)}</div><div style="font-size:11px;color:var(--text-secondary)">${label}</div>${detailExternalBtn}<div class="entry-detail-grid">${fields||detailField('Información','Sin información adicional')}</div>${renderBacklinksBlock(entry.id, null)}${entry.portada ? `<div class="entry-detail-portada"><img src="${escapeHtml(entry.portada)}" alt="" style="background:url('${escapeHtml(portadaMiniatura(entry.portada).replace(/['()\\\s]/g, encodeURIComponent))}') center/cover"></div>` : ''}<div class="entry-detail-actions"><button class="btn-modal-primary" onclick="openEditEntry('${entry.id}')">editar.</button>${['book', 'movie', 'series', 'game'].includes(entry.type) ? `<button class="btn-secondary" style="width:auto" onclick="openElegirPortada('${entry.id}')">portada.</button>` : ''}<button class="btn-secondary" style="width:auto" onclick="deleteEntry('${entry.id}')">eliminar.</button><button class="btn-secondary" style="width:auto" onclick="closeModal()">cerrar.</button>${recomendarBtn}${entry.type==='event' && !entry.repite && entry.date >= todayISO() && amigos.length ? `<button class="btn-secondary" style="width:auto" onclick="openCompartirEvento('${entry.id}')">compartir.</button>` : ''}</div></div></div>`;
         }
-        function openEntryDetail(id){if(String(id).startsWith('lab_')){openCitaLaboral(id);return;}if(String(id).startsWith('srv_')){openServicioDetalle(id);return;}if(String(id).startsWith('sus_')){openSuscritoDetalle(id);return;}const entry=entradaPorId(id);if(!entry)return;if(entry.type==='travel'){closeModal();switchView('travels');openTripManager(id);return;}openSheet({content:renderEntryDetailModal(entry),propia:true,mode:'detalle'});if(entry.type==='work')loadWorkDocuments(entry.id);if(['project','goal','event'].includes(entry.type))loadEntryDocs(entry.type==='project'?'projects':entry.type==='goal'?'goals':'events',entry._serie||entry.id);}
+        function openEntryDetail(id){if(String(id).startsWith('lab_')){openCitaLaboral(id);return;}if(String(id).startsWith('srv_')){openServicioDetalle(id);return;}if(String(id).startsWith('sus_')){openSuscritoDetalle(id);return;}const entry=entradaPorId(id);if(!entry)return;if(entry.type==='goal'){openObjetivo(id);return;}if(entry.type==='travel'){closeModal();switchView('travels');openTripManager(id);return;}openSheet({content:renderEntryDetailModal(entry),propia:true,mode:'detalle'});if(entry.type==='work')loadWorkDocuments(entry.id);if(['project','event'].includes(entry.type))loadEntryDocs(entry.type==='project'?'projects':'events',entry._serie||entry.id);}
         async function toggleProjectTask(projectId,taskIndex){
             const project=entries.find(e=>e.id===projectId); if(!project||!Array.isArray(project.tasks)||!project.tasks[taskIndex])return;
             project.tasks[taskIndex].done=!project.tasks[taskIndex].done;
             try{await saveData();openEntryDetail(projectId);render();}catch(e){console.error(e);showToast('No se pudo guardar la tarea',true);}
-        }
-
-        async function toggleGoalMilestone(goalId,index){
-            const goal=entries.find(e=>e.id===goalId); if(!goal||!Array.isArray(goal.milestones)||!goal.milestones[index])return;
-            goal.milestones[index].done=!goal.milestones[index].done;
-            try{await saveData();openEntryDetail(goalId);render();}catch(e){console.error(e);showToast('No se pudo guardar el hito',true);}
         }
 
         // ============================================================
@@ -173,6 +148,7 @@
         function openEditEntry(id, alcance){
             const entry = entradaPorId(id);
             if (!entry) return;
+            if (entry.type === 'goal') { openEditarObjetivo(entry); return; }
             if (entry.repite && !alcance) { openSerieElegir('editar', id); return; }
             const soloDia = alcance === 'dia';
             const mostrada = soloDia ? { ...entry, repite: undefined, _soloDia: true } : entry._serie ? entries.find(e => e.id === entry._serie) : entry;
@@ -638,47 +614,6 @@
                 `;
             }
 
-            // ===== GOAL =====
-            else if (type === 'goal') {
-                const statuses = ['Pendiente', 'En progreso', 'Completado'];
-                const goalType = isEdit ? (entry.goalType || 'simple') : 'simple';
-                extraFields = `
-                    <div class="modal-row">
-                        <div><div class="modal-label">Plazo</div>
-                            <select id="modal-term" class="modal-input">
-                                <option value="short" ${isEdit && entry.term === 'short' ? 'selected' : ''}>Corto plazo</option>
-                                <option value="medium" ${isEdit && entry.term === 'medium' ? 'selected' : ''}>Medio plazo</option>
-                                <option value="long" ${isEdit && entry.term === 'long' ? 'selected' : ''}>Largo plazo</option>
-                            </select>
-                        </div>
-                        <div><div class="modal-label">Tipo</div>
-                            <select id="modal-goal-type" class="modal-input" onchange="document.getElementById('goal-numeric-fields').style.display=this.value==='numeric'?'block':'none'">
-                                <option value="simple" ${goalType === 'simple' ? 'selected' : ''}>Simple (estado)</option>
-                                <option value="numeric" ${goalType === 'numeric' ? 'selected' : ''}>Numérico (progreso)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div id="goal-numeric-fields" style="display:${goalType === 'numeric' ? 'block' : 'none'}">
-                        <div class="modal-row">
-                            <div><div class="modal-label">Valor actual</div><input type="number" step="any" id="modal-goal-current" class="modal-input" value="${isEdit ? escapeHtml(entry.currentValue ?? '') : ''}" placeholder="0"></div>
-                            <div><div class="modal-label">Objetivo</div><input type="number" step="any" id="modal-goal-target" class="modal-input" value="${isEdit ? escapeHtml(entry.targetValue ?? '') : ''}" placeholder="100"></div>
-                        </div>
-                        <div class="modal-label">Unidad</div>
-                        <input id="modal-goal-unit" class="modal-input" value="${isEdit ? escapeHtml(entry.unit || '') : ''}" placeholder="Ej: libros, €, km">
-                    </div>
-                    <div class="modal-label">Estado</div>
-                    <select id="modal-goal-status" class="modal-input">
-                        ${statuses.map(s => `<option value="${s}" ${isEdit && entry.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-                    </select>
-                    <div class="modal-label">Hitos (uno por línea; añade ✓ al final para marcarlo hecho)</div>
-                    <textarea id="modal-goal-milestones" class="modal-input" rows="3">${isEdit ? escapeHtml((entry.milestones || []).map(m => m.text + (m.done ? ' ✓' : '')).join('\n')) : ''}</textarea>
-                    <div class="modal-label">Etiquetas (separadas por comas)</div>
-                    <input id="modal-tags" class="modal-input" value="${isEdit ? escapeHtml((entry.tags || []).join(', ')) : ''}" placeholder="p.ej. personal, trabajo, 2026">
-                    <div class="modal-label">Notas</div>
-                    <textarea id="modal-notes" class="modal-input" rows="3">${isEdit ? escapeHtml(entry.notes || '') : ''}</textarea>
-                `;
-            }
-
             // ===== SUBSCRIPTION / FIXED_EXPENSE =====
             else if (type === 'subscription' || type === 'fixed_expense') {
                 extraFields = `
@@ -904,24 +839,6 @@
             } else if (type === 'document') {
                 entry.date = document.getElementById('modal-date')?.value || '';
                 entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
-            } else if (type === 'goal') {
-                entry.term = document.getElementById('modal-term')?.value || 'short';
-                entry.goalType = document.getElementById('modal-goal-type')?.value || 'simple';
-                if (entry.goalType === 'numeric') {
-                    entry.currentValue = parseFloat(document.getElementById('modal-goal-current')?.value) || 0;
-                    entry.targetValue = parseFloat(document.getElementById('modal-goal-target')?.value) || 0;
-                    entry.unit = document.getElementById('modal-goal-unit')?.value?.trim() || '';
-                }
-                entry.status = document.getElementById('modal-goal-status')?.value || 'Pendiente';
-                const milestonesRaw = document.getElementById('modal-goal-milestones')?.value?.split('\n').filter(t => t.trim()) || [];
-                entry.milestones = milestonesRaw.map(t => {
-                    const done = /(?:^|\s)(?:✓|✔|☑|\[x\]|x)$/i.test(t.trim());
-                    return { text: t.replace(/(?:\s+(?:✓|✔|☑|\[x\]|x))$/i, '').trim(), done };
-                });
-                entry.tags = (document.getElementById('modal-tags')?.value || '')
-                    .split(',').map(t => t.trim()).filter(Boolean);
-                entry.notes = document.getElementById('modal-notes')?.value?.trim() || '';
-                entry.date = entry.date || todayISO();
             } else if (type === 'subscription' || type === 'fixed_expense') {
                 const falta = cobroLeerFormulario(entry, editId ? entries.find(e => e.id === editId) : null);
                 if (falta) { showToast(falta, true); return; }

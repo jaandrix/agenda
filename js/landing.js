@@ -232,6 +232,7 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-30', rama: 'mind', nombre: 'objetivos que avanzan solos', para: 'quien se pone metas para el año.', texto: 'Leer veinte libros, ver diez series, llegar a una cifra ahorrada o cumplir una rutina cien días: Bitácora lo cuenta con lo que ya apuntas, enseña el porcentaje y avisa al llegar. El apartado entero es nuevo, con lo conseguido por años.' },
     { fecha: '2026-12-30', rama: 'mind', nombre: 'portadas al instante', para: 'quien apunta libros, series, pelis y juegos.', texto: 'Las portadas de Ocio están ya listas cuando lo abres, también sin conexión. Las series y los videojuegos se separan por estado, con lo que estás viendo o jugando arriba.' },
     { fecha: '2026-12-30', rama: 'todos', nombre: 'documentos en carpetas, con tu IA', para: 'quien guarda contratos, facturas y seguros.', texto: 'Sube varios a la vez y ordénalos en carpetas. Si le das permiso, Claude o ChatGPT los lee, propone dónde va cada uno y guarda los datos importantes con la frase exacta del documento. Lo que no esté escrito, no entra.' },
     { fecha: '2026-12-30', rama: 'todos', nombre: 'un lector de PDF que se lee de corrido', para: 'quien lee y estudia en PDF.', texto: 'Desliza y pasas de una página a otra sin pulsar nada. La búsqueda marca solo la palabra que buscas, y va de una a otra.' },

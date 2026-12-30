@@ -192,3 +192,19 @@ test('un cumpleaños del 29 de febrero sale el 28 los años que no lo tienen', a
     assert.doesNotMatch(await dia('2028-02-28', e), /Bisiesta/);
     assert.match(await dia('2028-02-29', e), /Bisiesta/);
 });
+
+test('objetivo automático: guarda qué cuenta y desde cuándo, y pide lo que falta', async () => {
+    fake.data = datos(); fake.cola = [];
+    await srv.llamar('u', 'objetivo', { accion: 'crear', titulo: 'Leer 20', automatico: 'libros', meta: 20, actual: 3, desde: '2027-01-01' });
+    const d = fake.cola[0].datos;
+    assert.deepEqual([d.auto, d.targetValue, d.unit, 'currentValue' in d], [{ fuente: 'libros', desde: '2027-01-01', hasta: '2027-12-31' }, 20, 'libros', false]);
+    await srv.llamar('u', 'objetivo', { accion: 'crear', titulo: 'Correr', automatico: 'racha', meta: 30, rutina: 'correr' });
+    assert.equal(fake.cola[1].datos.auto.ref, 'h1');
+    await assert.rejects(srv.llamar('u', 'objetivo', { accion: 'crear', titulo: 'x', automatico: 'libros' }), /meta/);
+    await assert.rejects(srv.llamar('u', 'objetivo', { accion: 'crear', titulo: 'x', automatico: 'rutina', meta: 3 }), /rutina/);
+});
+test('las fuentes de objetivos son las mismas en la app y en el conector', () => {
+    const app = readFileSync(new URL('../js/objetivos.js', import.meta.url), 'utf8').split('const OBJETIVO_FUENTES = {')[1].split('const OBJETIVO_GRUPOS')[0];
+    const deApp = [...app.matchAll(/^ {12}(\w+): \{ grupo/gm)].map(m => m[1]).filter(k => k !== 'cuenta').sort();
+    assert.deepEqual([...FUENTE.match(/const OBJETIVO_AUTO[^{]*\{(.*?)\};/)[1].matchAll(/(\w+):/g)].map(m => m[1]).sort(), deApp);
+});

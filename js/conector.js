@@ -535,7 +535,7 @@
                 const datosOp = cobroEsRecurrente(e) ? cobroAdaptarCambio(e, op.datos) : op.datos || {};
                 Object.keys(datosOp).forEach(k => { antes[k] = e[k]; });
                 // Lo que no tenía se guarda como null: un undefined se pierde al guardar y deshacer no lo quitaría.
-                ['cobro', 'avisoCobro', 'carpeta', 'resumen', 'datos', 'plazos'].forEach(k => { if (k in antes) antes[k] = antes[k] ?? null; });
+                ['cobro', 'avisoCobro', 'carpeta', 'resumen', 'datos', 'plazos', 'auto', 'limite'].forEach(k => { if (k in antes) antes[k] = antes[k] ?? null; });
                 const cambiaEstado = cobroEsRecurrente(e) && 'active' in datosOp && (e.active !== false) !== (datosOp.active !== false);
                 if (cambiaEstado) antes.bajas = e.bajas;
                 const { active: nuevoEstado, ...restoDatos } = datosOp;

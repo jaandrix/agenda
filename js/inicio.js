@@ -25,6 +25,7 @@
                 if (modoSinConexion) setTimeout(() => showToast('Sin conexión: estás viendo la copia guardada en este dispositivo.'), 900);
                 else if (copiaPendiente) saveData().catch(e => console.error(e));
                 prepararFinanzasYGuardar();
+                objetivosRevisarYGuardar();
                 // Pasar los ajustes de saldo antiguos a la marca se hacía al pintar Finanzas (y guardaba desde el pintado).
                 if (financeProUnificarAjustes()) saveData().catch(e => console.error(e));
                 if (examenesAEstudios()) { repintarTrasModal(); saveData().catch(e => console.error(e)); }
