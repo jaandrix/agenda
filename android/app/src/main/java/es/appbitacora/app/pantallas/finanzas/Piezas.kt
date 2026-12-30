@@ -26,7 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import es.appbitacora.app.datos.Dinero
+import es.appbitacora.app.datos.CifraFin
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.FilaMov
 import es.appbitacora.app.diseno.EtiquetaSeccion
@@ -73,8 +73,8 @@ fun <T> leerFinanzas(motor: MotorFinanzas, doc: DocumentoBitacora, llamada: Stri
 /// Las cifras, a la vista o tapadas.
 @Immutable
 data class Cifras(val ocultas: Boolean) {
-    operator fun invoke(v: Double, signo: Boolean = false) = if (ocultas) "•••" else Dinero.texto(v, signo)
-    fun pct(v: Double, signo: Boolean = false) = if (ocultas) "•••" else Dinero.porcentaje(v, signo)
+    operator fun invoke(v: Double, signo: Boolean = false) = if (ocultas) "•••" else CifraFin.texto(v, signo)
+    fun pct(v: Double, signo: Boolean = false) = if (ocultas) "•••" else CifraFin.porcentaje(v, signo)
 }
 
 @Composable

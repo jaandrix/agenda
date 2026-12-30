@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import es.appbitacora.app.datos.Dinero
+import es.appbitacora.app.datos.CifraFin
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.GraficaFin
 import es.appbitacora.app.diseno.Letra
@@ -66,7 +66,7 @@ fun GraficaPatrimonio(g: GraficaFin, cifras: Cifras, ponerRango: (String) -> Uni
                 color = if (cifras.ocultas || abs(c) < 0.005) Lienzo.tintaSecundaria else if (c > 0) Lienzo.naranjaProfundo else Lienzo.negativo)
             Text(if (i == null) g.sub else fechaCorta(g.fecha(i)) + ".", style = Letra.pie, color = Lienzo.tintaSecundaria, textAlign = TextAlign.Center)
             if (!cifras.ocultas) {
-                Linea(valores, i, "evolución ${g.periodo}: de ${Dinero.texto(valores[0])} a ${Dinero.texto(g.total)}.") { tocado = it }
+                Linea(valores, i, "evolución ${g.periodo}: de ${CifraFin.texto(valores[0])} a ${CifraFin.texto(g.total)}.") { tocado = it }
                 Row(Modifier.fillMaxWidth()) {
                     Text(fechaCorta(g.fecha(0)) + ".", style = Letra.pie, color = Lienzo.tintaTerciaria, modifier = Modifier.weight(1f))
                     Text(fechaCorta(g.fecha(valores.lastIndex)) + ".", style = Letra.pie, color = Lienzo.tintaTerciaria)

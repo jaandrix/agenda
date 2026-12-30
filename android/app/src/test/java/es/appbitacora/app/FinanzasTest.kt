@@ -1,7 +1,7 @@
 package es.appbitacora.app
 
 import es.appbitacora.app.datos.AplicarOperaciones
-import es.appbitacora.app.datos.Dinero
+import es.appbitacora.app.datos.CifraFin
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.OperacionFinanzas
@@ -76,8 +76,8 @@ class FinanzasTest {
 
     @Test
     fun lasCifrasSeEscribenComoEnLaWeb() {
-        fun t(v: Double, signo: Boolean = false) = Dinero.texto(v, signo).replace('\u00a0', ' ')
+        fun t(v: Double, signo: Boolean = false) = CifraFin.texto(v, signo).replace('\u00a0', ' ')
         assertEquals(listOf("1234,50 €", "12.345,60 €", "−0,05 €", "+3,00 €", "0,00 €"), listOf(t(1234.5), t(12345.6), t(-0.05), t(3.0, true), t(0.0, true)))
-        assertEquals("−12,5 %", Dinero.porcentaje(-12.5, true).replace('\u00a0', ' '))
+        assertEquals("−12,5 %", CifraFin.porcentaje(-12.5, true).replace('\u00a0', ' '))
     }
 }

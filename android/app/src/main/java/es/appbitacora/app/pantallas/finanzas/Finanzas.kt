@@ -252,7 +252,7 @@ private fun LazyListScope.pestanaPlan(m: ModeloPlanificacion, c: ModeloCuentas?,
                     BarraFina(maxOf(x.percentage, 2.0) / 100, when (x.status) { "superado" -> Lienzo.negativo; "aviso" -> Lienzo.aviso; else -> Lienzo.naranja })
                     Row {
                         Text((if (x.refunded > 0) "${cifras(x.refunded)} devueltos, " else "") + "el mes pasado ${cifras(x.lastMonth)}.", style = Letra.pie, color = Lienzo.tintaSecundaria, modifier = Modifier.weight(1f))
-                        Text(if (cifras.ocultas) "•••" else x.estado, style = Letra.pieFuerte, color = if (x.status == "superado") Lienzo.negativo else Lienzo.tinta)
+                        Text(if (cifras.ocultas) "•••" else x.estado.replace("&nbsp;", "\u00a0"), style = Letra.pieFuerte, color = if (x.status == "superado") Lienzo.negativo else Lienzo.tinta)
                     }
                 }
             }

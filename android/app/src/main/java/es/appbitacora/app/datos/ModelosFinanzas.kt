@@ -91,7 +91,7 @@ data class BorradorMovimiento(val id: String = "", val existe: Boolean = false, 
         categorias.firstOrNull { it.id == categoria }?.nombre.orEmpty().trim().lowercase() == "inversiones")
 }
 
-object Dinero {
+object CifraFin {
     private val simbolos = DecimalFormatSymbols(Locale.ROOT).apply { groupingSeparator = '.'; decimalSeparator = ',' }
 
     /// 1234.5 → «1.234,50 €». Con `signo`, el más o el menos siempre delante.
