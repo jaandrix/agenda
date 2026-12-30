@@ -212,6 +212,10 @@ struct AjustesView: View {
                 Button { c.web = Config.portadaURL } label: {
                     FilaAjuste(icono: "web", titulo: "novedades y la web.", detalle: "lo nuevo está en la portada, «actualizaciones.».", web: true)
                 }.buttonStyle(EstiloFila())
+                SeparadorMenu()
+                Button { c.web = URL(string: "https://appbitacora.es/legal.html#fuentes")! } label: {
+                    FilaAjuste(icono: "datos", titulo: "de dónde salen los datos.", detalle: "el tiempo, los mapas, los precios y las portadas.", web: true)
+                }.buttonStyle(EstiloFila())
             }
             PieGrupo(texto: "versión \(Config.version), contrato de datos v\(ContratoDatos.version). la guía y la guía para tu ia están en ajustes de la web.")
         }
