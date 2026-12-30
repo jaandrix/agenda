@@ -68,6 +68,8 @@ test('elegir desde el código: la presentación llega a la pantalla sin las nota
 
 test('siguiente enseña los pasos y luego pasa de diapositiva; volver los recorre al revés', async () => {
     const va = async (a, n, paso) => { await movil(x => presPulsar(x), a); assert.deepEqual(await movil(() => presSesion.donde), { n, paso }); };
+    const [caja, dentro] = await movil(() => ['.pres-sigue-hueco', '#pres-sigue iframe'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.height, r.width].map(Math.round); }));
+    assert.deepEqual(dentro, caja, 'la vista previa llena su recuadro, sin salirse');
     await va(1, 0, 1); await va(1, 0, 2); await va(1, 1, 0); await va(1, 2, 0); await va(1, 2, 0); await va(-1, 1, 0); await va(-1, 0, 2); await va(1, 1, 0);
     assert.match(await movil(() => document.getElementById('pres-notas').textContent), /SECRETO dos/);
     await pausa(500); await cap(pantalla, '5-segunda'); await cap(movil, '6-mando-dos');

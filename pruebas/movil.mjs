@@ -236,3 +236,16 @@ test('con las cifras ocultas no queda ningún importe a la vista, tampoco en las
     assert.deepEqual([r.fuera, r.ventana, r.ocultas, r.blur], [[], [], false, false]);
     assert.ok(r.tapadas > 0);
 });
+
+test('en el historial de la bandeja, un texto largo no pisa la fecha', async () => {
+    const r = await tel(async () => {
+        const largo = 'corregido el movimiento de la compra del sábado en el supermercado, con su categoría, su cuenta y la nota que faltaba';
+        registroConector.unshift({ id: 'ct_l1', cuando: new Date().toISOString(), resumen: largo, origen: 'validado', deshacer: { tipo: 'x' } }, { id: 'ct_l2', cuando: new Date().toISOString(), resumen: 'tarea. comprar pan', origen: 'auto' });
+        mobileIr('bandeja'); await new Promise(ok => setTimeout(ok, 600));
+        return [...document.querySelectorAll('#mobile-shell .bandeja-hist-fila')].slice(0, 2).map(f => [...f.children].map(x => { const c = document.createRange(); c.selectNodeContents(x); const b = c.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }).filter(b => b[2] > b[0]));
+    });
+    await captura(tel, 'bandeja-historial');
+    assert.equal(r.length, 2); assert.equal(r[0].length, 4);
+    for (const f of r) f.forEach((a, i) => f.slice(i + 1).forEach(b => assert.ok(a[2] <= b[0] + 1 || b[2] <= a[0] + 1 || a[3] <= b[1] + 1 || b[3] <= a[1] + 1, JSON.stringify([a, b]))));
+    assert.ok(r[0].every(b => b[2] <= 390));
+});

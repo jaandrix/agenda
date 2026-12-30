@@ -1150,7 +1150,8 @@
 .pres-sigue { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; font-size: 14px; color: #A3B1C4; }
 .pres-sigue[hidden] { display: none; }
 .pres-sigue-hueco { width: min(46vw, 240px); aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
-#pres-sigue { width: 100%; height: 100%; display: grid; place-items: center; pointer-events: none; }
+/* minmax(0, 1fr): un iframe pide 150 px de alto y la fila crecía más que la caja, con la diapositiva cortada. */
+#pres-sigue { width: 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; }
 .pres-mando-botones { display: grid; grid-template-columns: 72px 84px 1fr; gap: 10px; height: clamp(88px, 17vh, 150px); }
 .pres-mando-botones button { border-radius: 14px; background: #1D2B3E; font-size: 16px; font-weight: 600; }
 .pres-mando-botones button:active { background: #2C3E57; }

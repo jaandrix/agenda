@@ -4906,8 +4906,8 @@ body.papel .nav-bandeja-badge { color: #a3243b; }
     .bandeja-item-acciones { flex-direction: row; }
     .bandeja-item-acciones .bandeja-btn { flex: 1; }
     .bandeja-grupo { box-shadow: 4px 4px 0 var(--b); }
-    .bandeja-hist-fila { grid-template-columns: minmax(0, 1fr) auto; }
-    .bandeja-hist-cuando, .bandeja-hist-origen { grid-column: 1; }
+    .bandeja-hist-fila { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
+    .bandeja-hist-texto { grid-column: 1 / -1; order: -1; }
 }
 
 /* Respuesta al pulsar: un leve encogimiento inmediato en los botones
