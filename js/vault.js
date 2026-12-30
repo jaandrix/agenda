@@ -173,8 +173,9 @@
         // cuándo se ha cerrado del todo. Por debajo siguen showModal / ponerModal / modoCapa, con su historial (atrás
         // cierra), su teclado y su arrastre. mode: 'compacta' | 'detalle' | 'editor' (en el móvil) o 'apuntar'.
         // propia: el contenido trae su propio .modal-overlay (va por ponerModal). dismissible: false no cierra al tocar fuera.
-        let hojaAlCerrar = null;
-        function openSheet({ content, mode, propia = false, clase, dismissible = true, onClosed } = {}) {
+        // volver: la hoja se abrió desde otra (un movimiento desde la lista) y cerrarla, como sea, lleva de vuelta a esa.
+        let hojaAlCerrar = null, hojaVolver = null;
+        function openSheet({ content, mode, propia = false, clase, dismissible = true, onClosed, volver } = {}) {
             if (propia) ponerModal(content); else showModal(content);
             const velo = document.querySelector('#modal-container .modal-overlay');
             const hoja = velo?.querySelector('.modal-sheet');
@@ -183,6 +184,7 @@
             if (clase) hoja?.classList.add(clase);
             if (!dismissible) velo?.removeAttribute('onclick');
             hojaAlCerrar = onClosed || null;
+            hojaVolver = volver || null;
             return hoja;
         }
         function closeSheet() { closeModal(); }
@@ -190,7 +192,7 @@
         function showModal(htmlContent) {
             vtCortar();
             vtFichaOrigen = null;
-            hojaAlCerrar = null;
+            hojaAlCerrar = hojaVolver = null;
             const container = document.getElementById('modal-container');
             // Con un modal ya en pantalla (o cerrándose porque se pasa de uno
             // a otro), se cambia su contenido sin volver a animarlo: tirarlo y
@@ -248,7 +250,7 @@
         // vuelve a fundir el fondo desde cero, que se veía como un parpadeo.
         function ponerModal(html) {
             vtCortar();
-            hojaAlCerrar = null;
+            hojaAlCerrar = hojaVolver = null;
             const container = document.getElementById('modal-container');
             const habia = !!container.querySelector('.modal-overlay');
             if (!habia) { modalAbridor = document.activeElement instanceof HTMLElement ? document.activeElement : null; medirModal(); }
@@ -509,7 +511,7 @@
                 // los tiraba sin avisar. Si no se descarta, la capa vuelve a tener su entrada en el historial.
                 const hoja = document.querySelector('#modal-container .modal-overlay:not([data-cerrando]) .modal-sheet');
                 if (hoja?.dataset.sucio && !confirm('¿Descartar los cambios?')) { anotarCapa(); return; }
-                if (modalEnPantalla()) closeModal();
+                if (modalEnPantalla()) { closeModal(); if (modalEnPantalla()) anotarCapa(); }
                 else if (mobileMenuAbierto) toggleMenuMovil();
                 return;
             }

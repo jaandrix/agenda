@@ -140,6 +140,13 @@ enum PreciosInversion {
 // MARK: - «todo tu dinero.» (pestaña cuentas)
 
 /// renderPatrimonioMovil: lo líquido, lo apartado y lo invertido en una tarjeta, con el reparto en una barra.
+private struct Subrayado: ViewModifier {
+    let color: Color
+    func body(content: Content) -> some View {
+        content.background(alignment: .bottom) { color.opacity(0.45).frame(height: 9).padding(.horizontal, -3).padding(.bottom, 1) }
+    }
+}
+
 struct TodoTuDinero: View {
     let p: PatrimonioFin
     let oculto: Bool
@@ -152,7 +159,7 @@ struct TodoTuDinero: View {
          ("invertido", p.dentro, Lienzo.naranja), ("fuera del patrimonio", p.fuera, ColorObjetivo.lila)].filter { $0.1 > 0 }
     }
 
-    // Cada bloque con su franja de color hasta la cifra; las cuentas líquidas ya están arriba, en sus tarjetas.
+    // Cada bloque con su nombre y su total subrayados de su color, sin nada en medio; las cuentas líquidas ya están arriba, en sus tarjetas.
     var body: some View {
         TarjetaSeccion(titulo: "todo tu dinero.", detalle: din(p.total)) {
             if let pat = p.patrimonio {
@@ -191,15 +198,13 @@ struct TodoTuDinero: View {
 
     private func cabeza(_ nombre: String, _ v: Double, _ color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Medida.xs) {
-            Text(nombre + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta)
+            Text(nombre + ".").font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1).minimumScaleFactor(0.85).modifier(Subrayado(color: color))
             Spacer(minLength: Medida.xs)
             if p.total > 0, v > 0 {
                 Text("\(Int((v / p.total * 100).rounded())) %").font(Letra.pie).monospacedDigit().foregroundStyle(Lienzo.tinta.opacity(0.75))
             }
-            Text(din(v)).font(Letra.numero).monospacedDigit().foregroundStyle(Lienzo.tinta)
+            Text(din(v)).font(Letra.numero).monospacedDigit().foregroundStyle(Lienzo.tinta).modifier(Subrayado(color: color))
         }
-        .padding(.horizontal, Medida.xxs)
-        .background(alignment: .bottom) { color.opacity(0.45).frame(height: 9).padding(.bottom, 1) }
         .padding(.top, Medida.m)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

@@ -285,6 +285,7 @@
             const overlay = container.querySelector('.modal-overlay');
             if (!overlay) { container.innerHTML = ''; return; }
             if (overlay.dataset.cerrando) return;
+            if (hojaVolver) { const ir = hojaVolver; hojaVolver = null; ir(); return; }
             const sheet = overlay.querySelector('.modal-sheet');
             overlay.dataset.cerrando = '1';
             const medida = window.metricasModal?.at(-1), tCierre = performance.now();

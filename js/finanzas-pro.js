@@ -932,7 +932,7 @@
                 if (!W) return;
                 const serie = g.serie, n = serie.length;
                 const movil = W < 520;
-                const H = movil ? 190 : 220, pT = 18, pB = 24, pR = 10;
+                const H = movil ? 190 : Math.max(220, escritorio ? el.clientHeight : 0), pT = 18, pB = 24, pR = 10;
                 const iw = W - pR, ih = H - pT - pB;
                 const vals = serie.map(d => d.v);
                 const min = Math.min(...vals), max = Math.max(...vals), marg = (max - min) * 0.14 || Math.abs(max) * 0.05 || 1;
@@ -1922,9 +1922,7 @@
             return `
                 ${renderFinanceProChartPanel()}
                 ${renderFinanzasPatrimonio()}
-                ${renderFinanceProReviewBanner()}
-                ${renderAvisoPresupuestos()}
-                ${renderSuscripcionesDetectadas()}`;
+                ${(x => x.trim() && `<div class="fin-bajo-grafica">${x}</div>`)(renderFinanceProReviewBanner() + renderAvisoPresupuestos() + renderSuscripcionesDetectadas())}`;
         }
 
         // Lo que se usa de vez en cuando, en un menú: seis botones iguales delante de las pestañas hacían que Finanzas
@@ -2242,15 +2240,28 @@
             return Array.from(years).sort().reverse();
         }
 
-        // Los filtros solo se muestran dentro del popup de "todos los
-        // movimientos" — ahí es donde financeProApplyTxFilter actualiza.
+        // «todos los movimientos» se pinta por tandas: con 1.500 eran 18.000 elementos de golpe (un segundo para abrir y
+        // medio por cada letra al buscar). Al bajar se añade la siguiente, y al volver de editar uno se conserva el sitio.
+        const FIN_MOV_TANDA = 60;
+        let finMovN = FIN_MOV_TANDA, finMovVistos = [];
+        const finMovHayFiltro = () => Object.values(financeProTxFilter).some(v => String(v).trim());
         function financeProApplyTxFilter(key, value) {
             financeProTxFilter[key] = value;
+            finMovN = FIN_MOV_TANDA;
             const el = document.getElementById('finance-pro-tx-modal-list');
-            if (el) el.innerHTML = renderFinanceProTransactionList(true);
+            if (!el) return;
+            el.innerHTML = renderFinanceProTransactionList(true);
+            const hoja = el.closest('.modal-sheet');
+            if (hoja.scrollTop > el.offsetTop) hoja.scrollTop = 0;
         }
-
-        // El listado del panel principal muestra solo los 5 movimientos más
+        function finMovSeguir(hoja) {
+            const el = document.getElementById('finance-pro-tx-modal-list');
+            if (!el || finMovN >= finMovVistos.length || hoja.scrollHeight - hoja.scrollTop - hoja.clientHeight > 900) return;
+            const desde = finMovN;
+            finMovN += FIN_MOV_TANDA;
+            el.insertAdjacentHTML('beforeend', finMovFilas(desde, finMovN));
+        }
+        // El listado del panel principal muestra solo los 10 movimientos más
         // recientes (sin filtros); "Ver todos los movimientos" abre un
         // popup con el listado completo y filtrable — así cerrar el popup
         // no obliga a hacer scroll de vuelta hasta arriba como pasaba con
@@ -2364,35 +2375,31 @@
             repintarTrasModal();
         }
 
-        function openFinanceProAllTxModal() {
-            showModal(`
-                <div class="modal-title">Movimientos</div>
+        function openFinanceProAllTxModal(volver) {
+            if (!volver) { financeProTxFilter = { account: '', month: '', year: '', search: '', category: '' }; finMovN = FIN_MOV_TANDA; }
+            const hoja = openSheet({ clase: 'hoja-movimientos', content: `
+                <div class="modal-title">movimientos.</div>
                 ${renderFinanceProTransactionFilters()}
                 <div id="finance-pro-tx-modal-list">${renderFinanceProTransactionList(true)}</div>
-            `);
+            ` });
+            if (!hoja) return;
+            if (volver) {
+                hoja.scrollTop = volver.sitio;
+                hoja.querySelector(`[data-mov="${CSS.escape(volver.id)}"]`)?.focus({ preventScroll: true });
+            }
+            hoja.addEventListener('scroll', () => finMovSeguir(hoja), { passive: true });
         }
 
         function renderFinanceProTransactionFilters() {
-            return `<div style="margin:14px 0 6px">
-                <input class="modal-input" style="margin:0 0 8px" type="search" placeholder="Buscar por categoría, nota o cuenta..." value="${escapeHtml(financeProTxFilter.search)}" oninput="financeProApplyTxFilter('search',this.value)">
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('account',this.value)">
-                    <option value="">Todas las cuentas</option>
-                    ${financeProCuentas().map(k => `<option value="${escapeHtml(k)}" ${financeProTxFilter.account === k ? 'selected' : ''}>${escapeHtml(financePro.accounts[k].name)}</option>`).join('')}
-                </select>
-                <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('month',this.value)">
-                    <option value="">Todos los meses</option>
-                    ${FINANCE_PRO_MONTH_NAMES.map((name, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${financeProTxFilter.month === String(i + 1).padStart(2, '0') ? 'selected' : ''}>${name}</option>`).join('')}
-                </select>
-                <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('year',this.value)">
-                    <option value="">Todos los años</option>
-                    ${financeProTxFilterYears().map(y => `<option value="${y}" ${financeProTxFilter.year === y ? 'selected' : ''}>${y}</option>`).join('')}
-                </select>
-                <select class="modal-input" style="width:auto;margin:0" onchange="financeProApplyTxFilter('category',this.value)">
-                    <option value="">Todas las categorías</option>
-                    <option value="__none__" ${financeProTxFilter.category === '__none__' ? 'selected' : ''}>Sin categoría</option>
-                    ${(financePro.categories || []).map(c => `<option value="${c.id}" ${financeProTxFilter.category === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                </select>
+            const f = financeProTxFilter;
+            const lista = (clave, nombre, todas, ops) => `<select class="modal-input" aria-label="${nombre}" onchange="financeProApplyTxFilter('${clave}',this.value)"><option value="">${todas}</option>${ops.map(([v, t]) => `<option value="${escapeHtml(v)}" ${f[clave] === v ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
+            return `<div class="mov-filtros">
+                <input class="modal-input mov-buscar" type="search" placeholder="Buscar por concepto, categoría, cuenta o importe" aria-label="Buscar un movimiento" value="${escapeHtml(f.search)}" oninput="financeProApplyTxFilter('search',this.value)">
+                <div class="mov-listas">
+                    ${lista('account', 'Cuenta', 'Cuentas', financeProCuentas().map(c => [c, financePro.accounts[c].name]))}
+                    ${lista('category', 'Categoría', 'Categorías', [['__none__', 'Sin categoría'], ...(financePro.categories || []).map(c => [c.id, c.name])])}
+                    ${lista('month', 'Mes', 'Meses', FINANCE_PRO_MONTH_NAMES.map((n, i) => [String(i + 1).padStart(2, '0'), n]))}
+                    ${lista('year', 'Año', 'Años', financeProTxFilterYears().map(y => [y, y]))}
                 </div>
             </div>`;
         }
@@ -2403,55 +2410,63 @@
             return new Date(y, m - 1, d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
         }
 
-        function renderFinanceProTransactionList(full) {
+        function finMovFiltrados() {
+            const f = financeProTxFilter;
             let txs = financeProOrdenados();
-            // Vista plegada del panel principal: sin filtros, se recortan
-            // directamente los 5 movimientos más recientes.
-            if (full) {
-                if (financeProTxFilter.account) txs = txs.filter(t => t.account === financeProTxFilter.account || t.transferTo === financeProTxFilter.account);
-                if (financeProTxFilter.year) txs = txs.filter(t => t.date.slice(0, 4) === financeProTxFilter.year);
-                if (financeProTxFilter.month) txs = txs.filter(t => t.date.slice(5, 7) === financeProTxFilter.month);
-                if (financeProTxFilter.category === '__none__') txs = txs.filter(t => !t.category && !financeProNeutro(t) && t.type !== 'transfer');
-                else if (financeProTxFilter.category) txs = txs.filter(t => t.category === financeProTxFilter.category);
-                if (financeProTxFilter.search.trim()) {
-                    const q = financeProTxFilter.search.trim().toLowerCase();
-                    txs = txs.filter(t => {
-                        const cat = financeProCategoryById(t.category);
-                        const haystack = [
-                            cat ? cat.name : '',
-                            t.note || '',
-                            financePro.accounts[t.account]?.name || '',
-                            t.transferTo ? financePro.accounts[t.transferTo]?.name || '' : ''
-                        ].join(' ').toLowerCase();
-                        return haystack.includes(q);
-                    });
-                }
+            if (f.account) txs = txs.filter(t => t.account === f.account || t.transferTo === f.account);
+            if (f.year) txs = txs.filter(t => t.date.slice(0, 4) === f.year);
+            if (f.month) txs = txs.filter(t => t.date.slice(5, 7) === f.month);
+            if (f.category === '__none__') txs = txs.filter(t => !t.category && !financeProNeutro(t) && t.type !== 'transfer');
+            else if (f.category) txs = txs.filter(t => t.category === f.category);
+            const plano = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const palabras = plano(f.search).split(/\s+/).filter(Boolean);
+            if (palabras.length) {
+                const cats = {}, cuentas = {};
+                (financePro.categories || []).forEach(c => { cats[c.id] = c.name; });
+                financeProCuentas().forEach(c => { cuentas[c] = financePro.accounts[c].name; });
+                txs = txs.filter(t => {
+                    const donde = plano([cats[t.category], t.note, t.bankNote, cuentas[t.account], cuentas[t.transferTo], financeMoney(t.amount)].filter(Boolean).join(' '));
+                    return palabras.every(p => donde.includes(p));
+                });
             }
-            if (!txs.length) return `<div class="finance-empty-state">${financePro.transactions.length ? 'Ningún movimiento coincide con este filtro.' : 'Todavía no hay movimientos. Añade uno o importa un extracto bancario.'}</div>`;
-            if (!full) txs = txs.slice(0, 5);
+            return txs;
+        }
+
+        const finMovSuma = (txs, tipo) => txs.reduce((s, t) => s + (t.type === tipo && !financeProNeutro(t) ? Number(t.amount) || 0 : 0), 0);
+
+        // El detalle mes a mes vive en «resumen.»: aquí, el nombre del mes y su neto.
+        function finMovCabMes(mes, delMes) {
+            const neto = finMovSuma(delMes, 'income') - finMovSuma(delMes, 'expense');
+            return `<div class="finance-pro-tx-month-summary finance-pro-tx-month-summary-light">
+                <span class="finance-pro-tx-month-title">${escapeHtml(financeMonthLabel(mes))}</span>
+                <span class="finance-pro-tx-month-net ${neto >= 0 ? '' : 'negative'}">${neto >= 0 ? '+' : ''}${financeMoney(neto)}</span>
+            </div>`;
+        }
+
+        let finMovMeses = {};
+        function finMovFilas(desde, hasta) {
             const saldos = financeProSaldosTrasMovimiento();
-            const groups = {};
-            txs.forEach(t => { const m = t.date.slice(0, 7); groups[m] = groups[m] || []; groups[m].push(t); });
-            // El detalle mes a mes (ingresos/gastos, barra) vive ahora en la
-            // tarjeta ampliable "Resumen anual" — aquí solo queda una
-            // cabecera ligera con el neto, para no repetir lo mismo cada vez
-            // que se hace scroll por el listado de movimientos.
-            return Object.keys(groups).sort().reverse().map(m => {
-                // Plegado solo se pintan los 5 últimos movimientos, pero el
-                // neto es el del mes entero (antes sumaba solo esos 5 y no
-                // coincidía con el del listado completo).
-                const delMes = full ? groups[m] : financePro.transactions.filter(t => t.date.slice(0, 7) === m);
-                const income = delMes.filter(t => t.type === 'income' && !financeProNeutro(t)).reduce((s, t) => s + Number(t.amount), 0);
-                const expense = delMes.filter(t => t.type === 'expense' && !financeProNeutro(t)).reduce((s, t) => s + Number(t.amount), 0);
-                const monthTotal = income - expense;
-                return `<div class="finance-pro-tx-month-group">
-                    <div class="finance-pro-tx-month-summary finance-pro-tx-month-summary-light">
-                        <span class="finance-pro-tx-month-title">${escapeHtml(financeMonthLabel(m))}</span>
-                        <span class="finance-pro-tx-month-net ${monthTotal >= 0 ? 'positive' : 'negative'}">${monthTotal >= 0 ? '+' : ''}${financeMoney(monthTotal)}</span>
-                    </div>
-                    ${groups[m].map(t => renderFinanceProTxRow(t, saldos)).join('')}
-                </div>`;
+            return finMovVistos.slice(desde, hasta).map((t, i) => {
+                const mes = t.date.slice(0, 7);
+                return (mes !== finMovVistos[desde + i - 1]?.date.slice(0, 7) ? finMovCabMes(mes, finMovMeses[mes]) : '') + renderFinanceProTxRow(t, saldos);
             }).join('');
+        }
+
+        function renderFinanceProTransactionList(full) {
+            const nada = `<div class="finance-empty-state">${financePro.transactions.length ? 'Ningún movimiento coincide con este filtro.' : 'Todavía no hay movimientos. Añade uno o importa un extracto bancario.'}</div>`;
+            const porMes = txs => { const m = {}; txs.forEach(t => (m[t.date.slice(0, 7)] ||= []).push(t)); return m; };
+            if (full) {
+                finMovVistos = finMovFiltrados();
+                finMovMeses = porMes(finMovVistos);
+                const n = finMovVistos.length, gastado = finMovSuma(finMovVistos, 'expense'), ingresado = finMovSuma(finMovVistos, 'income');
+                const cuenta = `<div class="mov-cuenta"><span>${n.toLocaleString('es-ES')} ${n === 1 ? 'movimiento' : 'movimientos'}${finMovHayFiltro() && n ? [gastado && `, ${financeMoney(gastado)} gastados`, ingresado && `, ${financeMoney(ingresado)} ingresados`].filter(Boolean).join('') : ''}.</span>${finMovHayFiltro() ? '<button type="button" onclick="openFinanceProAllTxModal()">quitar filtros.</button>' : ''}</div>`;
+                return cuenta + (n ? finMovFilas(0, finMovN) : nada);
+            }
+            const txs = financeProOrdenados().slice(0, 10);
+            if (!txs.length) return nada;
+            // Solo salen los últimos, pero el neto es el del mes entero.
+            const saldos = financeProSaldosTrasMovimiento(), grupos = porMes(txs), meses = porMes(financePro.transactions);
+            return Object.keys(grupos).sort().reverse().map(m => `<div class="finance-pro-tx-month-group">${finMovCabMes(m, meses[m])}${grupos[m].map(t => renderFinanceProTxRow(t, saldos)).join('')}</div>`).join('');
         }
 
         // Orden dentro de un mismo día: la hora si el extracto la trae
@@ -2498,7 +2513,7 @@
         function renderFinanceProTxSaldo(t, saldos) {
             const cuenta = t.type === 'transfer' && financeProTxFilter.account === t.transferTo ? t.transferTo : t.account;
             const valor = saldos?.[t.id]?.[cuenta];
-            return valor === undefined ? '' : ` <span class="finance-pro-tx-saldo">(${financeMoney(valor)})</span>`;
+            return valor === undefined ? '' : `<small class="finance-pro-tx-saldo" title="saldo de la cuenta después de este movimiento">${financeMoney(valor)}</small>`;
         }
 
         function financeProEtiquetaNeutro(t) {
@@ -2517,31 +2532,23 @@
             return 'ajuste de saldo.';
         }
 
+        // Arriba, qué era (como en el móvil); debajo, su categoría, la cuenta y el día. A la derecha, el importe y el saldo
+        // que quedó, en dos renglones para que las cifras cuadren.
         function renderFinanceProTxRow(t, saldos) {
-            if (t.type === 'transfer') {
-                const origen = String(financePro.accounts[t.account]?.name || t.account).toLowerCase();
-                const destino = String(financePro.accounts[t.transferTo]?.name || t.transferTo).toLowerCase();
-                return `<div class="finance-pro-tx-row" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                    <div class="finance-metric-icon fin-ico-traspaso finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>
-                    <div class="finance-pro-tx-main">
-                        <div class="finance-pro-tx-title">de ${escapeHtml(origen)} a ${escapeHtml(destino)}.</div>
-                        <div class="finance-pro-tx-sub">${t.note ? escapeHtml(t.note) + ', ' : ''}${financeDateLabelShort(t.date)}${t.pendiente ? ', pendiente.' : ''}</div>
-                    </div>
-                    <div class="finance-pro-tx-amount">${financeMoney(t.amount)}${renderFinanceProTxSaldo(t, saldos)}</div>
-                </div>`;
-            }
-            const neutro = financeProNeutro(t);
-            const cat = neutro ? null : financeProCategoryById(t.category);
-            const neutroClase = financeProEsInversion(t) ? 'fin-ico-inversion'
-                : (t.ahorro ? 'fin-ico-ahorro' : 'fin-ico-traspaso');
-            return `<div class="finance-pro-tx-row" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                ${neutro ? `<div class="finance-metric-icon ${neutroClase} finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>` : financeProCategoryBadge(cat)}
+            const nombreCuenta = c => String(financePro.accounts[c]?.name || c || '');
+            const traspaso = t.type === 'transfer', neutro = !traspaso && financeProNeutro(t);
+            const cat = traspaso || neutro ? null : financeProCategoryById(t.category);
+            const claseIco = traspaso ? 'fin-ico-traspaso' : financeProEsInversion(t) ? 'fin-ico-inversion' : t.ahorro ? 'fin-ico-ahorro' : 'fin-ico-traspaso';
+            const que = traspaso ? `de ${escapeHtml(nombreCuenta(t.account).toLowerCase())} a ${escapeHtml(nombreCuenta(t.transferTo).toLowerCase())}.` : neutro ? financeProEtiquetaNeutro(t) : escapeHtml(cat ? cat.name : 'Sin categoría');
+            const propio = !traspaso && !neutro && t.note;
+            const debajo = [propio ? que : t.note && escapeHtml(t.note), !traspaso && escapeHtml(nombreCuenta(t.account)), financeDateLabelShort(t.date), t.pendiente && 'pendiente', t.viaje && 'viaje'].filter(Boolean).join(', ');
+            return `<div class="finance-pro-tx-row" data-mov="${escapeHtml(t.id)}" role="button" tabindex="0" onclick="openFinanceProTransactionModal('${jsAttr(t.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                ${traspaso || neutro ? `<div class="finance-metric-icon ${claseIco} finance-pro-tx-icon">${FINANCE_ICON_SWAP}</div>` : financeProCategoryBadge(cat)}
                 <div class="finance-pro-tx-main">
-                    <div class="finance-pro-tx-title">${neutro ? financeProEtiquetaNeutro(t) : escapeHtml(cat ? cat.name : 'Sin categoría')}${!neutro && cat && t.categoriaAuto ? '<span class="finance-cat-auto" title="Puesta por bitácora a partir de movimientos parecidos. Ábrelo y guarda para confirmarla.">auto.</span>' : ''}</div>
-                    <div class="finance-pro-tx-sub">${escapeHtml(financePro.accounts[t.account]?.name || t.account)}, ${financeDateLabelShort(t.date)}${t.pendiente ? ', pendiente.' : ''}${t.viaje ? ', <span class="finance-marca">viaje.</span>' : ''}</div>
-                    ${t.note ? `<div class="finance-pro-tx-note">${escapeHtml(t.note)}</div>` : ''}
+                    <div class="finance-pro-tx-title">${propio ? escapeHtml(t.note) : que}</div>
+                    <div class="finance-pro-tx-sub">${debajo}${cat && t.categoriaAuto ? '<span class="finance-cat-auto" title="Puesta por bitácora a partir de movimientos parecidos. Ábrelo y guarda para confirmarla.">auto.</span>' : ''}</div>
                 </div>
-                <div class="finance-pro-tx-amount ${t.type === 'income' ? 'finance-positive' : 'finance-negative'}">${t.type === 'income' ? '+' : '-'}${financeMoney(t.amount)}${renderFinanceProTxSaldo(t, saldos)}</div>
+                <div class="finance-pro-tx-amount ${traspaso ? '' : t.type === 'income' ? 'finance-positive' : 'finance-negative'}">${traspaso ? '' : t.type === 'income' ? '+' : '-'}${financeMoney(t.amount)}${renderFinanceProTxSaldo(t, saldos)}</div>
             </div>`;
         }
 
@@ -2550,16 +2557,14 @@
         // ============================================================
         function openFinanceProTransactionModal(id, presetAccount) {
             window._financeProTxEditId = id || null;
-            // Si se abre desde dentro del popup de "todos los movimientos"
-            // (busca/filtra), al guardar o borrar hay que volver ahí en vez
-            // de cerrar del todo — si no, cada edición obliga a reabrir el
-            // popup y volver a buscar por dónde iba.
-            window._financeProTxReturnToAll = !!document.getElementById('finance-pro-tx-modal-list');
+            // Abierto desde «todos los movimientos», al guardar, borrar o cerrar se vuelve a la lista, por donde se iba.
+            const lista = document.querySelector('#modal-container .hoja-movimientos');
+            const sitio = lista && id ? { id, sitio: lista.scrollTop } : null;
             const existing = id ? financePro.transactions.find(t => t.id === id) : null;
             window._financeProTxDraft = existing
                 ? { ...existing, category: existing.category || '', transferTo: existing.transferTo || '', note: existing.note || '' }
                 : { type: 'expense', account: presetAccount || FINANCE_PRO_ACCOUNT_KEYS[0], date: todayISO(), amount: '', category: '', note: '', transferTo: '' };
-            openSheet({ mode: 'editor', content: `
+            openSheet({ mode: 'editor', volver: sitio && (() => openFinanceProAllTxModal(sitio)), content: `
                 <div class="modal-title">${existing ? 'editar movimiento.' : 'nuevo movimiento.'}</div>
                 <div id="finance-pro-tx-modal-body">${renderFinanceProTxModalBody()}</div>
             ` });
@@ -2672,8 +2677,7 @@
 
         function financeProCerrarEditorMovimiento() {
             window._financeProTxEditId = null; window._financeProTxDraft = null;
-            if (window._financeProTxReturnToAll) openFinanceProAllTxModal(); else closeModal();
-            window._financeProTxReturnToAll = false;
+            closeModal();
             repintarTrasModal();
         }
 

@@ -218,7 +218,7 @@ body:not(.papel) .inv-pos-fila span span.inv-baja { color: #EDA398; }
 .tud { --liq: #DDBB78; --aho: #8DBB9F; --inv: var(--azul-stoic, #7A94C7); --fue: #B7A2CE; --con: #CFA396; }
 .tud i.liq { background: var(--liq); } .tud i.aho { background: var(--aho); } .tud i.inv { background: var(--inv); } .tud i.fue { background: var(--fue); }
 .tud i.con { background: none; box-shadow: inset 0 0 0 2px var(--con); }
-.tud-grupo-cab { background: linear-gradient(color-mix(in srgb, var(--c) 45%, transparent) 0 0) right calc(50% + 6px) / calc(100% - 15px) 9px no-repeat; }
+.tud-marca { padding: 0 3px; margin: 0 -3px; background: linear-gradient(color-mix(in srgb, var(--c) 45%, transparent) 0 0) 0 92% / 100% 9px no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .tud.fin-patrimonio { padding: 24px 28px 18px; border-radius: 16px; background: var(--bg-card); }
 .tud-cab { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; }
 .tud-cab h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
@@ -486,4 +486,24 @@ body.cifras-ocultas svg .cifra { fill: transparent !important; }
     .obj-cab .culture-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
     .obj-fuentes > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } .obj-fuentes button { min-height: 42px; }
     .obj-menu { width: 40px; height: 40px; margin: -8px -6px 0 -8px; }
+}
+
+/* Todos los movimientos (30-12): buscador y filtros fijos arriba, importe y saldo en dos renglones. */
+.finance-pro-tx-amount { text-align: right; }
+.finance-pro-tx-saldo { display: block; margin: 2px 0 0; font-size: 11.5px; }
+.finance-pro-tx-title { font-size: 14px; }
+.finance-pro-tx-sub { font-size: 12.5px; }
+.finance-pro-tx-sub .finance-cat-auto { margin-left: 6px; }
+.hoja-movimientos .finance-pro-tx-row { padding: 9px 8px; margin: 0 -8px; }
+.hoja-movimientos .mov-filtros { display: contents; }
+.hoja-movimientos .mov-buscar { position: sticky; top: 10px; z-index: 3; margin: 0 0 8px; box-shadow: 0 0 0 10px var(--bg-modal); }
+.hoja-movimientos .mov-listas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hoja-movimientos .mov-listas .modal-input { width: 100%; min-width: 0; margin: 0; }
+.mov-cuenta { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; margin-top: 4px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.mov-cuenta button { flex-shrink: 0; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text-primary); font: 600 13px var(--font-family); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (min-width: 769px) {
+    body:not(.mobile-standalone) .hoja-movimientos { width: 720px; max-width: calc(100vw - 48px); height: min(860px, 88vh); }
+    body:not(.mobile-standalone) .hoja-movimientos .mov-filtros { display: block; position: sticky; top: 0; z-index: 3; margin: 0 -4px; padding: 8px 4px; background: var(--bg-modal); }
+    body:not(.mobile-standalone) .hoja-movimientos .mov-buscar { position: static; box-shadow: none; }
+    body:not(.mobile-standalone) .hoja-movimientos .mov-listas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

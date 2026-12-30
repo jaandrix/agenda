@@ -22,7 +22,7 @@
     .finance-dashboard #finance-tab-cuerpo > * + * { margin-top: 16px; }
     @media (min-width: 1280px) {
         .finance-dashboard #finance-tab-cuerpo.con-grafica {
-            display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px 20px; align-items: start;
+            display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px 20px; align-items: stretch;
         }
         .finance-dashboard #finance-tab-cuerpo.con-grafica > * { margin-top: 0; grid-column: 1 / -1; }
         .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-grafica { grid-column: 1; }
@@ -155,7 +155,6 @@
     .finance-dashboard .fin-res-barra, .finance-dashboard .fin-res-activo, .finance-dashboard .pres-fila-cat b,
     .finance-dashboard .pres-fila-plan, .finance-dashboard .pres-fila-gasto, .finance-dashboard .pres-estado,
     .finance-dashboard .asist-suscripcion { font-size: var(--fs-cuerpo); }
-    .finance-dashboard .finance-pro-tx-month-net, .finance-dashboard .pres-compromiso b,
 
     /* ---------- Modales propios de Finanzas ---------- */
     .modal-sheet .finance-stats-card,
@@ -172,8 +171,13 @@
    - el pie de la gráfica en una línea y el aviso de presupuestos como una tarjeta más. */
 @media (min-width: 769px) {
     @media (min-width: 1280px) {
-        .finance-dashboard #finance-tab-cuerpo.con-grafica { grid-template-rows: auto 1fr; }
+        /* Los avisos van bajo la gráfica y es ella la que crece hasta cuadrar con «todo tu dinero.»: sin huecos. */
+        .finance-dashboard #finance-tab-cuerpo.con-grafica { grid-template-rows: 1fr auto; row-gap: 0; }
         .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-patrimonio { grid-row: 1 / span 2; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-bajo-grafica { grid-area: 2 / 1; margin-top: 16px; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-grafica { display: flex; flex-direction: column; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-grafica .fin-graf { flex: 1; }
+        .finance-dashboard #finance-tab-cuerpo.con-grafica > .fin-grafica .fin-graf svg { position: absolute; inset: 0 auto auto 0; }
     }
 
 
@@ -181,6 +185,8 @@
 
 
 
+    .finance-dashboard .fin-bajo-grafica { display: grid; gap: 16px; }
+    .finance-dashboard .fin-bajo-grafica > * { margin: 0; }
     .finance-dashboard .asist-presupuesto {
         margin: 0; padding: 16px 28px; border: 0; border-radius: 16px; background: var(--bg-card);
         font-size: var(--fs-cuerpo); color: var(--text-secondary);
