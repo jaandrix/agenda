@@ -3,6 +3,10 @@ package es.appbitacora.app
 import es.appbitacora.app.widgets.Widgets
 import android.os.SystemClock
 import es.appbitacora.app.datos.AvisosDeseados
+import es.appbitacora.app.datos.DocumentoBitacora
+import es.appbitacora.app.datos.DatosObjetivos
+import es.appbitacora.app.datos.JsonBitacora
+import es.appbitacora.app.datos.OperacionObjetivo
 import es.appbitacora.app.nucleo.Huella
 import es.appbitacora.app.nucleo.ProgramadorAvisos
 import kotlinx.coroutines.flow.collectLatest
@@ -47,6 +51,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 
@@ -279,6 +284,41 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             null
         }
     }
+
+    private val dandoPorHechos = mutableSetOf<String>()
+
+    /// Lo que se cuenta solo, medido. El que llega a su meta se da por conseguido, con lo que llevaba ese día (objetivosRevisar).
+    suspend fun medirObjetivos(doc: DocumentoBitacora): DatosObjetivos? {
+        val d = try {
+            JsonBitacora.decodeFromJsonElement(DatosObjetivos.serializer(), finanzas.objetivos(doc))
+        } catch (e: ErrorFinanzas) { return null } catch (e: MotorParado) { return null } catch (e: SerializationException) { return null }
+        for (m in d.objetivos) if (m.llega && dandoPorHechos.add(m.id)) {
+            if (cambiarObjetivo(m.id, "objetivosCambiar", listOf(m.id, "conseguir")) == null) avisar("objetivo conseguido.")
+            dandoPorHechos.remove(m.id)
+        }
+        return d
+    }
+
+    /// objetivosCambiar (conseguir, abrir, fijar) y objetivosGuardar. Null si se ha guardado; si no, por qué.
+    suspend fun cambiarObjetivo(id: String, funcion: String, textos: List<String>, nuevo: Boolean = false): String? {
+        val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return "no se pudo guardar."
+        return try {
+            val op = OperacionObjetivo.campos(id, finanzas.objetivos(doc, MotorFinanzas.llamada(funcion, *textos.toTypedArray())), nuevo)
+            if (op == null || guardar(listOf(op))) null else "no se pudo guardar."
+        } catch (e: ErrorFinanzas) {
+            e.message.orEmpty().replaceFirstChar { it.lowercase() }
+        } catch (e: MotorParado) {
+            "no se pudo guardar."
+        }
+    }
+
+    /// Mientras se escribe: el nombre propuesto y cuánto se lleva ya.
+    suspend fun vistaObjetivo(borrador: String): JsonElement? {
+        val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return null
+        return try { finanzas.objetivos(doc, MotorFinanzas.llamada("objetivosVista", borrador)) } catch (e: ErrorFinanzas) { null } catch (e: MotorParado) { null }
+    }
+
+    fun tocarObjetivo(id: String, que: String) { viewModelScope.launch { cambiarObjetivo(id, "objetivosCambiar", listOf(id, que))?.let(::avisar) } }
 
     /// Lo que la web apunta sola al abrir Finanzas (cargos de suscripciones, gastos programados, el punto del mes).
     fun prepararFinanzas() {

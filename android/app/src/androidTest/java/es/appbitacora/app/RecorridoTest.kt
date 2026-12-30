@@ -543,6 +543,7 @@ class RecorridoTest {
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
 
             // Un recordatorio puesto en otro dispositivo suena aquí solo, y a la vez se guarda el del partido.
+            Thread.sleep(4_000) // La app rehace sus avisos 1,5 s después de sincronizar: que no pise este.
             val ms = System.currentTimeMillis() + 12_000
             es.appbitacora.app.nucleo.ProgramadorAvisos.reconciliar(contexto, listOf(es.appbitacora.app.datos.Aviso("prueba", "regar las plantas", "a las 10:00.", ms, "planner")))
             val fin = System.currentTimeMillis() + 60_000
@@ -694,6 +695,51 @@ class RecorridoTest {
             ui.onNodeWithContentDescription("tienda.").performTextInput("Mercado")
             tocar("terminar.")
             cuando("terminada") { lc()["historial"].lista.orEmpty().firstOrNull()["tienda"].texto == "Mercado" && cosas().size == 4 }
+        }
+    }
+
+    @Test
+    fun objetivos() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("objetivos")
+            fun metas() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "goal" }
+            // El que se cuenta solo, medido con js/objetivos.js en el motor (el banco tiene más de 500 euros).
+            tocarIcono("nuevo objetivo")
+            ui.waitUntilAtLeastOneExists(hasText("patrimonio."), 40_000)
+            tocar("patrimonio.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("meta, en euros."), 10_000)
+            ui.onNodeWithContentDescription("meta, en euros.").performTextInput("10000")
+            Thread.sleep(2_000)
+            captura("80-objetivo-nuevo")
+            tocar("guardar.")
+            cuando("automático") { metas().any { it["auto"]["fuente"].texto == "patrimonio" && it["targetValue"].entero == 10_000 } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+
+            tocarIcono("nuevo objetivo")
+            esperar("sí o no, o con hitos.")
+            tocar("sí o no, o con hitos.")
+            ui.onNodeWithContentDescription("qué quieres conseguir.").performTextInput("montar la estantería")
+            tocar("guardar.")
+            cuando("simple") { metas().size == 2 }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("montar la estantería."))
+            tocar("montar la estantería.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("+ hito."), 10_000)
+            ui.onNodeWithContentDescription("+ hito.").performScrollTo().performTextInput("comprar las baldas")
+            ui.onNodeWithContentDescription("+ hito.").performImeAction()
+            cuando("hito") { metas().any { it["milestones"].lista.orEmpty().size == 1 } }
+            Thread.sleep(700)
+            captura("81-objetivo")
+            ui.onNodeWithContentDescription("marcar comprar las baldas").performScrollTo().performClick()
+            cuando("conseguido con sus hitos") { metas().any { it["title"].texto == "montar la estantería" && it["status"].texto == "Completado" && it["completadoEn"].texto != null } }
+            volverDeHoja("volver a abrir.")
+            Thread.sleep(700)
+            captura("82-objetivos")
+            tocar("cumplidos.")
+            esperar("montar la estantería.")
+            captura("83-cumplidos")
         }
     }
 

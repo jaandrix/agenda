@@ -5,6 +5,10 @@ import es.appbitacora.app.datos.LecturaHorario
 import es.appbitacora.app.pantallas.despensa.DespensaAbierta
 import es.appbitacora.app.pantallas.despensa.DespensaPantalla
 import es.appbitacora.app.pantallas.despensa.HojaDespensa
+import es.appbitacora.app.pantallas.objetivos.EditorObjetivo
+import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
+import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
+import es.appbitacora.app.pantallas.objetivos.ServicioObjetivos
 import es.appbitacora.app.pantallas.estudios.ClaseAbierta
 import es.appbitacora.app.pantallas.estudios.EditorClase
 import es.appbitacora.app.pantallas.estudios.EditorEntrega
@@ -217,6 +221,8 @@ private sealed class HojaAbierta {
     class Entrega(val a: EntregaAbierta) : HojaAbierta()
     class Clase(val a: ClaseAbierta) : HojaAbierta()
     class Despensa(val a: DespensaAbierta) : HojaAbierta()
+    class VerObjetivo(val id: String) : HojaAbierta()
+    class EditarObjetivo(val id: String?) : HojaAbierta()
     class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
 }
 
@@ -270,6 +276,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") })
     }
 
+    val objetivos = remember(estado) { ServicioObjetivos(estado::medirObjetivos, estado::vistaObjetivo, estado::cambiarObjetivo, estado::tocarObjetivo, { estado.hacer(it) }, { estado.abrirWeb(contexto, "goals") }) }
+
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             if (d == null) {
@@ -292,6 +300,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                     { estado.hacer(it) }, { hoja = HojaAbierta.Entrega(it) }, { hoja = HojaAbierta.Clase(it) }, { estado.abrirWeb(contexto, it) }, alMenu)
                             }
                             "despensa" -> DespensaPantalla(d, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }, alMenu)
+                            "objetivos" -> ObjetivosPantalla(d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.VerObjetivo(it) }, { hoja = HojaAbierta.EditarObjetivo(it) }, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
@@ -349,6 +358,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         is HojaAbierta.Despensa -> androidx.compose.runtime.key(h) {
             HojaDespensa(h.a, d, estado::guardar, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }) { if (hoja === h) hoja = null }
         }
+        is HojaAbierta.VerObjetivo -> androidx.compose.runtime.key(h) { FichaObjetivo(h.id, d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.EditarObjetivo(it) }) { if (hoja === h) hoja = null } }
+        is HojaAbierta.EditarObjetivo -> androidx.compose.runtime.key(h) { EditorObjetivo(h.id, d, objetivos, ocultasEnCuenta || tapadas, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.EditarCumple -> androidx.compose.runtime.key(h) { EditorCumple(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit

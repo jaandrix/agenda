@@ -45,6 +45,15 @@ class MotorFinanzas(contexto: Context) {
         comoCambio(analizar(pedir(evaluar, llamada)))
     }
 
+    /// objetivosDatos: los mide js/objetivos.js con lo de Finanzas, que ya está cargado, y con rutinas, notas y estudios.
+    /// `despues`, otra función de objetivos-puente.js que se pide con todo eso recién puesto.
+    suspend fun objetivos(doc: DocumentoBitacora, despues: String? = null): JsonElement = pagina.usar { evaluar, nueva ->
+        cargar(doc, evaluar, nueva)
+        val textos = withContext(Dispatchers.Default) { listOf("habits", "notes", "studies", "estudiar").map { literal(doc.valor(it)?.toString() ?: "null") } }
+        val datos = pedir(evaluar, "__fin.objetivosDatos(${textos.joinToString(",")})")
+        analizar(if (despues == null) datos else pedir(evaluar, despues))
+    }
+
     /// prepararFinanzas, como la web al abrir Finanzas: cargos de suscripciones, programados, historial. Una vez por cada
     /// estado de los datos; si vuelve a pedir justo lo mismo, no se repite.
     suspend fun preparar(doc: DocumentoBitacora): OperacionFinanzas? = pagina.usar { evaluar, nueva ->
@@ -102,7 +111,7 @@ class MotorFinanzas(contexto: Context) {
         /// MotorFinanzas.archivos; app/build.gradle.kts comprueba que la lista es la del iPhone.
         val ARCHIVOS = listOf("nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion",
             "finanzas-salud", "asistente", "objetivos")
-        private val GUIONES = listOf("almacen.js", "finanzas-entorno.js") + ARCHIVOS.map { "$it.js" } + "finanzas-puente.js"
+        private val GUIONES = listOf("almacen.js", "finanzas-entorno.js") + ARCHIVOS.map { "$it.js" } + "finanzas-puente.js" + "objetivos-puente.js"
         private val CLAVES = listOf("financePro", "entries", "financeProfile", "investmentData")
 
         /// `__fin.<funcion>(…)` con sus textos escapados.

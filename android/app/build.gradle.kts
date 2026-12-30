@@ -57,6 +57,7 @@ val archivosFinanzas = Regex("static let archivos = \\[([^\\]]+)]").find(carpeta
 val guionesFinanzas = tasks.register<Sync>("guionesFinanzas") {
     from(raizRepo.dir("js")) { include(archivosFinanzas.map { "$it.js" }) }
     from(carpetaFinanzas) { include("finanzas-entorno.js", "finanzas-puente.js") }
+    from(raizRepo.file("ios/BitacoraApp/BitacoraNative/Features/Objetivos/objetivos-puente.js"))
     into(layout.buildDirectory.dir("generado/guiones-finanzas/finanzas"))
     filteringCharset = "UTF-8"
     // El WebView de fábrica de Android 11 no conoce «||=».
@@ -67,7 +68,7 @@ val guionesFinanzas = tasks.register<Sync>("guionesFinanzas") {
     doLast {
         val enKotlin = Regex("val ARCHIVOS = listOf\\(([^)]+)\\)").find(motor.readText())!!.groupValues[1].split(",").map { it.trim().trim('"') }
         check(enKotlin == archivos) { "MotorFinanzas.kt no carga los mismos archivos que el iPhone: $archivos" }
-        (archivos + listOf("finanzas-entorno", "finanzas-puente")).forEach { n ->
+        (archivos + listOf("finanzas-entorno", "finanzas-puente", "objetivos-puente")).forEach { n ->
             val f = destinationDir.resolve("$n.js")
             check(f.exists()) { "falta $n.js" }
             check(!Regex("(\\|\\||\\?\\?|&&)=").containsMatchIn(f.readText())) { "$n.js usa una asignación lógica que un WebView antiguo no entiende" }
