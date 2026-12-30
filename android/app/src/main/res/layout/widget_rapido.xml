@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+    android:background="@drawable/w_fondo" android:clipToOutline="true" android:padding="10dp">
+    <LinearLayout android:id="@+id/w_gasto" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/w_casilla"
+        android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" android:src="@drawable/w_gasto" />
+        <TextView style="@style/WTexto" android:layout_marginTop="4dp" android:text="gasto." android:textSize="13sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_ingreso" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/w_casilla"
+        android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" android:src="@drawable/w_ingreso" />
+        <TextView style="@style/WTexto" android:layout_marginTop="4dp" android:text="ingreso." android:textSize="13sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_apuntar" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/w_casilla"
+        android:gravity="center" android:orientation="vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" android:src="@drawable/w_apuntar" />
+        <TextView style="@style/WTexto" android:layout_marginTop="4dp" android:text="apuntar." android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

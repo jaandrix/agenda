@@ -2,6 +2,17 @@ package es.appbitacora.app
 
 import android.content.Intent
 import android.graphics.Bitmap
+import es.appbitacora.app.widgets.Widgets
+import es.appbitacora.app.widgets.DatosWidget
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import android.widget.FrameLayout
+import android.view.View
+import android.graphics.Canvas
+import android.content.res.Configuration
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -129,8 +140,7 @@ class RecorridoTest {
     @Test
     fun recorrido() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
-        contexto.getSharedPreferences("ajustes", 0).edit().clear().commit()
-        Entorno.transporte = { _, url, _, cuerpo, _ -> nube.responder(url, cuerpo) }
+        entrar()
         ActivityScenario.launch(MainActivity::class.java).use { escena ->
             // Acceso con dos pasos.
             esperar("entra con tu cuenta.")
@@ -258,7 +268,9 @@ class RecorridoTest {
     }
 
     private fun entrar() {
-        InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("ajustes", 0).edit().clear().commit()
+        // Si otra prueba falla a medias, deja la sesión abierta: cada una empieza desde el acceso.
+        val c = InstrumentationRegistry.getInstrumentation().targetContext
+        listOf("ajustes", "sesion").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
         Entorno.transporte = { _, url, _, cuerpo, _ -> nube.responder(url, cuerpo) }
     }
 
@@ -467,6 +479,10 @@ class RecorridoTest {
             Thread.sleep(1_000)
             captura("41-evento-nuevo")
             ui.onNodeWithText("cada día.").performScrollTo().performClick()
+            // Con el teclado abierto, la fila queda debajo: antes se baja la hoja.
+            ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText("se repite.")))
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+            Thread.sleep(700)
             ui.onNodeWithText("concierto.").performScrollTo().performClick()
             captura("42-evento-repite")
             tocar("guardar.")
@@ -573,6 +589,40 @@ class RecorridoTest {
                 captura("58-abierta")
             } finally {
                 shell("locksettings clear --old 1234")
+            }
+        }
+    }
+
+    /// Los widgets, pintados como los pinta el escritorio, en claro y en oscuro.
+    @Test
+    fun widgets() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val carpeta = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) } ?: inst.targetContext.getExternalFilesDir(null)!!
+        val datos = DatosWidget.de(DocumentoBitacora(nube.datos))
+        for (noche in listOf(false, true)) {
+            val conf = Configuration(inst.targetContext.resources.configuration)
+            conf.uiMode = (conf.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or if (noche) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            val c = inst.targetContext.createConfigurationContext(conf)
+            val d = c.resources.displayMetrics.density
+            inst.runOnMainSync {
+                val lienzo = Bitmap.createBitmap((340 * d).toInt(), (700 * d).toInt(), Bitmap.Config.ARGB_8888)
+                val dibujo = Canvas(lienzo)
+                dibujo.drawColor(if (noche) 0xFF35506B.toInt() else 0xFF9DB4CC.toInt())
+                var y = 10 * d
+                for ((vistas, alto) in listOf(Widgets.hoy(c, datos, "", 5) to 226, Widgets.semana(c, datos, "") to 120, Widgets.rapido(c) to 80, Widgets.semana(c, null, "bloqueada.") to 80, Widgets.hoy(c, datos, "", 2) to 130)) {
+                    val v = vistas.apply(c, FrameLayout(c))
+                    val w = (320 * d).toInt()
+                    val h = (alto * d).toInt()
+                    v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    v.layout(0, 0, w, h)
+                    dibujo.save()
+                    dibujo.translate(10 * d, y)
+                    v.draw(dibujo)
+                    dibujo.restore()
+                    y += h + 12 * d
+                }
+                carpeta.mkdirs()
+                File(carpeta, if (noche) "61-widgets-oscuro.png" else "60-widgets.png").outputStream().use { lienzo.compress(Bitmap.CompressFormat.PNG, 90, it) }
             }
         }
     }

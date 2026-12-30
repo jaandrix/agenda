@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="30dp" android:gravity="center_vertical" android:orientation="horizontal">
+    <TextView android:id="@+id/w_titulo" style="@style/WTexto" android:layout_width="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/w_hora" style="@style/WSuave" android:layout_marginStart="8dp" android:fontFeatureSettings="tnum" />
+</LinearLayout>

@@ -238,7 +238,11 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     LaunchedEffect(vistaPedida, d != null) {
         val v = vistaPedida
         if (v == null || d == null) return@LaunchedEffect
-        if (v == "apuntar") hoja = HojaAbierta.Apuntar(ApuntarAbierto()) else { hoja = null; activa = Apartados.nativos[v] ?: "inicio" }
+        when (v) {
+            "apuntar" -> hoja = HojaAbierta.Apuntar(ApuntarAbierto())
+            "gasto", "ingreso" -> { activa = "finanzas"; hoja = HojaAbierta.Movimiento(MovimientoAbierto(null, if (v == "gasto") "expense" else "income")) }
+            else -> { hoja = null; activa = Apartados.nativos[v] ?: "inicio" }
+        }
         pedida.value = null
     }
     // Los apartados sin pestaña cuelgan del menú: atrás vuelve a él, y de una pestaña, a inicio.

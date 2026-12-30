@@ -1,5 +1,6 @@
 package es.appbitacora.app
 
+import es.appbitacora.app.widgets.Widgets
 import android.os.SystemClock
 import es.appbitacora.app.datos.AvisosDeseados
 import es.appbitacora.app.nucleo.Huella
@@ -122,6 +123,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         val motor = MotorSync(auth, remoto, almacen, uid, trabajo)
         motor.cargar()
         _error.value = null
+        preferencias.uid = uid
         _fase.value = Fase.Dentro(motor, correo)
         vigilante?.cancel()
         // Con una espera: marcar cinco cosas seguidas no rehace los avisos cinco veces.
@@ -197,7 +199,10 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     private suspend fun reconciliar() {
         val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return
         val conEventos = _avisosEventos.value
-        withContext(Dispatchers.Default) { runCatching { ProgramadorAvisos.reconciliar(getApplication(), AvisosDeseados.de(doc, System.currentTimeMillis(), conEventos)) } }
+        withContext(Dispatchers.Default) {
+            runCatching { ProgramadorAvisos.reconciliar(getApplication(), AvisosDeseados.de(doc, System.currentTimeMillis(), conEventos)) }
+            runCatching { Widgets.actualizar(getApplication(), doc) }
+        }
     }
 
     fun ponerAvisosEventos(si: Boolean) {
@@ -209,6 +214,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     fun ponerBloqueo(si: Boolean) {
         preferencias.bloqueo = si
         _bloqueo.value = si
+        viewModelScope.launch { reconciliar() }
     }
 
     fun desbloquear() { _bloqueada.value = false }
@@ -312,7 +318,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             preferencias.olvidar(f.motor.uid)
             _bloqueo.value = false
             _avisosEventos.value = false
-            withContext(Dispatchers.Default) { ProgramadorAvisos.olvidar(getApplication()) }
+            withContext(Dispatchers.Default) { ProgramadorAvisos.olvidar(getApplication()); Widgets.actualizar(getApplication()) }
             finanzas.olvidar()
             withContext(Dispatchers.IO) { auth.salir() }
         }

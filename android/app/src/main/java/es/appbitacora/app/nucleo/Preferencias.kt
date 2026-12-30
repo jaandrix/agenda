@@ -20,6 +20,11 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("avisosEventos", false)
         set(v) = p.edit().putBoolean("avisosEventos", v).apply()
 
+    /// La cuenta abierta: los widgets leen su copia sin arrancar la app.
+    var uid: String?
+        get() = p.getString("uid", null)
+        set(v) = p.edit().putString("uid", v).apply()
+
     /// Pedir la huella al abrir.
     var bloqueo: Boolean
         get() = p.getBoolean("bloqueo", false)
@@ -42,7 +47,7 @@ class Preferencias(contexto: Context) {
 
     /// Al salir de la cuenta: no queda nada suyo; la apariencia es del móvil y se queda.
     fun olvidar(uid: String) {
-        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo")
+        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid")
         p.all.keys.filter { it.startsWith("visita.") }.forEach { e.remove(it) }
         e.apply()
     }

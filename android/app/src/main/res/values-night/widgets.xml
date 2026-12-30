@@ -1,0 +1,9 @@
+<resources>
+    <color name="w_fondo">#1C1C1F</color>
+    <color name="w_tinta">#F2F2F0</color>
+    <color name="w_suave">#A3A5AA</color>
+    <color name="w_acento">#7F9FFF</color>
+    <color name="w_boton">#F2F2F0</color>
+    <color name="w_sobre_boton">#111213</color>
+    <color name="w_sutil">#2C2C31</color>
+</resources>
