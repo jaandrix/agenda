@@ -715,11 +715,9 @@
             z-index: 200;
             box-shadow: 0 16px 40px rgba(0,0,0,0.35), var(--shadow);
         }
-        .notif-panel.open { display: block; animation: notif-panel-in 0.16s ease; }
-        @keyframes notif-panel-in {
-            from { opacity: 0; transform: translateY(-6px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
+        .notif-panel.open, .notif-panel.cerrando { display: block; }
+        .notif-panel.cerrando { pointer-events: none; }
+        .notif-bell-icon { transform-origin: 50% 12%; }
         .notif-panel-title {
             font-size: 11px;
             font-weight: 600;
@@ -3997,12 +3995,14 @@ details[open] > .studies-editorial-group-label::before { content:'– '; }
    de un botón (notificaciones, apartados ocultos, menú móvil, menú
    contextual). El panel se abre desde el punto de anclaje y
    su contenido entra escalonado (--i, ver escalonarDespliegue()). */
-@keyframes desplegarDesdeEsquina { from { opacity:0; transform:scale(.94); clip-path:inset(0 0 100% 100% round 18px); } to { opacity:1; transform:none; clip-path:inset(0 0 0 0 round 18px); } }
+@keyframes desplegarDesdeEsquina { from { opacity:0; transform:translateY(-8px) scale(.94); } }
 @keyframes desplegarCrecer { from { opacity:0; transform:scale(.9); } to { opacity:1; transform:none; } }
 @keyframes despliegueItem { from { opacity:0; transform:translateY(-6px); } }
 @keyframes despliegueItemLateral { from { opacity:0; transform:translateX(-12px); } }
 .despliegue-item { animation:despliegueItem .32s var(--ease-out) calc(var(--i, 0) * 26ms + 80ms) both; }
-.notif-panel.open { animation:desplegarDesdeEsquina .42s var(--ease-out) both; transform-origin:calc(100% - 18px) 0; }
+.notif-panel { transform-origin:calc(100% - 18px) 0; }
+.notif-panel.open { animation:desplegarDesdeEsquina .24s var(--ease-out) backwards; }
+.notif-panel .despliegue-item { animation-duration:.26s; animation-delay:calc(var(--i, 0) * 22ms + 40ms); }
 .nav-hidden-drawer.open .nav-hidden-item { animation:despliegueItem .3s var(--ease-out) calc(var(--i, 0) * 30ms) both; }
 #mobile-menu-panel.open [data-view], #mobile-menu-panel.open .nav-label { animation:despliegueItemLateral .34s var(--ease-out) calc(var(--i, 0) * 18ms + 90ms) both; }
 .nav-context-menu { animation:desplegarCrecer .22s var(--ease-out) both; }

@@ -412,3 +412,4 @@ body.cifras-ocultas svg .cifra { fill: transparent !important; }
 .docs-prompt { margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
 /* El relleno de la hoja no siempre coincide con el del título pegado arriba: sin esto asomaba una rendija de texto por encima. */
 .modal-sheet > .modal-title:first-child { box-shadow: 0 -5px 0 0 var(--bg-modal); }
+#content .media-card-meta:empty { display: none; }

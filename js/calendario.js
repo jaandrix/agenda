@@ -50,7 +50,7 @@
             if (mobileStandaloneActive) {
                 if (content.firstChild) content.innerHTML = '';
                 ({
-                    documents: () => { loadDocuments(); loadViewerFiles(); },
+                    documents: () => loadDocuments(),
                     friends: () => loadFriendsViewData(),
                     suggestions: () => loadMySuggestions(),
                     bandeja: () => { if (!aplicandoBandeja && Date.now() - bandejaUltimaLectura > 15000) setTimeout(aplicarBandejaConector, 0); },
@@ -72,7 +72,7 @@
             else if (currentView === 'projects') content.innerHTML = renderProjects();
             else if (currentView === 'events') content.innerHTML = renderEvents();
             else if (currentView === 'documents') { content.innerHTML = renderDocuments();
-                loadDocuments(); loadViewerFiles(); }
+                loadDocuments(); }
             else if (currentView === 'finances') { content.innerHTML = renderFinances();
                 financeDibujarGrafica(); }
             else if (currentView === 'tags') content.innerHTML = renderTagsView();

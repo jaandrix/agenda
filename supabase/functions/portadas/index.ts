@@ -136,14 +136,28 @@ function demasiadas(clave: string, max: number) {
     return v.n > max;
 }
 
+// La imagen de una portada de Google Books, que el navegador no deja guardar a la web. Solo esa dirección y solo imágenes.
+async function imagenDeGoogle(dir: string) {
+    let u: URL;
+    try { u = new URL(dir); } catch (_) { return json({ error: 'Dirección no válida' }, 400); }
+    if (u.protocol !== 'https:' || u.hostname !== 'books.google.com' || u.port || u.pathname !== '/books/content') return json({ error: 'Dirección no válida' }, 400);
+    const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const tipo = (r?.headers.get('content-type') || '').split(';')[0];
+    if (!r?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(tipo)) return json({ error: 'Sin imagen' }, 502);
+    const b = await r.arrayBuffer();
+    return b.byteLength > 1_500_000 ? json({ error: 'Sin imagen' }, 502) : new Response(b, { headers: { ...cors, 'Content-Type': tipo } });
+}
+
 Deno.serve(async req => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
     const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: { user } } = await sb.auth.getUser(jwt);
     if (!user) return json({ error: 'Sin sesión' }, 401);
-    if (demasiadas(user.id, 60)) return json({ error: 'Demasiadas peticiones. Espera un minuto.' }, 429);
-    let cuerpo: { tipo?: string; q?: string; anio?: string; dominio?: string; adivinar?: boolean };
+    let cuerpo: { tipo?: string; q?: string; anio?: string; dominio?: string; adivinar?: boolean; url?: string };
     try { cuerpo = await req.json(); } catch (_) { return json({ error: 'Petición no válida' }, 400); }
+    const imagen = cuerpo.tipo === 'imagen';
+    if (demasiadas(user.id + (imagen ? '-img' : ''), imagen ? 240 : 60)) return json({ error: 'Demasiadas peticiones. Espera un minuto.' }, 429);
+    if (imagen) return imagenDeGoogle(String(cuerpo.url || ''));
     const q = String(cuerpo.q || '').trim().slice(0, 120);
     const anio = /^\d{4}$/.test(String(cuerpo.anio || '')) ? String(cuerpo.anio) : undefined;
     if (!q) return json({ resultados: [] });

@@ -90,7 +90,7 @@ window.supabase = { createClient: () => canalFingido }; const f = window.fetch; 
         }
         if (ruta.startsWith('/almacen/')) { const b = almacen.get(ruta.slice(9)); s.writeHead(b ? 200 : 404); return s.end(b); }
         const f = join(RAIZ, ruta);
-        if (ruta === '/service-worker.js' || !f.startsWith(RAIZ) || !existsSync(f) || statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
+        if ((ruta === '/service-worker.js' && !process.env.SW) || !f.startsWith(RAIZ) || !existsSync(f) || statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
         s.writeHead(200, { 'content-type': TIPOS[extname(f)] || 'application/octet-stream' });
         s.end(readFileSync(f));
     });

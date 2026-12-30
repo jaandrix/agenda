@@ -3,6 +3,9 @@
 const CACHE_NAME = 'bitacora-shell-v7';
 // La página de la app. La portada (raíz) se guarda solo para abrir sin red la app instalada, que entra por ella.
 const PAGINA_APP = './app/';
+// Las portadas de Ocio no cambian nunca: copia aparte, que no se borra al publicar versiones (ocio.js, portadasCalentar).
+const PORTADAS_CACHE = 'bitacora-portadas-v1';
+const PORTADAS_DE = /^(covers\.openlibrary\.org|image\.tmdb\.org|static\.tvmaze\.com|(cdn\.cloudflare|shared\.\w+)\.steamstatic\.com|upload\.wikimedia\.org|books\.google\.\w+)$/;
 // El logo va aparte: lo pide la pantalla de carga desde styles.css y sin él, sin red, salía vacía.
 const SHELL_URLS = ['./', PAGINA_APP, './manifest.json', './icon-192.png', './icon-512.png', './img/marca/logo-claro.png'];
 
@@ -36,7 +39,7 @@ self.addEventListener('activate', (event) => {
         // caché vieja que se hubiera quedado pillada sirviendo versiones
         // antiguas de la app.
         caches.keys().then((keys) => Promise.all(
-            keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+            keys.filter((k) => k !== CACHE_NAME && k !== PORTADAS_CACHE).map((k) => caches.delete(k))
         ))
     );
     self.clients.claim();
@@ -98,6 +101,21 @@ async function actualizarPagina(response) {
     if (cambia && vVieja) (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ tipo: 'version-nueva', version: vNueva }));
 }
 
+// Se piden con CORS para que la copia sea normal: una opaca ocupa varios megas de cuota cada una. Google Books no lo admite:
+// su copia la pone la app y, si falta, va a la red como siempre.
+async function portada(event, url) {
+    const cache = await caches.open(PORTADAS_CACHE), guardada = await cache.match(url.href);
+    if (guardada) return guardada;
+    if (/^books\.google\./.test(url.hostname)) return fetch(event.request);
+    let r;
+    try { r = await fetch(url.href, { mode: 'cors', credentials: 'omit' }); } catch (e) { return fetch(event.request); }
+    if (r.ok) event.waitUntil(cache.put(url.href, r.clone()).then(async () => {
+        const claves = await cache.keys();
+        if (claves.length > 1500) await Promise.all(claves.slice(0, 200).map(k => cache.delete(k)));
+    }).catch(() => {}));
+    return r;
+}
+
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
     // «Compartir» de Android (share_target del manifest). Llega por POST y se pasa a la app detrás de la almohadilla, que
@@ -112,6 +130,7 @@ self.addEventListener('fetch', (event) => {
     }
     if (event.request.method !== 'GET') return;
     const propio = url.origin === self.location.origin;
+    if (event.request.destination === 'image' && PORTADAS_DE.test(url.hostname)) { event.respondWith(portada(event, url)); return; }
     if (!propio && !CDN_GUARDADOS.includes(url.hostname)) return;
     // La edición editorial (/editorial/) es otra página: si pasara por aquí, su HTML se guardaría como la portada de la app.
     if (propio && /^\/editorial(\/|$)/.test(url.pathname)) return;

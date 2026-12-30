@@ -18,6 +18,8 @@
         }
 
         function renderCulture() {
+            portadaTurno = 0;
+            setTimeout(portadasCalentar, 300);
             const tabs = [
                 { id: 'books', label: 'libros.', corto: 'libros.', count: entries.filter(e => e.type === 'book').length },
                 { id: 'series', label: 'series.', corto: 'series.', count: entries.filter(e => e.type === 'series').length },
@@ -386,7 +388,7 @@
         function portadaMiniatura(url) {
             return String(url || '')
                 .replace(/(covers\.openlibrary\.org\/b\/id\/\d+)-L\.jpg/, '$1-M.jpg')
-                .replace('image.tmdb.org/t/p/w500/', 'image.tmdb.org/t/p/w342/')
+                .replace('image.tmdb.org/t/p/w500/', `image.tmdb.org/t/p/${mobileStandaloneActive || devicePixelRatio < 1.5 ? 'w185' : 'w342'}/`)
                 .replace('/original_untouched/', '/medium_portrait/')
                 .replace('zoom=2', 'zoom=1');
         }
@@ -395,6 +397,51 @@
         // en blanco aunque la imagen ya esté en caché: por eso parpadeaban.
         // Las que ya se vieron una vez se pintan sin lazy.
         const portadasVistas = new Set();
+
+        // Las portadas, listas antes de abrir Ocio (30-12). Open Library tarda unos 2 s por imagen y casi no deja guardarlas,
+        // así que se guardan aquí para siempre: el service worker las sirve de su copia (PORTADAS_CACHE) y, con la app en
+        // calma, se van trayendo todas. La <img> viva en `portadasMemoria` hace que el navegador la pinte en el acto.
+        const PORTADAS_CACHE = 'bitacora-portadas-v1';
+        const portadasMemoria = new Map();
+        let portadasCalentando = false, portadaTurno = 0;
+        function portadasEnOrden() {
+            const enCurso = e => ['Leyendo', 'Viendo', 'Jugando'].includes(e.status) && !(e.type !== 'game' && e.endDate);
+            const tipos = CULTURE_MEDIA_TYPES.map(t => entries.filter(e => e.type === t && e.portada)
+                .sort((a, b) => enCurso(b) - enCurso(a) || (t === 'movie' ? String(b.date || '').localeCompare(a.date || '') : 0)).map(e => portadaMiniatura(e.portada)));
+            // Primero lo que se ve al abrir cada pestaña, luego el resto.
+            const orden = [];
+            for (let i = 0; tipos.some(l => i < l.length); i += 24) tipos.forEach(l => orden.push(...l.slice(i, i + 24)));
+            return [...new Set(orden)].filter(u => /^https:/.test(u) && !portadasMemoria.has(u));
+        }
+        // Google Books no deja que la web guarde sus imágenes: la función `portadas` las trae una vez y se quedan en la copia.
+        async function portadaDeGoogle(url) {
+            const copia = await caches.open(PORTADAS_CACHE);
+            if (await copia.match(url)) return;
+            const { data: { session } } = await sb.auth.getSession();
+            const r = await fetch(`${SUPABASE_URL}/functions/v1/portadas`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ tipo: 'imagen', url }) });
+            if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) await copia.put(url, r);
+        }
+        async function portadasCalentar() {
+            if (portadasCalentando || navigator.onLine === false || navigator.connection?.saveData || !apartadoVisible('culture')) return;
+            portadasCalentando = true;
+            const cola = portadasEnOrden().slice(0, 800);
+            const uno = async url => {
+                if (/^https:\/\/books\.google\./.test(url) && window.caches && navigator.serviceWorker?.controller && !equipoAjeno()) await portadaDeGoogle(url).catch(() => {});
+                await new Promise(ok => {
+                    const i = new Image();
+                    i.onload = () => { portadasMemoria.set(url, i); portadasVistas.add(url); ok(); };
+                    i.onerror = ok;
+                    i.src = url;
+                });
+            };
+            // De cuatro en cuatro: deja sitio a la red de lo que se esté viendo.
+            try { await Promise.all(Array.from({ length: 4 }, async () => { while (cola.length) await uno(cola.shift()); })); } finally { portadasCalentando = false; }
+        }
+        // `sync` solo en lo primero que se ve: en el resto, decodificar en el acto daría tirones al bajar.
+        const portadaAtributos = url => {
+            const i = portadaTurno++, vista = portadasVistas.has(url);
+            return `${vista && i < 24 ? 'decoding="sync"' : 'decoding="async"'} ${vista || i < 24 ? '' : 'loading="lazy"'} ${i < 12 ? 'fetchpriority="high"' : ''}`;
+        };
 
         // ============================================================
         //  VALORACIÓN
@@ -503,7 +550,7 @@
             // Todas las tarjetas tienen la forma de una portada (2:3) y el título
             // debajo, haya portada o no, para que la rejilla vaya a juego.
             const caja = entry.portada
-                ? `<div class="media-portada"><img src="${escapeHtml(portadaMiniatura(entry.portada))}" alt="" ${portadasVistas.has(portadaMiniatura(entry.portada)) ? '' : 'loading="lazy"'} onload="portadasVistas.add(this.getAttribute('src'))" onerror="this.closest('.media-portada').classList.add('rota')"><span class="media-portada-icono">${mediaCardIcon(entry.type)}</span></div>`
+                ? `<div class="media-portada"><img src="${escapeHtml(portadaMiniatura(entry.portada))}" alt="" ${portadaAtributos(portadaMiniatura(entry.portada))} onload="portadasVistas.add(this.getAttribute('src'))" onerror="this.closest('.media-portada').classList.add('rota')"><span class="media-portada-icono">${mediaCardIcon(entry.type)}</span></div>`
                 : `<div class="media-portada sin-portada" style="--tela:${portadaTela(entry.title)}"><div class="media-card-icon">${mediaCardIcon(entry.type)}</div><span class="media-tapa" aria-hidden="true">${escapeHtml(entry.title)}</span>${entry.portadaPendiente ? `<button class="media-card-elegir" onclick="event.stopPropagation();openElegirPortada('${entry.id}')">elegir portada.</button>` : ''}</div>`;
             return `
                 <div class="media-card media-card-portada media-card-type-${entry.type} ${gold ? 'media-card-gold' : ''}" data-open-entry="${entry.id}">
@@ -723,21 +770,18 @@
             const porLeer = books.filter(b => !['Completado', 'Abandonado', 'Leyendo'].includes(b.status));
             const abandonados = books.filter(b => b.status === 'Abandonado');
             const reading = books.filter(b => b.status === 'Leyendo');
+            return banner + ocioSecciones([['leyendo.', reading], ['por leer.', porLeer], ['completados.', completed, 'hechos.'], ['abandonados.', abandonados]], b => b.author || 'Sin autor');
+        }
+
+        // Libros, series y videojuegos, igual: arriba las cifras (solo en el móvil) y debajo cada estado con su título.
+        function ocioSecciones(grupos, meta) {
             const cifra = (t, n) => `<div class="card" style="flex:1;padding:10px 12px"><div class="card-title" style="font-size:10px">${t}</div><div class="card-value" style="font-size:17px">${n}</div></div>`;
-
-            let html = banner + `<div>
+            return `<div>
                 <div class="culture-cifras" style="display:flex;gap:10px;margin-bottom:16px">
-                    ${cifra('leyendo.', reading.length)}${porLeer.length ? cifra('por leer.', porLeer.length) : ''}${cifra('hechos.', completed.length)}
-                </div>`;
-
-            [['leyendo.', reading], ['por leer.', porLeer], ['completados.', completed], ['abandonados.', abandonados]].forEach(([titulo, lista]) => {
-                if (!lista.length) return;
-                html += `<div class="media-card-section-title">${titulo}</div>`;
-                html += renderMediaCardGrid(lista, b => b.author || 'Sin autor');
-            });
-
-            html += `</div>`;
-            return html;
+                    ${grupos.slice(0, 3).filter(([, l], i) => l.length || i !== 1).map(([t, l, corto]) => cifra(corto || t, l.length)).join('')}
+                </div>
+                ${grupos.filter(([, l]) => l.length).map(([t, l]) => `<div class="media-card-section-title">${t}</div>${renderMediaCardGrid(l, meta)}`).join('')}
+            </div>`;
         }
 
         // ============================================================
@@ -779,7 +823,7 @@
             let html = banner + `<div>`;
             groups.forEach(g => {
                 html += `<div class="media-month-label">${escapeHtml(monthLabel(g.key))}.</div>`;
-                html += renderMediaCardGrid(g.items, m => m.date ? new Date(m.date + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : 'sin fecha.');
+                html += renderMediaCardGrid(g.items, m => !mobileStandaloneActive ? '' : m.date ? new Date(m.date + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : 'sin fecha.');
             });
             html += `</div>`;
             return html;
@@ -1026,18 +1070,11 @@
             const { items: series, banner } = applyMonthFilterTo('series', allSeries);
             if (!series.length) return banner + `<div class="empty-state"><div class="empty-title">ninguna serie ese mes.</div></div>`;
 
-            const statusOrder = { 'Viendo': 0, 'Por ver': 1, 'Completada': 2, 'Abandonada': 3 };
-            // Estado efectivo: si hay fecha de fin y el estado guardado sigue en
-            // "Viendo" (dato antiguo sin reeditar), se muestra como "Completada".
-            const effectiveStatus = s => (s.endDate && s.status === 'Viendo') ? 'Completada' : s.status;
-            const sorted = [...series].sort((a, b) => (statusOrder[effectiveStatus(a)] || 0) - (statusOrder[effectiveStatus(b)] || 0));
-
-            let html = banner + `<div>`;
-            html += renderMediaCardGrid(sorted,
-                s => textoTemporadas(s),
-                s => effectiveStatus(s));
-            html += `</div>`;
-            return html;
+            // Con fecha de fin, un «Viendo» antiguo sin reeditar cuenta como completada.
+            const estado = s => s.endDate && !['Por ver', 'Abandonada'].includes(s.status) ? 'Completada' : s.status;
+            const de = e => series.filter(s => estado(s) === e);
+            return banner + ocioSecciones([['viendo.', de('Viendo')], ['por ver.', series.filter(s => !['Viendo', 'Completada', 'Abandonada'].includes(estado(s)))],
+                ['completadas.', de('Completada'), 'vistas.'], ['abandonadas.', de('Abandonada')]], s => textoTemporadas(s));
         }
 
         // ============================================================
@@ -1049,15 +1086,10 @@
                 return `<div class="empty-state"><div class="empty-title">ningún videojuego todavía.</div><div class="empty-sub"><span class="solo-escritorio">Pulsa el botón + y selecciona "Videojuego"</span><span class="solo-movil">Añade el primero con el botón de arriba.</span></div></div>`;
             }
 
-            const statusOrder = { 'Jugando': 0, 'Por jugar': 1, 'Completado': 2, 'Abandonado': 3 };
-            const sorted = [...games].sort((a, b) => (statusOrder[a.status] || 0) - (statusOrder[b.status] || 0));
-
-            // Sin badge de estado: muchos juegos no tienen fecha de finalización.
-            let html = `<div>`;
+            const de = e => games.filter(g => g.status === e);
             // 3.2: sin fecha de fin, la plataforma y el formato que guarda el iPhone.
-            html += renderMediaCardGrid(sorted, g => g.endDate ? `terminado el ${new Date(g.endDate + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}` : [g.platform, g.format === 'fisico' ? 'físico' : g.format].filter(Boolean).join(', '));
-            html += `</div>`;
-            return html;
+            return ocioSecciones([['jugando.', de('Jugando')], ['por jugar.', games.filter(g => !['Jugando', 'Completado', 'Abandonado'].includes(g.status))], ['completados.', de('Completado'), 'hechos.'], ['abandonados.', de('Abandonado')]],
+                g => g.endDate ? `terminado el ${new Date(g.endDate + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}` : [g.platform, g.format === 'fisico' ? 'físico' : g.format].filter(Boolean).join(', '));
         }
 
         // ============================================================

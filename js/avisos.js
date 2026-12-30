@@ -115,8 +115,8 @@ function renderNotifPanelHtml() {
         </div>`;
     let grupo = '';
     return items.map((it, i) => {
-        const cab = it.grupo !== grupo ? `<div class="notif-panel-title"><span>${NOTIF_GRUPOS[grupo = it.grupo]}</span>${i ? '' : '<button type="button" class="notif-quitar-todos" onclick="avisosQuitarTodos(event)">quitar todos.</button>'}</div>` : '';
-        return `${cab}<div class="notif-item ${vistos.has(it.clave) ? '' : 'nuevo'}">
+        const cab = it.grupo !== grupo ? `<div class="notif-panel-title" data-clave="grupo-${it.grupo}"><span>${NOTIF_GRUPOS[grupo = it.grupo]}</span>${i ? '' : '<button type="button" class="notif-quitar-todos" onclick="avisosQuitarTodos(event)">quitar todos.</button>'}</div>` : '';
+        return `${cab}<div class="notif-item ${vistos.has(it.clave) ? '' : 'nuevo'}" data-clave="${escapeHtml(it.clave)}">
             <button type="button" class="notif-item-abrir" onclick="window._notifItems[${i}].onClick()">
                 <span class="notif-item-icon ${it.iconClass}" aria-hidden="true">${it.icon}</span>
                 <span class="notif-item-body"><span class="notif-item-title">${escapeHtml(it.title)}</span>${it.sub ? `<span class="notif-item-sub">${escapeHtml(it.sub)}</span>` : ''}</span>
@@ -127,9 +127,36 @@ function renderNotifPanelHtml() {
 }
 
 // Los mismos avisos se ven en la campana y en el apartado «avisos.» (en el móvil no hay campana).
-function avisosRepintar() {
-    document.querySelectorAll('#notif-panel.open, #avisos-para-ti').forEach(c => { c.innerHTML = renderNotifPanelHtml(); });
+// Lo que se quita sale hacia un lado, lo de debajo sube a su sitio y el panel se ajusta; lo que vuelve (deshacer) aparece.
+const avisosSitios = () => document.querySelectorAll('#notif-panel.open, #avisos-para-ti');
+const AVISOS_CURVA = 'cubic-bezier(.22, 1, .36, 1)';
+let avisosTurno = 0;
+async function avisosRepintar(fuera = []) {
+    const turno = ++avisosTurno, quieto = avisosQuietos();
+    if (!quieto && fuera.length) {
+        const salen = [];
+        avisosSitios().forEach(c => [...c.querySelectorAll('.notif-item')].filter(f => fuera.includes(f.dataset.clave)).forEach((f, i) => {
+            f.style.pointerEvents = 'none';
+            salen.push(f.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }], { duration: 170, delay: Math.min(i, 8) * 28, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'both' }).finished.catch(() => {}));
+        }));
+        await Promise.all(salen);
+        // Si mientras tanto se ha quitado otro, repinta ese.
+        if (turno !== avisosTurno) return;
+    }
+    avisosSitios().forEach(c => {
+        const antes = new Map([...c.children].map(x => [x.dataset.clave, x.getBoundingClientRect().top])), alto = c.offsetHeight;
+        c.innerHTML = renderNotifPanelHtml();
+        if (quieto) return;
+        [...c.children].forEach(x => {
+            const y = antes.get(x.dataset.clave), salto = y === undefined ? 0 : y - x.getBoundingClientRect().top;
+            if (y === undefined) x.animate([{ opacity: 0, transform: x.matches('.notif-empty') ? 'scale(.96)' : 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: AVISOS_CURVA, fill: 'backwards' });
+            else if (Math.abs(salto) > 1) x.animate([{ transform: `translateY(${salto}px)` }, { transform: 'none' }], { duration: 260, easing: AVISOS_CURVA });
+        });
+        const nuevo = c.offsetHeight;
+        if (c.id === 'notif-panel' && nuevo !== alto) c.animate([{ height: alto + 'px', overflow: 'hidden' }, { height: nuevo + 'px', overflow: 'hidden' }], { duration: 260, easing: AVISOS_CURVA });
+    });
 }
+const avisosQuietos = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function avisosQuitar(ev, i) {
     ev.stopPropagation();
@@ -137,7 +164,7 @@ function avisosQuitar(ev, i) {
     if (!it) return;
     avisosEstado().quitados.add(it.clave);
     avisosGuardarEstado();
-    avisosRepintar();
+    avisosRepintar([it.clave]);
     updateNotifBadge();
 }
 
@@ -146,7 +173,7 @@ function avisosQuitarTodos(ev) {
     const quitados = (window._notifItems || []).map(it => it.clave), e = avisosEstado();
     quitados.forEach(c => e.quitados.add(c));
     avisosGuardarEstado();
-    avisosRepintar();
+    avisosRepintar(quitados);
     updateNotifBadge();
     showToastConDeshacer('Avisos quitados', () => { quitados.forEach(c => e.quitados.delete(c)); avisosGuardarEstado(); avisosRepintar(); updateNotifBadge(); });
 }
@@ -161,10 +188,23 @@ function updateNotifBadge() {
     const badge = document.getElementById('notif-badge'), boton = document.getElementById('notif-bell-btn');
     if (!badge) return;
     const { vistos } = avisosEstado(), n = computeNotifItems().filter(it => !vistos.has(it.clave)).length;
-    badge.hidden = !n;
-    badge.textContent = n > 9 ? '9+' : n || '';
+    const antes = Number(badge.dataset.n || 0), quieto = avisosQuietos();
+    badge.dataset.n = n;
+    if (n) { badge.hidden = false; badge.textContent = n > 9 ? '9+' : n; }
+    if (quieto || n === antes) badge.hidden = !n;
+    else if (!n) badge.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 160, easing: 'cubic-bezier(.4, 0, 1, 1)' }).onfinish = () => { badge.hidden = badge.dataset.n === '0'; };
+    else {
+        badge.animate([{ transform: 'scale(.4)', opacity: antes ? 1 : 0 }, { transform: 'scale(1.18)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+        // Solo suena cuando llega algo, no al quitar.
+        if (n > antes && document.getElementById('notif-panel')?.classList.contains('open') !== true) campanaSonar();
+    }
     boton?.classList.toggle('has-unread', n > 0);
     boton?.setAttribute('aria-label', n ? `Notificaciones, ${n} sin ver` : 'Notificaciones');
+}
+
+function campanaSonar(fuerza = 14) {
+    if (avisosQuietos()) return;
+    document.querySelector('#notif-bell-btn .notif-bell-icon')?.animate([0, 1, -.8, .55, -.3, .12, 0].map(x => ({ transform: `rotate(${x * fuerza}deg)` })), { duration: 620, easing: 'ease-in-out' });
 }
 
 async function refreshNotifData() {
@@ -192,7 +232,16 @@ function cerrarNotifEscape(e) {
     document.getElementById('notif-bell-btn')?.focus();
 }
 function closeNotifPanel() {
-    document.getElementById('notif-panel')?.classList.remove('open');
+    const panel = document.getElementById('notif-panel');
+    if (panel?.classList.contains('open')) {
+        panel.classList.remove('open');
+        // Se recoge hacia la campana. Mientras sale ya no cuenta como abierto ni se puede pulsar.
+        if (!avisosQuietos()) {
+            panel.classList.add('cerrando');
+            const a = panel.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px) scale(.96)' }], { duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+            a.finished.catch(() => {}).then(() => { panel.classList.remove('cerrando'); a.cancel(); });
+        }
+    }
     document.getElementById('notif-bell-btn')?.setAttribute('aria-expanded', 'false');
     document.removeEventListener('click', cerrarNotifFuera);
     document.removeEventListener('keydown', cerrarNotifEscape, true);
@@ -202,7 +251,10 @@ function toggleNotifPanel() {
     if (!panel) return;
     if (panel.classList.contains('open')) { closeNotifPanel(); return; }
     document.getElementById('aviso-vivo')?.remove();
+    panel.getAnimations().forEach(a => a.cancel());
+    panel.classList.remove('cerrando');
     panel.classList.add('open');
+    campanaSonar(9);
     document.getElementById('notif-bell-btn')?.setAttribute('aria-expanded', 'true');
     avisosPendientesMemo = null;
     panel.innerHTML = renderNotifPanelHtml();
@@ -226,6 +278,13 @@ function toggleNotifPanel() {
 // `icono` y `cosas` ([tipo, texto]) solo se ven en el ordenador: en el móvil, el mismo contenido va seguido en `sub`.
 const AVISO_ICONO_DE = { movimiento: 'gasto', habito: 'rutina', ticket: 'compra', receta: 'compra', comidas: 'compra', entrada: 'evento', estudios: 'examen', correo: 'tarea', apuntar: 'tarea' };
 const avisoIcono = tipo => tipo === 'ia' ? navIcono('bandeja') : APUNTAR_ICONOS[APUNTAR_ICONO_DE[tipo] || AVISO_ICONO_DE[tipo] || tipo] || '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="22"/></svg>';
+// La tarjeta se va por donde vino.
+function avisoVivoFuera(d) {
+    if (!d?.isConnected) return;
+    if (avisosQuietos()) { d.remove(); return; }
+    d.style.pointerEvents = 'none';
+    d.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px) scale(.98)' }], { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).finished.catch(() => {}).then(() => d.remove());
+}
 function avisoVivo(titulo, sub, abrir, clave, { dura = 0, error = false, bien = false, icono = 'evento', cosas = [] } = {}) {
     document.getElementById('aviso-vivo')?.remove();
     const d = document.createElement('div');
@@ -236,11 +295,11 @@ function avisoVivo(titulo, sub, abrir, clave, { dura = 0, error = false, bien = 
     d.classList.toggle('con-cosas', cosas.length > 0);
     d.innerHTML = `<i class="aviso-vivo-ico" aria-hidden="true">${avisoIcono(icono)}</i><span class="aviso-vivo-texto"><b>${escapeHtml(titulo)}</b>${sub ? `<span class="aviso-vivo-sub">${escapeHtml(sub)}</span>` : ''}${cosas.map(([tipo, texto]) => `<span class="aviso-vivo-cosa">${avisoIcono(tipo)}<span>${escapeHtml(texto)}</span></span>`).join('')}</span>
         <button type="button" class="aviso-vivo-ver">ver.</button><button type="button" class="aviso-vivo-x" aria-label="Cerrar el aviso"><i class="ico ico-x" aria-hidden="true"></i></button>`;
-    const visto = () => { d.remove(); if (clave) avisosMarcarVistos([{ clave }]); updateNotifBadge(); };
+    const visto = () => { avisoVivoFuera(d); if (clave) avisosMarcarVistos([{ clave }]); updateNotifBadge(); };
     if (dura) {
-        let t = setTimeout(() => d.remove(), dura);
+        let t = setTimeout(() => avisoVivoFuera(d), dura);
         d.addEventListener('pointerenter', () => clearTimeout(t));
-        d.addEventListener('pointerleave', () => { clearTimeout(t); t = setTimeout(() => d.remove(), 3000); });
+        d.addEventListener('pointerleave', () => { clearTimeout(t); t = setTimeout(() => avisoVivoFuera(d), 3000); });
     }
     d.querySelector('.aviso-vivo-ver').onclick = () => { visto(); if (modalEnPantalla()) closeModal(); abrir(); };
     d.querySelector('.aviso-vivo-x').onclick = visto;
@@ -254,7 +313,7 @@ function avisosRevisarMomento() {
     // La app del iPhone ya avisa por su cuenta.
     if (document.hidden || !appInitialized || nativoActivo) return;
     const vivo = document.getElementById('aviso-vivo');
-    if (vivo?.dataset.hasta && Date.now() > Number(vivo.dataset.hasta)) vivo.remove();
+    if (vivo?.dataset.hasta && Date.now() > Number(vivo.dataset.hasta)) avisoVivoFuera(vivo);
     if (preferenciasAvisos.eventos !== false) {
         const e = avisosEstado(), hoy = todayISO();
         for (let i = 0; i <= 7; i++) {

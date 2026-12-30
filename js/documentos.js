@@ -59,6 +59,7 @@
         function renderDocuments() {
             const fichas = entries.filter(e => e.type === 'document' && docsFichaAparte(e));
             const pronto = fichas.filter(f => f.date && diasHasta(f.date) <= 30).length;
+            docsRecordar();
             const archivos = documents.length + viewerFiles.length;
             return `
                 <div class="docs2-vista" ondragover="event.preventDefault();this.classList.add('soltando')" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('soltando')" ondrop="soltarDocumento(event)">
@@ -80,7 +81,7 @@
                         <div class="docs2-seccion-titulo">archivos.</div>
                         <input type="text" id="doc-search-input" class="modal-input docs2-buscar" aria-label="buscar documentos" placeholder="buscar por nombre..." value="${escapeHtml(docSearchQuery)}" oninput="setDocSearchQuery(this.value)">
                     </div>
-                    <div id="doc-list">Cargando documentos...</div>
+                    <div id="doc-list">${docsPintado = docsListaHtml()}</div>
                     <div class="docs2-soltar">${DOC_ICONO}<span>suelta aquí tu archivo para subirlo.</span></div>
                 </div>`;
         }
@@ -186,26 +187,51 @@
         let documents = [];
         let docSearchQuery = '';
 
+        // La lista se pinta con lo último que se sabe y solo se toca si al preguntar a la nube ha cambiado: antes se vaciaba
+        // y volvía a llenarse en cada entrada y en cada repintado (30-12, petición de Alejandro).
+        let docsPintado = null, docsCargados = false;
+        const docsAlmacen = () => 'bitacora-docs-' + (copiaUid || '');
+        function docsRecordar() {
+            if (docsCargados || documents.length || viewerFiles.length || !copiaUid) return;
+            try {
+                const g = JSON.parse(localStorage.getItem(docsAlmacen()) || 'null');
+                if (Array.isArray(g?.d) && Array.isArray(g?.v)) { documents = g.d; viewerFiles = g.v; docsCargados = true; }
+            } catch (e) { /* sin almacenamiento */ }
+        }
+        function docsGuardarLista() {
+            if (!copiaUid || equipoAjeno()) return;
+            const corto = l => l.map(({ name, id, created_at, metadata }) => ({ name, id, created_at, metadata: { size: metadata?.size } }));
+            try { localStorage.setItem(docsAlmacen(), JSON.stringify({ d: corto(documents), v: corto(viewerFiles) })); } catch (e) { /* sin almacenamiento */ }
+        }
+
+        async function docsListar(carpeta) {
+            const { data, error } = await sb.storage.from('documents').list(carpeta, { limit: 1000, sortBy: { column: 'created_at', order: 'desc' } });
+            if (error) throw error;
+            // Las carpetas (backups, viewer, anotaciones, subidas...) salen en el listado con id null: no son un documento.
+            return (data || []).filter(d => d.id !== null);
+        }
+
+        // Los documentos y los HTML del visor viven en dos carpetas: se piden a la vez y se pinta una sola vez.
+        // Si se piden dos a la vez (al entrar y tras subir algo), vale la última.
+        let docsTurno = 0;
         async function loadDocuments() {
+            const turno = ++docsTurno;
             try {
                 const { data: { user } } = await sb.auth.getUser();
-                if (!user) { documents = []; renderDocList(); return; }
-                const { data, error } = await sb.storage.from('documents').list(user.id, {
-                    sortBy: { column: 'created_at', order: 'desc' }
-                });
-                if (error) throw error;
-                // Las carpetas (backups, viewer, anotaciones, subidas...) aparecen en este listado
-                // como una entrada más (id null, sin metadata) porque hay
-                // archivos dentro — se excluyen porque no son un documento
-                // subido en sí (backups tiene su propio popup; viewer se
-                // carga aparte con loadViewerFiles).
-                documents = (data || []).filter(d => d.id !== null);
+                const listas = !user ? [[], []] : await Promise.all([docsListar(user.id), docsListar(`${user.id}/viewer`)]);
+                if (turno !== docsTurno) return;
+                [documents, viewerFiles] = listas;
+                docsCargados = true;
+                docsGuardarLista();
                 renderDocList();
             } catch (e) {
                 console.error('Error cargando documentos:', e);
                 const listEl = document.getElementById('doc-list');
-                if (listEl) listEl.innerHTML =
-                    `<div class="empty-state"><div class="empty-title">no se pudieron cargar los documentos.</div><div class="empty-sub">${(e?.message || 'Comprueba que el bucket "documents" existe en Supabase Storage')}</div></div>`;
+                // Con una lista ya en pantalla, un fallo de red no la quita.
+                if (listEl && !docsCargados) {
+                    docsPintado = null;
+                    listEl.innerHTML = `<div class="empty-state"><div class="empty-title">no se pudieron cargar los documentos.</div><div class="empty-sub">${escapeHtml(e?.message || 'Prueba otra vez en un momento.')}</div></div>`;
+                }
             }
         }
 
@@ -222,6 +248,14 @@
         function renderDocList() {
             const listEl = document.getElementById('doc-list');
             if (!listEl) return;
+            const contador = document.getElementById('docs2-n-archivos'), n = documents.length + viewerFiles.length, html = docsListaHtml();
+            if (contador) contador.textContent = `${n} ${n === 1 ? 'archivo' : 'archivos'}`;
+            if (html === docsPintado) return;
+            docsPintado = html;
+            listEl.innerHTML = html;
+        }
+
+        function docsListaHtml() {
             const all = [
                 ...documents.map(d => ({ ...d, kind: /\.pdf$/i.test(d.name) ? 'pdf' : 'otro' })),
                 ...viewerFiles.map(f => ({ ...f, kind: 'html' }))
@@ -232,18 +266,15 @@
             // Se busca también en lo que la IA ha sacado del documento: el nombre de la compañía, el importe...
             const texto = d => { const f = docsFichaDe(d.name); return stripAccents([d.name, f?.title, f?.docTipo, f?.carpeta, f?.resumen, ...(f?.datos || []).map(x => `${x.dato} ${x.valor}`)].filter(Boolean).join(' ').toLowerCase()); };
             const filtered = q ? enCarpeta.filter(d => texto(d).includes(q)) : enCarpeta;
-            const contador = document.getElementById('docs2-n-archivos');
-            if (contador) contador.textContent = `${all.length} ${all.length === 1 ? 'archivo' : 'archivos'}`;
 
+            if (!all.length && !docsCargados) return '<div class="docs2-cargando">cargando tus documentos...</div>';
             if (!all.length) {
-                listEl.innerHTML = `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube contratos, facturas, un PDF, una presentación en HTML o una imagen con el botón de arriba o arrastrándolos aquí, varios a la vez si quieres. Claude también puede hacerlos y subirlos.</div></div>`;
-                return;
+                return `<div class="docs2-vacio" onclick="document.getElementById('doc-upload-input').click()">${DOC_ICONO}<div><b>sin archivos todavía.</b> Sube contratos, facturas, un PDF, una presentación en HTML o una imagen con el botón de arriba o arrastrándolos aquí, varios a la vez si quieres. Claude también puede hacerlos y subirlos.</div></div>`;
             }
             if (!filtered.length) {
-                listEl.innerHTML = `<div class="docs2-vacio">${DOC_ICONO}<div>${q ? `Nada coincide con "${escapeHtml(docSearchQuery)}"${docsCarpeta ? ' en esta carpeta' : ''}.` : docsCarpeta === '-' ? 'Todo está ya en su carpeta.' : 'Aquí solo hay fichas, sin archivos.'}</div></div>`;
-                return;
+                return `<div class="docs2-vacio">${DOC_ICONO}<div>${q ? `Nada coincide con "${escapeHtml(docSearchQuery)}"${docsCarpeta ? ' en esta carpeta' : ''}.` : docsCarpeta === '-' ? 'Todo está ya en su carpeta.' : 'Aquí solo hay fichas, sin archivos.'}</div></div>`;
             }
-            listEl.innerHTML = `<div class="docs2-archivos">${filtered.map(doc => {
+            return `<div class="docs2-archivos">${filtered.map(doc => {
                 const sizeKb = doc.metadata?.size ? (doc.metadata.size > 1048576 ? (doc.metadata.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(doc.metadata.size / 1024) + ' KB') : '';
                 const date = doc.created_at ? new Date(doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
                 const n = jsAttr(doc.name), f = docsFichaDe(doc.name);
@@ -312,7 +343,7 @@
                 fallo = e;
             }
             if (subidos.length) {
-                await Promise.all([loadDocuments(), loadViewerFiles()]);
+                await loadDocuments();
                 if (carpeta) await docsPonerCarpeta(subidos, carpeta);
             }
             const cuantos = n => n === 1 ? 'Documento subido correctamente' : `${n} documentos subidos`;
@@ -535,20 +566,7 @@
         // ============================================================
         let viewerFiles = [];
 
-        async function loadViewerFiles() {
-            try {
-                const { data: { user } } = await sb.auth.getUser();
-                if (!user) { viewerFiles = []; renderDocList(); return; }
-                const { data, error } = await sb.storage.from('documents').list(`${user.id}/viewer`, {
-                    sortBy: { column: 'created_at', order: 'desc' }
-                });
-                if (error) throw error;
-                viewerFiles = (data || []).filter(d => d.id !== null);
-                renderDocList();
-            } catch (e) {
-                console.error('Error cargando el visor:', e);
-            }
-        }
+        const loadViewerFiles = () => loadDocuments();
 
         // Supabase Storage rechaza claves con tildes, "·" y otros
         // caracteres fuera de un set seguro (error "Invalid key") — se

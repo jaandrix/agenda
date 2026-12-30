@@ -232,6 +232,7 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2026-12-30', rama: 'mind', nombre: 'portadas al instante', para: 'quien apunta libros, series, pelis y juegos.', texto: 'Las portadas de Ocio están ya listas cuando lo abres, también sin conexión. Las series y los videojuegos se separan por estado, con lo que estás viendo o jugando arriba.' },
     { fecha: '2026-12-30', rama: 'todos', nombre: 'documentos en carpetas, con tu IA', para: 'quien guarda contratos, facturas y seguros.', texto: 'Sube varios a la vez y ordénalos en carpetas. Si le das permiso, Claude o ChatGPT los lee, propone dónde va cada uno y guarda los datos importantes con la frase exacta del documento. Lo que no esté escrito, no entra.' },
     { fecha: '2026-12-30', rama: 'todos', nombre: 'un lector de PDF que se lee de corrido', para: 'quien lee y estudia en PDF.', texto: 'Desliza y pasas de una página a otra sin pulsar nada. La búsqueda marca solo la palabra que buscas, y va de una a otra.' },
     { fecha: '2026-12-30', rama: 'finances', nombre: 'varios activos en una cuenta', para: 'quien invierte en más de una cosa.', texto: 'La cuenta enseña cuánto pesa cada activo, del mayor al menor, y lo que tienes sin invertir.' },

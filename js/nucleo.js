@@ -1169,6 +1169,8 @@
             const boot = document.getElementById('boot-loading');
             document.body.classList.remove('pwa');
             setTimeout(calentarApuntar, 0);
+            // Con la app ya a la vista y en calma: lo urgente es que se abra.
+            setTimeout(() => (window.requestIdleCallback || setTimeout)(() => portadasCalentar()), 4000);
             if (!boot) return;
             try { performance.measure('bitacora-arranque-visible', 'bitacora-arranque'); } catch (_) {}
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) { boot.style.display = 'none'; return; }
@@ -1955,7 +1957,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         // (cargar datos remotos, enganchar botones...): la vista móvil las
         // pinta por su cuenta, así que hay que repetirlos aquí.
         const MOBILE_SECTION_EFFECTS = {
-            documents: () => { loadDocuments(); loadViewerFiles(); },
+            documents: () => loadDocuments(),
             friends: () => loadFriendsViewData(),
             suggestions: () => loadMySuggestions(),
             bandeja: () => aplicarBandejaConector(),

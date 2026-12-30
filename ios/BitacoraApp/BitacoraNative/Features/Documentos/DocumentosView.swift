@@ -54,6 +54,8 @@ struct DocumentosView: View {
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var fichas: [FichaDocumento]?
     @State private var archivos: [ArchivoDocumento]?
+    // 3.12: lo último que se vio, para no pintar la lista vacía en cada entrada. De la cuenta que lo pidió.
+    @MainActor private static var ultimos: (usuario: String, archivos: [ArchivoDocumento], presentaciones: [Presentacion])?
     @State private var errorArchivos: String?
     @State private var bajando: String?
     @State private var vista: URL?
@@ -416,6 +418,7 @@ struct DocumentosView: View {
     private func cargarArchivos() async {
         do {
             let s = try await c.entorno.auth.sesionValida()
+            if archivos == nil, let u = Self.ultimos, u.usuario == s.userId { archivos = u.archivos; presentaciones = u.presentaciones }
             let cuerpo = try JSONSerialization.data(withJSONObject: ["prefix": s.userId, "limit": 200, "offset": 0,
                                                                       "sortBy": ["column": "created_at", "order": "desc"]])
             let cliente = c.entorno.cliente
@@ -435,6 +438,7 @@ struct DocumentosView: View {
                     return Presentacion(nombre: n)
                 }
             }
+            Self.ultimos = (s.userId, archivos ?? [], presentaciones)
         } catch {
             errorArchivos = "sin conexión: los archivos se ven cuando vuelva la red."
         }
