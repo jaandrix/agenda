@@ -64,7 +64,7 @@ class EventoAbierto(val id: String, val dia: LocalDate, val nuevo: Boolean = fal
 
 // EditorEventoView.swift.
 @Composable
-fun EditorEvento(a: EventoAbierto, doc: DocumentoBitacora, guardar: suspend (List<Operacion>) -> Boolean, avisar: (String) -> Unit, cerrarHoja: () -> Unit) {
+fun EditorEvento(a: EventoAbierto, doc: DocumentoBitacora, avisosAqui: Boolean, guardar: suspend (List<Operacion>) -> Boolean, avisar: (String) -> Unit, cerrarHoja: () -> Unit) {
     val e = remember { EventoAEditar(a.id, a.nuevo, a.dia, a.sueltoDe, doc) }
     val inicial = e.inicial
     var c by remember { mutableStateOf(inicial) }
@@ -116,6 +116,7 @@ fun EditorEvento(a: EventoAbierto, doc: DocumentoBitacora, guardar: suspend (Lis
                 // Los minutos que no están en la lista (los puede poner la web o el conector) también se ven, para poder quitarlos.
                 val minutos = (Repeticion.opcionesAviso.map { it.first } + inicial.avisos).distinct().sorted()
                 ChipsVarios(minutos.map { it to Repeticion.textoAvisos(listOf(it)) + "." }, c.avisos) { n -> c = c.copy(avisos = if (n in c.avisos) c.avisos - n else c.avisos + n) }
+                if (!avisosAqui) Text("en este móvil están apagados: se encienden en avisos, en el menú.", style = Letra.pie, color = Lienzo.tintaSecundaria)
             }
             Column(Modifier.tarjeta(relleno = Medida.s).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
                 EtiquetaSeccion("categoría.")

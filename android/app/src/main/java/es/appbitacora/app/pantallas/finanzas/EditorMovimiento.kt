@@ -1,5 +1,6 @@
 package es.appbitacora.app.pantallas.finanzas
 
+import es.appbitacora.app.diseno.Interruptor
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -181,17 +180,5 @@ private fun Categorias(opciones: List<OpcionFin>, elegida: String, elegir: (Stri
         }
         // La última fila, con el mismo ancho por casilla que las demás.
         repeat((3 - todas.size % 3) % 3) { Box(Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-fun Interruptor(titulo: String, detalle: String?, puesto: Boolean, poner: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.s)) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = Letra.cuerpoFuerte, color = Lienzo.tinta)
-            if (detalle != null) Text(detalle, style = Letra.pie, color = Lienzo.tintaSecundaria)
-        }
-        Switch(puesto, poner, Modifier.semantics { contentDescription = titulo }, colors = SwitchDefaults.colors(checkedTrackColor = Lienzo.naranja, checkedThumbColor = Lienzo.sobreNaranja,
-            uncheckedTrackColor = Lienzo.sutil, uncheckedThumbColor = Lienzo.tintaTerciaria, uncheckedBorderColor = Lienzo.filoFuerte))
     }
 }

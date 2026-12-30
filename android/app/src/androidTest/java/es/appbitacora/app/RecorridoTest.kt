@@ -501,4 +501,86 @@ class RecorridoTest {
             cuando("borrado") { eventos().none { it["id"].texto == "e1" } }
         }
     }
+
+    // Avisos (cumpleaños, automáticos, «recordarme» que suena de verdad), ajustes y el bloqueo con el PIN del emulador.
+    @Test
+    fun avisosYAjustes() {
+        entrar()
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val contexto = inst.targetContext
+        fun shell(orden: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(orden)).use { String(it.readBytes()) }
+        if (android.os.Build.VERSION.SDK_INT >= 33) shell("pm grant ${contexto.packageName} android.permission.POST_NOTIFICATIONS")
+        val centro = contexto.getSystemService(android.app.NotificationManager::class.java)
+        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+            acceder()
+            abrirDelMenu("avisos")
+            esperar("1 cumpleaños.")
+            captura("50-avisos")
+            tocarIcono("eventos.")
+            tocarIcono("nuevo cumpleaños")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("de quién es."), 10_000)
+            ui.onNodeWithContentDescription("de quién es.").performTextInput("Berta")
+            Thread.sleep(1_000)
+            captura("51-cumple")
+            tocar("guardar.")
+            cuando("cumpleaños") { nube.datos["entries"].lista.orEmpty().any { it["title"].texto == "Berta" && it["sinAnio"].booleano == true && it["birthDate"].texto!!.startsWith("2000-") } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+
+            // Un recordatorio puesto en otro dispositivo suena aquí solo, y a la vez se guarda el del partido.
+            val ms = System.currentTimeMillis() + 12_000
+            es.appbitacora.app.nucleo.ProgramadorAvisos.reconciliar(contexto, listOf(es.appbitacora.app.datos.Aviso("prueba", "regar las plantas", "a las 10:00.", ms, "planner")))
+            val fin = System.currentTimeMillis() + 60_000
+            while (System.currentTimeMillis() < fin && centro.activeNotifications.none { it.tag == "prueba" }) Thread.sleep(500)
+            assertTrue("el aviso no ha sonado", centro.activeNotifications.any { it.tag == "prueba" })
+            captura("52-aviso-puesto")
+
+            // Ajustes: apagar un apartado lo quita del menú.
+            abrirDelMenu("ajustes")
+            esperar("eres.")
+            captura("53-ajustes")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("despensa."))
+            tocarIcono("despensa.")
+            cuando("apartado apagado") { nube.datos["apartadosConfig"]["opcionales"]["compra"].booleano == false }
+            captura("54-apartados")
+
+            // Bloqueo.
+            shell("locksettings set-pin 1234")
+            try {
+                escena.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                escena.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("pedir la huella al abrir."))
+                tocarIcono("pedir la huella al abrir.")
+                Thread.sleep(3_000)
+                capturaSola("55-pide-pin")
+                shell("input text 1234")
+                shell("input keyevent 66")
+                cuando("bloqueo puesto") { contexto.getSharedPreferences("ajustes", 0).getBoolean("bloqueo", false) }
+                Thread.sleep(1_500)
+                shell("input keyevent 3")
+                Thread.sleep(2_000)
+                shell("am start -n ${contexto.packageName}/es.appbitacora.app.MainActivity")
+                Thread.sleep(3_000)
+                capturaSola("56-bloqueada-pin")
+                shell("input keyevent 4")
+                Thread.sleep(1_500)
+                capturaSola("57-bloqueada")
+                esperar("bloqueada.")
+                tocar("abrir.")
+                Thread.sleep(3_000)
+                shell("input text 1234")
+                shell("input keyevent 66")
+                ui.waitUntilDoesNotExist(hasText("bloqueada."), 15_000)
+                captura("58-abierta")
+            } finally {
+                shell("locksettings clear --old 1234")
+            }
+        }
+    }
+
+    /// Sin esperar a que la app esté quieta: lo que se ve encima es del sistema.
+    private fun capturaSola(nombre: String) {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val carpeta = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) } ?: inst.targetContext.getExternalFilesDir(null)!!
+        inst.uiAutomation.takeScreenshot()?.let { b -> File(carpeta, "$nombre.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+    }
 }

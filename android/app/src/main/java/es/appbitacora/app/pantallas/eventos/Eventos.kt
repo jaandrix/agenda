@@ -207,7 +207,7 @@ private fun horario(e: EventoDia) = e.hora?.let { h -> e.fin?.let { "de $h a $it
 
 // FichaEventoView.swift: qué es, cuándo, dónde, notas y las entradas con su QR. Los propios se editan desde aquí.
 @Composable
-fun FichaEvento(a: FichaAbierta, doc: DocumentoBitacora, guardar: suspend (List<Operacion>) -> Boolean, editar: (EventoAbierto) -> Unit, avisar: (String) -> Unit, cerrarHoja: () -> Unit) {
+fun FichaEvento(a: FichaAbierta, doc: DocumentoBitacora, guardar: suspend (List<Operacion>) -> Boolean, editar: (EventoAbierto) -> Unit, avisar: (String) -> Unit, alSalirUnMomento: () -> Unit, cerrarHoja: () -> Unit) {
     val e = a.evento
     val contexto = LocalContext.current
     val ahora = recordarAhora()
@@ -263,6 +263,7 @@ fun FichaEvento(a: FichaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                     }
                 }
                 BotonCapsula(if (leyendo) "leyendo…" else "añadir entrada desde una foto.", TonoCapsula.CLARO, ancho = true, activo = !leyendo) {
+                    alSalirUnMomento()
                     foto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
@@ -270,7 +271,7 @@ fun FichaEvento(a: FichaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                 "work", "laboral" -> "viene de empleo. se cambia en la agenda laboral de la web."
                 "pago" -> "pago recurrente de finanzas."
                 "estudio" -> "viene de estudios."
-                "birthday" -> "los cumpleaños se cambian en la web."
+                "birthday" -> "los cumpleaños se cambian en avisos, en el menú."
                 "event" -> if (e.editable) "" else "lo mantiene estudios: se cambia allí."
                 else -> "se cambia en la web."
             }

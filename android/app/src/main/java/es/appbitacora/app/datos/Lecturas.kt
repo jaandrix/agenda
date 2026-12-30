@@ -21,8 +21,8 @@ data class EventoDia(
     val tipoEvento: String = "",
     /// Los propios; los que mantiene Estudios se cambian allí.
     val editable: Boolean = false,
-    /// Minutos de antelación de sus avisos.
-    val avisos: List<Int> = emptyList(),
+    /// Minutos de antelación de sus avisos: una hora si no dice otra cosa.
+    val avisos: List<Int> = listOf(60),
     val entradas: Int = 0,
     /// Un día de un evento que se repite: el id de lo guardado y «cada lunes».
     val serie: String? = null,
@@ -200,7 +200,7 @@ object LecturaCalendario {
             id = if (serie && dia != null && dia != Repeticion.primerDia(o)) "$id@$dia" else id, titulo = titulo, hora = hora, lugar = lugar, notas = o["notes"].texto ?: "", tipo = tipo,
             meta = listOf(lugar, categoria).filter { it.isNotEmpty() }.joinToString(", "),
             fin = o["endTime"].textoLleno, tipoEvento = tipoEvento, editable = tipo == "event" && o["linkedItemId"] == null,
-            avisos = if (tipo == "event") Repeticion.avisos(o) else emptyList(), entradas = o["entradas"].lista.orEmpty().size,
+            avisos = if (tipo == "birthday") emptyList() else Repeticion.avisos(o), entradas = o["entradas"].lista.orEmpty().size,
             serie = if (serie) id else null, repeticion = Repeticion.texto(o),
         )
     }

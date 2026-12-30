@@ -1,5 +1,10 @@
 package es.appbitacora.app
 
+import android.os.SystemClock
+import es.appbitacora.app.datos.AvisosDeseados
+import es.appbitacora.app.nucleo.Huella
+import es.appbitacora.app.nucleo.ProgramadorAvisos
+import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -80,6 +85,18 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     private val _avisos = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val avisos: SharedFlow<String> = _avisos.asSharedFlow()
 
+    private val _avisosEventos = MutableStateFlow(preferencias.avisosEventos)
+    val avisosEventos: StateFlow<Boolean> = _avisosEventos.asStateFlow()
+    private val _bloqueo = MutableStateFlow(preferencias.bloqueo)
+    val bloqueo: StateFlow<Boolean> = _bloqueo.asStateFlow()
+    private val _bloqueada = MutableStateFlow(preferencias.bloqueo)
+    val bloqueada: StateFlow<Boolean> = _bloqueada.asStateFlow()
+    // La huella se pide sola una vez por bloqueo: si se cancela, queda el botón.
+    private var pedirHuella = true
+    private var salidaCorta = false
+    private var fueraDesde = 0L
+    private var vigilante: Job? = null
+
     private var reintento: Job? = null
     private var espera = ESPERA_MINIMA
 
@@ -92,7 +109,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // Con sesión guardada se entra ya con la copia local y se comprueba la sesión al sincronizar.
             val s = withContext(Dispatchers.IO) { auth.sesionGuardada() }
-            if (s == null) _fase.value = Fase.Acceso else abrir(s.userId, s.email)
+            if (s == null) { _bloqueada.value = false; _fase.value = Fase.Acceso } else abrir(s.userId, s.email)
         }
         runCatching { conectividad?.registerDefaultNetworkCallback(alVolverLaRed) }
     }
@@ -106,6 +123,9 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         motor.cargar()
         _error.value = null
         _fase.value = Fase.Dentro(motor, correo)
+        vigilante?.cancel()
+        // Con una espera: marcar cinco cosas seguidas no rehace los avisos cinco veces.
+        vigilante = viewModelScope.launch { motor.documento.collectLatest { delay(1_500); reconciliar() } }
         sincronizar()
         interprete.precalentar()
     }
@@ -168,13 +188,56 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
                 if (_fase.value !== f) return@launch
                 f.motor.cerrar(borrar = false)
                 _error.value = e.message
+                _bloqueada.value = false
                 _fase.value = Fase.Acceso
             }
         }
     }
 
+    private suspend fun reconciliar() {
+        val doc = (_fase.value as? Fase.Dentro)?.motor?.documento?.value ?: return
+        val conEventos = _avisosEventos.value
+        withContext(Dispatchers.Default) { runCatching { ProgramadorAvisos.reconciliar(getApplication(), AvisosDeseados.de(doc, System.currentTimeMillis(), conEventos)) } }
+    }
+
+    fun ponerAvisosEventos(si: Boolean) {
+        preferencias.avisosEventos = si
+        _avisosEventos.value = si
+        viewModelScope.launch { reconciliar() }
+    }
+
+    fun ponerBloqueo(si: Boolean) {
+        preferencias.bloqueo = si
+        _bloqueo.value = si
+    }
+
+    fun desbloquear() { _bloqueada.value = false }
+
+    fun tocaPedirHuella(): Boolean {
+        // Sin PIN en el móvil no hay con qué abrir: se apaga para no dejar a nadie fuera.
+        if (!Huella.disponible(getApplication())) { ponerBloqueo(false); desbloquear(); return false }
+        return pedirHuella.also { pedirHuella = false }
+    }
+
+    /// Se sale un momento a elegir una foto: al volver no se pide la huella, salvo que se tarde.
+    fun saleUnMomento() { salidaCorta = true }
+
+    fun alVolver() {
+        if (salidaCorta && SystemClock.elapsedRealtime() - fueraDesde > 60_000) bloquear()
+        salidaCorta = false
+    }
+
+    private fun bloquear() {
+        if (!_bloqueo.value || _fase.value !is Fase.Dentro || _bloqueada.value) return
+        pedirHuella = true
+        _bloqueada.value = true
+    }
+
     /// En pausa no se reintenta solo; al volver, MainActivity sincroniza.
     fun alPausar() {
+        fueraDesde = SystemClock.elapsedRealtime()
+        if (!salidaCorta) bloquear()
+        viewModelScope.launch { reconciliar() }
         reintento?.cancel()
         reintento = null
     }
@@ -242,9 +305,14 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         _error.value = null
         _fase.value = Fase.Acceso
         reintento?.cancel()
+        vigilante?.cancel()
+        _bloqueada.value = false
         viewModelScope.launch {
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)
+            _bloqueo.value = false
+            _avisosEventos.value = false
+            withContext(Dispatchers.Default) { ProgramadorAvisos.olvidar(getApplication()) }
             finanzas.olvidar()
             withContext(Dispatchers.IO) { auth.salir() }
         }

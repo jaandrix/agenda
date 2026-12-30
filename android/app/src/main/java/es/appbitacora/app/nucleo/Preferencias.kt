@@ -15,6 +15,16 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("taparCifras", false)
         set(v) = p.edit().putBoolean("taparCifras", v).apply()
 
+    /// Los avisos de eventos de este móvil: apagados de entrada, que quien ya recibe los de la web los tendría dos veces.
+    var avisosEventos: Boolean
+        get() = p.getBoolean("avisosEventos", false)
+        set(v) = p.edit().putBoolean("avisosEventos", v).apply()
+
+    /// Pedir la huella al abrir.
+    var bloqueo: Boolean
+        get() = p.getBoolean("bloqueo", false)
+        set(v) = p.edit().putBoolean("bloqueo", v).apply()
+
     fun contarVisita(vista: String) = p.edit().putInt("visita.$vista", visitas(vista) + 1).apply()
     private fun visitas(vista: String) = p.getInt("visita.$vista", 0)
 
@@ -32,7 +42,7 @@ class Preferencias(contexto: Context) {
 
     /// Al salir de la cuenta: no queda nada suyo; la apariencia es del móvil y se queda.
     fun olvidar(uid: String) {
-        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid")
+        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo")
         p.all.keys.filter { it.startsWith("visita.") }.forEach { e.remove(it) }
         e.apply()
     }

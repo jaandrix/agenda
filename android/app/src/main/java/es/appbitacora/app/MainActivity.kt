@@ -1,5 +1,14 @@
 package es.appbitacora.app
 
+import android.os.Build
+import android.view.WindowManager
+import es.appbitacora.app.nucleo.Huella
+import es.appbitacora.app.nucleo.recordarHuella
+import es.appbitacora.app.pantallas.ajustes.AjustesPantalla
+import es.appbitacora.app.pantallas.ajustes.AvisosPantalla
+import es.appbitacora.app.pantallas.ajustes.BloqueoPantalla
+import es.appbitacora.app.pantallas.ajustes.CumpleAbierto
+import es.appbitacora.app.pantallas.ajustes.EditorCumple
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -96,6 +105,8 @@ class MainActivity : ComponentActivity() {
     private val estado: AppEstado by viewModels()
     // Lo compartido desde otra app espera aquí hasta que se está dentro de la cuenta.
     private val recibido = MutableStateFlow<String?>(null)
+    // El apartado que pide un aviso o un widget.
+    private val pedida = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -116,19 +127,45 @@ class MainActivity : ComponentActivity() {
                 val entrando by estado.entrando.collectAsStateWithLifecycle()
                 val contexto = LocalContext.current
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { estado.sincronizar() }
-                LifecycleEventEffect(Lifecycle.Event.ON_STOP) { estado.alPausar() }
+                val bloqueo by estado.bloqueo.collectAsStateWithLifecycle()
+                val bloqueada by estado.bloqueada.collectAsStateWithLifecycle()
+                // Con bloqueo, tampoco se ve en la lista de apps recientes.
+                LaunchedEffect(bloqueo) { ocultarEnRecientes(bloqueo) }
                 LaunchedEffect(Unit) { estado.avisos.collect { runOnUiThread { Toast.makeText(contexto, it, Toast.LENGTH_SHORT).show() } } }
                 Box(Modifier.fillMaxSize().background(Lienzo.fondo)) {
                     when (val f = fase) {
                         is Fase.Cargando -> Unit
                         is Fase.Acceso -> AccesoPantalla(entrando, error, estado::entrar)
                         is Fase.Codigo -> CodigoPantalla(entrando, error, estado::verificar, estado::volverAlAcceso)
-                        is Fase.Dentro -> Armazon(f, estado, recibido)
+                        is Fase.Dentro -> Armazon(f, estado, recibido, pedida)
+                    }
+                    if (bloqueada && fase is Fase.Dentro) {
+                        Box(Modifier.fillMaxSize().background(Lienzo.fondo))
+                        BloqueoPantalla(estado::tocaPedirHuella, estado::desbloquear, estado::salir)
                     }
                 }
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        estado.alVolver()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Girar el móvil o cambiar de tema también para la pantalla, pero nadie se ha ido.
+        if (!isChangingConfigurations) estado.alPausar()
+    }
+
+    private fun ocultarEnRecientes(si: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!si)
+        else if (si) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    companion object { const val ABRIR = "es.appbitacora.app.abrir." }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -136,6 +173,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recibir(i: Intent?) {
+        i?.action?.takeIf { it.startsWith(ABRIR) }?.let { pedida.value = it.removePrefix(ABRIR) }
         if (i?.action != Intent.ACTION_SEND) return
         val titulo = i.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
         val texto = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
@@ -166,13 +204,16 @@ private sealed class HojaAbierta {
     object Suscripciones : HojaAbierta()
     class Ficha(val a: FichaAbierta) : HojaAbierta()
     class Evento(val a: EventoAbierto) : HojaAbierta()
+    class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
 }
 
 @Composable
-private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlow<String?>) {
+private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlow<String?>, pedida: MutableStateFlow<String?>) {
     val doc by f.motor.documento.collectAsStateWithLifecycle()
     val sync by f.motor.estado.collectAsStateWithLifecycle()
     val compartido by recibido.collectAsStateWithLifecycle()
+    val vistaPedida by pedida.collectAsStateWithLifecycle()
+    val avisosEventos by estado.avisosEventos.collectAsStateWithLifecycle()
     var activa by rememberSaveable { mutableStateOf("inicio") }
     var hoja by remember { mutableStateOf<HojaAbierta?>(null) }
     var saliendo by remember { mutableStateOf(false) }
@@ -193,6 +234,12 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     LaunchedEffect(compartido, d != null) {
         val t = compartido
         if (t != null && d != null) { hoja = HojaAbierta.Apuntar(ApuntarAbierto(t)); recibido.value = null }
+    }
+    LaunchedEffect(vistaPedida, d != null) {
+        val v = vistaPedida
+        if (v == null || d == null) return@LaunchedEffect
+        if (v == "apuntar") hoja = HojaAbierta.Apuntar(ApuntarAbierto()) else { hoja = null; activa = Apartados.nativos[v] ?: "inicio" }
+        pedida.value = null
     }
     // Los apartados sin pestaña cuelgan del menú: atrás vuelve a él, y de una pestaña, a inicio.
     val enPestana = pestanas.any { it.id == activa }
@@ -221,13 +268,21 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "rutinas" -> RutinasPantalla(d, alMenu, { hoja = HojaAbierta.Rutina(RutinaAbierta(it)) }, { hoja = HojaAbierta.CuentaRutina(it) }) { estado.hacer(it) }
                             "notas" -> NotasPantalla(d, alMenu, estado::avisar, { hoja = HojaAbierta.CerrarCarta(it) }, estado::guardar)
                             "eventos" -> EventosPantalla(d, alMenu, { hoja = HojaAbierta.Evento(EventoAbierto(Ids.nuevo("entry", letras = 6), it, nuevo = true)) }) { hoja = HojaAbierta.Ficha(it) }
+                            "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
+                            "ajustes" -> {
+                                val apariencia by estado.apariencia.collectAsStateWithLifecycle()
+                                val bloqueo by estado.bloqueo.collectAsStateWithLifecycle()
+                                val huella = recordarHuella()
+                                val conPin = Huella.disponible(contexto)
+                                AjustesPantalla(d, f.correo, apariencia, estado::ponerApariencia, bloqueo, conPin, { si ->
+                                    if (!si) estado.ponerBloqueo(false)
+                                    else if (!conPin) estado.avisar("pon antes un pin o una huella en android.")
+                                    else huella("pedirla cada vez que abras bitácora.") { if (it) estado.ponerBloqueo(true) }
+                                }, { estado.hacer(it) }, { activa = "avisos" }, { estado.abrirWeb(contexto, "settings") }, { salir() }, alMenu)
+                            }
                             "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
                                 { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }) { hoja = HojaAbierta.Suscripciones }
-                            else -> {
-                                val apariencia by estado.apariencia.collectAsStateWithLifecycle()
-                                MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, apariencia, estado::ponerApariencia,
-                                    ::abrirVista, estado::sincronizar) { salir() }
-                            }
+                            else -> MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, ::abrirVista, estado::sincronizar) { salir() }
                         }
                     }
                 }
@@ -247,7 +302,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     }
 
     if (d != null) when (val h = hoja) {
-        is HojaAbierta.Tarea -> androidx.compose.runtime.key(h) { EditorTarea(h.a, d, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Tarea -> androidx.compose.runtime.key(h) { EditorTarea(h.a, d, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Recurrente -> androidx.compose.runtime.key(h) { EditorRecurrente(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.Rutina -> androidx.compose.runtime.key(h) { EditorRutina(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.CuentaRutina -> androidx.compose.runtime.key(h) { CuentaRutinaHoja(h.r, { estado.hacer(it) }) { if (hoja === h) hoja = null } }
@@ -262,9 +317,10 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         HojaAbierta.Revisar -> RevisarHoja(d, finanzas, Cifras(tapadas), { hoja = HojaAbierta.Movimiento(MovimientoAbierto(it.id, it.tipo)) }) { if (hoja === HojaAbierta.Revisar) hoja = null }
         HojaAbierta.Suscripciones -> SuscripcionesHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Suscripciones) hoja = null }
         is HojaAbierta.Ficha -> androidx.compose.runtime.key(h) {
-            FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar) { if (hoja === h) hoja = null }
+            FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar, estado::saleUnMomento) { if (hoja === h) hoja = null }
         }
-        is HojaAbierta.Evento -> androidx.compose.runtime.key(h) { EditorEvento(h.a, d, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Evento -> androidx.compose.runtime.key(h) { EditorEvento(h.a, d, avisosEventos, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.EditarCumple -> androidx.compose.runtime.key(h) { EditorCumple(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit
     }

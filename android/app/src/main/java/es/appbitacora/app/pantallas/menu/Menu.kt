@@ -40,7 +40,6 @@ import es.appbitacora.app.datos.get
 import es.appbitacora.app.datos.lista
 import es.appbitacora.app.datos.texto
 import es.appbitacora.app.diseno.CampoTexto
-import es.appbitacora.app.diseno.Chips
 import es.appbitacora.app.diseno.EstadoVacio
 import es.appbitacora.app.diseno.EtiquetaSeccion
 import es.appbitacora.app.diseno.Hoja
@@ -77,10 +76,9 @@ private fun cuentas(doc: DocumentoBitacora): Map<String, Int> {
 }
 
 // MenuView.swift: buscador, «más usados.», los apartados en sus cuatro grupos (los que no son nativos abren la web) y lo de
-// este móvil: apariencia, sincronización y salir.
+// este móvil: sincronización y salir.
 @Composable
-fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usados: List<String>, apariencia: String, ponerApariencia: (String) -> Unit,
-                 abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
+fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usados: List<String>, abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
     var filtro by rememberSaveable { mutableStateOf("") }
     val grupos = remember(doc) { Apartados.visibles(doc) }
     val cuenta = remember(doc) { cuentas(doc) }
@@ -116,12 +114,6 @@ fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usad
         item { EtiquetaSeccion("este móvil.") }
         item {
             Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.s)) {
-                    IconoCuadrado("tema", TonoIcono.CLARO)
-                    Text("apariencia", style = Letra.cuerpoFuerte, color = Lienzo.tinta)
-                }
-                Chips(listOf("sistema" to "sistema.", "claro" to "claro.", "oscuro" to "oscuro."), apariencia, elegir = ponerApariencia)
-                Separador()
                 Fila("nube", "sincronizar ahora", estadoLargo(sync), alTocar = sincronizar)
                 Separador()
                 Fila("web", "bitácora web", "appbitacora.es", web = true) { abrir("") }

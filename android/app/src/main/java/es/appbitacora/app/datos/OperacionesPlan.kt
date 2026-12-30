@@ -81,6 +81,19 @@ sealed class OperacionPlan : Operacion() {
         override fun aplicar(valores: Valores): Cambios = cambiarTarea(valores, id) { t, _ -> Limite.poner(t, fecha, hora) }
     }
 
+    /// «Recordarme»: `tipo` «hora» (a la de la tarea) o «fecha» con `cuando` (AAAA-MM-DDTHH:MM, de Madrid). Null lo quita.
+    @Serializable
+    @SerialName("recordatorio")
+    data class Recordatorio(val id: String, val tipo: String?, val cuando: String? = null) : OperacionPlan() {
+        override fun aplicar(valores: Valores): Cambios = cambiarTarea(valores, id) { t, _ ->
+            when (tipo) {
+                "hora" -> t.con("recordatorio" to objeto("tipo" to js("hora")))
+                "fecha" -> if (cuando == null) t else t.con("recordatorio" to objeto("tipo" to js("fecha"), "cuando" to js(cuando)))
+                else -> t.sin("recordatorio")
+            }
+        }
+    }
+
     @Serializable
     @SerialName("subtarea")
     data class CrearSubtarea(val id: String, val subId: String, val texto: String) : OperacionPlan() {

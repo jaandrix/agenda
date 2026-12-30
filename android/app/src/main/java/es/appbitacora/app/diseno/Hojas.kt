@@ -1,5 +1,7 @@
 package es.appbitacora.app.diseno
 
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.layout.layout
@@ -233,5 +235,17 @@ fun FilaValor(rotulo: String, valor: String, quitar: (() -> Unit)? = null, alToc
             Box(Modifier.width(Medida.toque).height(Medida.toque).pulsable(0.85f, alTocar = quitar).semantics { contentDescription = "quitar $rotulo" },
                 contentAlignment = Alignment.Center) { Icono("cerrar", Lienzo.tintaTerciaria, tamano = 14.dp) }
         }
+    }
+}
+
+@Composable
+fun Interruptor(titulo: String, detalle: String?, puesto: Boolean, poner: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.s)) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = Letra.cuerpoFuerte, color = Lienzo.tinta)
+            if (detalle != null) Text(detalle, style = Letra.pie, color = Lienzo.tintaSecundaria)
+        }
+        Switch(puesto, poner, Modifier.semantics { contentDescription = titulo }, colors = SwitchDefaults.colors(checkedTrackColor = Lienzo.naranja, checkedThumbColor = Lienzo.sobreNaranja,
+            uncheckedTrackColor = Lienzo.sutil, uncheckedThumbColor = Lienzo.tintaTerciaria, uncheckedBorderColor = Lienzo.filoFuerte))
     }
 }
