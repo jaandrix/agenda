@@ -139,7 +139,7 @@ private struct AvisoFlotante: View {
 
     private static func fijo(_ hex: UInt32) -> Color { Color(claro: hex, oscuro: hex) }
     private var fondo: Color {
-        switch aviso.tono { case .bien: Self.fijo(0x8FA8DB); case .neutro: Paleta.texto; case .error: Self.fijo(0xC2211F) }
+        switch aviso.tono { case .bien: Self.fijo(0xC9D8F7); case .neutro: Paleta.texto; case .error: Self.fijo(0xC2211F) }
     }
     private var tinta: Color {
         switch aviso.tono { case .bien: Self.fijo(0x0B0F17); case .neutro: Paleta.fondo; case .error: .white }

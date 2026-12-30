@@ -1608,7 +1608,7 @@
             body.mobile-standalone #toast { bottom: 132px; }
         }
         /* El azul de Bitácora, el mismo en todos los temas: ha salido lo que se buscaba. Todos, con reborde negro. */
-        #toast.bien, #aviso-vivo.bien { background: #8FA8DB; color: #0B0F17; }
+        #toast.bien, #aviso-vivo.bien { background: #C9D8F7; color: #0B0F17; }
         #toast, #aviso-vivo { border: 3px solid #0B0F17 !important; box-shadow: 0 14px 30px -14px rgba(0,0,0,.5) !important; }
         #toast.bien { font-weight: 600; }
         /* La marca va centrada en su círculo (el trazo de antes caía 4 puntos por debajo) y en el azul de la casa sobre
