@@ -173,6 +173,7 @@ object Lienzo {
     val positivo @Composable @ReadOnlyComposable get() = actual.positivo
     val negativo @Composable @ReadOnlyComposable get() = actual.negativo
     val aviso @Composable @ReadOnlyComposable get() = actual.aviso
+    val estudio @Composable @ReadOnlyComposable get() = actual.estudio
 }
 
 // Los puntitos de la semana y las marcas de tipo. Siempre por significado, nunca por gusto.

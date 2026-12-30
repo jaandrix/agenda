@@ -1,5 +1,12 @@
 package es.appbitacora.app
 
+import kotlinx.coroutines.Dispatchers
+import es.appbitacora.app.datos.LecturaHorario
+import es.appbitacora.app.pantallas.estudios.ClaseAbierta
+import es.appbitacora.app.pantallas.estudios.EditorClase
+import es.appbitacora.app.pantallas.estudios.EditorEntrega
+import es.appbitacora.app.pantallas.estudios.EntregaAbierta
+import es.appbitacora.app.pantallas.estudios.EstudiosPantalla
 import android.os.Build
 import android.view.WindowManager
 import es.appbitacora.app.nucleo.Huella
@@ -204,13 +211,16 @@ private sealed class HojaAbierta {
     object Suscripciones : HojaAbierta()
     class Ficha(val a: FichaAbierta) : HojaAbierta()
     class Evento(val a: EventoAbierto) : HojaAbierta()
+    class Entrega(val a: EntregaAbierta) : HojaAbierta()
+    class Clase(val a: ClaseAbierta) : HojaAbierta()
     class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
 }
 
 @Composable
 private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlow<String?>, pedida: MutableStateFlow<String?>) {
-    val doc by f.motor.documento.collectAsStateWithLifecycle()
-    val sync by f.motor.estado.collectAsStateWithLifecycle()
+    // Cambian desde el hilo de la sincronización: se recogen ya en el principal.
+    val doc by f.motor.documento.collectAsStateWithLifecycle(context = Dispatchers.Main)
+    val sync by f.motor.estado.collectAsStateWithLifecycle(context = Dispatchers.Main)
     val compartido by recibido.collectAsStateWithLifecycle()
     val vistaPedida by pedida.collectAsStateWithLifecycle()
     val avisosEventos by estado.avisosEventos.collectAsStateWithLifecycle()
@@ -272,6 +282,11 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "rutinas" -> RutinasPantalla(d, alMenu, { hoja = HojaAbierta.Rutina(RutinaAbierta(it)) }, { hoja = HojaAbierta.CuentaRutina(it) }) { estado.hacer(it) }
                             "notas" -> NotasPantalla(d, alMenu, estado::avisar, { hoja = HojaAbierta.CerrarCarta(it) }, estado::guardar)
                             "eventos" -> EventosPantalla(d, alMenu, { hoja = HojaAbierta.Evento(EventoAbierto(Ids.nuevo("entry", letras = 6), it, nuevo = true)) }) { hoja = HojaAbierta.Ficha(it) }
+                            "estudios" -> {
+                                var plegadas by remember { mutableStateOf(estado.preferencias.estudiosPlegadas) }
+                                EstudiosPantalla(d, plegadas, { id, si -> plegadas = if (si) plegadas + id else plegadas - id; estado.preferencias.estudiosPlegadas = plegadas },
+                                    { estado.hacer(it) }, { hoja = HojaAbierta.Entrega(it) }, { hoja = HojaAbierta.Clase(it) }, { estado.abrirWeb(contexto, it) }, alMenu)
+                            }
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
@@ -324,6 +339,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
             FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar, estado::saleUnMomento) { if (hoja === h) hoja = null }
         }
         is HojaAbierta.Evento -> androidx.compose.runtime.key(h) { EditorEvento(h.a, d, avisosEventos, estado::guardar, estado::avisar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Entrega -> androidx.compose.runtime.key(h) { EditorEntrega(h.a, estado::guardar) { if (hoja === h) hoja = null } }
+        is HojaAbierta.Clase -> androidx.compose.runtime.key(h) { EditorClase(h.a, remember(d) { LecturaHorario.asignaturas(d) }, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.EditarCumple -> androidx.compose.runtime.key(h) { EditorCumple(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         HojaAbierta.MasUsados -> MasUsadosHoja(d, remember { estado.preferencias.masUsados() }, ::abrirVista) { if (hoja === HojaAbierta.MasUsados) hoja = null }
         null -> Unit

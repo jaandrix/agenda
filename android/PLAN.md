@@ -54,6 +54,10 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
   y no con Glance: son tres dibujos sencillos y se ahorra una biblioteca. Leen la copia local, sin red: enseñan lo último que
   la app sincronizó.
 
+- **Estudios (`pantallas/estudios/`):** horario por días con huecos para la siguiente clase, lo próximo, asignaturas con su media, y
+  crear, editar, calificar, marcar y borrar exámenes y trabajos (con su evento y su tarea del plan). Crear asignaturas, repaso y
+  carrera siguen en la web, como en el iPhone.
+
 ### Lo que no hace todavía
 
 - Finanzas: importar extractos, editar el presupuesto, fichas de inversión, salud y objetivo. Están en la web.
@@ -74,7 +78,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-1. Estudios. 2. Documentos. 3. Objetivos. 4. Despensa. 5. Social. Después, publicación, cuando Alejandro lo pida. Son
+1. Despensa. 2. Objetivos. 3. Documentos. 4. Social. Después, publicación, cuando Alejandro lo pida. Son
 independientes y se pueden repartir; la referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
 
 ### Publicación (cuando Alejandro lo pida)

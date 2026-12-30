@@ -106,7 +106,7 @@ fun AvisosPantalla(doc: DocumentoBitacora, eventosAqui: Boolean, ponerEventosAqu
         item { EtiquetaSeccion("en este móvil.") }
         item {
             Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
-                Interruptor("eventos.", "una hora antes, o cuando diga cada evento.", eventosAqui) { if (it) permiso() else ponerEventosAqui(false) }
+                Interruptor("avisar de los eventos.", "una hora antes, o cuando diga cada evento.", eventosAqui) { if (it) permiso() else ponerEventosAqui(false) }
                 Text("si ya te llegan los de la web en este móvil, saldrían dos veces. los «recordarme» de las tareas suenan siempre.", style = Letra.pie, color = Lienzo.tintaSecundaria)
             }
         }

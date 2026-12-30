@@ -532,7 +532,7 @@ class RecorridoTest {
             abrirDelMenu("avisos")
             esperar("1 cumpleaños.")
             captura("50-avisos")
-            tocarIcono("eventos.")
+            tocarIcono("avisar de los eventos.")
             tocarIcono("nuevo cumpleaños")
             ui.waitUntilAtLeastOneExists(hasContentDescription("de quién es."), 10_000)
             ui.onNodeWithContentDescription("de quién es.").performTextInput("Berta")
@@ -590,6 +590,47 @@ class RecorridoTest {
             } finally {
                 shell("locksettings clear --old 1234")
             }
+        }
+    }
+
+    // Estudios: la primera clase, un trabajo (con su evento y su tarea) y marcarlo entregado.
+    @Test
+    fun estudios() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("estudios")
+            esperar("aún no tienes horario.")
+            tocar("+ primera clase.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("asignatura o clase."), 10_000)
+            ui.onNodeWithText("Historia").performClick()
+            captura("65-clase")
+            tocar("guardar.")
+            cuando("clase") { nube.datos["studies"]["schedule"].objeto.orEmpty().values.any { d -> d.lista.orEmpty().any { it["subject"].texto == "Historia" && it["time"].texto == "09:00" } } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            esperar("+ clase a esta hora.")
+
+            fun trabajo() = nube.datos["studies"]["subjects"].lista!![0]["assignments"].lista.orEmpty().firstOrNull()
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("asignaturas."))
+            tocar("asignaturas.")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("+ trabajo."))
+            tocar("+ trabajo.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("qué hay que entregar."), 10_000)
+            ui.onNodeWithContentDescription("qué hay que entregar.").performTextInput("comentario de texto")
+            Thread.sleep(1_000)
+            captura("66-trabajo")
+            tocar("guardar.")
+            cuando("trabajo") { trabajo()["title"].texto == "comentario de texto" }
+            val id = trabajo()["id"].texto!!
+            assertTrue(nube.datos["entries"].lista.orEmpty().any { it["linkedItemId"].texto == id })
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("67-asignatura")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("próximo."))
+            tocar("próximo.")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("marcar entregado."))
+            captura("68-proximo")
+            tocar("marcar entregado.")
+            cuando("entregado") { trabajo()["done"].booleano == true && plan()["days"].objeto.orEmpty().values.any { d -> d.lista.orEmpty().any { it["linkedAssignmentId"].texto == id && it["done"].booleano == true } } }
         }
     }
 

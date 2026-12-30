@@ -25,6 +25,11 @@ class Preferencias(contexto: Context) {
         get() = p.getString("uid", null)
         set(v) = p.edit().putString("uid", v).apply()
 
+    /// Asignaturas recogidas en Estudios.
+    var estudiosPlegadas: Set<String>
+        get() = p.getStringSet("estudiosPlegadas", null).orEmpty().toSet()
+        set(v) = p.edit().putStringSet("estudiosPlegadas", v).apply()
+
     /// Pedir la huella al abrir.
     var bloqueo: Boolean
         get() = p.getBoolean("bloqueo", false)
@@ -47,7 +52,7 @@ class Preferencias(contexto: Context) {
 
     /// Al salir de la cuenta: no queda nada suyo; la apariencia es del móvil y se queda.
     fun olvidar(uid: String) {
-        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid")
+        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid").remove("estudiosPlegadas")
         p.all.keys.filter { it.startsWith("visita.") }.forEach { e.remove(it) }
         e.apply()
     }
