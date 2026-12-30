@@ -5,6 +5,9 @@ import es.appbitacora.app.datos.LecturaHorario
 import es.appbitacora.app.pantallas.despensa.DespensaAbierta
 import es.appbitacora.app.pantallas.despensa.DespensaPantalla
 import es.appbitacora.app.pantallas.despensa.HojaDespensa
+import es.appbitacora.app.pantallas.documentos.DocumentosPantalla
+import es.appbitacora.app.pantallas.documentos.EditorFicha
+import es.appbitacora.app.pantallas.documentos.FichaAbierta
 import es.appbitacora.app.pantallas.objetivos.EditorObjetivo
 import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
 import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
@@ -221,6 +224,7 @@ private sealed class HojaAbierta {
     class Entrega(val a: EntregaAbierta) : HojaAbierta()
     class Clase(val a: ClaseAbierta) : HojaAbierta()
     class Despensa(val a: DespensaAbierta) : HojaAbierta()
+    class Documento(val a: FichaAbierta) : HojaAbierta()
     class VerObjetivo(val id: String) : HojaAbierta()
     class EditarObjetivo(val id: String?) : HojaAbierta()
     class EditarCumple(val a: CumpleAbierto) : HojaAbierta()
@@ -301,6 +305,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             }
                             "despensa" -> DespensaPantalla(d, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }, alMenu)
                             "objetivos" -> ObjetivosPantalla(d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.VerObjetivo(it) }, { hoja = HojaAbierta.EditarObjetivo(it) }, alMenu)
+                            "documentos" -> DocumentosPantalla(d, estado.documentos, { hoja = HojaAbierta.Documento(it) }, { hoja = HojaAbierta.Documento(FichaAbierta(es.appbitacora.app.datos.Ids.nuevo("entry", letras = 6), null)) },
+                                estado::saleUnMomento, estado::avisar, { estado.abrirWeb(contexto, "documents") }, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()
@@ -358,6 +364,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         is HojaAbierta.Despensa -> androidx.compose.runtime.key(h) {
             HojaDespensa(h.a, d, estado::guardar, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.Despensa(it) }) { if (hoja === h) hoja = null }
         }
+        is HojaAbierta.Documento -> androidx.compose.runtime.key(h) { EditorFicha(h.a, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.VerObjetivo -> androidx.compose.runtime.key(h) { FichaObjetivo(h.id, d, objetivos, ocultasEnCuenta || tapadas, { hoja = HojaAbierta.EditarObjetivo(it) }) { if (hoja === h) hoja = null } }
         is HojaAbierta.EditarObjetivo -> androidx.compose.runtime.key(h) { EditorObjetivo(h.id, d, objetivos, ocultasEnCuenta || tapadas, estado::guardar) { if (hoja === h) hoja = null } }
         is HojaAbierta.EditarCumple -> androidx.compose.runtime.key(h) { EditorCumple(h.a, estado::guardar) { if (hoja === h) hoja = null } }

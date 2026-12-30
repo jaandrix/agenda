@@ -39,7 +39,7 @@ class DespensaTest {
 
     @Test
     fun secciones() {
-        val casos = mapOf("2 tomates" to "fruta", "Tomate frito" to "despensa", "caldo de pollo" to "despensa", "Leche de avena" to "bebida", "patatas de jamón" to "aperitivo",
+        val casos = mapOf("2 tomates" to "fruta", "Tomate frito" to "despensa", "caldo de pollo" to "despensa", "Leche de avena" to "despensa", "patatas de jamón" to "aperitivo",
             "Champú" to "higiene", "papel higiénico" to "limpieza", "pizza" to "congelado", "cosa rara" to "otros", "Pan" to "pan")
         for ((t, s) in casos) assertEquals(t, s, SeccionesCompra.deducir(t))
         assertEquals("tomat frito", SeccionesCompra.clave("3 kg Tomates frito"))

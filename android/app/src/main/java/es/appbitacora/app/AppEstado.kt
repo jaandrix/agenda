@@ -37,6 +37,11 @@ import es.appbitacora.app.nucleo.MotorSync
 import es.appbitacora.app.nucleo.Preferencias
 import es.appbitacora.app.nucleo.RemotoSupabase
 import es.appbitacora.app.nucleo.SesionCerrada
+import es.appbitacora.app.nucleo.ArchivosPorHttp
+import es.appbitacora.app.nucleo.TransporteArchivos
+import es.appbitacora.app.nucleo.Servidor
+import es.appbitacora.app.nucleo.EstadoDocumentos
+import es.appbitacora.app.nucleo.RepositorioDocumentos
 import es.appbitacora.app.nucleo.Transporte
 import es.appbitacora.app.nucleo.porHttp
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +71,7 @@ sealed class Fase {
 /// Por dónde habla la app con el servidor. Las pruebas en el emulador ponen aquí una nube falsa antes de abrirla.
 object Entorno {
     @Volatile var transporte: Transporte = ::porHttp
+    @Volatile var archivos: TransporteArchivos = ArchivosPorHttp
 }
 
 // AppCoordinator.swift, en pequeño: decide si se ve el acceso o la app, y arranca la sincronización de la cuenta.
@@ -79,6 +85,8 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     val preferencias = Preferencias(app)
     val interprete = InterpreteApuntar(app)
     val finanzas = MotorFinanzas(app)
+    private val servidor = Servidor(cliente, auth, Entorno.archivos)
+    val documentos = EstadoDocumentos(RepositorioDocumentos(app, servidor), viewModelScope, ::avisar) { hacer(it) }
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
@@ -354,6 +362,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         vigilante?.cancel()
         _bloqueada.value = false
         viewModelScope.launch {
+            documentos.olvidar()
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)
             _bloqueo.value = false

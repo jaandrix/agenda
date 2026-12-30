@@ -32,6 +32,10 @@ class ClienteSupabase(
     private val clave: String = Config.SUPABASE_ANON_KEY,
     private val transporte: Transporte = ::porHttp,
 ) {
+    fun direccion(ruta: String) = "$base/$ruta"
+
+    fun cabeceras(token: String?): Map<String, String> = mapOf("apikey" to clave) + if (token == null) emptyMap() else mapOf("Authorization" to "Bearer $token")
+
     suspend fun enviar(
         ruta: String,
         metodo: String = "GET",
@@ -39,13 +43,14 @@ class ClienteSupabase(
         token: String? = null,
         cuerpo: String? = null,
         tiempoMs: Int = 12_000,
+        extra: Map<String, String> = emptyMap(),
     ): Respuesta {
         val q = if (consulta.isEmpty()) "" else "?" + consulta.entries.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
         val cab = buildMap {
-            put("apikey", clave)
             put("Accept", "application/json")
-            if (token != null) put("Authorization", "Bearer $token")
+            putAll(cabeceras(token))
             if (cuerpo != null) put("Content-Type", "application/json")
+            putAll(extra)
         }
         return transporte(metodo, "$base/$ruta$q", cab, cuerpo, tiempoMs)
     }

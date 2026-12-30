@@ -71,6 +71,7 @@ class RecorridoTest {
     private val hoy = Fechas.diaLogico()
     private class Nube(@Volatile var datos: JsonObject) {
         @Volatile var sinRed = false
+        @Volatile var archivos = listOf("1700000000000_seguro_del_coche.pdf", "1700000000001_factura.png")
         fun huellas() = JsonObject(datos.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value.toString().hashCode().toString()) })
 
         @Synchronized
@@ -83,6 +84,12 @@ class RecorridoTest {
                 url.endsWith("/verify") -> if ("123456" in cuerpo!!) Respuesta(200, sesion("[]")) else Respuesta(422, "{}")
                 "logout" in url -> Respuesta(204, "")
                 "leer_bitacora" in url -> Respuesta(200, """{"data":$datos,"updated_at":"x","huellas":${huellas()}}""")
+                "object/list/documents" in url -> Respuesta(200, "[" + archivos.joinToString(",") { """{"name":"$it","id":"i-$it","metadata":{"size":245000}}""" } + """,{"name":"viewer","id":null,"metadata":null}]""")
+                "object/move" in url -> {
+                    val o = JsonBitacora.parseToJsonElement(cuerpo!!)
+                    archivos = archivos.map { if ("prueba/$it" == o["sourceKey"].texto) o["destinationKey"].texto!!.removePrefix("prueba/") else it }
+                    Respuesta(200, "{}")
+                }
                 "guardar_bitacora" in url -> {
                     val o = JsonBitacora.parseToJsonElement(cuerpo!!)
                     val h = huellas()
@@ -695,6 +702,36 @@ class RecorridoTest {
             ui.onNodeWithContentDescription("tienda.").performTextInput("Mercado")
             tocar("terminar.")
             cuando("terminada") { lc()["historial"].lista.orEmpty().firstOrNull()["tienda"].texto == "Mercado" && cosas().size == 4 }
+        }
+    }
+
+    // Las fichas y los archivos; abrir uno con el visor del móvil se queda fuera (lo pone el sistema).
+    @Test
+    fun documentos() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("documentos")
+            fun fichas() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "document" }
+            esperar("seguro del coche")
+            tocarIcono("nueva ficha")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("qué es: dni, seguro del coche…"), 10_000)
+            ui.onNodeWithContentDescription("qué es: dni, seguro del coche…").performTextInput("garantía de la lavadora")
+            tocar("garantía.")
+            Thread.sleep(700)
+            captura("85-ficha")
+            tocar("guardar.")
+            cuando("ficha") { fichas().any { it["title"].texto == "garantía de la lavadora" && it["docTipo"].texto == "garantía" } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("86-documentos")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("seguro del coche"))
+            tocarIcono("opciones de seguro del coche")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("nombre del archivo."), 10_000)
+            ui.onNodeWithContentDescription("nombre del archivo.").performTextReplacement("mi seguro")
+            Thread.sleep(700)
+            captura("87-archivo")
+            tocar("cambiar el nombre.")
+            cuando("renombrado") { "mi_seguro.pdf" in nube.archivos }
         }
     }
 

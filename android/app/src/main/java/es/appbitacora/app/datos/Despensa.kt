@@ -19,7 +19,7 @@ data class ListaDespensa(val id: String, val nombre: String, val items: List<Ite
     val estimado: BigDecimal get() = porComprar.fold(BigDecimal.ZERO) { s, i -> s + (i.precio ?: BigDecimal.ZERO) }
 }
 data class CompraPasada(val id: String, val fecha: String, val tienda: String, val total: BigDecimal, val conTicket: Boolean, val productos: Int, val faltaron: Int)
-data class Ingrediente(val texto: String, val cantidad: String) { val linea get() = listOf(cantidad, texto).filter { it.isNotEmpty() }.joinToString(" ") }
+data class Ingrediente(val texto: String, val cantidad: String) { val linea get() = listOf(cantidad, texto).filter { it.isNotEmpty() }.joinToString(" "); internal fun json() = objeto("texto" to js(texto), "cantidad" to js(cantidad)) }
 data class Receta(val id: String, val nombre: String, val raciones: Int?, val ingredientes: List<Ingrediente>, val pasos: String, val notas: String)
 data class Plato(val id: String, val dia: String, val momento: String, val nombre: String, val recetaId: String?, val ingredientes: List<Ingrediente>, val descongelar: String)
 data class CosteReceta(val total: BigDecimal, val conPrecio: Int, val distintos: Int)
@@ -36,6 +36,15 @@ object LecturaDespensa {
 
     /// compraLeerIngredientes: una línea por ingrediente, con su cantidad delante si la lleva.
     fun leerIngredientes(t: String): List<Ingrediente> = t.lines().filter { it.isNotBlank() }.map { l -> Compra.interpretar(l).let { Ingrediente(it.texto, it.cantidad) } }.filter { it.texto.isNotEmpty() }
+
+    /// Las líneas que siguen igual conservan su ingrediente entero.
+    internal fun mezclarIngredientes(antes: JsonElement?, t: String): JsonArray {
+        val quedan = antes.lista.orEmpty().toMutableList()
+        return JsonArray(t.lines().map { it.trim() }.filter { it.isNotEmpty() }.flatMap { linea ->
+            val n = quedan.indexOfFirst { ingredientes(JsonArray(listOf(it))).firstOrNull()?.linea == linea }
+            if (n >= 0) listOf(quedan.removeAt(n)) else leerIngredientes(linea).map { it.json() }
+        })
+    }
 
     /// La web guarda los pasos como un texto; el iPhone, como una lista de líneas.
     internal fun pasos(v: JsonElement?): String = v.texto ?: v.lista.orEmpty().mapNotNull { it.texto }.joinToString("\n")
@@ -212,8 +221,7 @@ sealed class OperacionDespensa : Operacion() {
             val antes = l.firstOrNull { it["id"].comoId == id }.objeto
             var o = (antes ?: objeto("id" to js(id), "creada" to js(creada))).con("nombre" to js(n), "raciones" to (raciones?.takeIf { it > 0 }?.let { js(it) } ?: JsonNull), "notas" to js(notas.trim().take(2000)))
             // Lo que no se ha tocado se queda como estaba, también lo que esta app no entienda de cada ingrediente.
-            val nuevos = LecturaDespensa.leerIngredientes(ingredientes)
-            if (antes == null || LecturaDespensa.ingredientes(antes["ingredientes"]) != nuevos) o = o.con("ingredientes" to JsonArray(nuevos.map { it.json() }))
+            o = o.con("ingredientes" to LecturaDespensa.mezclarIngredientes(antes["ingredientes"], ingredientes))
             if (antes == null || LecturaDespensa.pasos(antes["pasos"]) != pasos.trim()) o = o.con("pasos" to js(pasos.trim().take(8000)))
             return lc.con("recetas" to JsonArray(if (antes == null) l + o else l.map { if (it["id"].comoId == id) o else it }))
         }
@@ -256,9 +264,8 @@ sealed class OperacionDespensa : Operacion() {
             val plan = lc["plan"].objeto ?: JsonObject(emptyMap())
             val donde = plan.entries.firstOrNull { e -> e.value.lista.orEmpty().any { it["id"].comoId == id } }?.key
             val antes = donde?.let { d -> plan[d].lista!!.first { it["id"].comoId == id }.objeto }
-            val nuevos = LecturaDespensa.leerIngredientes(ingredientes)
             var o = (antes ?: objeto("id" to js(id))).con("momento" to js(momento), "nombre" to js(n))
-            if (antes == null || LecturaDespensa.ingredientes(antes["ingredientes"]) != nuevos) o = o.con("ingredientes" to JsonArray(nuevos.map { it.json() }))
+            o = o.con("ingredientes" to LecturaDespensa.mezclarIngredientes(antes["ingredientes"], ingredientes))
             o = if (recetaId == null) o.sin("recetaId") else o.con("recetaId" to js(recetaId))
             if (donde == dia) return lc.con("plan" to plan.con(dia to JsonArray(plan[dia].lista!!.map { if (it["id"].comoId == id) o else it })))
             val sin = if (donde == null) plan else quitarPlato(plan, donde, id)
@@ -280,7 +287,6 @@ sealed class OperacionDespensa : Operacion() {
         /// Lo escrito como importe, con coma o punto; sin cifra o a cero, nada.
         fun importe(t: String): BigDecimal? = t.replace("€", "").trim().replace(',', '.').toBigDecimalOrNull()?.setScale(2, RoundingMode.HALF_UP)?.takeIf { it.signum() > 0 }
 
-        private fun Ingrediente.json() = objeto("texto" to js(texto), "cantidad" to js(cantidad))
 
         private fun quitarPlato(plan: JsonObject, dia: String, id: String): JsonObject {
             val queda = plan[dia].lista.orEmpty().filter { it["id"].comoId != id }
