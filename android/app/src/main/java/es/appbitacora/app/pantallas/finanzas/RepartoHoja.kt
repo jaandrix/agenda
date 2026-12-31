@@ -157,7 +157,7 @@ private fun CampoCifra(rotulo: String, valor: String, de: String = "", poner: (S
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(rotulo, style = Letra.cuerpo, color = Lienzo.tinta, modifier = Modifier.weight(1f))
         CampoTexto(valor, { t -> if (t.length <= 12 && t.all { it.isDigit() || it in ".," }) poner(t) }, "0,00",
-            Modifier.width(120.dp).semantics { contentDescription = if (de.isBlank()) rotulo else "${rotulo.trimEnd('.')} de $de" }, Letra.numero, teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            Modifier.width(120.dp).semantics { contentDescription = if (de.isBlank()) rotulo else "${rotulo.trimEnd('.')} de $de" }, Letra.numero.copy(textAlign = TextAlign.End), teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Text(" €", style = Letra.numero, color = Lienzo.tintaTerciaria)
     }
 }

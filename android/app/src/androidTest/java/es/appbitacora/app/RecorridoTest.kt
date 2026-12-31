@@ -383,6 +383,8 @@ class RecorridoTest {
         tocar("entrar.")
         esperar("dos pasos.")
         ui.onNodeWithContentDescription("código de seis cifras.").performTextInput("123456")
+        // El teclado sube después de escribir y mueve el botón: un toque a medias se pierde.
+        Thread.sleep(1_000)
         tocar("entrar.")
         esperar("hola, lucía.")
     }
