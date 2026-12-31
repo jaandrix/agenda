@@ -116,7 +116,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - Social: «tu gente.», mandar un evento propio y compartir con un enlace.
 - Avisar al momento de lo que se cambie en otro dispositivo con la app cerrada: se pone al día cada tres horas (haría falta FCM).
 
-### Fase 6 (0.9.0, 31-12-2026)
+### Fase 6 (0.10.0, 31-12-2026)
 
 - **Profesorado.** La semana y el día de cada clase, dar una sesión, lo que quedó sin dar, la nota de cada clase y quién ha entregado cada deber; en la ficha, el avance del temario, los alumnos, el horario y las notas. Tres operaciones que solo tocan `profesorado`. El cuadrante, correr el temario, importar y exportar siguen en la web.
 - **Conexiones.** Lo que se relaciona con cada viaje, equipo, persona, etiqueta, asignatura, lugar o nota con enlaces, con su dibujo. Solo lee.
