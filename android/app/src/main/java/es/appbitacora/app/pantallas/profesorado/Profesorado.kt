@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import es.appbitacora.app.pantallas.guardados.margenes
 import es.appbitacora.app.datos.ClaseProfe
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.Fechas
