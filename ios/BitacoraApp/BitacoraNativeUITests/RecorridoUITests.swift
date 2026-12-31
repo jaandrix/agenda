@@ -21,6 +21,11 @@ final class RecorridoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: espera)
     }
 
+    private func mandarDeCero() throws {
+        mandadas = ""
+        try mandadas.write(to: ordenes, atomically: true, encoding: .utf8)
+    }
+
     private func captura(_ nombre: String) throws {
         try XCUIScreen.main.screenshot().pngRepresentation.write(to: Self.carpeta.appendingPathComponent(nombre + ".png"))
     }
@@ -106,6 +111,45 @@ final class RecorridoUITests: XCTestCase {
         try captura("calendario-hora")
         let mas = app.buttons["apuntar"].firstMatch
         if mas.exists { mas.tap(); Thread.sleep(forTimeInterval: 1.6); try captura("apuntar") }
+
+        // Finanzas: sus cuatro pestañas tocadas de verdad y entrar y salir, con vídeo (lo graba el workflow entre marcas).
+        try mandar("medidas", espera: 0.6)
+        try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas-recorrido.txt"))
+        try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas-recorrido.txt"))
+        app.terminate(); try mandarDeCero()
+        app.launch(); sleep(9)
+        try mandar("pestana mas", espera: 1)
+        try "".write(to: Self.carpeta.appendingPathComponent("grabar"), atomically: true, encoding: .utf8)
+        Thread.sleep(forTimeInterval: 4)
+        for _ in 0..<3 {
+            try mandar("apartado finances", espera: 1.2)
+            for (s, prueba) in [("plan.", "Presupuestos."), ("movimientos.", "+ movimiento."), ("resumen.", "Este mes."), ("cuentas.", "gasto.")] {
+                app.buttons[s].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 0.9)
+                let hay = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", prueba)).firstMatch
+                apuntar("finanzas|\(s)|\(hay.exists && hay.isHittable ? "si" : "NO")")
+            }
+            let b = botonVolver()
+            if b == nil { fallos.append("finanzas") }
+            b?.tap()
+            Thread.sleep(forTimeInterval: 0.9)
+            apuntar("finanzas|volver|\(enMenu ? "si" : "NO")")
+        }
+        try mandar("apartado finances", espera: 1.2)
+        app.buttons["movimientos."].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        try captura("finanzas-movimientos")
+        app.swipeUp()
+        try captura("finanzas-movimientos-abajo")
+        // Soltar a medio camino se queda; pasar del tercio, sale.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        Thread.sleep(forTimeInterval: 0.8)
+        apuntar("finanzas|gesto corto se queda|\(enMenu ? "NO" : "si")")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        Thread.sleep(forTimeInterval: 0.9)
+        apuntar("finanzas|gesto largo sale|\(enMenu ? "si" : "NO")")
+        try captura("finanzas-tras-gesto")
+        try "".write(to: Self.carpeta.appendingPathComponent("parar"), atomically: true, encoding: .utf8)
 
         try mandar("medidas", espera: 0.6)
         try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas.txt"))

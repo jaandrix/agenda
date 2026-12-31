@@ -303,3 +303,9 @@ con un documento grande inventado.
 iPhone) y se escribe siempre como texto; `guardarRecetaCompra` con `pasos` vacío del todo es de una cola anterior y no borra
 los de la web. Renombrar o borrar un archivo encola `archivoDocumento` ({ viejo, nuevo }), que hace lo de
 `documentoCambiado`: `archivo` en las fichas y `recibo` en los movimientos.
+
+**3.14.2 (31-12-2026): Finanzas al tocar y su movimiento.** En los vídeos del iPhone la píldora se movía al momento y el
+contenido tardaba unos 0,3 s más: una espera puesta a propósito y montar la pestaña entera. Ahora las cuatro se montan en
+ratos muertos (`vivas`), siguen vivas sin ocupar sitio (`PestanaALaVista`) y solo se evalúan si cambia lo que pintan
+(`ClavePestana`: **lo que una pestaña nueva lea se añade ahí**); `alDia` evita recalcular lo ya hecho. Entrar y salir desliza
+como las páginas apiladas, también con el dedo (`DeslizFinanzas`, `CapaPantalla`). «medidas.» empieza de cero en cada versión.

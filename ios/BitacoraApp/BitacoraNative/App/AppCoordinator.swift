@@ -71,12 +71,19 @@ final class AppCoordinator {
         didSet {
             guard pestana != oldValue else { return }
             Fluidez.vigilar("abrir " + Medidas.nombre(pestana))
-            if pestana == .finanzas { antesDeFinanzas = oldValue }
+            if pestana == .finanzas { antesDeFinanzas = oldValue; desliz.entrar(desde: oldValue) }
+            else if oldValue == .finanzas, !desliz.saliendo { desliz.reiniciar() }
         }
     }
     // Finanzas no tiene hueco en la barra: lleva su botón de volver, a donde estabas.
     @ObservationIgnored private var antesDeFinanzas: Pestana = .mas
-    func volverDeFinanzas() { if pestana == .finanzas { pestana = antesDeFinanzas } }
+    let desliz = DeslizFinanzas()
+    func volverDeFinanzas() {
+        guard pestana == .finanzas else { return }
+        let destino = antesDeFinanzas
+        desliz.salir(a: destino) { [weak self] in self?.pestana = destino }
+    }
+    func arrastrarFinanzas(_ parte: CGFloat) { if pestana == .finanzas { desliz.arrastrar(parte, sobre: antesDeFinanzas) } }
     var modal: Modal?
     // Lo que aún no es nativo: su página concreta de la web, a pantalla completa.
     var web: URL?

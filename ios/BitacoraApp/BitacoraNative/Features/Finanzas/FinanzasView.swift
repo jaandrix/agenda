@@ -39,9 +39,14 @@ struct FinanzasView: View {
     // «cuentas.» cada vez que la pestaña pasa a verse.
     @State private var pestanaGuardada = PestanaFinanzas.cuentas.rawValue
     @AppStorage("bitacora-fin-ver") private var verGrafica = GraficaPatrimonio.verGuardado
-    // 3.2 (lag al cambiar de pestaña): la cápsula sigue a `segmento` al momento y el contenido cambia cuando ya ha
-    // llegado. Montar la pestaña nueva en el mismo fotograma del toque frenaba el muelle de la cápsula.
-    @State private var segmento: PestanaFinanzas?
+    // 3.14.2 (vídeo de Alejandro: la píldora llegaba y el contenido tardaba unos 0,3 s más): las cuatro pestañas se montan
+    // en ratos muertos y siguen vivas; cambiar es enseñar la que ya está hecha, en el fotograma del toque.
+    @State private var segmento = PestanaFinanzas.cuentas
+    @State private var vivas: Set<PestanaFinanzas> = [.cuentas]
+    // Con qué datos se calculó cada una por última vez: cambiar de pestaña no repite cuentas ya hechas.
+    @State private var alDia: [PestanaFinanzas: String] = [:]
+    @GestureState private var enElBorde = false
+    @State private var anchoPagina: CGFloat = 390
     @State private var rango = "6m"
     @State private var nMov = 30
     @State private var cuentas: ModeloCuentas?
@@ -76,26 +81,28 @@ struct FinanzasView: View {
                     cabecera
                         .id("arriba")
                     SegmentoCapsula(opciones: PestanaFinanzas.allCases.map { SegmentoCapsula<PestanaFinanzas>.Opcion(valor: $0, titulo: Self.titulosSegmento[$0] ?? $0.titulo) },
-                                    elegido: Binding(get: { segmento ?? pestana }, set: { p in
-                                        guard p != (segmento ?? pestana) else { return }
+                                    elegido: Binding(get: { segmento }, set: { p in
+                                        guard p != segmento else { return }
+                                        Fluidez.vigilar("finanzas " + (Self.titulosSegmento[p] ?? ""))
                                         segmento = p
-                                        scroll.scrollTo("arriba", anchor: .top)
-                                        Task {
-                                            try? await Task.sleep(nanoseconds: 170_000_000)
-                                            guard segmento == p else { return }
-                                            withAnimation(sinMovimiento ? nil : .easeOut(duration: 0.14)) {
-                                                pestanaGuardada = p.rawValue
-                                                nMov = 30
-                                            }
-                                            segmento = nil
+                                        // El muelle es solo de la píldora: animar también el alto recolocaba la página entera.
+                                        var quieto = Transaction()
+                                        quieto.disablesAnimations = true
+                                        withTransaction(quieto) {
+                                            vivas.insert(p)
+                                            pestanaGuardada = p.rawValue
+                                            scroll.scrollTo("arriba", anchor: .top)
                                         }
                                     }),
                                     sobreBlanco: false)
                         .padding(.top, Medida.m)
-                    // Un VStack por pestaña: así entra y sale entera, y los ids de sus filas no se cruzan con los de otra.
-                    VStack(alignment: .leading, spacing: 0) { contenido }
-                        .id(pestana)
-                        .transition(.opacity)
+                    ZStack(alignment: .top) {
+                        ForEach(PestanaFinanzas.allCases.filter { vivas.contains($0) || $0 == pestana }) { t in
+                            PestanaViva(clave: clave(t)) { contenido(t) }
+                                .equatable()
+                                .modifier(PestanaALaVista(si: t == pestana))
+                        }
+                    }
                 }
                 .padding(.horizontal, Medida.margen)
                 .padding(.bottom, Medida.l)
@@ -116,11 +123,17 @@ struct FinanzasView: View {
         .overlay(alignment: .leading) {
             // Volver deslizando desde el borde, como en las demás páginas (esta no está apilada y no lo trae de serie).
             Color.clear.frame(width: 16).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 12).onEnded { v in
-                    if v.translation.width > 60, v.translation.width > abs(v.translation.height) { c.volverDeFinanzas() }
-                })
+                .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                    .updating($enElBorde) { _, s, _ in s = true }
+                    .onChanged { v in if !sinMovimiento { c.arrastrarFinanzas(v.translation.width / max(anchoPagina, 1)) } }
+                    .onEnded { v in
+                        if max(v.translation.width, v.predictedEndTranslation.width * 0.6) > anchoPagina * 0.33 { c.volverDeFinanzas() } else { c.desliz.quedarse() }
+                    })
+                // Si el sistema corta el gesto (una llamada, el centro de control), no se queda a medias.
+                .onChange(of: enElBorde) { _, si in if !si { c.desliz.quedarse() } }
                 .accessibilityHidden(true)
         }
+        .background { GeometryReader { g in Color.clear.onAppear { anchoPagina = g.size.width }.onChange(of: g.size.width) { _, w in anchoPagina = w } } }
         .refreshable { await c.sincronizar() }
         // 3.2: `c.revision` se lee en VigiaFinanzas y no aquí: cualquier escritura de otro apartado (o cada sincronización)
         // volvía a evaluar la página entera con todas sus filas, aunque no cambiara ni una cifra.
@@ -135,7 +148,7 @@ struct FinanzasView: View {
         .onChange(of: visible) { _, v in
             // Al irse y no al llegar: así, al abrirla otra vez, ya está en «cuentas.» y no se pinta dos veces.
             guard !v else { return }
-            segmento = nil
+            segmento = .cuentas
             if pestanaGuardada != PestanaFinanzas.cuentas.rawValue { pestanaGuardada = PestanaFinanzas.cuentas.rawValue; nMov = 30 }
         }
         .task { await restaurarCopia() }
@@ -174,8 +187,20 @@ struct FinanzasView: View {
         }
     }
 
-    @ViewBuilder private var contenido: some View {
-        switch pestana {
+    // Todo lo que pinta cada pestaña. Si no cambia, SwiftUI no la vuelve a evaluar al tocar otra.
+    private func clave(_ t: PestanaFinanzas) -> ClavePestana {
+        var k = ClavePestana(oculto: escondido, precios: precios)
+        switch t {
+        case .cuentas: k.cuentas = cuentas; k.vista = rango + "|" + verGrafica
+        case .movimientos: k.movs = movs
+        case .planificacion: k.plan = plan; k.ritmo = cuentas?.ritmo
+        case .resumen: k.resumen = resumen
+        }
+        return k
+    }
+
+    @ViewBuilder private func contenido(_ t: PestanaFinanzas) -> some View {
+        switch t {
         case .cuentas:
             if let m = cuentas { PestanaCuentas(m: m, oculto: escondido, rango: $rango, ver: $verGrafica, hoja: $hoja,
                                                  nuevo: nuevoMovimiento,
@@ -262,13 +287,18 @@ struct FinanzasView: View {
         let motor = MotorFinanzas.compartido
         let tab = pestana
         let opciones = Opciones(rango: rango, ver: verGrafica, n: nMov)
+        let datosDe = "\(c.revision)|\(rango)|\(verGrafica)|\(nMov)|\(precios)|\(Calendar.current.component(.day, from: Date()))"
+        if PestanaFinanzas.allCases.allSatisfy({ alDia[$0] == datosDe && vivas.contains($0) }) { return }
         do {
             let ocultar = ((try? doc.valor(de: "blurFinances")) ?? nil)?.booleano == true
             if oculto != ocultar { oculto = ocultar }
             CopiaFinanzas.guardarOculto(ocultar, uid: c.sesion?.userId)
             // 3.9: una pestaña calculada en Swift se pinta sin esperar a que el motor JS cargue el documento.
-            if !CalculoFinanzas.activa(tab.rawValue) { try await motor.cargar(doc) }
-            try await pintar(tab, motor, opciones)
+            if alDia[tab] != datosDe, !CalculoFinanzas.activa(tab.rawValue) { try await motor.cargar(doc) }
+            if alDia[tab] != datosDe {
+                try await pintar(tab, motor, opciones)
+                if !Task.isCancelled { alDia[tab] = datosDe }
+            }
             if !Task.isCancelled { Medidas.anotar("pestaña finanzas (cargar)", desde: t0) }
         } catch {
             aviso = (error as? LocalizedError)?.errorDescription ?? "no se pudo calcular finanzas."
@@ -308,7 +338,15 @@ struct FinanzasView: View {
         try? await Task.sleep(nanoseconds: 700_000_000)
         for otra in PestanaFinanzas.allCases where otra != tab {
             guard !Task.isCancelled else { return }
-            try? await pintar(otra, motor, opciones)
+            if alDia[otra] != datosDe {
+                try? await pintar(otra, motor, opciones)
+                guard !Task.isCancelled else { return }
+                alDia[otra] = datosDe
+            }
+            if !vivas.contains(otra) {
+                await Reposo.esperar(0.15)
+                vivas.insert(otra)
+            }
         }
     }
 
@@ -391,6 +429,38 @@ struct FinanzasView: View {
 
     private static func copia<T: Decodable>(_ tipo: T.Type, _ clave: String, _ uid: String?) async -> T? {
         await Task.detached(priority: .userInitiated) { CopiaFinanzas.leer(T.self, clave, uid: uid) }.value
+    }
+}
+
+private struct ClavePestana: Equatable {
+    var oculto: Bool
+    var precios: Int
+    var vista = ""
+    var cuentas: ModeloCuentas?
+    var movs: ModeloMovimientos?
+    var plan: ModeloPlanificacion?
+    var ritmo: ModeloCuentas.Ritmo?
+    var resumen: ModeloResumen?
+}
+
+private struct PestanaViva<Contenido: View>: View, Equatable {
+    let clave: ClavePestana
+    @ViewBuilder let contenido: () -> Contenido
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.clave == b.clave }
+    var body: some View { VStack(alignment: .leading, spacing: 0) { contenido() } }
+}
+
+// La que no se ve conserva su tamaño (volver a ella no la recoloca) pero no ocupa sitio en la página.
+private struct PestanaALaVista: ViewModifier {
+    let si: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: si ? nil : 0, alignment: .top)
+            .opacity(si ? 1 : 0)
+            .allowsHitTesting(si)
+            .accessibilityHidden(!si)
     }
 }
 
@@ -779,6 +849,7 @@ private struct PestanaMovimientos: View {
     @State private var texto = ""
     // 3.4: filtrar por categoría (id de la categoría; vacío = todas).
     @State private var categoria = ""
+    @Environment(\.pestanaVisible) private var visible
 
     private static let meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
     private static let iso: DateFormatter = {
@@ -884,6 +955,8 @@ private struct PestanaMovimientos: View {
             Button("importar.") { hoja = .importar }.buttonStyle(.capsula(.blanco, ancho: true))
         }
         .padding(.top, Medida.m)
+        // Al salir de Finanzas, sin filtros para la próxima vez (la pestaña ya no se desmonta).
+        .onChange(of: visible) { _, v in if !v { filtro = .todo; texto = ""; categoria = "" } }
         if m.total > 0 {
             VStack(spacing: Medida.xs) {
                 SegmentoCapsula(opciones: [SegmentoCapsula<Filtro>.Opcion(valor: .todo, titulo: "todo."),

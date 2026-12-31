@@ -13,7 +13,15 @@ enum Medidas {
     private static var inicioApp: UInt64?
     private static var arranqueHecho = false
     static private(set) var valores: [String: [Double]] = {
-        (UserDefaults.standard.dictionary(forKey: clave) as? [String: [Double]]) ?? [:]
+        // Cada versión empieza de cero: mezcladas con las de la anterior, no decían si algo había mejorado.
+        let u = UserDefaults.standard
+        let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        guard u.string(forKey: clave + ".version") == version else {
+            u.set(version, forKey: clave + ".version")
+            u.removeObject(forKey: clave)
+            return [:]
+        }
+        return (u.dictionary(forKey: clave) as? [String: [Double]]) ?? [:]
     }()
 
     nonisolated static var ahora: UInt64 { DispatchTime.now().uptimeNanoseconds }

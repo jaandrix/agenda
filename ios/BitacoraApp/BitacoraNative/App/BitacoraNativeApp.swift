@@ -166,7 +166,7 @@ struct PrincipalView: View {
             ZStack(alignment: .bottom) {
                 // 3.1 (vídeo de Alejandro, «no nace bien»): con «apuntar.» abierto, lo de detrás no reacciona al teclado.
                 // Antes, al salir el teclado, todas las pestañas se recolocaban a mitad de la animación del modal.
-                pantallas(reserva: reserva, fijo: apuntarActual != nil || fondoFijo)
+                pantallas(reserva: reserva, fijo: apuntarActual != nil || fondoFijo, ancho: g.size.width)
                 if !teclado {
                     barra
                         // Se funde al tocar el +: si no, se veía a través del modal mientras nacía.
@@ -271,8 +271,8 @@ struct PrincipalView: View {
         }
     }
 
-    private func pantallas(reserva: CGFloat, fijo: Bool) -> some View {
-        PantallasPestanas(reserva: reserva, fijo: fijo)
+    private func pantallas(reserva: CGFloat, fijo: Bool, ancho: CGFloat) -> some View {
+        PantallasPestanas(reserva: reserva, fijo: fijo, ancho: ancho)
     }
 
     private var barra: some View {
@@ -338,6 +338,7 @@ private struct PantallasPestanas: View {
     @Environment(AppCoordinator.self) private var c
     let reserva: CGFloat
     let fijo: Bool
+    let ancho: CGFloat
     @State private var montadas: Set<Pestana> = []
 
     var body: some View {
@@ -361,13 +362,10 @@ private struct PantallasPestanas: View {
         if on || montadas.contains(t) {
             contenido()
                 .reservaBarra(reserva)
-                .pestanaVisible(on)
+                // Mientras Finanzas sale sigue «a la vista»: si no, volvería a «cuentas.» y arriba delante de los ojos.
+                .pestanaVisible(on || (t == .finanzas && c.desliz.activo))
                 .environment(\.pestanaDeLaPila, t)
-                .opacity(on ? 1 : 0)
-                .animation(nil, value: on)
-                .allowsHitTesting(on)
-                .accessibilityHidden(!on)
-                .zIndex(on ? 1 : 0)
+                .modifier(CapaPantalla(pestana: t, ancho: ancho))
                 .transition(.identity)
         }
     }
