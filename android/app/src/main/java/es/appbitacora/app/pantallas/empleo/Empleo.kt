@@ -1,5 +1,6 @@
 package es.appbitacora.app.pantallas.empleo
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background

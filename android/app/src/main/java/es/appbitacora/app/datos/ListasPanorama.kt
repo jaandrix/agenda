@@ -29,7 +29,10 @@ object ArbolListas {
         return null
     }
 
-    fun en(l: List<JsonElement>, r: List<Int>): JsonElement? = l.getOrNull(r.firstOrNull() ?: return null)?.let { if (r.size == 1) it else en(hijos(it), r.drop(1)) }
+    fun en(l: List<JsonElement>, r: List<Int>): JsonElement? {
+        val n = l.getOrNull(r.firstOrNull() ?: return null) ?: return null
+        return if (r.size == 1) n else en(hijos(n), r.drop(1))
+    }
 
     /// Cambia la lista de hermanas que cuelga de `padre` (vacío, la raíz de la caja).
     fun hermanas(l: List<JsonElement>, padre: List<Int>, f: (List<JsonElement>) -> List<JsonElement>): List<JsonElement> {

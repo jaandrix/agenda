@@ -1,5 +1,6 @@
 package es.appbitacora.app.pantallas.panorama
 
+import es.appbitacora.app.datos.get
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

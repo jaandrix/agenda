@@ -127,7 +127,7 @@ class RecorridoTest {
     }
 
     private val nube = Nube(DocumentoBitacora.desde("""{"userName":"Lucía","apuntes":{"no":"tocar"},"claveNueva":[1,2,3],
-        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true,"links":true,"actualizaciones":true,"collectibles":true,"work":true,"tags":true}},
+        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true,"links":true,"actualizaciones":true,"collectibles":true,"work":true,"tags":true,"graph":true,"profesorado":true}},
         "dayPlanner":{"days":{
             "${hoy.minusDays(1)}":[{"id":"v1","title":"devolver el libro","done":false}],
             "$hoy":[{"id":"t1","title":"regar las plantas","time":"","notes":"las del balcón","done":false,"prioridad":"alta"},
@@ -149,7 +149,11 @@ class RecorridoTest {
           "transactions":[{"id":"m1","date":"${hoy.minusDays(40)}","account":"bancos","type":"income","amount":1500,"category":"cat_sueldo","note":"nómina"},
             {"id":"m2","date":"${hoy.minusDays(30)}","account":"bancos","type":"expense","amount":320.4,"category":"cat_vivienda","note":"alquiler"},
             {"id":"m3","date":"$hoy","account":"online","type":"expense","amount":45.2,"category":"cat_comida","note":"súper de la semana"},
-            {"id":"m4","date":"$hoy","account":"bancos","type":"expense","amount":18,"note":"pago sin saber","needsReview":true}]},"listaCompra":{"listas":[],"actual":null}}""").datos)
+            {"id":"m4","date":"$hoy","account":"bancos","type":"expense","amount":18,"note":"pago sin saber","needsReview":true}]},"listaCompra":{"listas":[],"actual":null},
+        "profesorado":{"curso":{"fin":"${hoy.plusDays(60)}"},"festivos":["${hoy.plusDays(1)}"],"nombresFestivos":{"${hoy.plusDays(1)}":"fiesta local"},"notasDia":{},
+            "clases":[{"id":"c1","nombre":"1º ESO A","materia":"Lengua","color":"#3f7be0","dias":[0,1,2,3,4,5,6],"alumnos":[{"id":"a1","nombre":"Ana"},{"id":"a2","nombre":"Bruno"}],"deberes":[{"id":"d1","titulo":"redacción","entrega":"${hoy.plusDays(3)}","entregados":{}}],"horario":[{"dia":${hoy.dayOfWeek.value % 7},"inicio":"09:00","fin":"09:55","aula":"aula 3"}]},
+                {"id":"c2","nombre":"3º ESO B","materia":"Literatura","dias":[0,1,2,3,4,5,6]}],
+            "sesiones":[{"id":"s0","claseId":"c1","fecha":"${hoy.minusDays(2)}","titulo":"el sujeto","hecha":true},{"id":"s1","claseId":"c1","fecha":"${hoy.minusDays(1)}","titulo":"el predicado","hecha":false},{"id":"s2","claseId":"c1","fecha":"$hoy","titulo":"oraciones simples","hecha":false},{"id":"s3","claseId":"c2","fecha":"$hoy","titulo":"traer el libro","hecha":null},{"id":"s4","claseId":"c1","fecha":"${hoy.plusDays(2)}","titulo":"repaso","hecha":false}]}}""").datos)
 
     private fun captura(nombre: String, quieta: Boolean = true) {
         if (quieta) ui.waitForIdle()
@@ -172,7 +176,18 @@ class RecorridoTest {
         }
     }
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
-    private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performClick() }
+    /// Espera a que no se mueva: con el teclado subiendo o bajando, el toque caía en otro sitio.
+    private fun quieto(n: androidx.compose.ui.test.SemanticsNodeInteraction): androidx.compose.ui.test.SemanticsNodeInteraction {
+        var antes = n.fetchSemanticsNode().positionOnScreen
+        repeat(15) {
+            Thread.sleep(150)
+            val ahora = n.fetchSemanticsNode().positionOnScreen
+            if (ahora == antes) return n
+            antes = ahora
+        }
+        return n
+    }
+    private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); quieto(ui.onNodeWithText(texto)).performClick() }
     /// Baja hasta algo en la lista que lo tenga: la de una hoja o la que quede debajo.
     private fun bajarA(que: androidx.compose.ui.test.SemanticsMatcher) = ui.waitUntil("está en una lista", 10_000) {
         val listas = ui.onAllNodes(hasScrollToNodeAction())
@@ -180,8 +195,8 @@ class RecorridoTest {
     }
 
     /// Una pastilla de una fila que se desliza.
-    private fun pastilla(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performScrollTo().performClick() }
-    private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); ui.onNodeWithContentDescription(que).performClick() }
+    private fun pastilla(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); quieto(ui.onNodeWithText(texto).performScrollTo()).performClick() }
+    private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); quieto(ui.onNodeWithContentDescription(que)).performClick() }
     private fun cuando(que: String, f: () -> Boolean) = ui.waitUntil(que, 15_000) { f() }
     private fun plan() = nube.datos["dayPlanner"]
     private fun dia(d: String) = plan()["days"][d].lista.orEmpty()
@@ -1056,7 +1071,8 @@ class RecorridoTest {
             ui.onNodeWithContentDescription("o pega aquí el extracto.").performTextInput("Fecha;Concepto;Importe;Saldo\n${hoy.minusDays(3)};Panaderia Sol;-3,20;500,00\n${hoy.minusDays(2)};Libreria Luna;-18,75;481,25\n${hoy.minusDays(1)};Nomina;1200,00;1681,25")
             tocar("ver las filas.")
             esperar("elígela o confírmala")
-            tocar("banco.")
+            // La página de detrás también tiene su «banco.».
+            quieto(ui.onAllNodesWithText("banco.").onLast()).performClick()
             ui.waitUntilAtLeastOneExists(hasText("importar 3 movimientos."), 15_000)
             captura("132-filas")
             bajarA(hasContentDescription("marcar Libreria Luna"))
@@ -1304,6 +1320,44 @@ class RecorridoTest {
             captura("162-deshacer")
             tocar("deshacer.")
             cuando("repuesta") { tareas().map { it["texto"].texto } == listOf("cajas", "camión") }
+        }
+    }
+
+    // Profesorado: dar la clase de hoy y la atrasada, una nota y una entrega; y conexiones, que solo se miran.
+    @Test
+    fun profesorado() {
+        entrar()
+        abrirApp {
+            acceder()
+            fun profe() = nube.datos["profesorado"]
+            fun hecha(id: String) = profe()["sesiones"].lista!!.first { it["id"].texto == id }["hecha"].booleano
+            abrirDelMenu("profesorado")
+            esperar("una tarea no se pudo dar.")
+            captura("170-profesorado")
+            tocar("una tarea no se pudo dar.")
+            tocar("ya está.")
+            cuando("la atrasada") { hecha("s1") == true }
+            bajarA(hasContentDescription("marcar oraciones simples"))
+            tocarIcono("marcar oraciones simples")
+            cuando("la de hoy") { hecha("s2") == true }
+            quieto(ui.onAllNodesWithText("nota de la clase.").onFirst()).performClick()
+            ui.waitUntilAtLeastOneExists(hasContentDescription("cómo fue, qué repetir, quién faltó."), 10_000)
+            ui.onNodeWithContentDescription("cómo fue, qué repetir, quién faltó.").performTextInput("bien")
+            tocar("guardar.")
+            cuando("nota") { profe()["notasDia"]["c1|$hoy"].texto == "bien" }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("171-dia")
+            bajarA(hasText("el cuadrante entero, en la web."))
+            quieto(ui.onAllNodesWithText("1º ESO A.").onLast()).performClick()
+            tocar("redacción")
+            tocarIcono("marcar Bruno")
+            cuando("entregado") { profe()["clases"].lista!![0]["deberes"].lista!![0]["entregados"]["a2"].booleano == true }
+            captura("172-clase")
+            atras()
+
+            abrirDelMenu("conexiones")
+            esperar("relacionados.")
+            captura("173-conexiones")
         }
     }
 

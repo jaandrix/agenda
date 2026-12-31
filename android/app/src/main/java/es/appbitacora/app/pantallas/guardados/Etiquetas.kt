@@ -1,5 +1,6 @@
 package es.appbitacora.app.pantallas.guardados
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

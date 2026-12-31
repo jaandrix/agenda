@@ -24,7 +24,9 @@ import es.appbitacora.app.pantallas.ocio.OcioPantalla
 import es.appbitacora.app.pantallas.ocio.ServicioOcio
 import es.appbitacora.app.pantallas.guardados.ColeccionablesPantalla
 import es.appbitacora.app.pantallas.guardados.EnlacesPantalla
+import es.appbitacora.app.pantallas.conexiones.ConexionesPantalla
 import es.appbitacora.app.pantallas.empleo.EmpleoPantalla
+import es.appbitacora.app.pantallas.profesorado.ProfesoradoPantalla
 import es.appbitacora.app.pantallas.panorama.PanoramaPantalla
 import es.appbitacora.app.pantallas.guardados.EnviosPantalla
 import es.appbitacora.app.pantallas.guardados.EtiquetasPantalla
@@ -359,6 +361,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "envios" -> EnviosPantalla(d, { estado.hacer(it) }, estado::guardar, estado::consultarPedido, estado::avisar, { estado.abrirEnlace(contexto, it) }, alMenu)
                             "empleo" -> EmpleoPantalla(d, { estado.hacer(it) }, estado::guardar, { estado.abrirWeb(contexto, "work") }, alMenu)
                             "panorama" -> PanoramaPantalla(d, { estado.hacer(it) }, estado::guardar, estado::avisar, ::abrirVista, { estado.abrirWeb(contexto, "home") }, alMenu)
+                            "profesorado" -> ProfesoradoPantalla(d, { estado.hacer(it) }, estado::guardar, { estado.abrirWeb(contexto, "profesorado") }, alMenu)
+                            "conexiones" -> ConexionesPantalla(d, ::abrirVista, alMenu)
                             "etiquetas" -> EtiquetasPantalla(d, { estado.hacer(it) }, estado::guardar, ::abrirVista, alMenu)
                             "coleccionables" -> ColeccionablesPantalla(d, estado::guardar, alMenu)
                             "viajes" -> ViajesPantalla(d, viajes, ocultasEnCuenta || tapadas, alMenu)

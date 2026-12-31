@@ -22,6 +22,7 @@ object LecturaEtiquetas {
         "document" to Tipo("documento", "documentos", "documents", "documentos"), "goal" to Tipo("objetivo", "objetivos", "goals", "objetivos"), "birthday" to Tipo("cumpleaños", "cumpleaños", "avisos", "avisos"),
         "subscription" to Tipo("suscripción", "suscripciones", "finances", "finanzas"), "fixed_expense" to Tipo("gasto fijo", "gastos fijos", "finances", "finanzas"))
 
+    fun singular(t: String) = tipos[t]?.uno ?: t
     fun plural(t: String) = tipos[t]?.varios ?: t
     fun vista(t: String) = tipos[t]?.vista ?: "calendar"
     fun icono(t: String) = tipos[t]?.icono ?: "etiquetas"
