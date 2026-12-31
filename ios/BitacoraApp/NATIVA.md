@@ -298,3 +298,8 @@ la pantalla se analiza antes fuera del hilo principal con `doc.preparar("clave")
 `CabeceraPagina`; Finanzas vuelve con `volverDeFinanzas()`. Sin rótulos en mayúsculas: `EtiquetaSeccion` pone el punto.
 Para medir y mirar cada apartado: `ios-capturas.yml` con `recorrido` (`RecorridoUITests`, `Fluidez.swift`), en Release y
 con un documento grande inventado.
+
+**3.14.1 (31-12-2026): pasos de recetas y archivos.** `receta.pasos` se lee como texto (la web) o lista (lo que guardaba el
+iPhone) y se escribe siempre como texto; `guardarRecetaCompra` con `pasos` vacío del todo es de una cola anterior y no borra
+los de la web. Renombrar o borrar un archivo encola `archivoDocumento` ({ viejo, nuevo }), que hace lo de
+`documentoCambiado`: `archivo` en las fichas y `recibo` en los movimientos.

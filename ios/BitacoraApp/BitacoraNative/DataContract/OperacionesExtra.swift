@@ -20,6 +20,7 @@ enum OperacionesExtra {
         switch tipo {
         case entradaQR, quitarEntradaQR, FichaDocumentoOp.tipo, FichaCumpleOp.tipo, FichaEmpleoOp.tipo, CoordsItinerarioOp.tipo: return ["entries"]
         case quitarConector, conector, descartarConector: return clavesConector
+        case ArchivoDocumentoOp.tipo: return ArchivoDocumentoOp.claves
         case CambioFinanzas.tipo: return CambioFinanzas.claves
         case MetodoOp.kaizen, MetodoOp.quitarKaizen, MetodoOp.pilar, MetodoOp.estado, MetodoOp.campos: return MetodoOp.claves(tipo)
         case ValorarOcio.tipo: return ValorarOcio.claves
@@ -111,6 +112,8 @@ enum OperacionesExtra {
             r = OperacionesDespensa.aplicar(tipo, d, r)
         case FichaDocumentoOp.tipo:
             r = FichaDocumentoOp.aplicar(d, r)
+        case ArchivoDocumentoOp.tipo:
+            r = ArchivoDocumentoOp.aplicar(d, r)
         case FichaCumpleOp.tipo:
             r = FichaCumpleOp.aplicar(d, r)
         case FichaEmpleoOp.tipo:

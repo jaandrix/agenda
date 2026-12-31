@@ -29,6 +29,38 @@ final class DespensaOcioTests: XCTestCase {
         XCTAssertEqual(LecturaDespensa.vista(resultado).recetas.first?.ingredientes.count, 2)
     }
 
+    private func pasos(_ d: DocumentoBitacora) throws -> JSONValue? { try d.valor(de: "listaCompra")?["recetas"]?.lista?.first?["pasos"] }
+
+    func testPasosDeRecetaEnLasDosFormas() throws {
+        let web = try doc(#"{"listaCompra":{"recetas":[{"id":"r1","nombre":"Arroz","raciones":2,"pasos":"1. Sofreír.\n\n2. Cocer 18 minutos.","creada":"2026-12-01"}]}}"#)
+        let leidos = try XCTUnwrap(LecturaDespensa.vista(web).recetas.first).pasos
+        XCTAssertEqual(leidos, ["1. Sofreír.", "", "2. Cocer 18 minutos."])
+
+        // Cambiar solo el nombre deja los pasos tal como estaban.
+        let editada = idem(web, [.guardarRecetaCompra(id: "r1", nombre: "Arroz caldoso", raciones: 2, ingredientes: [], pasos: leidos, notas: "")])
+        XCTAssertEqual(try pasos(editada), .string("1. Sofreír.\n\n2. Cocer 18 minutos."))
+        XCTAssertEqual(try editada.valor(de: "listaCompra")?["recetas"]?.lista?.first?["creada"], .string("2026-12-01"))
+
+        // La lista que guardaba el iPhone se lee y pasa a texto.
+        let lista = try doc(#"{"listaCompra":{"recetas":[{"id":"r1","nombre":"Arroz","raciones":2,"pasos":["Sofreír.","Cocer."]}]}}"#)
+        XCTAssertEqual(LecturaDespensa.vista(lista).recetas.first?.pasos, ["Sofreír.", "Cocer."])
+        let pasada = idem(lista, [.guardarRecetaCompra(id: "r1", nombre: "Arroz", raciones: 2, ingredientes: [], pasos: ["Sofreír.", "Cocer."], notas: "")])
+        XCTAssertEqual(try pasos(pasada), .string("Sofreír.\nCocer."))
+    }
+
+    func testPasosDeRecetaEnColaNoSeBorranYVaciarlosSi() throws {
+        let web = try doc(#"{"listaCompra":{"recetas":[{"id":"r1","nombre":"Arroz","raciones":2,"pasos":"Sofreír.\nCocer."}]}}"#)
+        // Tal como la dejó en cola una versión anterior, que no enseñaba los pasos de la web.
+        let vieja = try JSONDecoder().decode(OperacionBitacora.self, from: Data(#"{"guardarRecetaCompra":{"id":"r1","nombre":"Arroz meloso","raciones":3,"ingredientes":[],"pasos":[],"notas":""}}"#.utf8))
+        let r = idem(web, [vieja])
+        XCTAssertEqual(try pasos(r), .string("Sofreír.\nCocer."))
+        XCTAssertEqual(LecturaDespensa.vista(r).recetas.first?.nombre, "Arroz meloso")
+        // El editor vacío manda una línea vacía: ahí sí se quitan.
+        let vaciada = idem(web, [.guardarRecetaCompra(id: "r1", nombre: "Arroz", raciones: 2, ingredientes: [], pasos: "".components(separatedBy: "\n"), notas: "")])
+        XCTAssertEqual(try pasos(vaciada), .string(""))
+        XCTAssertEqual(LecturaDespensa.vista(vaciada).recetas.first?.pasos, [])
+    }
+
     func testOcioConservaLaEntradaYLasListasUsanEsquemaWeb() throws {
         let original = try doc(#"{"entries":[{"id":"o1","type":"book","title":"Viejo","campoAjeno":7}],"cultureLists":[]}"#)
         let operaciones: [OperacionBitacora] = [

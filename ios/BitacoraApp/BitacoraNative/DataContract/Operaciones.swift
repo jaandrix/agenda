@@ -934,7 +934,11 @@ enum AplicarOperaciones {
                 let p = linea.split(separator: "|", maxSplits: 1).map(String.init); let texto = (p.count == 2 ? p[1] : p[0]).trimmingCharacters(in: .whitespaces)
                 return texto.isEmpty ? nil : .object(["texto": .string(texto), "cantidad": .string(p.count == 2 ? p[0] : "")])
             })
-            o["pasos"] = .array(pasos.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { .string(String($0.prefix(500))) })
+            // Siempre texto, como la web. Sin ninguna línea es una edición en cola de la 3.14.0 o anterior, que no enseñaba los
+            // pasos escritos en la web: no los borra. Vaciarlos a propósito llega como una línea vacía.
+            if !pasos.isEmpty || (o["pasos"]?.texto ?? "").isEmpty {
+                o["pasos"] = .string(pasos.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+            }
             if let n = recetas.firstIndex(where: { $0["id"]?.comoId == id }) { recetas[n] = .object(o) } else { recetas.append(.object(o)) }
             lc["recetas"] = .array(recetas); r["listaCompra"] = .some(.object(lc))
         case let .borrarRecetaCompra(id):

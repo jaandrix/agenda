@@ -381,19 +381,21 @@ struct DocumentosView: View {
         let nuevo = Self.nombreLimpio(base + Self.partes(a.nombre).1)
         guard nuevo != a.nombre else { return }
         let viejo = a.nombre
-        await storage("storage/v1/object/move", metodo: "POST", hecho: "nombre cambiado.", fallo: "no se pudo renombrar: ¿ya hay un archivo con ese nombre?") { uid in
+        await storage("storage/v1/object/move", metodo: "POST", hecho: "nombre cambiado.", fallo: "no se pudo renombrar: ¿ya hay un archivo con ese nombre?",
+                      op: ArchivoDocumentoOp.op(viejo: viejo, nuevo: nuevo)) { uid in
             ["bucketId": "documents", "sourceKey": uid + "/" + viejo, "destinationKey": uid + "/" + nuevo]
         }
     }
 
     private func borrar(_ a: ArchivoDocumento) async {
         let nombre = a.nombre
-        await storage("storage/v1/object/documents", metodo: "DELETE", hecho: "documento borrado.", fallo: "no se pudo borrar «\(nombre)».") { uid in
+        await storage("storage/v1/object/documents", metodo: "DELETE", hecho: "documento borrado.", fallo: "no se pudo borrar «\(nombre)».",
+                      op: ArchivoDocumentoOp.op(viejo: nombre, nuevo: "")) { uid in
             ["prefixes": [uid + "/" + nombre]]
         }
     }
 
-    private func storage(_ ruta: String, metodo: String, hecho: String, fallo: String, cuerpo: (String) -> [String: Any]) async {
+    private func storage(_ ruta: String, metodo: String, hecho: String, fallo: String, op: OperacionBitacora, cuerpo: (String) -> [String: Any]) async {
         do {
             let s = try await c.entorno.auth.sesionValida()
             let cliente = c.entorno.cliente
@@ -401,7 +403,8 @@ struct DocumentosView: View {
             let (_, codigo) = try await cliente.enviar(cliente.peticion(ruta, metodo: metodo, token: s.accessToken, cuerpo: datos, tiempo: 20))
             guard codigo == 200 else { errorArchivos = fallo; return }
             errorArchivos = nil
-            c.avisar(hecho)
+            // Siempre se encola: la ficha o el recibo pueden haberse puesto en la web y no estar aún en este iPhone.
+            if await c.guardar(op) { c.avisar(hecho) }
             await cargarArchivos()
         } catch {
             errorArchivos = "sin conexión: inténtalo cuando vuelva la red."
@@ -499,6 +502,54 @@ enum FichaDocumentoOp {
         }
         var r = valores
         r["entries"] = .some(.array(lista))
+        return r
+    }
+}
+
+// documentoCambiado (js/documentos.js): al renombrar o borrar un archivo, le siguen su ficha (`archivo`) y el recibo de su
+// movimiento (`recibo`). `nuevo` vacío, borrado.
+enum ArchivoDocumentoOp {
+    static let tipo = "archivoDocumento"
+    static let claves = ["entries", "financePro"]
+
+    static func op(viejo: String, nuevo: String) -> OperacionBitacora {
+        OperacionesExtra.op(tipo, ["viejo": .string(viejo), "nuevo": .string(nuevo)])
+    }
+
+    // docsTitulo: sin la marca de tiempo ni la extensión y con espacios.
+    static func titulo(_ nombre: String) -> String {
+        nombre.replacingOccurrences(of: "^[0-9]{10,}_", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\.[A-Za-z0-9_]{1,5}$", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "_", with: " ")
+    }
+
+    static func aplicar(_ d: [String: JSONValue], _ valores: [String: JSONValue?]) -> [String: JSONValue?] {
+        guard let viejo = d["viejo"]?.texto, !viejo.isEmpty, let nuevo = d["nuevo"]?.texto, nuevo != viejo else { return valores }
+        var r = valores
+        let esSuya = { (x: JSONValue) in x["type"]?.texto == "document" && x["archivo"]?.texto == viejo }
+        if let lista = (valores["entries"] ?? nil)?.lista, lista.contains(where: esSuya) {
+            r["entries"] = .some(.array(lista.compactMap { x -> JSONValue? in
+                guard esSuya(x), var f = x.objeto else { return x }
+                if !nuevo.isEmpty {
+                    if f["title"]?.texto == titulo(viejo) { f["title"] = .string(titulo(nuevo)) }
+                    f["archivo"] = .string(nuevo)
+                    return .object(f)
+                }
+                // Sin su archivo, una ficha que solo guardaba su carpeta o lo leído de él no sirve para nada.
+                let vacio = { (k: String) in (x[k]?.texto ?? "").isEmpty }
+                if vacio("date"), vacio("url"), vacio("notes"), (x["plazos"]?.lista ?? []).isEmpty { return nil }
+                f.removeValue(forKey: "archivo")
+                return .object(f)
+            }))
+        }
+        if var fin = (valores["financePro"] ?? nil)?.objeto, let txs = fin["transactions"]?.lista, txs.contains(where: { $0["recibo"]?.texto == viejo }) {
+            fin["transactions"] = .array(txs.map { x in
+                guard x["recibo"]?.texto == viejo, var t = x.objeto else { return x }
+                if nuevo.isEmpty { t.removeValue(forKey: "recibo") } else { t["recibo"] = .string(nuevo) }
+                return .object(t)
+            })
+            r["financePro"] = .some(.object(fin))
+        }
         return r
     }
 }

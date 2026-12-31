@@ -582,7 +582,7 @@ private struct EditorRecetaDespensa: View {
         NavigationStack {
             FormCasa { TextField("nombre.", text: $nombre); Stepper("\(raciones) raciones.", value: $raciones, in: 1...24); Section("ingredientes, uno por línea.") { TextEditor(text: $ingredientes).editorCasa(alto: 130) }; Section("pasos, uno por línea.") { TextEditor(text: $pasos).editorCasa(alto: 110) }; TextField("notas.", text: $notas, axis: .vertical) }
                 .formularioCasa().navigationTitle("receta.")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cancelar.") { if cambiado { descartar = true } else { cerrar() } } }; ToolbarItem(placement: .confirmationAction) { Button("guardar.") { guardar(nombre, raciones, ingredientes.components(separatedBy: .newlines).filter { !$0.isEmpty }, pasos.components(separatedBy: .newlines).filter { !$0.isEmpty }, notas); cerrar() }.disabled(nombre.isEmpty) } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cancelar.") { if cambiado { descartar = true } else { cerrar() } } }; ToolbarItem(placement: .confirmationAction) { Button("guardar.") { guardar(nombre, raciones, ingredientes.components(separatedBy: .newlines).filter { !$0.isEmpty }, pasos.components(separatedBy: "\n"), notas); cerrar() }.disabled(nombre.isEmpty) } }
                 .preguntarAlDescartar(cambiado, preguntar: $descartar) { cerrar() }
         }
     }
