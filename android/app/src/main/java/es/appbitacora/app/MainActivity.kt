@@ -22,6 +22,9 @@ import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
 import es.appbitacora.app.pantallas.objetivos.ServicioObjetivos
 import es.appbitacora.app.pantallas.ocio.OcioPantalla
 import es.appbitacora.app.pantallas.ocio.ServicioOcio
+import es.appbitacora.app.pantallas.guardados.ColeccionablesPantalla
+import es.appbitacora.app.pantallas.guardados.EnlacesPantalla
+import es.appbitacora.app.pantallas.guardados.EnviosPantalla
 import es.appbitacora.app.pantallas.proyectos.ProyectosPantalla
 import es.appbitacora.app.pantallas.viajes.ServicioViajes
 import es.appbitacora.app.pantallas.viajes.ViajesPantalla
@@ -347,6 +350,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "social" -> SocialPantalla(estado.social, estado::avisar, { estado.abrirWeb(contexto, "friends") }, alMenu)
                             "proyectos" -> ProyectosPantalla(d, { estado.hacer(it) }, estado::guardar, alMenu)
                             "ocio" -> OcioPantalla(d, ocio, alMenu)
+                            "enlaces" -> EnlacesPantalla(d, { estado.hacer(it) }, estado::guardar, estado::avisar, { estado.abrirEnlace(contexto, it) }, alMenu)
+                            "envios" -> EnviosPantalla(d, { estado.hacer(it) }, estado::guardar, estado::consultarPedido, estado::avisar, { estado.abrirEnlace(contexto, it) }, alMenu)
+                            "coleccionables" -> ColeccionablesPantalla(d, estado::guardar, alMenu)
                             "viajes" -> ViajesPantalla(d, viajes, ocultasEnCuenta || tapadas, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {

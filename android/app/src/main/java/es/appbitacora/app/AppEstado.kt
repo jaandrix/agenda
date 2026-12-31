@@ -26,6 +26,11 @@ import androidx.lifecycle.viewModelScope
 import es.appbitacora.app.datos.Apartados
 import es.appbitacora.app.datos.Operacion
 import es.appbitacora.app.datos.TareaPlan
+import es.appbitacora.app.datos.texto
+import es.appbitacora.app.datos.objeto
+import es.appbitacora.app.datos.lista
+import es.appbitacora.app.datos.js
+import es.appbitacora.app.datos.get
 import es.appbitacora.app.nucleo.AlmacenLocal
 import es.appbitacora.app.nucleo.AlmacenSesionCifrado
 import es.appbitacora.app.nucleo.AuthRepositorio
@@ -376,6 +381,21 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
 
     fun abrirEnlace(contexto: Context, url: String) {
         if (runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure) avisar("no se pudo abrir el enlace.")
+    }
+
+    /// actualizarPedido: la función pregunta al transportista y guarda lo que diga en la nube; luego se trae. Devuelve qué contar.
+    suspend fun consultarPedido(id: String): String {
+        val fallo = "no se pudo actualizar el pedido."
+        return try {
+            // Antes sube lo que quede en la cola: un pedido recién apuntado aún no está allí.
+            ponerAlDia()
+            val r = servidor.pedir("functions/v1/seguimiento-pedidos", "POST", tiempoMs = 25_000) { objeto("pedido" to js(id)).toString() }
+            if (!r.ok) return fallo
+            val informe = JsonBitacora.parseToJsonElement(r.cuerpo)["resumen"].lista?.firstOrNull()["informe"].lista?.firstOrNull() ?: return "este número aún no se puede seguir solo."
+            if (informe["error"] != null) return "el transportista no contesta ahora."
+            ponerAlDia()
+            if (informe["a"].texto != null && informe["a"].texto != informe["de"].texto) "pedido actualizado." else "sin novedades."
+        } catch (_: java.io.IOException) { fallo } catch (_: SerializationException) { fallo } catch (_: SesionCerrada) { fallo }
     }
 
     /// La aplicación de mapas que tenga el móvil; si no hay ninguna, la web.

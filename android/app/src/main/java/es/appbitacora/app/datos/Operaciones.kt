@@ -58,6 +58,7 @@ object AplicarOperaciones {
         is OperacionProyecto -> op.aplicar(valores)
         is OperacionViaje -> op.aplicar(valores)
         is OperacionOcio -> op.aplicar(valores)
+        is OperacionGuardados -> op.aplicar(valores)
     }
 }
 

@@ -56,6 +56,7 @@ import es.appbitacora.app.nucleo.ErrorRed
 import es.appbitacora.app.nucleo.InterpreteApuntar
 import es.appbitacora.app.nucleo.Respuesta
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,6 +94,11 @@ class RecorridoTest {
                 "rest/v1/recomendaciones" in url -> { if (metodo == "DELETE") recomendaciones = "[]"; Respuesta(200, recomendaciones) }
                 "geocoding-api" in url -> Respuesta(200, """{"results":[{"name":"Edimburgo","latitude":55.95,"longitude":-3.19,"country_code":"GB","country":"Reino Unido","timezone":"Europe/London"}]}""")
                 "api.open-meteo" in url -> Respuesta(200, """{"daily":{"time":["2027-01-04","2027-01-05"],"weather_code":[3,61],"temperature_2m_max":[7.4,5.6],"temperature_2m_min":[1.2,0.4],"precipitation_probability_max":[10,80]}}""")
+                "functions/v1/seguimiento-pedidos" in url -> {
+                    val p = datos["pedidos"].lista!![0].objeto!!
+                    datos = JsonObject(datos + ("pedidos" to JsonArray(listOf(JsonObject(p + JsonBitacora.parseToJsonElement("""{"estado":"reparto","seguimientoAuto":{"eventos":[{"fecha":"2026-12-30T09:10:00","texto":"admitido en la oficina"},{"fecha":"2026-12-31T08:05:00","texto":"en reparto"}]}}""").objeto!!)))))
+                    Respuesta(200, """{"resumen":[{"informe":[{"id":"x","de":"enviado","a":"reparto"}]}]}""")
+                }
                 "frankfurter" in url -> Respuesta(200, """{"rates":{"GBP":0.8512}}""")
                 "leer_bitacora" in url -> Respuesta(200, """{"data":$datos,"updated_at":"x","huellas":${huellas()}}""")
                 "object/list/documents" in url -> Respuesta(200, "[" + archivos.joinToString(",") { """{"name":"$it","id":"i-$it","metadata":{"size":245000}}""" } + """,{"name":"viewer","id":null,"metadata":null}]""")
@@ -121,7 +127,7 @@ class RecorridoTest {
     }
 
     private val nube = Nube(DocumentoBitacora.desde("""{"userName":"Lucía","apuntes":{"no":"tocar"},"claveNueva":[1,2,3],
-        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true}},
+        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true,"links":true,"actualizaciones":true,"collectibles":true}},
         "dayPlanner":{"days":{
             "${hoy.minusDays(1)}":[{"id":"v1","title":"devolver el libro","done":false}],
             "$hoy":[{"id":"t1","title":"regar las plantas","time":"","notes":"las del balcón","done":false,"prioridad":"alta"},
@@ -145,8 +151,8 @@ class RecorridoTest {
             {"id":"m3","date":"$hoy","account":"online","type":"expense","amount":45.2,"category":"cat_comida","note":"súper de la semana"},
             {"id":"m4","date":"$hoy","account":"bancos","type":"expense","amount":18,"note":"pago sin saber","needsReview":true}]},"listaCompra":{"listas":[],"actual":null}}""").datos)
 
-    private fun captura(nombre: String) {
-        ui.waitForIdle()
+    private fun captura(nombre: String, quieta: Boolean = true) {
+        if (quieta) ui.waitForIdle()
         Thread.sleep(500)
         val inst = InstrumentationRegistry.getInstrumentation()
         val carpeta = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) } ?: inst.targetContext.getExternalFilesDir(null)!!
@@ -184,7 +190,7 @@ class RecorridoTest {
     fun recorrido() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+        abrirApp { escena ->
             // Acceso con dos pasos.
             esperar("entra con tu cuenta.")
             captura("01-acceso")
@@ -338,6 +344,16 @@ class RecorridoTest {
         override suspend fun subir(url: String, cabeceras: Map<String, String>, origen: File) = otros.subir(url, cabeceras, origen)
     }
 
+    /// Si algo falla, una captura de lo que había en pantalla: desde fuera del emulador no se ve otra cosa.
+    private fun abrirApp(intento: Intent? = null, f: (ActivityScenario<MainActivity>) -> Unit) =
+        (if (intento == null) ActivityScenario.launch(MainActivity::class.java) else ActivityScenario.launch<MainActivity>(intento)).use { e ->
+            try { f(e) } catch (t: Throwable) {
+                val donde = t.stackTrace.lastOrNull { it.className.startsWith("es.appbitacora.app.RecorridoTest") && it.methodName.none { c -> c == '$' } }?.methodName ?: "algo"
+                runCatching { captura("fallo-$donde", quieta = false) }
+                throw t
+            }
+        }
+
     private fun acceder() {
         esperar("entra con tu cuenta.")
         ui.onNodeWithContentDescription("correo.").performTextInput("prueba@ejemplo.test")
@@ -368,7 +384,7 @@ class RecorridoTest {
         entrar()
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val compartir = Intent(contexto, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "comprar entradas mañana")
-        ActivityScenario.launch<MainActivity>(compartir).use { escena ->
+        abrirApp(compartir) { escena ->
             acceder()
             esperar("comprar entradas mañana")
             captura("20-compartido")
@@ -545,7 +561,7 @@ class RecorridoTest {
     @Test
     fun eventos() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             fun eventos() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "event" && it["calendarLog"] == null }
             abrirDelMenu("eventos")
@@ -605,7 +621,7 @@ class RecorridoTest {
         fun shell(orden: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(orden)).use { String(it.readBytes()) }
         if (android.os.Build.VERSION.SDK_INT >= 33) shell("pm grant ${contexto.packageName} android.permission.POST_NOTIFICATIONS")
         val centro = contexto.getSystemService(android.app.NotificationManager::class.java)
-        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+        abrirApp { escena ->
             acceder()
             abrirDelMenu("avisos")
             esperar("1 cumpleaños.")
@@ -677,7 +693,7 @@ class RecorridoTest {
     @Test
     fun estudios() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("estudios")
             esperar("aún no tienes horario.")
@@ -717,7 +733,7 @@ class RecorridoTest {
     @Test
     fun despensa() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("despensa")
             fun lc() = nube.datos["listaCompra"]
@@ -783,7 +799,7 @@ class RecorridoTest {
         entrar()
         val inst = InstrumentationRegistry.getInstrumentation()
         val contexto = inst.targetContext
-        ActivityScenario.launch(MainActivity::class.java).use { escena ->
+        abrirApp { escena ->
             acceder()
             cuando("sincronizado") { File(contexto.filesDir, "bitacora/prueba/base.json").exists() }
             nube.sinRed = true
@@ -803,7 +819,7 @@ class RecorridoTest {
     @Test
     fun documentos() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("documentos")
             fun fichas() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "document" }
@@ -833,7 +849,7 @@ class RecorridoTest {
     @Test
     fun social() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("social")
             esperar("Fin de semana")
@@ -873,7 +889,7 @@ class RecorridoTest {
     @Test
     fun objetivos() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("objetivos")
             fun metas() = nube.datos["entries"].lista.orEmpty().filter { it["type"].texto == "goal" }
@@ -920,7 +936,7 @@ class RecorridoTest {
     @Test
     fun proyectos() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("proyectos")
             fun p() = nube.datos["entries"].lista.orEmpty().firstOrNull { it["title"].texto == "arreglar la bici" }
@@ -954,8 +970,8 @@ class RecorridoTest {
             cuando("diario") { p()["diario"].lista.orEmpty().size == 1 }
             Thread.sleep(700)
             captura("102-proyecto-abajo")
-            atras()
-            esperar("en marcha.")
+            repeat(3) { if (!hay("proyectos.")) atras() }
+            esperar("1 en marcha.")
             captura("103-proyectos")
         }
     }
@@ -964,7 +980,7 @@ class RecorridoTest {
     @Test
     fun viajes() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("viajes")
             fun v() = nube.datos["entries"].lista.orEmpty().firstOrNull { it["type"].texto == "travel" && it["destination"].texto == "Edimburgo" }
@@ -1027,7 +1043,7 @@ class RecorridoTest {
     @Test
     fun importar() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("finanzas")
             val antes = movimientos().size
@@ -1066,7 +1082,7 @@ class RecorridoTest {
     @Test
     fun ocio() {
         entrar()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        abrirApp {
             acceder()
             abrirDelMenu("ocio")
             fun e(t: String) = nube.datos["entries"].lista.orEmpty().firstOrNull { it["title"].texto == t }
@@ -1075,7 +1091,7 @@ class RecorridoTest {
                 ui.onNodeWithContentDescription(donde).performScrollTo().performTextInput(que)
             }
             esperar("te va a encantar")
-            tocar("añadir.")
+            ui.onAllNodesWithText("añadir.").onFirst().performClick()
             cuando("recomendado") { e("La casa de las olas")["status"].texto == "Por leer" && nube.recomendaciones == "[]" }
             tocarIcono("añadir libro")
             escribir("título.", "el faro")
@@ -1118,6 +1134,73 @@ class RecorridoTest {
             cuando("lista") { nube.datos["cultureLists"].lista.orEmpty().any { it["name"].texto == "para el invierno" && it["entryIds"].lista.orEmpty().size == 1 } }
             esperar("1 elemento.")
             captura("125-listas")
+        }
+    }
+
+    // Enlaces, envíos y coleccionables: crear, cambiar y volver de cada uno.
+    @Test
+    fun guardados() {
+        entrar()
+        abrirApp {
+            acceder()
+            fun de(clave: String) = nube.datos[clave].lista.orEmpty()
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 10_000)
+                ui.onNodeWithContentDescription(donde).performScrollTo().performTextInput(que)
+            }
+            fun guardar() { tocar("guardar."); ui.waitUntilDoesNotExist(hasText("guardar."), 10_000) }
+            abrirDelMenu("enlaces")
+            tocar("nueva categoría.")
+            escribir("nombre de la categoría.", "recetas")
+            tocarIcono("color verde")
+            captura("140-categoria-enlace")
+            guardar()
+            cuando("categoría") { de("linkCategories").singleOrNull()["color"].texto == "#CAFFBF" }
+            tocarIcono("nuevo enlace")
+            escribir("nombre del enlace.", "pan de casa")
+            escribir("dirección.", "pan.test/masa")
+            ui.onAllNodesWithText("recetas.").onLast().performScrollTo().performClick()
+            guardar()
+            cuando("enlace") { de("links").singleOrNull()["url"].texto == "https://pan.test/masa" && de("links")[0]["categoryId"].texto == de("linkCategories")[0]["id"].texto }
+            tocarIcono("opciones de pan de casa")
+            tocar("a favoritos.")
+            cuando("favorito") { de("links")[0]["favorito"].booleano == true }
+            tocarIcono("opciones de pan de casa")
+            tocar("duplicar.")
+            cuando("copia") { de("links").size == 2 }
+            esperar("pan de casa (copia)")
+            captura("141-enlaces")
+
+            abrirDelMenu("envíos")
+            tocarIcono("nuevo pedido")
+            escribir("qué has pedido.", "lámpara de mesa")
+            escribir("número de seguimiento.", "ab123")
+            escribir("precio.", "24,90")
+            pastilla("amazon.")
+            captura("142-pedido-nuevo")
+            guardar()
+            cuando("pedido") { de("pedidos").singleOrNull()["precio"].toString() == "24.9" && de("pedidos")[0]["seguimiento"].texto == "AB123" }
+            pastilla("enviado.")
+            cuando("enviado") { de("pedidos")[0]["estado"].texto == "enviado" && de("pedidos")[0]["historial"].lista!!.size == 2 }
+            pastilla("actualizar.")
+            pastilla("ver 2 movimientos.")
+            esperar("admitido en la oficina")
+            captura("143-envios")
+
+            abrirDelMenu("coleccionables")
+            tocarIcono("nuevo coleccionable")
+            escribir("nombre de la pieza.", "dragón dorado")
+            escribir("valor de mercado, en euros.", "120")
+            escribir("set.", "Base")
+            escribir("número.", "4")
+            pastilla("mint.")
+            captura("144-pieza-nueva")
+            guardar()
+            cuando("pieza") { de("collectibles").singleOrNull()["value"].toString() == "120" && de("collectibles")[0]["carta"]["estado"].texto == "Mint" && de("collectibleCategories").size == 2 }
+            captura("145-coleccionables")
+            pastilla("cartas.")
+            esperar("dragón dorado")
+            captura("146-coleccion")
         }
     }
 
