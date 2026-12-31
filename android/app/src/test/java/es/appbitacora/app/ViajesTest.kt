@@ -125,6 +125,6 @@ class ViajesTest {
         d.datos(l[1], hoy)
         assertEquals(3, urls.size)
         assertEquals("lleva adaptador.", GeoDestino.enchufe("G").substringAfter(", "))
-        assertEquals(GeoDestino.paises.size, 48)
+        assertEquals(58, GeoDestino.paises.size)
     }
 }

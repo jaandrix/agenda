@@ -32,8 +32,10 @@ data class GeoDestino(val nombre: String, val pais: String, val paisNombre: Stri
     }
 
     companion object {
-        fun desde(v: JsonElement?): GeoDestino? = if (v.objeto == null || v["noEncontrado"].booleano == true) null else
-            GeoDestino(v["nombre"].texto ?: "", v["pais"].texto ?: "", v["paisNombre"].texto ?: "", v["zona"].texto ?: "", v["lat"].decimal ?: return null, v["lon"].decimal ?: return null)
+        fun desde(v: JsonElement?): GeoDestino? {
+            if (v.objeto == null || v["noEncontrado"].booleano == true) return null
+            return GeoDestino(v["nombre"].texto ?: "", v["pais"].texto ?: "", v["paisNombre"].texto ?: "", v["zona"].texto ?: "", v["lat"].decimal ?: return null, v["lon"].decimal ?: return null)
+        }
 
         fun enchufe(tipos: String) = "enchufe tipo $tipos" + if (tipos.startsWith("C/")) ", el mismo que en españa." else ", lleva adaptador."
 
