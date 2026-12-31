@@ -27,7 +27,7 @@ class MotorFinanzas(contexto: Context) {
     private var dia: String? = null
     private var sinPreparar = true
     private var ultimaPreparacion: String? = null
-    /// Los últimos precios de las inversiones: no van en el documento, así que cada página nueva los recibe al empezar.
+    /// Los últimos precios de las inversiones. No van en el documento (de cada día solo se guarda el primero), así que se ponen tras cada carga.
     var precios: String? = null
 
     /// Lee una función de `__fin`. El texto es el JSON que devuelve.
@@ -90,7 +90,6 @@ class MotorFinanzas(contexto: Context) {
         if (nueva) {
             puesto = null
             ultimaPreparacion = null
-            precios?.let { pedir(evaluar, llamada("inversionPrecios", it)) }
         }
         if (dia != hoy) {
             dia = hoy
@@ -105,6 +104,7 @@ class MotorFinanzas(contexto: Context) {
         puesto = null
         sinPreparar = true
         if (pedir(evaluar, "__fin.cargar(${textos.joinToString(",")},true)") == "igual") sinPreparar = antes
+        precios?.let { pedir(evaluar, llamada("inversionPrecios", it)) }
         puesto = valores
     }
 

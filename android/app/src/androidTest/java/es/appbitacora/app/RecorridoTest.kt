@@ -1402,6 +1402,7 @@ class RecorridoTest {
             cuando("compra") { posicion()["operaciones"].lista?.singleOrNull()["precio"].toString() == "40000" }
             esperar("Bitcoin")
             ui.waitUntilAtLeastOneExists(hasText("+5000,00", substring = true), 20_000)
+            cuando("la cuenta vale lo de hoy") { ui.onAllNodesWithText("25.000,00", substring = true).fetchSemanticsNodes().size >= 2 }
             captura("191-inversion")
             quieto(ui.onAllNodesWithText("Bitcoin").onFirst()).performClick()
             esperar("el plan.")
@@ -1410,13 +1411,13 @@ class RecorridoTest {
             guardar()
             cuando("plan") { posicion()["plan"]["motivo"].texto == "a largo plazo" }
             captura("192-posicion")
-            tocarIcono("volver")
+            atras()
             esperar("cuenta de inversión.")
             bajarA(hasText("cuenta en tu patrimonio."))
             tocarIcono("cuenta en tu patrimonio.")
             cuando("fuera del patrimonio") { cuenta()["enPatrimonio"].booleano == false }
             captura("193-cuenta")
-            tocarIcono("volver")
+            atras()
             esperar("resumen.")
             tocar("resumen.")
             bajarA(hasText("camino al objetivo."))

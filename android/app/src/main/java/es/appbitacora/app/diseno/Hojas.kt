@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -180,7 +181,7 @@ fun CampoTexto(valor: String, cambiar: (String) -> Unit, pista: String, modifier
         keyboardOptions = teclado, keyboardActions = acciones,
         modifier = modifier.fillMaxWidth().onFocusChanged { conFoco = it.isFocused }.semantics { contentDescription = etiqueta },
         decorationBox = { interior ->
-            Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), contentAlignment = if (estilo.textAlign == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart) {
                 if (valor.isEmpty()) Text(pista, style = estilo, color = tintaPista)
                 interior()
             }
