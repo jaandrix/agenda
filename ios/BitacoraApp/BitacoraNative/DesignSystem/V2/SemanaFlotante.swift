@@ -119,7 +119,8 @@ struct SemanaFlotante: View {
             Haptica.ligera()
             marcado = d
             Task {
-                try? await Task.sleep(nanoseconds: 260_000_000)
+                // 3.15: el tiempo justo para que la placa arranque limpia; con 0,26 s el día se notaba tardar.
+                try? await Task.sleep(nanoseconds: 80_000_000)
                 guard marcado == d else { return }
                 var sinAnimar = Transaction()
                 sinAnimar.disablesAnimations = true

@@ -13,7 +13,12 @@ final class PlanModel {
     private(set) var aviso: String?
     private(set) var marcadas = 0
     private(set) var marcas = MarcasPlan()
-    var desplazamiento = 0
+    var desplazamiento = 0 {
+        // 3.15: los días de alrededor ya están leídos; al tocar uno sale entero en el mismo cambio.
+        didSet { if desplazamiento != oldValue, let v = leidos[CalendarioBitacora.madrid.diaLogico(Date()).sumando(dias: desplazamiento)] { carga = .lista(v) } }
+    }
+    @ObservationIgnored private var leidos: [LocalDay: VistaPlan] = [:]
+    @ObservationIgnored private var revisionLeida: Int?
     @ObservationIgnored private var enVuelo = Set<String>()
     // 0.23 (auditoría): la última carga gana (una lectura vieja ya no desmarca lo que se acaba de marcar).
     @ObservationIgnored private var turno = 0
@@ -22,6 +27,7 @@ final class PlanModel {
     func cargar(_ c: AppCoordinator) async {
         turno += 1
         let mio = turno
+        if revisionLeida != c.revision { leidos = [:]; revisionLeida = c.revision }
         let doc = await c.documentoVisible()
         let d = desplazamiento
         let leido: (VistaPlan, MarcasPlan)? = await Task.detached(priority: .userInitiated) {
@@ -44,12 +50,26 @@ final class PlanModel {
         }
     }
 
+    // Las dos semanas de alrededor, en segundo plano y sin prisa. Cualquier cambio en los datos las tira.
+    func adelantar(_ c: AppCoordinator) async {
+        let revision = c.revision
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled, let doc = await c.documentoVisible() else { return }
+        let hoy = CalendarioBitacora.madrid.diaLogico(Date())
+        let faltan = (-7...7).map { desplazamiento + $0 }.filter { leidos[hoy.sumando(dias: $0)] == nil }
+        guard !faltan.isEmpty else { return }
+        let nuevos = await Task.detached(priority: .utility) { faltan.map { LecturaPlanificador.vista(doc, desplazamiento: $0) } }.value
+        guard !Task.isCancelled, revision == c.revision, enVuelo.isEmpty else { return }
+        for v in nuevos { leidos[v.dia] = v }
+    }
+
     // Se ve al momento; el cambio va a la cola en disco y, si eso falla, vuelve atrás y avisa.
     func marcar(_ t: TareaPlan, enSinDia: Bool, _ c: AppCoordinator) async {
         guard !enVuelo.contains(t.id), case .lista(var v) = carga else { return }
         let hecha = !t.hecha
         if enSinDia { v.sinDia.removeAll { $0.id == t.id } } else if let i = v.tareas.firstIndex(where: { $0.id == t.id }) { v.tareas[i].hecha = hecha }
         v.vencenPronto.removeAll { $0.id == t.id }
+        leidos = [:]
         enVuelo.insert(t.id)
         carga = .lista(v)
         if hecha { marcadas += 1 }
@@ -61,6 +81,7 @@ final class PlanModel {
         guard !enVuelo.contains(r.id), case .lista(var v) = carga, let i = v.recurrentes.firstIndex(where: { $0.id == r.id }) else { return }
         v.recurrentes[i].hecha.toggle()
         let hecha = v.recurrentes[i].hecha
+        leidos = [:]
         enVuelo.insert(r.id)
         carga = .lista(v)
         if hecha { marcadas += 1 }
@@ -119,6 +140,7 @@ struct PlanView: View {
             let t0 = Medidas.ahora
             await modelo.cargar(c)
             if !Task.isCancelled { await Medidas.anotar("pestaña plan (cargar)", desde: t0) }
+            await modelo.adelantar(c)
         }
         .hoja(item: $recurrente) { e in EditorRecurrenteView(inicial: e) }
         .confirmarBorrado($tareaABorrar, titulo: { "¿borrar «\($0.titulo)»?" }) { t in Task { await modelo.guardar(.borrarTarea(id: t.id), c) } }

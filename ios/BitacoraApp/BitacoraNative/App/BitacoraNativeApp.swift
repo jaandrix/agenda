@@ -139,8 +139,7 @@ struct PrincipalView: View {
     @Environment(\.scenePhase) private var fase
     @State private var teclado = false
     // 3.8.3 (vídeo de Alejandro, parpadeos de «apuntar.»): lo de detrás no sigue al teclado mientras el modal está abierto
-    // ni mientras su teclado baja al cerrarlo (antes la pantalla subía y bajaba detrás del modal).
-    @State private var fondoFijo = false
+    // ni mientras su teclado baja al cerrarlo (antes la pantalla subía y bajaba detrás del modal): `c.fondoQuieto`.
     // 3.1: el borde de abajo sin teclado. Con el teclado fuera, el GeometryReader lo cuenta como zona segura y la barra
     // daba un salto al cerrarse «apuntar.».
     @State private var abajoReposo: CGFloat = 0
@@ -166,7 +165,7 @@ struct PrincipalView: View {
             ZStack(alignment: .bottom) {
                 // 3.1 (vídeo de Alejandro, «no nace bien»): con «apuntar.» abierto, lo de detrás no reacciona al teclado.
                 // Antes, al salir el teclado, todas las pestañas se recolocaban a mitad de la animación del modal.
-                pantallas(reserva: reserva, fijo: apuntarActual != nil || fondoFijo, ancho: g.size.width)
+                pantallas(reserva: reserva, ancho: g.size.width)
                 if !teclado {
                     barra
                         // Se funde al tocar el +: si no, se veía a través del modal mientras nacía.
@@ -191,15 +190,15 @@ struct PrincipalView: View {
         // Con «apuntar.» abierto la barra ya está fundida y el teclado es del modal: no se toca nada más.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             masUsados = nil
-            if apuntarActual == nil { teclado = true } else { fondoFijo = true }
+            if apuntarActual == nil { teclado = true } else { c.fondoFijo = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in teclado = false }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-            if apuntarActual == nil { fondoFijo = false }
+            if apuntarActual == nil { c.fondoFijo = false }
         }
         .onChange(of: apuntarActual != nil) { _, abierto in
-            if abierto { fondoFijo = true }
-            else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { if apuntarActual == nil { fondoFijo = false } } }
+            if abierto { c.fondoFijo = true }
+            else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { if apuntarActual == nil { c.fondoFijo = false } } }
         }
         .overlayPreferenceValue(AnclaMenuKey.self) { ancla in
             GeometryReader { g in
@@ -271,8 +270,8 @@ struct PrincipalView: View {
         }
     }
 
-    private func pantallas(reserva: CGFloat, fijo: Bool, ancho: CGFloat) -> some View {
-        PantallasPestanas(reserva: reserva, fijo: fijo, ancho: ancho)
+    private func pantallas(reserva: CGFloat, ancho: CGFloat) -> some View {
+        PantallasPestanas(reserva: reserva, ancho: ancho)
     }
 
     private var barra: some View {
@@ -337,7 +336,6 @@ struct PrincipalView: View {
 private struct PantallasPestanas: View {
     @Environment(AppCoordinator.self) private var c
     let reserva: CGFloat
-    let fijo: Bool
     let ancho: CGFloat
     @State private var montadas: Set<Pestana> = []
 
@@ -350,9 +348,6 @@ private struct PantallasPestanas: View {
             pila(.finanzas) { NavigationStack { FinanzasView().huecoDeBarra().environment(\.paginaDelMenu, true) } }
             pila(.mas) { NavigationStack(path: $c.rutaMas) { MasView().huecoDeBarra() } }
         }
-        // Va en el entorno y lo aplica cada página (HuecoDeBarra): cada pila tiene su propio hosting, y
-        // `ignoresSafeArea` puesto por fuera no les llegaba.
-        .environment(\.fondoSinTeclado, fijo)
         .onChange(of: c.pestana, initial: true) { _, p in montadas.insert(p) }
         .task { await montarLasDemas() }
     }
@@ -362,8 +357,6 @@ private struct PantallasPestanas: View {
         if on || montadas.contains(t) {
             contenido()
                 .reservaBarra(reserva)
-                // Mientras Finanzas sale sigue «a la vista»: si no, volvería a «cuentas.» y arriba delante de los ojos.
-                .pestanaVisible(on || (t == .finanzas && c.desliz.activo))
                 .environment(\.pestanaDeLaPila, t)
                 .modifier(CapaPantalla(pestana: t, ancho: ancho))
                 .transition(.identity)
@@ -379,9 +372,30 @@ private struct PantallasPestanas: View {
         }
         guard !montadas.contains(.finanzas), let doc = await c.documentoVisible() else { return }
         let hay = await Task.detached(priority: .utility) { Apartados.visible("finances", doc) }.value
-        guard hay, !Task.isCancelled else { return }
+        guard hay, !Task.isCancelled else { EnsayoApuntar.hacer(); return }
         await Reposo.esperar(0.6)
         montadas.insert(.finanzas)
+        await Reposo.esperar(0.6)
+        EnsayoApuntar.hacer()
+    }
+}
+
+// La primera vez que se abre «apuntar.» el sistema carga lo que un campo de texto y el modal necesitan, y se notaba (hasta
+// 337 ms en el iPhone). Se dibuja una vez fuera de la pantalla, sin foco ni teclado, y se tira.
+@MainActor
+enum EnsayoApuntar {
+    private static var hecho = false
+
+    static func hacer() {
+        guard !hecho else { return }
+        hecho = true
+        let h = UIHostingController(rootView: ModalFlotante(titulo: "apuntar.", cerrar: {}) {
+            TextField("", text: .constant("a"), axis: .vertical).lineLimit(1...5).font(Tipo.poppins(15, .regular, estilo: .body))
+                .padding(Medida.m)
+        })
+        h.view.frame = CGRect(x: 0, y: 0, width: 390, height: 260)
+        h.view.setNeedsLayout()
+        h.view.layoutIfNeeded()
     }
 }
 
@@ -420,21 +434,16 @@ extension View {
 }
 
 extension View {
-    // 3.2 (lag general): las cinco pestañas siguen vivas en el TabView y cada una recalculaba su modelo con cada cambio de
-    // `revision` aunque no se viera. El armazón marca cuál se ve; `tareaVisible(id:)` sustituye a `.task(id:)` y en una
-    // pestaña oculta deja el trabajo para cuando vuelva a verse (y solo si el id cambió mientras tanto).
-    func pestanaVisible(_ visible: Bool) -> some View {
-        environment(\.pestanaVisible, visible)
-    }
+    // 3.2 (lag general): las cinco pestañas siguen vivas y cada una recalculaba su modelo con cada cambio de `revision`
+    // aunque no se viera. `tareaVisible(id:)` sustituye a `.task(id:)` y en una pestaña oculta deja el trabajo para cuando
+    // vuelva a verse (y solo si el id cambió mientras tanto).
+    // 3.15: cuál se ve se pregunta al coordinador (`seVe`) y no viaja por el entorno: cambiar el entorno de una pila entera
+    // al tocar la barra hacía que todas sus vistas se volvieran a mirar.
 
     /// Como `.task(id:)`, pero si la pestaña no se ve no trabaja: lo hace al volver, una vez, si `id` cambió.
     func tareaVisible<ID: Equatable>(id: ID, prioridad: TaskPriority = .userInitiated, _ trabajo: @escaping () async -> Void) -> some View {
         modifier(TareaVisible(id: id, prioridad: prioridad, trabajo: trabajo))
     }
-}
-
-private struct PestanaVisibleClave: EnvironmentKey {
-    static let defaultValue = true
 }
 
 private struct PestanaDeLaPilaClave: EnvironmentKey {
@@ -447,18 +456,17 @@ extension EnvironmentValues {
         get { self[PestanaDeLaPilaClave.self] }
         set { self[PestanaDeLaPilaClave.self] = newValue }
     }
-    var pestanaVisible: Bool {
-        get { self[PestanaVisibleClave.self] }
-        set { self[PestanaVisibleClave.self] = newValue }
-    }
 }
 
 private struct TareaVisible<ID: Equatable>: ViewModifier {
     let id: ID
     let prioridad: TaskPriority
     let trabajo: () async -> Void
-    @Environment(\.pestanaVisible) private var visible
+    @Environment(AppCoordinator.self) private var c: AppCoordinator?
+    @Environment(\.pestanaDeLaPila) private var pestana
     @State private var hecho: ID?
+
+    private var visible: Bool { c?.seVe(pestana) ?? true }
 
     func body(content: Content) -> some View {
         // Oculta, la clave se queda en lo último hecho: no se relanza nada. Al volver, si `id` cambió, se relanza. La
@@ -485,24 +493,13 @@ extension EnvironmentValues {
 
 private struct HuecoDeBarra: ViewModifier {
     @Environment(\.reservaBarra) private var alto
-    @Environment(\.fondoSinTeclado) private var sinTeclado
+    @Environment(AppCoordinator.self) private var c: AppCoordinator?
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: alto).allowsHitTesting(false).accessibilityHidden(true)
         }
-        .ignoresSafeArea(.keyboard, edges: sinTeclado ? .bottom : [])
-    }
-}
-
-private struct FondoSinTecladoClave: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var fondoSinTeclado: Bool {
-        get { self[FondoSinTecladoClave.self] }
-        set { self[FondoSinTecladoClave.self] = newValue }
+        .ignoresSafeArea(.keyboard, edges: c?.fondoQuieto == true ? .bottom : [])
     }
 }
 

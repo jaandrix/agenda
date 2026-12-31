@@ -309,3 +309,10 @@ contenido tardaba unos 0,3 s más: una espera puesta a propósito y montar la pe
 ratos muertos (`vivas`), siguen vivas sin ocupar sitio (`PestanaALaVista`) y solo se evalúan si cambia lo que pintan
 (`ClavePestana`: **lo que una pestaña nueva lea se añade ahí**); `alDia` evita recalcular lo ya hecho. Entrar y salir desliza
 como las páginas apiladas, también con el dedo (`DeslizFinanzas`, `CapaPantalla`). «medidas.» empieza de cero en cada versión.
+
+**3.15.0 (31-12-2026): fluidez.** Fuera las esperas puestas a propósito al tocar un día (0,26 s en Plan y en el mes, 0,17 s en
+Inicio; quedan 0,08 s para que la placa arranque limpia). Plan lee de antemano las dos semanas de alrededor (`adelantar`).
+Qué pestaña se ve y si «apuntar.» está abierto se preguntan al coordinador (`seVe`, `fondoQuieto`): **no volver a pasarlos
+por el entorno de las pilas**, cada cambio hacía mirar de nuevo todas sus vistas. `EnsayoApuntar` dibuja el modal una vez
+fuera de la pantalla. Cada versión nueva pasa sola el recorrido y se compara con `pruebas/ios-fluidez.json`
+(`pruebas/ios_fluidez.py`, `--guardar` para poner otra referencia).

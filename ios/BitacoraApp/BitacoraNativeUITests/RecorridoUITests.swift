@@ -149,6 +149,14 @@ final class RecorridoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.9)
         apuntar("finanzas|gesto largo sale|\(enMenu ? "si" : "NO")")
         try captura("finanzas-tras-gesto")
+        // Tocar días en Plan: el contenido sale con la placa.
+        try mandar("pestana plan", espera: 1.2)
+        let dias = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(lunes|martes|miércoles|jueves|viernes|sábado|domingo) \\d+ de .*"))
+        for i in [0, 6, 3, 1] where dias.count > i && dias.element(boundBy: i).isHittable {
+            dias.element(boundBy: i).tap()
+            Thread.sleep(forTimeInterval: 0.9)
+        }
+        try captura("plan-otro-dia")
         try "".write(to: Self.carpeta.appendingPathComponent("parar"), atomically: true, encoding: .utf8)
 
         try mandar("medidas", espera: 0.6)

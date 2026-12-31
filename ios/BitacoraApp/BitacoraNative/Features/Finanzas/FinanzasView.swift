@@ -33,7 +33,7 @@ struct FinanzasView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.openURL) private var abrirURL
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
-    @Environment(\.pestanaVisible) private var visible
+    private var visible: Bool { c.seVe(.finanzas) }
     // Como financeTab en la web: entrar en Finanzas desde otro apartado abre siempre «cuentas.», no la última pestaña
     // (09-12, a petición de Alejandro). No se guarda en el iPhone; la vista vive en el TabView, así que se vuelve a
     // «cuentas.» cada vez que la pestaña pasa a verse.
@@ -849,7 +849,8 @@ private struct PestanaMovimientos: View {
     @State private var texto = ""
     // 3.4: filtrar por categoría (id de la categoría; vacío = todas).
     @State private var categoria = ""
-    @Environment(\.pestanaVisible) private var visible
+    @Environment(AppCoordinator.self) private var c
+    private var visible: Bool { c.seVe(.finanzas) }
 
     private static let meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
     private static let iso: DateFormatter = {

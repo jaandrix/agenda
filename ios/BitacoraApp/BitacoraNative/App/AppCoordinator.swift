@@ -78,6 +78,18 @@ final class AppCoordinator {
     // Finanzas no tiene hueco en la barra: lleva su botón de volver, a donde estabas.
     @ObservationIgnored private var antesDeFinanzas: Pestana = .mas
     let desliz = DeslizFinanzas()
+    /// Si se ve la pestaña a la que pertenece una pantalla (las hojas no cuelgan de ninguna: siempre). Mientras Finanzas sale
+    /// sigue a la vista: si no, volvería a «cuentas.» y arriba delante de los ojos.
+    func seVe(_ p: Pestana?) -> Bool {
+        guard let p else { return true }
+        return pestana == p || (p == .finanzas && desliz.activo)
+    }
+    // Con «apuntar.» abierto, y hasta que su teclado termina de bajar, lo de detrás no se recoloca.
+    var fondoFijo = false
+    var fondoQuieto: Bool {
+        if case .apuntar = modal { return true }
+        return fondoFijo
+    }
     func volverDeFinanzas() {
         guard pestana == .finanzas else { return }
         let destino = antesDeFinanzas
