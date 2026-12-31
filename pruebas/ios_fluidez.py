@@ -4,9 +4,11 @@
   python pruebas/ios_fluidez.py --guardar medidas-recorrido.txt [medidas.txt ...]  pone estas como referencia
 
 Las medidas son las del recorrido (ios-capturas.yml), en el simulador: valen para comparar versiones, no como tiempo real.
+El ordenador de GitHub cambia de una tanda a otra (el mismo arranque, 7,2 s un día y 2,7 otro): antes de comparar se
+descuenta lo que ha variado todo en conjunto. Solo se ve lo que empeora más que lo demás, no si todo va a la vez a peor.
 Un tirón suelto del simulador no es un aviso: tiene que empeorar la mitad y además 50 ms. Avisa, no falla: lo mira alguien.
 """
-import json, pathlib, sys
+import json, pathlib, statistics, sys
 
 BASE = pathlib.Path(__file__).with_name("ios-fluidez.json")
 FACTOR, MARGEN = 1.5, 50
@@ -26,6 +28,12 @@ def empeora(antes, ahora):
     return ahora > antes * FACTOR and ahora - antes > MARGEN
 
 
+def ritmo(base, ahora):
+    """Cuánto más lento (o rápido) va hoy todo, la mediana de los cocientes."""
+    c = [ahora[n] / base[n] for n in ahora if base.get(n, 0) >= 10 and ahora[n] > 0]
+    return statistics.median(c) if len(c) >= 10 else 1.0
+
+
 def main(args):
     guardar = "--guardar" in args
     ahora = leer([a for a in args if a != "--guardar"])
@@ -37,7 +45,9 @@ def main(args):
         print(f"{len(ahora)} medidas de referencia guardadas.")
         return 0
     base = json.loads(BASE.read_text(encoding="utf-8")) if BASE.exists() else {}
-    filas = sorted(((n, base[n], v) for n, v in ahora.items() if n in base), key=lambda f: f[1] - f[2])
+    k = ritmo(base, ahora)
+    print(f"el ordenador de hoy va a {k:.2f} veces el tiempo de la referencia; ya está descontado.\n")
+    filas = sorted(((n, base[n] * k, v) for n, v in ahora.items() if n in base), key=lambda f: f[1] - f[2])
     peores = [f for f in filas if empeora(f[1], f[2])]
     print("| medida | referencia | ahora | |\n|---|---|---|---|")
     for n, a, v in filas:
