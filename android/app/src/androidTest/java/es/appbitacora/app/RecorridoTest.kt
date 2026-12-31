@@ -1214,6 +1214,8 @@ class RecorridoTest {
             escribir("valor de mercado, en euros.", "120")
             escribir("set.", "Base")
             escribir("número.", "4")
+            // Bajo el teclado no se puede tocar: antes, hasta el final del formulario.
+            ui.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5000f) }
             pastilla("mint.")
             captura("144-pieza-nueva")
             guardar()
@@ -1353,7 +1355,7 @@ class RecorridoTest {
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
             captura("171-dia")
             bajarA(hasText("el cuadrante entero, en la web."))
-            quieto(ui.onAllNodesWithText("1º ESO A.").onLast()).performClick()
+            quieto(ui.onAllNodesWithText("1º eso a.").onLast()).performClick()
             tocar("redacción")
             tocarIcono("marcar Bruno")
             cuando("entregado") { profe()["clases"].lista!![0]["deberes"].lista!![0]["entregados"]["a2"].booleano == true }

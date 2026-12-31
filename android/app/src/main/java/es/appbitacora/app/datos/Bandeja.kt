@@ -6,8 +6,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 // Propuestas (js/conector.js, BandejaView.swift y OperacionesConector.swift): lo que Claude, ChatGPT, Siri o el correo dejan
 // en `conector_bandeja`. Lo automático se aplica solo; el dinero y lo que quita algo espera a que se valide. Lo que este
@@ -58,8 +56,7 @@ object Bandeja {
     fun describir(op: JsonObject): DescripcionBandeja {
         fun t(k: String) = op[k].texto ?: ""
         fun junto(vararg x: String) = x.filter { it.isNotEmpty() }.joinToString(", ")
-        val importe = (op["importe"] as? JsonPrimitive)?.contentOrNull?.replace('.', ',') ?: ""
-        val dinero = "$importe €, ${t("concepto").ifEmpty { "sin concepto" }}"
+        val dinero = "${op["importe"].decimal?.let { Dinero.formato(it) } ?: ""}, ${t("concepto").ifEmpty { "sin concepto" }}"
         val entra = t("type") == "income"
         return if (quitaAlgo(op)) DescripcionBandeja("quitar", t("resumen"), "se puede deshacer después") else when (t("tipo")) {
             "movimiento" -> when (t("clase")) {
@@ -200,7 +197,7 @@ sealed class OperacionBandeja : Operacion() {
                     var tx = objeto("id" to js(ref), "date" to js(t("fecha")), "account" to js(t("cuenta")), "type" to js(t("type")), "amount" to js(op["importe"].decimal ?: return null), "manual" to js(true), "needsReview" to js(categoria.isEmpty()))
                     if (categoria.isNotEmpty()) tx = tx.con("category" to js(categoria))
                     if (t("concepto").isNotEmpty()) tx = tx.con("note" to js(t("concepto")))
-                    Hecho(mapOf("financePro" to fp.con("transactions" to JsonArray(txs + tx))), "movimiento", "${if (t("type") == "income") "ingreso" else "gasto"} de ${Bandeja.describir(op).texto.substringBefore(',' + " ")}, ${corto(t("concepto"))} (${t("fecha")}).", quitar("movimiento"))
+                    Hecho(mapOf("financePro" to fp.con("transactions" to JsonArray(txs + tx))), "movimiento", "${if (t("type") == "income") "ingreso" else "gasto"} de ${op["importe"].decimal?.let { Dinero.formato(it) }}, ${corto(t("concepto"))} (${t("fecha")}).", quitar("movimiento"))
                 }
                 "borrar" -> borrar(v, plan)
                 "habito", "tarea_recurrente" -> {

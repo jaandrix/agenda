@@ -75,7 +75,7 @@ private fun fecha(iso: String, hoy: LocalDate): String {
     return "${d.dayOfMonth} ${Fechas.meses[d.monthValue - 1].take(3)}" + (if (d.year == hoy.year) "" else " ${d.year}") + "."
 }
 
-private val margenes = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
+private val margenes: PaddingValues @Composable get() = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
 
 // ProyectosView.swift: los que están en marcha, con su siguiente paso y la barra de lo hecho; los acabados, en «hechos.».
 @Composable

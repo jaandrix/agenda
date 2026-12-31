@@ -85,7 +85,7 @@ import java.time.LocalDate
 /// Lo que Viajes pide fuera.
 class ServicioViajes(val destino: Destino, val hacer: (Operacion) -> Unit, val guardar: suspend (List<Operacion>) -> Boolean, val mapa: (String) -> Unit)
 
-private val margenes = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
+private val margenes: PaddingValues @Composable get() = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
 
 private fun detalle(v: Viaje, hoy: LocalDate) = listOf(v.destino.lowercase(), v.fechas(hoy)).filter { it.isNotEmpty() }.joinToString(", ") + "."
 

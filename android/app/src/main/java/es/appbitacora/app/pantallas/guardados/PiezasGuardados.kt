@@ -40,7 +40,7 @@ import es.appbitacora.app.diseno.pulsable
 import es.appbitacora.app.diseno.tarjeta
 
 
-internal val margenes = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
+internal val margenes: PaddingValues @Composable get() = PaddingValues(start = Medida.margen, end = Medida.margen, top = Medida.xs, bottom = Medida.reservaBarra + Medida.xl)
 internal val direccion = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri)
 internal val cifras = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
