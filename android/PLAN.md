@@ -10,7 +10,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - **Proyecto:** `compileSdk` y `targetSdk` 36, minSdk 26, AGP 8.13.2, Gradle 8.14.3, Kotlin 2.2.21, Compose BOM 2025.12.01.
   Sin `gradlew`: Android Studio usa `gradle/wrapper/gradle-wrapper.properties` y el CI, `gradle/actions/setup-gradle`.
 - **CI (`.github/workflows/android.yml`), tres trabajos:** `compilar` (pruebas unitarias y APK, artefacto
-  `Bitacora-android-debug-apk`) y `recorrido` (la app entera en un emulador con API 36 contra una nube de mentira y datos
+  `Bitacora-android-debug-apk`) y `recorrido` (la app entera en un emulador con API 30 y 36 contra una nube de mentira y datos
   inventados, `RecorridoTest`; deja las capturas en `capturas-android-<API>`). Sin firma de Play todavía.
 - **Acceso:** correo y contraseña, código de dos pasos si la cuenta lo tiene (la sesión no se guarda hasta que el código
   vale), errores en claro, y salir cierra solo este móvil y borra su copia. Un 403 suelto del servidor ya no echa de la
@@ -75,14 +75,29 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - **Con la app cerrada (`nucleo/SyncFondo.kt`):** un trabajo de `JobScheduler`, cada tres horas y con red, sube lo pendiente, baja lo
   nuevo y rehace avisos y widgets. Solo un motor lleva la copia y la cola: si la app está viva se usa el suyo.
 
+### Fase 4 (0.7.0, 31-12-2026)
+
+- **Proyectos (`pantallas/proyectos/`):** lista por estado y gestor con tareas por fases, colina, fases y diario; «hoy.» pasa una tarea
+  al plan y marcarla allí la completa en el proyecto.
+- **Viajes (`pantallas/viajes/`, `datos/Viajes.kt`):** próximos, hechos y sitios; reservas, itinerario, listas y gastos del viaje.
+  El destino (`nucleo/Destino.kt`) trae el tiempo (Open-Meteo) y el cambio (Frankfurter), con una copia de seis horas; hora y
+  enchufe salen de `GeoDestino`. Los mapas se abren en la aplicación de mapas del móvil.
+- **Ocio (`pantallas/ocio/`, `datos/Ocio.kt`, `nucleo/Portadas.kt`):** biblioteca por tipo con filtros y orden, notas de medio en medio
+  punto, listas, portadas que se buscan solas, recomendaciones de amigos e importadores de Goodreads, Letterboxd e IMDb. Editar
+  manda solo los campos cambiados. El código de barras se lee de una foto de la cámara del móvil, sin permiso.
+- **Importar extractos (`pantallas/finanzas/ImportarExtracto.kt`, `nucleo/LectorExtracto.kt`):** CSV, texto y Excel; qué entra, qué ya
+  estaba y si cuadra lo decide el importador de la web. Antes de guardar se queda una foto de Finanzas en el móvil
+  (`importacion.json`, una sola, se borra al salir de la cuenta) y con ella se deshace.
+
 ### Lo que no hace todavía
 
-- Finanzas: importar extractos, fichas de inversión, salud y objetivo. Están en la web.
-- Eventos: los partidos de tus equipos y «valorar» lo de Ocio.
+- Finanzas: fichas de inversión, salud, objetivo y las copias de la nube. Están en la web.
+- Eventos: los partidos de tus equipos y la tarea de «valorar» que la web crea al pasar un estreno.
+- Viajes: los documentos del viaje, los festivos del destino y el mapa dentro de la app.
 - Convertir una tarea en recurrente.
 - Deshacer un apunte hecho desde la web: se deshace en la web.
 - Documentos: carpetas (se ven y filtran, no se cambian), presentar, páginas html, el lector con anotaciones y las copias.
-- Social: «tu gente.», mandar un evento propio, compartir con un enlace y las recomendaciones de Ocio.
+- Social: «tu gente.», mandar un evento propio y compartir con un enlace.
 - Avisar al momento de lo que se cambie en otro dispositivo con la app cerrada: se pone al día cada tres horas (haría falta FCM).
 
 ## Reglas para cada bloque
@@ -97,9 +112,9 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-Los apartados del plan están hechos. Quedan, todos independientes y ninguno imprescindible: 1. Finanzas (importar
-extractos). 2. Viajes, ocio y proyectos, que hoy se abren en la web. La referencia de
-cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`. Después, publicación, cuando Alejandro lo pida.
+Son nativos en el iPhone y aquí se abren en la web: bandeja, enlaces, envíos, coleccionables, empleo (con la agenda laboral),
+panorama, profesorado, etiquetas y conexiones; y en Finanzas, las fichas de inversión. La referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
+Después, publicación, cuando Alejandro lo pida.
 
 ### Publicación (cuando Alejandro lo pida)
 Firma de release (keystore en secretos de GitHub), `bundleRelease`, ficha de Play, icono definitivo (hoy es una «b.»
