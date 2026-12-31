@@ -127,7 +127,7 @@ class RecorridoTest {
     }
 
     private val nube = Nube(DocumentoBitacora.desde("""{"userName":"Lucía","apuntes":{"no":"tocar"},"claveNueva":[1,2,3],
-        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true,"links":true,"actualizaciones":true,"collectibles":true}},
+        "apartadosConfig":{"perfil":"ambos","opcionales":{"compra":true,"studies":true,"projects":true,"links":true,"actualizaciones":true,"collectibles":true,"work":true,"tags":true}},
         "dayPlanner":{"days":{
             "${hoy.minusDays(1)}":[{"id":"v1","title":"devolver el libro","done":false}],
             "$hoy":[{"id":"t1","title":"regar las plantas","time":"","notes":"las del balcón","done":false,"prioridad":"alta"},
@@ -135,7 +135,7 @@ class RecorridoTest {
             "${hoy.plusDays(1)}":[{"id":"t3","title":"llamar al taller","time":"10:00","done":false}]},
           "backlog":[{"id":"b1","title":"ordenar las fotos"},{"id":"b2","title":"mirar vuelos","prioridad":"media"}]},
         "recurringTasks":[{"id":"r1","texto":"leer veinte minutos","activo":true,"frecuencia":"diaria","completadas":{}}],
-        "entries":[{"id":"e1","type":"event","eventType":"futbol","title":"partido con los del trabajo","date":"$hoy","time":"20:00","place":"Polideportivo"},
+        "entries":[{"id":"e1","type":"event","eventType":"futbol","title":"partido con los del trabajo","date":"$hoy","time":"20:00","place":"Polideportivo","tags":["equipo/fútbol"]},
           {"id":"e2","type":"birthday","title":"Marta","birthDate":"1996-${hoy.toString().drop(5).replace("02-29", "02-28")}"},
           {"id":"e3","type":"event","title":"clase de inglés","date":"${hoy.minusDays(7)}","time":"18:00","eventType":"estudios","repite":{"cada":"semana"}},
           {"id":"e4","type":"subscription","title":"Música","amount":10.99,"renewalDay":${hoy.dayOfMonth}}],
@@ -1201,6 +1201,109 @@ class RecorridoTest {
             pastilla("cartas.")
             esperar("dragón dorado")
             captura("146-coleccion")
+        }
+    }
+
+    // Empleo: un puesto, el horario y una cita que sale en el calendario; y las etiquetas, con renombrar.
+    @Test
+    fun empleo() {
+        entrar()
+        abrirApp {
+            acceder()
+            fun laboral() = nube.datos["agendaLaboral"]
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 10_000)
+                ui.onNodeWithContentDescription(donde).performScrollTo().performTextInput(que)
+            }
+            fun guardar() { tocar("guardar."); ui.waitUntilDoesNotExist(hasText("guardar."), 10_000) }
+            abrirDelMenu("empleo")
+            tocar("nuevo empleo.")
+            escribir("empresa.", "Librería Central")
+            escribir("cargo.", "librera")
+            pastilla("presencial.")
+            guardar()
+            cuando("empleo") { nube.datos["entries"].lista.orEmpty().any { it["type"].texto == "work" && it["title"].texto == "Librería Central" && it["status"].texto == "Trabajo actual" } }
+            bajarA(hasText("cambiar horario."))
+            tocar("cambiar horario.")
+            captura("150-horario")
+            guardar()
+            cuando("horario") { laboral()["horario"].objeto.orEmpty().keys == setOf("1", "2", "3", "4", "5") }
+            tocarIcono("nueva cita de trabajo")
+            escribir("qué.", "inventario")
+            pastilla("de.")
+            tocar("elegir.")
+            Thread.sleep(500)
+            captura("151-cita")
+            guardar()
+            cuando("cita") { laboral()["citas"].lista.orEmpty().singleOrNull()["ini"].texto == "09:00" }
+            captura("152-empleo")
+            abrirDelMenu("etiquetas")
+            tocar("#equipo")
+            tocarIcono("opciones de la etiqueta")
+            captura("153-etiqueta")
+            atras()
+            tocarIcono("volver")
+            tocar("/fútbol")
+            tocarIcono("opciones de la etiqueta")
+            tocar("renombrar.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("nuevo nombre."), 10_000)
+            ui.onNodeWithContentDescription("nuevo nombre.").performTextReplacement("equipo/sala")
+            guardar()
+            cuando("renombrada") { nube.datos["entries"].lista!!.first { it["id"].texto == "e1" }["tags"].lista!!.map { it.texto } == listOf("equipo/sala") }
+            esperar("#equipo/sala")
+        }
+    }
+
+    // Panorama: una lista con dos tareas y una subtarea, a hoy, marcar con lo de dentro y borrar con «deshacer.».
+    @Test
+    fun panorama() {
+        entrar()
+        abrirApp {
+            acceder()
+            fun lista() = nube.datos["listasPanorama"].lista?.firstOrNull()
+            fun tareas() = lista()["tareas"].lista.orEmpty()
+            abrirDelMenu("panorama")
+            esperar("a tener en cuenta.")
+            captura("160-panorama")
+            bajarA(hasText("las tarjetas elegibles, en la web."))
+            tocar("+ nueva lista.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("nombre de la lista."), 10_000)
+            ui.onNodeWithContentDescription("nombre de la lista.").performTextInput("Mudanza")
+            pastilla("menta.")
+            tocar("guardar.")
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            bajarA(hasText("las tarjetas elegibles, en la web."))
+            ui.waitUntilAtLeastOneExists(hasContentDescription("añadir a Mudanza."), 10_000)
+            fun anadir(t: String) {
+                ui.onNodeWithContentDescription("añadir a Mudanza.").performTextInput(t)
+                ui.onNodeWithContentDescription("añadir a Mudanza.").performImeAction()
+            }
+            anadir("cajas")
+            cuando("primera tarea") { tareas().size == 1 }
+            anadir("camión")
+            cuando("segunda tarea") { tareas().map { it["texto"].texto } == listOf("cajas", "camión") }
+            tocarIcono("opciones de cajas")
+            tocar("+ subtarea.")
+            esperar("dentro de «cajas».")
+            anadir("cinta")
+            cuando("subtarea") { tareas()[0]["hijos"].lista.orEmpty().size == 1 }
+            // Con el campo vacío, «siguiente» vuelve al final de la lista y luego cierra el teclado.
+            repeat(2) { ui.onNodeWithContentDescription("añadir a Mudanza.").performImeAction(); ui.waitForIdle() }
+            Thread.sleep(700)
+            bajarA(hasText("las tarjetas elegibles, en la web."))
+            tocarIcono("opciones de camión")
+            tocar("a hoy.")
+            cuando("en el plan") { nube.datos["dayPlanner"]["days"].objeto.orEmpty().values.flatMap { it.lista.orEmpty() }.any { it["title"].texto == "Mudanza: camión" } }
+            captura("161-lista")
+            tocarIcono("marcar cajas")
+            tocar("marcar también su subtarea.")
+            cuando("marcadas") { tareas()[0]["hecha"].booleano == true && tareas()[0]["hijos"].lista!![0]["hecha"].booleano == true }
+            tocarIcono("opciones de cajas")
+            tocar("borrar.")
+            cuando("borrada") { tareas().size == 1 }
+            captura("162-deshacer")
+            tocar("deshacer.")
+            cuando("repuesta") { tareas().map { it["texto"].texto } == listOf("cajas", "camión") }
         }
     }
 

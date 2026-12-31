@@ -268,7 +268,7 @@ fun FichaEvento(a: FichaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                 }
             }
             val origen = when (e.tipo) {
-                "work", "laboral" -> "viene de empleo. se cambia en la agenda laboral de la web."
+                "work", "laboral" -> "viene de empleo. se cambia allí, en el menú."
                 "pago" -> "pago recurrente de finanzas."
                 "estudio" -> "viene de estudios."
                 "birthday" -> "los cumpleaños se cambian en avisos, en el menú."

@@ -24,7 +24,10 @@ import es.appbitacora.app.pantallas.ocio.OcioPantalla
 import es.appbitacora.app.pantallas.ocio.ServicioOcio
 import es.appbitacora.app.pantallas.guardados.ColeccionablesPantalla
 import es.appbitacora.app.pantallas.guardados.EnlacesPantalla
+import es.appbitacora.app.pantallas.empleo.EmpleoPantalla
+import es.appbitacora.app.pantallas.panorama.PanoramaPantalla
 import es.appbitacora.app.pantallas.guardados.EnviosPantalla
+import es.appbitacora.app.pantallas.guardados.EtiquetasPantalla
 import es.appbitacora.app.pantallas.proyectos.ProyectosPantalla
 import es.appbitacora.app.pantallas.viajes.ServicioViajes
 import es.appbitacora.app.pantallas.viajes.ViajesPantalla
@@ -61,6 +64,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -323,7 +327,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val objetivos = remember(estado) { ServicioObjetivos(estado::medirObjetivos, estado::vistaObjetivo, estado::cambiarObjetivo, estado::tocarObjetivo, { estado.hacer(it) }, { estado.abrirWeb(contexto, "goals") }) }
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        // Lo que se escribe en la propia página queda siempre por encima del teclado; las hojas ya lo hacen ellas.
+        Box(Modifier.fillMaxSize().statusBarsPadding().then(if (hoja == null) Modifier.imePadding() else Modifier)) {
             if (d == null) {
                 Trayendo(sync.error, estado::sincronizar) { salir() }
             } else {
@@ -352,6 +357,9 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "ocio" -> OcioPantalla(d, ocio, alMenu)
                             "enlaces" -> EnlacesPantalla(d, { estado.hacer(it) }, estado::guardar, estado::avisar, { estado.abrirEnlace(contexto, it) }, alMenu)
                             "envios" -> EnviosPantalla(d, { estado.hacer(it) }, estado::guardar, estado::consultarPedido, estado::avisar, { estado.abrirEnlace(contexto, it) }, alMenu)
+                            "empleo" -> EmpleoPantalla(d, { estado.hacer(it) }, estado::guardar, { estado.abrirWeb(contexto, "work") }, alMenu)
+                            "panorama" -> PanoramaPantalla(d, { estado.hacer(it) }, estado::guardar, estado::avisar, ::abrirVista, { estado.abrirWeb(contexto, "home") }, alMenu)
+                            "etiquetas" -> EtiquetasPantalla(d, { estado.hacer(it) }, estado::guardar, ::abrirVista, alMenu)
                             "coleccionables" -> ColeccionablesPantalla(d, estado::guardar, alMenu)
                             "viajes" -> ViajesPantalla(d, viajes, ocultasEnCuenta || tapadas, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
