@@ -89,7 +89,23 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
   estaba y si cuadra lo decide el importador de la web. Antes de guardar se queda una foto de Finanzas en el móvil
   (`importacion.json`, una sola, se borra al salir de la cuenta) y con ella se deshace.
 
+### Fase 5 (0.8.0, 31-12-2026)
+
+- **Enlaces, envíos, coleccionables y etiquetas (`pantallas/guardados/`, `datos/Guardados.kt`, `datos/Etiquetas.kt`):** enlaces por
+  carpetas con favoritos, con la inicial de cada web en el color de su carpeta (el iPhone baja su icono; aquí no se pide nada a
+  otras webs); pedidos con su seguimiento (función `seguimiento-pedidos`); piezas por colección; y todo lo que comparte una
+  etiqueta, con renombrar y quitar.
+- **Empleo (`pantallas/empleo/`, `datos/Empleo.kt`):** puesto actual, horario de la semana, citas (salen en el calendario) y
+  trayectoria con días trabajados. El CV y la importación de la vida laboral siguen en la web.
+- **Panorama (`pantallas/panorama/`, `datos/Panorama.kt`, `datos/ListasPanorama.kt`):** lo que queda hoy, cifras, puntualidad por
+  meses y las listas con subtareas en cuatro niveles. Borrar una tarea o una lista se puede deshacer durante siete segundos. Al
+  deshacer «quitar las hechas» vuelven solo las que faltan, sin pisar lo cambiado entretanto.
+- **Teclado:** lo que se escribe en una página (el diario de un proyecto, una lista) queda siempre por encima del teclado.
+- **CI:** el recorrido va en dos mitades a la vez por cada Android y deja una captura `fallo-…` de lo que falle.
+
 ### Lo que no hace todavía
+
+- Panorama: la gráfica del saldo (está en Finanzas) y las tarjetas elegibles, que siguen en la web como en el iPhone.
 
 - Finanzas: fichas de inversión, salud, objetivo y las copias de la nube. Están en la web.
 - Eventos: los partidos de tus equipos y la tarea de «valorar» que la web crea al pasar un estreno.
@@ -112,8 +128,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-Son nativos en el iPhone y aquí se abren en la web: bandeja, enlaces, envíos, coleccionables, empleo (con la agenda laboral),
-panorama, profesorado, etiquetas y conexiones; y en Finanzas, las fichas de inversión. La referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
+Son nativos en el iPhone y aquí se abren en la web: bandeja, profesorado y conexiones; y en Finanzas, las fichas de inversión. La referencia de cada uno es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
 Después, publicación, cuando Alejandro lo pida.
 
 ### Publicación (cuando Alejandro lo pida)
