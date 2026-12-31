@@ -31,6 +31,14 @@ enum LecturaDespensa {
         "limpieza": "limpieza y hogar", "higiene": "higiene", "otros": "otros"
     ]
 
+    // La web guarda los pasos como un texto con saltos de línea (guardarReceta, js/compra.js). Hasta la 3.14.0 el iPhone
+    // los guardaba como lista: se leen las dos formas.
+    static func pasos(_ v: JSONValue?) -> [String] {
+        if let l = v?.lista { return l.compactMap(\.texto) }
+        guard let t = v?.texto, !t.isEmpty else { return [] }
+        return t.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+    }
+
     static func vista(_ doc: DocumentoBitacora) -> VistaDespensa {
         let d = ((try? doc.valor(de: "listaCompra")) ?? nil)?.objeto ?? [:]
         let aprendido = (d["aprendido"]?.objeto ?? [:]).compactMapValues(\.texto)
@@ -61,7 +69,7 @@ enum LecturaDespensa {
                                   ingredientes: (r["ingredientes"]?.lista ?? []).compactMap { i in
                                       guard let t = i["texto"]?.texto, !t.isEmpty else { return nil }
                                       return IngredienteReceta(texto: t, cantidad: i["cantidad"]?.texto ?? "")
-                                  }, pasos: (r["pasos"]?.lista ?? []).compactMap(\.texto), notas: r["notas"]?.texto ?? "")
+                                  }, pasos: pasos(r["pasos"]), notas: r["notas"]?.texto ?? "")
         }.sorted { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending }
         var plan: [String: [PlatoPlan]] = [:]
         for (dia, valor) in d["plan"]?.objeto ?? [:] {
