@@ -19,7 +19,8 @@ object Apartados {
 
     /// Los que ya tienen pantalla propia en Android, con la pestaña o la pantalla que los abre.
     val nativos = mapOf("calendar" to "calendario", "planner" to "plan", "habits" to "rutinas", "notes" to "notas", "finances" to "finanzas", "events" to "eventos",
-        "avisos" to "avisos", "settings" to "ajustes", "studies" to "estudios", "compra" to "despensa", "goals" to "objetivos", "documents" to "documentos", "friends" to "social")
+        "avisos" to "avisos", "settings" to "ajustes", "studies" to "estudios", "compra" to "despensa", "goals" to "objetivos", "documents" to "documentos", "friends" to "social",
+        "projects" to "proyectos", "travels" to "viajes")
 
     val perfiles = listOf("estudiante" to "estudiante.", "trabajador" to "trabajo.", "ambos" to "las dos.")
 

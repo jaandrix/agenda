@@ -7,6 +7,7 @@ import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.DatosObjetivos
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.OperacionObjetivo
+import es.appbitacora.app.nucleo.Destino
 import es.appbitacora.app.nucleo.Huella
 import es.appbitacora.app.nucleo.ProgramadorAvisos
 import kotlinx.coroutines.flow.collectLatest
@@ -88,6 +89,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     val preferencias = Preferencias(app)
     val interprete = InterpreteApuntar(app)
     val finanzas = MotorFinanzas(app)
+    val destino = Destino(Entorno.transporte)
     private val servidor = Servidor(cliente, auth, Entorno.archivos)
     val documentos = EstadoDocumentos(RepositorioDocumentos(app, servidor), viewModelScope, ::avisar) { hacer(it) }
     val social = EstadoSocial(RepositorioSocial(servidor), viewModelScope, ::avisar, ::guardar)
@@ -358,6 +360,12 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     fun abrirWeb(contexto: Context, vista: String) {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(Apartados.web(vista)))
         if (runCatching { contexto.startActivity(i) }.isFailure) avisar("no hay navegador para abrir la web.")
+    }
+
+    /// La aplicación de mapas que tenga el móvil; si no hay ninguna, la web.
+    fun abrirMapa(contexto: Context, lugar: String) {
+        val q = Uri.encode(lugar)
+        if (listOf("geo:0,0?q=$q", "https://www.openstreetmap.org/search?query=$q").none { u -> runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }.isSuccess }) avisar("no hay con qué abrir el mapa.")
     }
 
     fun avisar(texto: String) { _avisos.tryEmit(texto) }

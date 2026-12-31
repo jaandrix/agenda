@@ -117,7 +117,7 @@ fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                 Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
                     Text(c.titulo, style = Letra.tituloTarjeta, color = Lienzo.tinta)
                     if (c.notas.isNotEmpty()) Text(c.notas, style = Letra.cuerpo, color = Lienzo.tintaSecundaria)
-                    Text("viene de estudios o de un proyecto: se cambia allí, en la web. aquí solo se marca.", style = Letra.pie, color = Lienzo.tintaSecundaria)
+                    Text("viene de estudios o de un proyecto: se cambia allí. aquí solo se marca.", style = Letra.pie, color = Lienzo.tintaSecundaria)
                 }
             } else {
                 Column(Modifier.tarjeta(relleno = Medida.s)) {

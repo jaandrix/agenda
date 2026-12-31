@@ -1,5 +1,8 @@
 package es.appbitacora.app.diseno
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Switch
@@ -161,16 +164,21 @@ fun <T> Segmento(opciones: List<Pair<T, String>>, elegido: T, elegir: (T) -> Uni
     }
 }
 
+/// Los campos de texto con el cursor puesto: sin ninguno, el teclado sobra (Armazon lo esconde).
+object CamposConFoco { var cuantos by mutableIntStateOf(0); internal set }
+
 /// Un campo de texto sin caja, para dentro de una tarjeta.
 @Composable
 fun CampoTexto(valor: String, cambiar: (String) -> Unit, pista: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.cuerpo,
                lineas: Int = 1, tinta: Color = Lienzo.tinta, tintaPista: Color = Lienzo.tintaTerciaria,
                teclado: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), acciones: KeyboardActions = KeyboardActions.Default) {
+    var conFoco by remember { mutableStateOf(false) }
+    if (conFoco) DisposableEffect(Unit) { CamposConFoco.cuantos++; onDispose { CamposConFoco.cuantos-- } }
     BasicTextField(
         value = valor, onValueChange = cambiar, singleLine = lineas == 1, maxLines = lineas,
         textStyle = estilo.copy(color = tinta), cursorBrush = SolidColor(if (tinta == Lienzo.tinta) Lienzo.naranja else tinta),
         keyboardOptions = teclado, keyboardActions = acciones,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = pista },
+        modifier = modifier.fillMaxWidth().onFocusChanged { conFoco = it.isFocused }.semantics { contentDescription = pista },
         decorationBox = { interior ->
             Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), contentAlignment = Alignment.CenterStart) {
                 if (valor.isEmpty()) Text(pista, style = estilo, color = tintaPista)

@@ -3,7 +3,7 @@ package es.appbitacora.app
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.focus.onFocusChanged
+import es.appbitacora.app.diseno.CamposConFoco
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
@@ -20,6 +20,9 @@ import es.appbitacora.app.pantallas.social.SocialPantalla
 import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
 import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
 import es.appbitacora.app.pantallas.objetivos.ServicioObjetivos
+import es.appbitacora.app.pantallas.proyectos.ProyectosPantalla
+import es.appbitacora.app.pantallas.viajes.ServicioViajes
+import es.appbitacora.app.pantallas.viajes.ViajesPantalla
 import es.appbitacora.app.pantallas.estudios.ClaseAbierta
 import es.appbitacora.app.pantallas.estudios.EditorClase
 import es.appbitacora.app.pantallas.estudios.EditorEntrega
@@ -270,14 +273,16 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val teclado = LocalSoftwareKeyboardController.current
     LaunchedEffect(activa) { foco.clearFocus(); teclado?.hide() }
     // Android 11 vuelve a sacar el teclado al cerrarse una hoja aunque no quede ningún campo, y con él se esconde la barra.
-    var escribiendo by remember { mutableStateOf(false) }
-    val tecladoSuelto = WindowInsets.ime.getBottom(LocalDensity.current) > 0 && LocalWindowInfo.current.isWindowFocused && !escribiendo
+    val tecladoSuelto = WindowInsets.ime.getBottom(LocalDensity.current) > 0 && LocalWindowInfo.current.isWindowFocused && CamposConFoco.cuantos == 0
     val ventana = LocalView.current
     LaunchedEffect(tecladoSuelto) {
         if (!tecladoSuelto) return@LaunchedEffect
-        delay(150)
-        teclado?.hide()
-        contexto.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(ventana.windowToken, 0)
+        val sistema = contexto.getSystemService(InputMethodManager::class.java)
+        repeat(8) {
+            delay(150)
+            teclado?.hide()
+            sistema?.hideSoftInputFromWindow(ventana.windowToken, 0)
+        }
     }
     LaunchedEffect(compartido, d != null) {
         val t = compartido
@@ -304,9 +309,10 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") })
     }
 
+    val viajes = remember(estado) { ServicioViajes(estado.destino, { estado.hacer(it) }, estado::guardar) { estado.abrirMapa(contexto, it) } }
     val objetivos = remember(estado) { ServicioObjetivos(estado::medirObjetivos, estado::vistaObjetivo, estado::cambiarObjetivo, estado::tocarObjetivo, { estado.hacer(it) }, { estado.abrirWeb(contexto, "goals") }) }
 
-    Box(Modifier.fillMaxSize().onFocusChanged { escribiendo = it.hasFocus }) {
+    Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             if (d == null) {
                 Trayendo(sync.error, estado::sincronizar) { salir() }
@@ -332,6 +338,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "documentos" -> DocumentosPantalla(d, estado.documentos, { hoja = HojaAbierta.Documento(it) }, { hoja = HojaAbierta.Documento(DocumentoAbierto(es.appbitacora.app.datos.Ids.nuevo("entry", letras = 6), null)) },
                                 estado::saleUnMomento, estado::avisar, { estado.abrirWeb(contexto, "documents") }, alMenu)
                             "social" -> SocialPantalla(estado.social, estado::avisar, { estado.abrirWeb(contexto, "friends") }, alMenu)
+                            "proyectos" -> ProyectosPantalla(d, { estado.hacer(it) }, estado::guardar, alMenu)
+                            "viajes" -> ViajesPantalla(d, viajes, ocultasEnCuenta || tapadas, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {
                                 val apariencia by estado.apariencia.collectAsStateWithLifecycle()

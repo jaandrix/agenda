@@ -86,6 +86,9 @@ class RecorridoTest {
                 url.endsWith("/challenge") -> Respuesta(200, """{"id":"reto"}""")
                 url.endsWith("/verify") -> if ("123456" in cuerpo!!) Respuesta(200, sesion("[]")) else Respuesta(422, "{}")
                 "logout" in url -> Respuesta(204, "")
+                "geocoding-api" in url -> Respuesta(200, """{"results":[{"name":"Edimburgo","latitude":55.95,"longitude":-3.19,"country_code":"GB","country":"Reino Unido","timezone":"Europe/London"}]}""")
+                "api.open-meteo" in url -> Respuesta(200, """{"daily":{"time":["2027-01-04","2027-01-05"],"weather_code":[3,61],"temperature_2m_max":[7.4,5.6],"temperature_2m_min":[1.2,0.4],"precipitation_probability_max":[10,80]}}""")
+                "frankfurter" in url -> Respuesta(200, """{"rates":{"GBP":0.8512}}""")
                 "leer_bitacora" in url -> Respuesta(200, """{"data":$datos,"updated_at":"x","huellas":${huellas()}}""")
                 "object/list/documents" in url -> Respuesta(200, "[" + archivos.joinToString(",") { """{"name":"$it","id":"i-$it","metadata":{"size":245000}}""" } + """,{"name":"viewer","id":null,"metadata":null}]""")
                 "object/move" in url -> {
@@ -884,6 +887,117 @@ class RecorridoTest {
             tocar("cumplidos.")
             esperar("montar la estantería.")
             captura("83-cumplidos")
+        }
+    }
+
+    // Proyectos: crear uno, una tarea, llevarla al plan de hoy, hacerla (y en el plan también), la colina y el diario.
+    @Test
+    fun proyectos() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("proyectos")
+            fun p() = nube.datos["entries"].lista.orEmpty().firstOrNull { it["title"].texto == "arreglar la bici" }
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 10_000)
+                ui.onNodeWithContentDescription(donde).performTextInput(que)
+            }
+            escribir("nuevo proyecto.", "arreglar la bici")
+            tocar("crear.")
+            cuando("proyecto") { p() != null }
+            tocar("arreglar la bici.")
+            escribir("nueva tarea.", "comprar una cámara\ncambiar la rueda")
+            tocar("añadir.")
+            cuando("dos tareas") { p()["tareas"].lista.orEmpty().size == 2 }
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            tocar("al plan de hoy.")
+            cuando("en el plan") { dia("$hoy").any { it["title"].texto == "arreglar la bici: comprar una cámara" } && p()["tareas"].lista!![0]["estado"].texto == "curso" }
+            tocar("hecho.")
+            cuando("hecha en los dos") { dia("$hoy").any { it["proyectoTareaId"] != null && it["done"].booleano == true } && p()["tasks"].lista!![0]["done"].booleano == true }
+            tocar("probando.")
+            cuando("colina") { p()["colina"].texto == null && p()["colina"].toString() == "0.28" && p()["status"].texto == "En progreso" }
+            captura("100-proyecto")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("marcar cambiar la rueda"))
+            ui.onAllNodesWithText("cambiar la rueda").onLast().performClick()
+            ui.waitUntilAtLeastOneExists(hasText("tarea."), 10_000)
+            Thread.sleep(700)
+            captura("101-tarea-proyecto")
+            volverDeHoja("tarea.")
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("una decisión o un avance."))
+            escribir("una decisión o un avance.", "mejor una cubierta nueva")
+            tocar("apuntar.")
+            cuando("diario") { p()["diario"].lista.orEmpty().size == 1 }
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            Thread.sleep(700)
+            captura("102-proyecto-abajo")
+            atras()
+            esperar("en marcha.")
+            captura("103-proyectos")
+        }
+    }
+
+    // Viajes: crear uno, un paso del itinerario, una reserva, una lista y el destino con su tiempo y su moneda.
+    @Test
+    fun viajes() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("viajes")
+            fun v() = nube.datos["entries"].lista.orEmpty().firstOrNull { it["type"].texto == "travel" && it["destination"].texto == "Edimburgo" }
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 10_000)
+                ui.onNodeWithContentDescription(donde).performTextInput(que)
+            }
+            fun elDia(rotulo: String) {
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                Thread.sleep(700)
+                ui.onNodeWithText(rotulo).performScrollTo().performClick()
+                tocar("elegir.")
+                Thread.sleep(500)
+            }
+            tocarIcono("nuevo viaje")
+            escribir("título.", "fin de semana en escocia")
+            escribir("a dónde.", "Edimburgo")
+            elDia("ida.")
+            captura("110-viaje-nuevo")
+            tocar("guardar.")
+            cuando("viaje") { v()["title"].texto == "fin de semana en escocia" && v()["startDate"].texto!!.length == 10 && v()["categoryId"].texto == "cat_viaje" }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            tocar("fin de semana en escocia.")
+            tocar("+ al itinerario.")
+            escribir("qué vas a hacer.", "subir a la colina")
+            escribir("lugar.", "Arthur's Seat")
+            tocar("guardar.")
+            cuando("itinerario") { v()["itinerario"].lista.orEmpty().any { it["lugar"].texto == "Arthur's Seat" && it["dia"].texto == v()["startDate"].texto } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("111-viaje")
+            tocar("reservas.")
+            tocar("+ transporte.")
+            escribir("desde dónde.", "Madrid")
+            escribir("hasta dónde.", "Edimburgo")
+            captura("112-reserva")
+            tocar("guardar.")
+            cuando("reserva") { v()["transportes"].lista.orEmpty().any { it["tipo"].texto == "avion" && it["origen"].texto == "Madrid" } }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            esperar("Madrid a Edimburgo")
+            captura("113-reservas")
+            tocar("listas.")
+            escribir("nueva lista, como qué llevar.", "maleta")
+            tocar("crear.")
+            cuando("lista") { v()["listas"].lista.orEmpty().size == 1 }
+            escribir("añadir a maleta.", "paraguas")
+            tocar("añadir.")
+            cuando("cosa") { v()["listas"].lista!![0]["items"].lista.orEmpty().size == 1 }
+            tocarIcono("marcar paraguas")
+            cuando("marcada") { v()["listas"].lista!![0]["items"].lista!![0]["hecho"].booleano == true }
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            Thread.sleep(700)
+            ui.onNodeWithText("destino.").performScrollTo().performClick()
+            esperar("0,851 GBP")
+            captura("114-destino")
+            atras()
+            esperar("1 próximo.")
+            captura("115-viajes")
         }
     }
 
