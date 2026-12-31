@@ -220,6 +220,8 @@ jobs:
           done
           if [ -d "$APP/PlugIns" ]; then echo "La app definitiva no debe llevar extensiones"; exit 1; fi
           if [ -d "$APP.dSYM" ]; then cp -R "$APP.dSYM" BitacoraDefinitiva.app.dSYM; else dsymutil "$APP/BitacoraNative" -o BitacoraDefinitiva.app.dSYM || true; fi
+          # Para traducir los frenazos que copia «medidas.» (pruebas/ios_frenazos.py) sin un Mac.
+          nm -nU "$APP/BitacoraNative" | xcrun swift-demangle --compact > simbolos.txt
           xcrun strip -S -x "$APP/BitacoraNative" || echo "::warning::no se pudo recortar el binario"
           mkdir -p Payload && cp -R "$APP" Payload/ && zip -qr -y BitacoraDefinitiva-unsigned.ipa Payload && rm -rf Payload
 
@@ -266,6 +268,7 @@ jobs:
           path: |
             ios/BitacoraApp/BitacoraNativa.app.dSYM
             ios/BitacoraApp/BitacoraDefinitiva.app.dSYM
+            ios/BitacoraApp/simbolos.txt
           if-no-files-found: warn
           retention-days: 30
 

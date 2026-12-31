@@ -68,6 +68,7 @@ struct OcioView: View {
     private let columnas = Array(repeating: GridItem(.flexible(), spacing: Medida.xs, alignment: .top), count: 4)
 
     var body: some View {
+        let _ = Repintes.nota("OcioView")
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "ocio.", subtitulo: subtitulo) { acciones }

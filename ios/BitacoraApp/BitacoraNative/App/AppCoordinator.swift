@@ -71,6 +71,7 @@ final class AppCoordinator {
         didSet {
             guard pestana != oldValue else { return }
             Fluidez.vigilar("abrir " + Medidas.nombre(pestana))
+            apuntarPantalla()
             if pestana == .finanzas { antesDeFinanzas = oldValue; desliz.entrar(desde: oldValue) }
             else if oldValue == .finanzas, !desliz.saliendo { desliz.reiniciar() }
         }
@@ -100,7 +101,10 @@ final class AppCoordinator {
     // Lo que aún no es nativo: su página concreta de la web, a pantalla completa.
     var web: URL?
     // La pila de «más.»: los apartados se abren por su vista de la web («transporte», «events»...).
-    var rutaMas: [String] = [] { didSet { if rutaMas != oldValue, let v = rutaMas.last { Fluidez.vigilar("abrir " + Apartados.nombre(v)) } } }
+    var rutaMas: [String] = [] { didSet { if rutaMas != oldValue { apuntarPantalla(); if let v = rutaMas.last { Fluidez.vigilar("abrir " + Apartados.nombre(v)) } } } }
+    private func apuntarPantalla() {
+        MedidorDesplazar.compartido.pantalla = pestana == .mas ? (rutaMas.last.map(Apartados.nombre) ?? "menú") : Medidas.nombre(pestana)
+    }
     private(set) var bloqueada = false
     private(set) var velo = false
     private(set) var intenciones: [IntencionEntrante]

@@ -79,6 +79,7 @@ struct CalendarioView: View {
     private var modo: ModoCalendario { ModoCalendario(rawValue: modoGuardado) ?? .diario }
 
     var body: some View {
+        let _ = Repintes.nota("CalendarioView")
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Medida.l) {

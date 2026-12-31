@@ -107,6 +107,7 @@ struct PlanView: View {
     @State private var recurrente: EditorRecurrente?
 
     var body: some View {
+        let _ = Repintes.nota("PlanView")
         ScrollView {
             PlanCuerpo(
                 carga: modelo.carga, desplazamiento: $modelo.desplazamiento, estado: c.estadoSync,
@@ -197,6 +198,7 @@ struct PlanCuerpo: View {
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     var body: some View {
+        let _ = Repintes.nota("PlanCuerpo")
         let hoy = CalendarioBitacora.madrid.diaLogico(Date())
         VStack(alignment: .leading, spacing: Medida.entreTarjetas) {
             cabecera(hoy)

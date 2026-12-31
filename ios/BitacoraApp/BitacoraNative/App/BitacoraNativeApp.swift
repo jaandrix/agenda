@@ -71,6 +71,8 @@ struct BitacoraNativeApp: App {
                     .tint(Paleta.acento)
                     .onOpenURL { coordinador.recibirURL($0) }
                     .task {
+                        VigiaFrenazos.compartido.empezar(laboratorio: ProcessInfo.processInfo.environment["BITACORA_SALIDA"] != nil)
+                        MedidorDesplazar.compartido.empezar()
                         await coordinador.arrancar()
                         if DemoPortada.activa, let p = DemoPortada.pestana { coordinador.pestana = p }
                         if DemoPortada.activa { await DemoPortada.atenderOrdenes(coordinador) }
@@ -155,6 +157,7 @@ struct PrincipalView: View {
     private static let porId: [String: Pestana] = ["inicio": .inicio, "plan": .plan, "calendario": .calendario, "finanzas": .finanzas, "mas": .mas]
 
     var body: some View {
+        let _ = Repintes.nota("PrincipalView")
         @Bindable var c = c
         // 2.0: la barra flota encima del contenido (no lo empuja) y se separa del borde de abajo. Cada pantalla reserva
         // abajo lo que ocupa (safeAreaInset en cada NavigationStack), así su último elemento sube por encima de ella.
@@ -340,6 +343,7 @@ private struct PantallasPestanas: View {
     @State private var montadas: Set<Pestana> = []
 
     var body: some View {
+        let _ = Repintes.nota("PantallasPestanas")
         @Bindable var c = c
         ZStack {
             pila(.inicio) { NavigationStack { InicioView().huecoDeBarra() } }

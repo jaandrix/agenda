@@ -316,3 +316,9 @@ Qué pestaña se ve y si «apuntar.» está abierto se preguntan al coordinador 
 por el entorno de las pilas**, cada cambio hacía mirar de nuevo todas sus vistas. `EnsayoApuntar` dibuja el modal una vez
 fuera de la pantalla. Cada versión nueva pasa sola el recorrido y se compara con `pruebas/ios-fluidez.json`
 (`pruebas/ios_fluidez.py`, `--guardar` para poner otra referencia).
+
+**Estudio de rendimiento (31-12-2026).** `VigiaFrenazos` apunta qué funciones ocupan el hilo principal cuando una vuelta pasa
+de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (ms de retraso por segundo: hasta 5 no se nota) y
+`Repintes` cuántas veces se vuelve a mirar cada pantalla (solo en el recorrido). En el simulador:
+`gh workflow run ios-capturas.yml -f estudio=true` (informe.txt). Del iPhone: pegar «copiar las medidas.» y
+`python pruebas/ios_frenazos.py medidas.txt simbolos.txt`, con los símbolos de esa misma compilación (artefacto `simbolos-dsym`).

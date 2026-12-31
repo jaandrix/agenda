@@ -42,8 +42,7 @@ final class RecorridoUITests: XCTestCase {
 
     private var enMenu: Bool { app.textFields["buscar un apartado"].exists && app.textFields["buscar un apartado"].isHittable }
 
-    func testRecorrido() throws {
-        guard let ruta = ProcessInfo.processInfo.environment["RECORRIDO"] else { throw XCTSkip("solo para el recorrido") }
+    private func arrancar(_ ruta: String) throws {
         let tmp = FileManager.default.temporaryDirectory
         let documento = tmp.appendingPathComponent("recorrido-\(UUID().uuidString).json")
         try CapturasPortadaUITests.alDiaDeHoy(try String(contentsOfFile: ruta, encoding: .utf8)).write(to: documento, atomically: true, encoding: .utf8)
@@ -55,6 +54,72 @@ final class RecorridoUITests: XCTestCase {
         app.launchEnvironment = ["BITACORA_DEMO_ARCHIVO": documento.path, "BITACORA_ORDENES": ordenes.path, "BITACORA_SALIDA": salida.path]
         app.launch()
         sleep(8)
+    }
+
+    // El estudio (3.16): lo de cada día, despacio y de verdad (dedos, no órdenes), con el vigía apuntando qué función ocupa el
+    // hilo principal, los tirones al desplazar y cuántas veces se repinta cada pantalla. ESTUDIO=<documento>.
+    func testEstudio() throws {
+        guard let ruta = ProcessInfo.processInfo.environment["ESTUDIO"] else { throw XCTSkip("solo para el estudio") }
+        try arrancar(ruta)
+        func repintes(_ s: String) throws { try mandar("repintes " + s, espera: 0.3) }
+        func bajar(_ sitio: String) throws {
+            try mandar("sitio desplazar " + sitio, espera: 0.2)
+            for _ in 0..<3 { app.swipeUp(velocity: .fast); Thread.sleep(forTimeInterval: 0.5) }
+            for _ in 0..<2 { app.swipeDown(velocity: .fast); Thread.sleep(forTimeInterval: 0.5) }
+        }
+        try repintes("arranque")
+        for p in ["inicio", "plan", "calendario", "menú", "inicio", "plan", "calendario", "menú", "inicio"] {
+            app.buttons[p].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+            try repintes("tocar " + p)
+        }
+        for (orden, sitio) in [("pestana inicio", "inicio"), ("pestana plan", "plan"), ("pestana calendario", "calendario")] {
+            try mandar(orden, espera: 1)
+            try bajar(sitio)
+        }
+        try mandar("apartado finances", espera: 1.4)
+        for s in ["movimientos.", "plan.", "resumen.", "cuentas."] {
+            app.buttons[s].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+            try repintes("finanzas " + s)
+            try bajar("finanzas " + s)
+            Thread.sleep(forTimeInterval: 0.4)
+            // La píldora vive arriba: hay que volver a ella para la siguiente.
+            app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        for v in ["culture", "notes", "events", "travels", "compra", "graph", "links", "habits", "home", "studies"] {
+            try mandar("pestana inicio", espera: 0.4)
+            try mandar("apartado " + v, espera: 1.6)
+            try repintes("abrir " + v)
+            try bajar(v)
+        }
+        // Escribir algo: qué se vuelve a calcular con un solo cambio.
+        try mandar("pestana plan", espera: 1.2)
+        try repintes("antes de apuntar")
+        try mandar("sitio apuntar", espera: 0.2)
+        app.buttons["apuntar"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.6)
+        try repintes("abrir apuntar")
+        app.typeText("comprar pan")
+        Thread.sleep(forTimeInterval: 1.2)
+        try repintes("escribir")
+        try captura("estudio-apuntar")
+        let boton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'apuntar'")).allElementsBoundByIndex.last { $0.isHittable }
+        boton?.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        try repintes("guardar un apunte")
+        try mandar("medidas", espera: 0.6)
+        try mandar("estudio", espera: 1)
+        for (de, a) in [(salida.path, "medidas-estudio.txt"), (salida.path + ".estudio", "estudio.txt")] {
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: de), to: Self.carpeta.appendingPathComponent(a))
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: Self.carpeta.appendingPathComponent("estudio.txt").path))
+    }
+
+    func testRecorrido() throws {
+        guard let ruta = ProcessInfo.processInfo.environment["RECORRIDO"] else { throw XCTSkip("solo para el recorrido") }
+        try arrancar(ruta)
         var fallos: [String] = []
 
         // La primera vez que se abre cada pestaña es la que más se nota; luego, varias vueltas.

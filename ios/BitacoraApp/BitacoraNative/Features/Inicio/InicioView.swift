@@ -147,6 +147,7 @@ struct InicioView: View {
     @State private var nombresPostes: [String: String] = [:]
 
     var body: some View {
+        let _ = Repintes.nota("InicioView")
         ScrollView {
             InicioCuerpo(vista: vista, ahora: Date(), estado: c.estadoSync,
                          marcar: { t in marcar(t) },

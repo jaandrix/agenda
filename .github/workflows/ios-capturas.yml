@@ -14,6 +14,10 @@ on:
         description: "En vez de las capturas, recorrer toda la app con datos de prueba: volver de cada apartado y fluidez"
         type: boolean
         default: false
+      estudio:
+        description: "Estudio de rendimiento: qué función ocupa el hilo principal, tirones al desplazar y repintados"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +52,19 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          if [ "${{ inputs.estudio }}" = "true" ]; then
+            python3 ../../pruebas/ios_demo_grande.py "$RUNNER_TEMP/demo-grande.json"
+            mkdir -p capturas-portada
+            TEST_RUNNER_ESTUDIO="$RUNNER_TEMP/demo-grande.json" xcodebuild test -project BitacoraApp.xcodeproj -scheme BitacoraNative -configuration Release \
+              -destination "id=$UDID" -derivedDataPath build-recorrido -only-testing:BitacoraNativeUITests/RecorridoUITests/testEstudio \
+              CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES \
+              2>&1 | tee capturas.log | grep -E "(Test Case|error:|TEST (SUCCEEDED|FAILED))" || true
+            nm -nU build-recorrido/Build/Products/Release-iphonesimulator/BitacoraNative.app/BitacoraNative | xcrun swift-demangle --compact > capturas-portada/simbolos.txt
+            python3 ../../pruebas/ios_frenazos.py capturas-portada/estudio.txt capturas-portada/simbolos.txt > capturas-portada/informe.txt || true
+            { echo '```'; head -150 capturas-portada/informe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+            grep -q "TEST SUCCEEDED" capturas.log
+            exit 0
+          fi
           if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.recorrido }}" = "true" ]; then
             # En Release: en Debug, Swift va varias veces más lento y las medidas no valen.
             python3 ../../pruebas/ios_demo_grande.py "$RUNNER_TEMP/demo-grande.json"

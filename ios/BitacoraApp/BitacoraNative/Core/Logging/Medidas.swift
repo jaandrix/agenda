@@ -99,6 +99,7 @@ enum Medidas {
     static func borrar() {
         valores = [:]
         UserDefaults.standard.removeObject(forKey: clave)
+        VigiaFrenazos.compartido.borrar()
     }
 
     // Una línea por medida: mediana, mínimo, máximo y cuántas veces, como «MEDIDA|…» de la prueba para pegarlo igual.
@@ -108,6 +109,8 @@ enum Medidas {
             guard let l = valores[k]?.sorted(), !l.isEmpty else { continue }
             lineas.append(String(format: "MEDIDA|%@|%.1f|%.1f|%.1f", k, l[l.count / 2], l.first!, l.last!) + "|\(l.count)")
         }
+        let f = VigiaFrenazos.compartido.texto()
+        if !f.isEmpty { lineas.append(f) }
         for k in extra.keys.sorted() {
             lineas.append(String(format: "MOTOR|%@|%.1f", k, extra[k] ?? 0))
         }

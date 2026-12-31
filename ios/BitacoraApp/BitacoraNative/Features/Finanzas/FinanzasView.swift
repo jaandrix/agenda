@@ -75,6 +75,7 @@ struct FinanzasView: View {
     private static let titulosSegmento: [PestanaFinanzas: String] = [.cuentas: "cuentas.", .planificacion: "plan.", .movimientos: "movimientos.", .resumen: "resumen."]
 
     var body: some View {
+        let _ = Repintes.nota("FinanzasView")
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -707,6 +708,7 @@ private struct PestanaCuentas: View {
     private func din(_ v: Double) -> String { CifraFin.texto(v, oculto: oculto) }
 
     var body: some View {
+        let _ = Repintes.nota("PestanaCuentas")
         GraficaPatrimonio(g: m.grafica, oculto: oculto, rango: $rango, ver: $ver)
             .padding(.top, Medida.m)
         HStack(spacing: Medida.xs) {
@@ -949,6 +951,7 @@ private struct PestanaMovimientos: View {
     private var mesActual: String { String(Self.iso.string(from: Date()).prefix(7)) }
 
     var body: some View {
+        let _ = Repintes.nota("PestanaMovimientos")
         let lista = filtradas
         let gs = grupos(lista)
         HStack(spacing: Medida.xs) {
@@ -1041,6 +1044,7 @@ private struct PestanaPlanificacion: View {
     private func din(_ v: Double) -> String { CifraFin.texto(v, oculto: oculto) }
 
     var body: some View {
+        let _ = Repintes.nota("PestanaPlanificacion")
         if m.categorias.isEmpty && m.otros.isEmpty {
             TarjetaInvitacion(frase: m.ingresos != 0 ? "todo está sin asignar." : "este mes no tienes presupuestos.",
                               destacado: "reparte el mes en casillas.", boton: "repartir el mes.") { hoja = .presupuesto }
@@ -1128,6 +1132,7 @@ private struct PestanaResumen: View {
     private func pctSinMas(_ v: Double) -> String { FormatoFin.pct(v).replacingOccurrences(of: "+", with: "") }
 
     var body: some View {
+        let _ = Repintes.nota("PestanaResumen")
         panelMes("este mes.", m.esteMes, conSueldo: true)
         panelMes("mes anterior.", m.mesAnterior, conSueldo: false)
         GastosPorCategoriaView(oculto: oculto)
