@@ -217,8 +217,11 @@ final class RecorridoUITests: XCTestCase {
         // Tocar días en Plan: el contenido sale con la placa.
         try mandar("pestana plan", espera: 1.2)
         let dias = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(lunes|martes|miércoles|jueves|viernes|sábado|domingo) \\d+ de .*"))
-        for i in [0, 6, 3, 1] where dias.count > i && dias.element(boundBy: i).isHittable {
-            dias.element(boundBy: i).tap()
+        // El carrusel tiene también las semanas de los lados: solo los días que se ven.
+        let aLaVista = dias.allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertGreaterThanOrEqual(aLaVista.count, 7)
+        for i in [0, 6, 3, 1] where aLaVista.count > i {
+            aLaVista[i].tap()
             Thread.sleep(forTimeInterval: 0.9)
         }
         try captura("plan-otro-dia")
