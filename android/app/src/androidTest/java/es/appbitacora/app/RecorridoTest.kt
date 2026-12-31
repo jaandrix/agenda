@@ -630,6 +630,7 @@ class RecorridoTest {
                 shell("input keyevent 4")
                 Thread.sleep(1_500)
                 esperar("bloqueada.")
+                Thread.sleep(1_500)
                 capturaSola("57-bloqueada")
                 tocar("abrir.")
                 Thread.sleep(3_000)

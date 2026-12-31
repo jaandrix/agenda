@@ -1,5 +1,10 @@
 package es.appbitacora.app
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.onFocusChanged
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Dispatchers
@@ -264,6 +269,16 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
     LaunchedEffect(activa) { foco.clearFocus(); teclado?.hide() }
+    // Android 11 vuelve a sacar el teclado al cerrarse una hoja aunque no quede ningún campo, y con él se esconde la barra.
+    var escribiendo by remember { mutableStateOf(false) }
+    val tecladoSuelto = WindowInsets.ime.getBottom(LocalDensity.current) > 0 && LocalWindowInfo.current.isWindowFocused && !escribiendo
+    val ventana = LocalView.current
+    LaunchedEffect(tecladoSuelto) {
+        if (!tecladoSuelto) return@LaunchedEffect
+        delay(150)
+        teclado?.hide()
+        contexto.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(ventana.windowToken, 0)
+    }
     LaunchedEffect(compartido, d != null) {
         val t = compartido
         if (t != null && d != null) { hoja = HojaAbierta.Apuntar(ApuntarAbierto(t)); recibido.value = null }
@@ -291,7 +306,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
 
     val objetivos = remember(estado) { ServicioObjetivos(estado::medirObjetivos, estado::vistaObjetivo, estado::cambiarObjetivo, estado::tocarObjetivo, { estado.hacer(it) }, { estado.abrirWeb(contexto, "goals") }) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onFocusChanged { escribiendo = it.hasFocus }) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             if (d == null) {
                 Trayendo(sync.error, estado::sincronizar) { salir() }
