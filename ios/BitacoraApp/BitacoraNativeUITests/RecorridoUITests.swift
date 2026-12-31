@@ -67,6 +67,16 @@ final class RecorridoUITests: XCTestCase {
             for _ in 0..<3 { app.swipeUp(velocity: .fast); Thread.sleep(forTimeInterval: 0.5) }
             for _ in 0..<2 { app.swipeDown(velocity: .fast); Thread.sleep(forTimeInterval: 0.5) }
         }
+        // Se guarda también por el camino: si algo falla al final, lo medido no se pierde.
+        func guardar() throws {
+            try mandar("medidas", espera: 0.6)
+            try mandar("estudio", espera: 1)
+            for (de, a) in [(salida.path, "medidas-estudio.txt"), (salida.path + ".estudio", "estudio.txt")] {
+                let destino = Self.carpeta.appendingPathComponent(a)
+                try? FileManager.default.removeItem(at: destino)
+                try? FileManager.default.copyItem(at: URL(fileURLWithPath: de), to: destino)
+            }
+        }
         try repintes("arranque")
         for p in ["inicio", "plan", "calendario", "menú", "inicio", "plan", "calendario", "menú", "inicio"] {
             app.buttons[p].firstMatch.tap()
@@ -94,6 +104,7 @@ final class RecorridoUITests: XCTestCase {
             try repintes("abrir " + v)
             try bajar(v)
         }
+        try guardar()
         // Escribir algo: qué se vuelve a calcular con un solo cambio.
         try mandar("pestana plan", espera: 1.2)
         try repintes("antes de apuntar")
@@ -101,6 +112,10 @@ final class RecorridoUITests: XCTestCase {
         app.buttons["apuntar"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.6)
         try repintes("abrir apuntar")
+        try captura("estudio-abrir-apuntar")
+        // En el simulador el campo no coge el teclado solo; en el iPhone, sí.
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'qué quieres apuntar' OR placeholderValue == '¿qué quieres apuntar?'")).firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.6)
         app.typeText("comprar pan")
         Thread.sleep(forTimeInterval: 1.2)
         try repintes("escribir")
@@ -109,11 +124,7 @@ final class RecorridoUITests: XCTestCase {
         boton?.tap()
         Thread.sleep(forTimeInterval: 2.5)
         try repintes("guardar un apunte")
-        try mandar("medidas", espera: 0.6)
-        try mandar("estudio", espera: 1)
-        for (de, a) in [(salida.path, "medidas-estudio.txt"), (salida.path + ".estudio", "estudio.txt")] {
-            try? FileManager.default.copyItem(at: URL(fileURLWithPath: de), to: Self.carpeta.appendingPathComponent(a))
-        }
+        try guardar()
         XCTAssertTrue(FileManager.default.fileExists(atPath: Self.carpeta.appendingPathComponent("estudio.txt").path))
     }
 
