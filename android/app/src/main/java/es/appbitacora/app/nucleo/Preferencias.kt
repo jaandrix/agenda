@@ -35,6 +35,17 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("bloqueo", false)
         set(v) = p.edit().putBoolean("bloqueo", v).apply()
 
+    data class VistaOcio(val orden: String, val filtro: String, val plataforma: String)
+
+    /// Orden y filtro de cada pestaña de Ocio.
+    fun ocio(tipo: String) = VistaOcio(p.getString("ocio.orden.$tipo", null) ?: "recientes", p.getString("ocio.filtro.$tipo", null) ?: "todos", p.getString("ocio.plataforma.$tipo", null) ?: "")
+    fun guardarOcio(tipo: String, v: VistaOcio) = p.edit().putString("ocio.orden.$tipo", v.orden).putString("ocio.filtro.$tipo", v.filtro).putString("ocio.plataforma.$tipo", v.plataforma).apply()
+
+    /// Entradas a las que ya se les ha buscado portada.
+    var portadasIntentadas: Set<String>
+        get() = p.getStringSet("ocio.portadas", null).orEmpty().toSet()
+        set(v) = p.edit().putStringSet("ocio.portadas", v).apply()
+
     fun contarVisita(vista: String) = p.edit().putInt("visita.$vista", visitas(vista) + 1).apply()
     private fun visitas(vista: String) = p.getInt("visita.$vista", 0)
 
@@ -53,7 +64,7 @@ class Preferencias(contexto: Context) {
     /// Al salir de la cuenta: no queda nada suyo; la apariencia es del móvil y se queda.
     fun olvidar(uid: String) {
         val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid").remove("estudiosPlegadas")
-        p.all.keys.filter { it.startsWith("visita.") }.forEach { e.remove(it) }
+        p.all.keys.filter { it.startsWith("visita.") || it.startsWith("ocio.") }.forEach { e.remove(it) }
         e.apply()
     }
 }

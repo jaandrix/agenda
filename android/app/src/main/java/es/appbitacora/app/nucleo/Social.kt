@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import es.appbitacora.app.datos.AmigoSocial
 import es.appbitacora.app.datos.CuentasSocial
 import es.appbitacora.app.datos.DatosSocial
+import es.appbitacora.app.datos.EntradaOcio
 import es.appbitacora.app.datos.EventoRecibido
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.GastoSocial
@@ -15,8 +16,10 @@ import es.appbitacora.app.datos.LecturaSocial
 import es.appbitacora.app.datos.MiembroSocial
 import es.appbitacora.app.datos.Operacion
 import es.appbitacora.app.datos.OperacionApunte
+import es.appbitacora.app.datos.RecomendacionOcio
 import es.appbitacora.app.datos.SolicitudSocial
 import es.appbitacora.app.datos.comoId
+import es.appbitacora.app.datos.decimal
 import es.appbitacora.app.datos.get
 import es.appbitacora.app.datos.js
 import es.appbitacora.app.datos.lista
@@ -127,6 +130,24 @@ class RepositorioSocial(private val servidor: Servidor) {
     suspend fun borrarGasto(id: String) { exigir("rest/v1/gastos_compartidos", "DELETE", mapOf("id" to "eq.$id")) }
     suspend fun descartarEvento(id: String) { exigir("rest/v1/eventos_compartidos", "DELETE", mapOf("id" to "eq.$id")) }
 
+    suspend fun recomendaciones(): List<RecomendacionOcio> {
+        val f = filas("recomendaciones", "select" to "id,remitente_id,tipo,entrada,nota", "destinatario_id" to "eq.${servidor.yo()}", "order" to "creado_en.desc")
+        if (f.isEmpty()) return emptyList()
+        val nombres = filas("perfiles_publicos", "select" to "user_id,nombre_publico", "user_id" to en(f.mapNotNull { it["remitente_id"].texto }.distinct())).associate { it["user_id"].texto to it["nombre_publico"].textoLleno }
+        return f.mapNotNull { r ->
+            val e = r["entrada"]
+            RecomendacionOcio(r["id"].comoId ?: return@mapNotNull null, r["tipo"].texto ?: return@mapNotNull null, e["title"].texto ?: "sin título", e["author"].texto ?: "", e["portada"].texto ?: "",
+                e["year"].let { it.texto ?: it.decimal?.toPlainString() } ?: "", r["nota"].texto ?: "", nombres[r["remitente_id"].texto] ?: "un amigo")
+        }
+    }
+
+    suspend fun recomendar(amigo: String, e: EntradaOcio, nota: String) {
+        val entrada = mapOf("title" to e.titulo, "author" to e.autor, "portada" to e.portada.takeIf { it.startsWith("https://") }.orEmpty(), "year" to e.anio).filterValues { it.isNotEmpty() }.mapValues { js(it.value) }
+        exigir("rest/v1/recomendaciones", "POST", cuerpo = objeto("remitente_id" to js(servidor.yo()), "destinatario_id" to js(amigo), "tipo" to js(e.tipo), "entrada" to JsonObject(entrada), "nota" to if (nota.isBlank()) JsonNull else js(nota.trim())))
+    }
+
+    suspend fun quitarRecomendacion(id: String) { exigir("rest/v1/recomendaciones", "DELETE", mapOf("id" to "eq.$id")) }
+
     private companion object { const val REPETIDO = "23505" }
 }
 
@@ -186,7 +207,22 @@ class EstadoSocial(private val repo: RepositorioSocial, private val alcance: Cor
         }
     }
 
+    var recomendaciones by mutableStateOf<List<RecomendacionOcio>>(emptyList())
+        private set
+
+    /// Sin red o con un fallo, Ocio sale sin ellas.
+    fun cargarRecomendaciones() {
+        alcance.launch { recomendaciones = try { repo.recomendaciones() } catch (e: ErrorRed) { return@launch } catch (e: ErrorSocial) { return@launch } catch (e: SesionCerrada) { return@launch } }
+    }
+
+    fun quitarRecomendacion(id: String) {
+        val antes = recomendaciones
+        recomendaciones = antes.filter { it.id != id }
+        alcance.launch { if (!hacer("no se pudo quitar la recomendación.") { it.quitarRecomendacion(id) }) recomendaciones = antes }
+    }
+
     fun olvidar() {
+        recomendaciones = emptyList()
         carga?.cancel()
         datos = null
         error = null

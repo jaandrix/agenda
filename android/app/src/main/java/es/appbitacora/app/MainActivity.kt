@@ -20,6 +20,8 @@ import es.appbitacora.app.pantallas.social.SocialPantalla
 import es.appbitacora.app.pantallas.objetivos.FichaObjetivo
 import es.appbitacora.app.pantallas.objetivos.ObjetivosPantalla
 import es.appbitacora.app.pantallas.objetivos.ServicioObjetivos
+import es.appbitacora.app.pantallas.ocio.OcioPantalla
+import es.appbitacora.app.pantallas.ocio.ServicioOcio
 import es.appbitacora.app.pantallas.proyectos.ProyectosPantalla
 import es.appbitacora.app.pantallas.viajes.ServicioViajes
 import es.appbitacora.app.pantallas.viajes.ViajesPantalla
@@ -309,6 +311,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") })
     }
 
+    val ocio = remember(estado) { ServicioOcio(estado.ocio, estado.social, estado.preferencias, { estado.hacer(it) }, estado::guardar, estado::avisar, estado::saleUnMomento) { estado.abrirEnlace(contexto, it) } }
     val viajes = remember(estado) { ServicioViajes(estado.destino, { estado.hacer(it) }, estado::guardar) { estado.abrirMapa(contexto, it) } }
     val objetivos = remember(estado) { ServicioObjetivos(estado::medirObjetivos, estado::vistaObjetivo, estado::cambiarObjetivo, estado::tocarObjetivo, { estado.hacer(it) }, { estado.abrirWeb(contexto, "goals") }) }
 
@@ -339,6 +342,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                 estado::saleUnMomento, estado::avisar, { estado.abrirWeb(contexto, "documents") }, alMenu)
                             "social" -> SocialPantalla(estado.social, estado::avisar, { estado.abrirWeb(contexto, "friends") }, alMenu)
                             "proyectos" -> ProyectosPantalla(d, { estado.hacer(it) }, estado::guardar, alMenu)
+                            "ocio" -> OcioPantalla(d, ocio, alMenu)
                             "viajes" -> ViajesPantalla(d, viajes, ocultasEnCuenta || tapadas, alMenu)
                             "avisos" -> AvisosPantalla(d, avisosEventos, estado::ponerAvisosEventos, { estado.hacer(it) }, estado::avisar, { hoja = HojaAbierta.EditarCumple(it) }, alMenu)
                             "ajustes" -> {

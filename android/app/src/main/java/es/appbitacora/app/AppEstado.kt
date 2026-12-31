@@ -7,8 +7,11 @@ import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.DatosObjetivos
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.OperacionObjetivo
+import es.appbitacora.app.nucleo.BuscadorPortadas
 import es.appbitacora.app.nucleo.Destino
+import es.appbitacora.app.nucleo.EstadoOcio
 import es.appbitacora.app.nucleo.Huella
+import es.appbitacora.app.nucleo.Imagenes
 import es.appbitacora.app.nucleo.ProgramadorAvisos
 import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
@@ -93,6 +96,8 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     private val servidor = Servidor(cliente, auth, Entorno.archivos)
     val documentos = EstadoDocumentos(RepositorioDocumentos(app, servidor), viewModelScope, ::avisar) { hacer(it) }
     val social = EstadoSocial(RepositorioSocial(servidor), viewModelScope, ::avisar, ::guardar)
+
+    val ocio = EstadoOcio(Imagenes(app, Entorno.archivos), BuscadorPortadas(servidor, Entorno.transporte), preferencias, viewModelScope, ::guardar)
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
@@ -362,6 +367,10 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         if (runCatching { contexto.startActivity(i) }.isFailure) avisar("no hay navegador para abrir la web.")
     }
 
+    fun abrirEnlace(contexto: Context, url: String) {
+        if (runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure) avisar("no se pudo abrir el enlace.")
+    }
+
     /// La aplicación de mapas que tenga el móvil; si no hay ninguna, la web.
     fun abrirMapa(contexto: Context, lugar: String) {
         val q = Uri.encode(lugar)
@@ -387,6 +396,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             SyncFondo.quitar(getApplication())
             documentos.olvidar()
             social.olvidar()
+            ocio.imagenes.olvidar()
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)
             _bloqueo.value = false

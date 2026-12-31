@@ -42,6 +42,7 @@ import com.google.zxing.LuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.oned.EAN13Reader
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
@@ -74,7 +75,24 @@ object LectorQR {
         return null
     }
 
-    suspend fun leer(contexto: Context, imagen: Uri): String? = withContext(Dispatchers.IO) {
+    /// El ISBN del código de barras de un libro: trece cifras que empiezan por 978 o 979.
+    fun isbn(ancho: Int, alto: Int, puntos: IntArray): String? {
+        val pistas = mapOf(DecodeHintType.TRY_HARDER to true)
+        val fuente = RGBLuminanceSource(ancho, alto, puntos)
+        for (b in listOf(HybridBinarizer(fuente), GlobalHistogramBinarizer(fuente))) {
+            runCatching { EAN13Reader().decode(BinaryBitmap(b), pistas).text }.getOrNull()?.takeIf { it.startsWith("978") || it.startsWith("979") }?.let { return it }
+        }
+        return null
+    }
+
+    // En vertical el código queda de lado: se prueba también girado.
+    suspend fun isbn(contexto: Context, imagen: Uri): String? = conFoto(contexto, imagen) { w, h, p ->
+        isbn(w, h, p) ?: isbn(h, w, IntArray(p.size) { i -> p[(i % h) * w + (w - 1 - i / h)] })
+    }
+
+    suspend fun leer(contexto: Context, imagen: Uri): String? = conFoto(contexto, imagen, ::leer)
+
+    private suspend fun conFoto(contexto: Context, imagen: Uri, f: (Int, Int, IntArray) -> String?): String? = withContext(Dispatchers.IO) {
         runCatching {
             val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contexto.contentResolver.openInputStream(imagen)?.use { BitmapFactory.decodeStream(it, null, medidas) }
@@ -84,7 +102,7 @@ object LectorQR {
             val b = contexto.contentResolver.openInputStream(imagen)?.use { BitmapFactory.decodeStream(it, null, o) } ?: return@runCatching null
             val puntos = IntArray(b.width * b.height)
             b.getPixels(puntos, 0, b.width, 0, 0, b.width, b.height)
-            leer(b.width, b.height, puntos).also { b.recycle() }
+            f(b.width, b.height, puntos).also { b.recycle() }
         }.getOrNull()
     }
 }

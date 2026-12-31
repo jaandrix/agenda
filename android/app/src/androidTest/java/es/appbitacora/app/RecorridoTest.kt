@@ -29,6 +29,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.click
+import es.appbitacora.app.nucleo.TransporteArchivos
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -75,6 +77,7 @@ class RecorridoTest {
         val gastos = java.util.concurrent.CopyOnWriteArrayList(listOf("""{"id":"g1","grupo_id":"gr","tipo":"gasto","titulo":"cena del viernes","importe":90.00,"pagado_por":"m2","modo":"igual","fecha":"2026-12-20","categoria":"comida",
             "reparto":[{"miembro":"m1","importe":30},{"miembro":"m2","importe":30},{"miembro":"m3","importe":30}]}"""))
         @Volatile var compartidos = """[{"id":"ec1","remitente_id":"u2","destinatario_id":"prueba","nota":"¿te vienes?","evento":{"title":"concierto en la plaza","date":"2027-01-09","time":"21:00","place":"Plaza Mayor","eventType":"concierto"}}]"""
+        @Volatile var recomendaciones = """[{"id":3,"remitente_id":"u3","tipo":"book","entrada":{"title":"la casa de las olas","author":"Marta Gil","year":2020},"nota":"te va a encantar"}]"""
         fun huellas() = JsonObject(datos.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value.toString().hashCode().toString()) })
 
         @Synchronized
@@ -86,6 +89,8 @@ class RecorridoTest {
                 url.endsWith("/challenge") -> Respuesta(200, """{"id":"reto"}""")
                 url.endsWith("/verify") -> if ("123456" in cuerpo!!) Respuesta(200, sesion("[]")) else Respuesta(422, "{}")
                 "logout" in url -> Respuesta(204, "")
+                "functions/v1/portadas" in url -> Respuesta(200, """{"resultados":[{"titulo":"El faro","autor":"Ana Ruiz","anio":2019,"imagen":"https://portadas.test/faro.png"},{"titulo":"El faro del fin","autor":"Otra","anio":2001,"imagen":"https://portadas.test/otra.png"}]}""")
+                "rest/v1/recomendaciones" in url -> { if (metodo == "DELETE") recomendaciones = "[]"; Respuesta(200, recomendaciones) }
                 "geocoding-api" in url -> Respuesta(200, """{"results":[{"name":"Edimburgo","latitude":55.95,"longitude":-3.19,"country_code":"GB","country":"Reino Unido","timezone":"Europe/London"}]}""")
                 "api.open-meteo" in url -> Respuesta(200, """{"daily":{"time":["2027-01-04","2027-01-05"],"weather_code":[3,61],"temperature_2m_max":[7.4,5.6],"temperature_2m_min":[1.2,0.4],"precipitation_probability_max":[10,80]}}""")
                 "frankfurter" in url -> Respuesta(200, """{"rates":{"GBP":0.8512}}""")
@@ -162,6 +167,8 @@ class RecorridoTest {
     }
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
     private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performClick() }
+    /// Una pastilla de una fila que se desliza.
+    private fun pastilla(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performScrollTo().performClick() }
     private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); ui.onNodeWithContentDescription(que).performClick() }
     private fun cuando(que: String, f: () -> Boolean) = ui.waitUntil(que, 15_000) { f() }
     private fun plan() = nube.datos["dayPlanner"]
@@ -310,6 +317,19 @@ class RecorridoTest {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         listOf("ajustes", "sesion").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
         Entorno.transporte = { metodo, url, _, cuerpo, _ -> nube.responder(metodo, url, cuerpo) }
+        // Las portadas, de un color liso; lo demás sigue sin poder bajarse.
+        val antes = Entorno.archivos
+        if (antes !is ArchivosDePrueba) Entorno.archivos = ArchivosDePrueba(antes)
+    }
+
+    private class ArchivosDePrueba(private val otros: TransporteArchivos) : TransporteArchivos {
+        override suspend fun bajar(url: String, cabeceras: Map<String, String>, destino: File, maximo: Long): Int {
+            if ("portadas.test" !in url) return otros.bajar(url, cabeceras, destino, maximo)
+            val b = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(if ("faro" in url) 0xFF35506B.toInt() else 0xFF8A6A4A.toInt()) }
+            destino.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            return 200
+        }
+        override suspend fun subir(url: String, cabeceras: Map<String, String>, origen: File) = otros.subir(url, cabeceras, origen)
     }
 
     private fun acceder() {
@@ -909,7 +929,6 @@ class RecorridoTest {
             escribir("nueva tarea.", "comprar una cámara\ncambiar la rueda")
             tocar("añadir.")
             cuando("dos tareas") { p()["tareas"].lista.orEmpty().size == 2 }
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
             tocar("al plan de hoy.")
             cuando("en el plan") { dia("$hoy").any { it["title"].texto == "arreglar la bici: comprar una cámara" } && p()["tareas"].lista!![0]["estado"].texto == "curso" }
             tocar("hecho.")
@@ -927,7 +946,6 @@ class RecorridoTest {
             escribir("una decisión o un avance.", "mejor una cubierta nueva")
             tocar("apuntar.")
             cuando("diario") { p()["diario"].lista.orEmpty().size == 1 }
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
             Thread.sleep(700)
             captura("102-proyecto-abajo")
             atras()
@@ -949,7 +967,6 @@ class RecorridoTest {
                 ui.onNodeWithContentDescription(donde).performTextInput(que)
             }
             fun elDia(rotulo: String) {
-                androidx.test.espresso.Espresso.closeSoftKeyboard()
                 Thread.sleep(700)
                 ui.onNodeWithText(rotulo).performScrollTo().performClick()
                 tocar("elegir.")
@@ -971,7 +988,7 @@ class RecorridoTest {
             cuando("itinerario") { v()["itinerario"].lista.orEmpty().any { it["lugar"].texto == "Arthur's Seat" && it["dia"].texto == v()["startDate"].texto } }
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
             captura("111-viaje")
-            tocar("reservas.")
+            pastilla("reservas.")
             tocar("+ transporte.")
             escribir("desde dónde.", "Madrid")
             escribir("hasta dónde.", "Edimburgo")
@@ -981,7 +998,7 @@ class RecorridoTest {
             ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
             esperar("Madrid a Edimburgo")
             captura("113-reservas")
-            tocar("listas.")
+            pastilla("listas.")
             escribir("nueva lista, como qué llevar.", "maleta")
             tocar("crear.")
             cuando("lista") { v()["listas"].lista.orEmpty().size == 1 }
@@ -990,7 +1007,6 @@ class RecorridoTest {
             cuando("cosa") { v()["listas"].lista!![0]["items"].lista.orEmpty().size == 1 }
             tocarIcono("marcar paraguas")
             cuando("marcada") { v()["listas"].lista!![0]["items"].lista!![0]["hecho"].booleano == true }
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
             Thread.sleep(700)
             ui.onNodeWithText("destino.").performScrollTo().performClick()
             esperar("0,851 GBP")
@@ -998,6 +1014,65 @@ class RecorridoTest {
             atras()
             esperar("1 próximo.")
             captura("115-viajes")
+        }
+    }
+
+    // Ocio: una recomendación, un libro nuevo con su portada sola, la nota con medio punto, otra portada, un juego y una lista.
+    @Test
+    fun ocio() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("ocio")
+            fun e(t: String) = nube.datos["entries"].lista.orEmpty().firstOrNull { it["title"].texto == t }
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 10_000)
+                ui.onNodeWithContentDescription(donde).performScrollTo().performTextInput(que)
+            }
+            esperar("te va a encantar")
+            tocar("añadir.")
+            cuando("recomendado") { e("La casa de las olas")["status"].texto == "Por leer" && nube.recomendaciones == "[]" }
+            tocarIcono("añadir libro")
+            escribir("título.", "el faro")
+            escribir("autor.", "Ana Ruiz")
+            captura("120-libro")
+            tocar("guardar.")
+            cuando("libro") { e("El faro")["status"].texto == "Leyendo" && e("El faro")["categoryId"].texto == "cat_libro" }
+            cuando("portada") { e("El faro")["portada"].texto == "https://portadas.test/faro.png" }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            captura("121-ocio")
+            tocar("leyendo.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("tu nota"), 10_000)
+            ui.onNodeWithContentDescription("tu nota").performScrollTo().performTouchInput { click(percentOffset(0.68f, 0.5f)) }
+            esperar("3,5 de 5.")
+            captura("122-ficha")
+            pastilla("guardar nota.")
+            cuando("nota") { e("El faro")["rating"].toString() == "3" && e("El faro")["ratingMedia"].toString() == "3.5" }
+            ui.waitUntilDoesNotExist(hasContentDescription("tu nota"), 10_000)
+            tocar("leyendo.")
+            pastilla("cambiar portada.")
+            esperar("Otra, 2001")
+            captura("123-portadas")
+            tocarIcono("portada de El faro del fin")
+            cuando("otra portada") { e("El faro")["portada"].texto == "https://portadas.test/otra.png" }
+            ui.waitUntilDoesNotExist(hasText("Otra, 2001"), 10_000)
+            pastilla("juegos.")
+            tocarIcono("añadir videojuego")
+            escribir("título.", "tetris")
+            pastilla("switch.")
+            pastilla("físico.")
+            captura("124-juego")
+            tocar("guardar.")
+            cuando("juego") { e("Tetris")["platform"].texto == "Switch" && e("Tetris")["format"].texto == "fisico" }
+            ui.waitUntilDoesNotExist(hasText("guardar."), 10_000)
+            pastilla("listas.")
+            tocarIcono("nueva lista")
+            escribir("nombre.", "para el invierno")
+            ui.onNodeWithContentDescription("marcar El faro").performScrollTo().performClick()
+            tocar("guardar.")
+            cuando("lista") { nube.datos["cultureLists"].lista.orEmpty().any { it["name"].texto == "para el invierno" && it["entryIds"].lista.orEmpty().size == 1 } }
+            esperar("1 elemento.")
+            captura("125-listas")
         }
     }
 
