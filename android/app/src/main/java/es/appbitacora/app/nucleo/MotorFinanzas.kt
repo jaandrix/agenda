@@ -34,6 +34,13 @@ class MotorFinanzas(contexto: Context) {
         analizar(pedir(evaluar, llamada)).also { ultimas.remove(llamada); ultimas[llamada] = it; if (ultimas.size > 12) ultimas.remove(ultimas.keys.first()) }
     }
 
+    /// Un paso de algo que el motor lleva a medias (importar un extracto): no se recuerda, que lleva dentro el archivo entero.
+    suspend fun paso(doc: DocumentoBitacora, llamada: String): JsonElement = analizar(pasoTexto(doc, llamada))
+    suspend fun pasoTexto(doc: DocumentoBitacora, llamada: String): String = pagina.usar { evaluar, nueva ->
+        cargar(doc, evaluar, nueva)
+        pedir(evaluar, llamada)
+    }
+
     /// Lo último que respondió a esa llamada: se enseña al volver mientras se calcula lo de ahora.
     private val ultimas = LinkedHashMap<String, JsonElement>()
     fun ultima(llamada: String): JsonElement? = ultimas[llamada]

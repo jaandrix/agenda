@@ -106,3 +106,33 @@ object CifraFin {
     fun porcentaje(v: Double, signo: Boolean = false): String =
         (if (v <= -0.05) "−" else if (signo && v >= 0.05) "+" else "") + DecimalFormat("0.#", simbolos).format(BigDecimal.valueOf(abs(v)).setScale(1, RoundingMode.HALF_UP)) + "\u00a0%"
 }
+
+/// Lo que se ve antes de importar un extracto (vistaImport, finanzas-puente.js).
+@Serializable
+data class VistaImportacion(val cuenta: String = "", val cuentaDetectada: Boolean = false, val confirmada: Boolean = false, val cuentas: List<Cuenta> = emptyList(), val nuevas: Int = 0, val ya: Int = 0, val fuera: Int = 0,
+                            val total: Int = 0, val filas: List<Fila> = emptyList(), val conSaldo: Boolean = false, val formato: Formato = Formato(), val repetido: String = "") {
+    @Serializable data class Cuenta(val id: String, val nombre: String = "")
+    @Serializable data class Fila(val fila: Int, val dia: String = "", val concepto: String = "", val importe: Double? = null, val fuera: String = "", val ya: Boolean = false, val marcada: Boolean = false, val posible: String = "", val bloqueada: Boolean = false)
+    @Serializable data class Formato(val fechas: String = "", val decimal: String = "", val dudaFechas: Boolean = false, val dudaDecimal: Boolean = false, val preguntaFechas: Boolean = false, val preguntaDecimal: Boolean = false)
+
+    val nombreCuenta: String get() = cuentas.firstOrNull { it.id == cuenta }?.nombre ?: cuenta
+    val lista: Boolean get() = confirmada && !formato.dudaFechas && !formato.dudaDecimal
+    val boton: String get() = when {
+        !confirmada -> "elige la cuenta primero."
+        !lista -> "elige el formato primero."
+        nuevas == 0 -> "comprobar el saldo con el extracto."
+        else -> "importar $nuevas ${if (nuevas == 1) "movimiento" else "movimientos"}."
+    }
+}
+
+@Serializable
+data class ResultadoImportacion(val nuevos: Int = 0, val texto: String = "", val quitados: Int = 0, val cuadre: Cuadre? = null) {
+    @Serializable data class Sobra(val id: String, val dia: String = "", val concepto: String = "", val tipo: String = "", val importe: Double = 0.0, val marcado: Boolean = false)
+    @Serializable data class Falta(val dia: String = "", val concepto: String = "", val importe: Double = 0.0)
+    @Serializable data class Detalle(val desde: String = "", val hasta: String = "", val sobran: List<Sobra> = emptyList(), val faltan: List<Falta> = emptyList())
+    @Serializable data class Cuadre(val cuadra: Boolean = false, val esperado: Double = 0.0, val actual: Double = 0.0, val diff: Double = 0.0, val retenido: Double = 0.0, val saldoBanco: Double? = null, val cuenta: String = "", val detalle: Detalle? = null)
+}
+
+/// Cómo estaba Finanzas antes de la última importación, para poder deshacerla.
+@Serializable
+data class FotoImportacion(val cuando: Long, val texto: String, val foto: String)

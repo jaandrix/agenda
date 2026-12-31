@@ -93,6 +93,8 @@ import es.appbitacora.app.datos.booleano
 import es.appbitacora.app.pantallas.finanzas.Cifras
 import es.appbitacora.app.pantallas.finanzas.EditorMovimiento
 import es.appbitacora.app.pantallas.finanzas.FinanzasPantalla
+import es.appbitacora.app.pantallas.finanzas.FotosFinanzas
+import es.appbitacora.app.pantallas.finanzas.ImportarHoja
 import es.appbitacora.app.pantallas.finanzas.MovimientoAbierto
 import es.appbitacora.app.pantallas.finanzas.RepartoHoja
 import es.appbitacora.app.pantallas.finanzas.RevisarHoja
@@ -234,6 +236,7 @@ private sealed class HojaAbierta {
     class Movimiento(val a: MovimientoAbierto) : HojaAbierta()
     object Revisar : HojaAbierta()
     object Suscripciones : HojaAbierta()
+    object Importar : HojaAbierta()
     object Reparto : HojaAbierta()
     class Ficha(val a: FichaAbierta) : HojaAbierta()
     class Evento(val a: EventoAbierto) : HojaAbierta()
@@ -308,7 +311,8 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     val ocultasEnCuenta = d?.valor("blurFinances").booleano == true
     var tapadas by remember(ocultasEnCuenta) { mutableStateOf(ocultasEnCuenta || estado.preferencias.taparCifras) }
     val finanzas = remember(estado) {
-        ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") })
+        ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") },
+            FotosFinanzas(estado::fotoImportacion, estado::guardarFotoImportacion), estado::avisar, estado::saleUnMomento)
     }
 
     val ocio = remember(estado) { ServicioOcio(estado.ocio, estado.social, estado.preferencias, { estado.hacer(it) }, estado::guardar, estado::avisar, estado::saleUnMomento) { estado.abrirEnlace(contexto, it) } }
@@ -359,7 +363,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                                 }, { estado.hacer(it) }, { activa = "avisos" }, { estado.abrirWeb(contexto, "settings") }, { salir() }, alMenu)
                             }
                             "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
-                                { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }, { hoja = HojaAbierta.Reparto }) { hoja = HojaAbierta.Suscripciones }
+                                { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }, { hoja = HojaAbierta.Reparto }, { hoja = HojaAbierta.Suscripciones }) { hoja = HojaAbierta.Importar }
                             else -> MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, ::abrirVista, estado::sincronizar) { salir() }
                         }
                     }
@@ -395,6 +399,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
         HojaAbierta.Revisar -> RevisarHoja(d, finanzas, Cifras(tapadas), { hoja = HojaAbierta.Movimiento(MovimientoAbierto(it.id, it.tipo)) }) { if (hoja === HojaAbierta.Revisar) hoja = null }
         HojaAbierta.Reparto -> RepartoHoja(d, finanzas) { if (hoja === HojaAbierta.Reparto) hoja = null }
         HojaAbierta.Suscripciones -> SuscripcionesHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Suscripciones) hoja = null }
+        HojaAbierta.Importar -> ImportarHoja(d, finanzas, Cifras(tapadas)) { if (hoja === HojaAbierta.Importar) hoja = null }
         is HojaAbierta.Ficha -> androidx.compose.runtime.key(h) {
             FichaEvento(h.a, d, estado::guardar, { hoja = HojaAbierta.Evento(it) }, estado::avisar, estado::saleUnMomento) { if (hoja === h) hoja = null }
         }

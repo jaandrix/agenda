@@ -5,6 +5,7 @@ import android.os.SystemClock
 import es.appbitacora.app.datos.AvisosDeseados
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.DatosObjetivos
+import es.appbitacora.app.datos.FotoImportacion
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.OperacionObjetivo
 import es.appbitacora.app.nucleo.BuscadorPortadas
@@ -312,6 +313,12 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             avisar(e.message.orEmpty())
             null
         }
+    }
+
+    suspend fun fotoImportacion(): FotoImportacion? = (_fase.value as? Fase.Dentro)?.let { f -> withContext(Dispatchers.IO) { almacen.fotoImportacion(f.motor.uid) } }
+    suspend fun guardarFotoImportacion(foto: FotoImportacion?) {
+        val f = _fase.value as? Fase.Dentro ?: return
+        withContext(Dispatchers.IO) { almacen.guardarFotoImportacion(f.motor.uid, foto) }
     }
 
     private val dandoPorHechos = mutableSetOf<String>()

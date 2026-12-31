@@ -3,6 +3,7 @@ package es.appbitacora.app.nucleo
 import es.appbitacora.app.datos.AplicarOperaciones
 import es.appbitacora.app.datos.ContratoDatos
 import es.appbitacora.app.datos.DocumentoBitacora
+import es.appbitacora.app.datos.FotoImportacion
 import es.appbitacora.app.datos.JsonBitacora
 import es.appbitacora.app.datos.Operacion
 import es.appbitacora.app.datos.OperacionPendiente
@@ -144,6 +145,15 @@ class AlmacenLocal(private val raiz: File) {
     fun apartar(uid: String, texto: String) {
         val f = File(carpeta(uid), "apartadas.jsonl")
         if (!f.exists() || texto !in f.readText()) f.appendText(texto.replace("\n", " ") + "\n")
+    }
+
+    fun fotoImportacion(uid: String): FotoImportacion? = File(carpeta(uid), "importacion.json").takeIf { it.exists() }
+        ?.let { f -> runCatching { JsonBitacora.decodeFromString(FotoImportacion.serializer(), f.readText()) }.getOrNull() }
+
+    /// Si no cabe, se importa igual y solo falta poder deshacerlo.
+    fun guardarFotoImportacion(uid: String, foto: FotoImportacion?) {
+        val f = File(carpeta(uid), "importacion.json")
+        if (foto == null) f.delete() else runCatching { escribir(f, JsonBitacora.encodeToString(FotoImportacion.serializer(), foto)) }
     }
 
     fun borrar(uid: String) {

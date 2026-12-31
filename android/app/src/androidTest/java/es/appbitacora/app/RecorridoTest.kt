@@ -167,6 +167,12 @@ class RecorridoTest {
     }
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
     private fun tocar(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performClick() }
+    /// Baja hasta algo en la lista que lo tenga: la de una hoja o la que quede debajo.
+    private fun bajarA(que: androidx.compose.ui.test.SemanticsMatcher) = ui.waitUntil("está en una lista", 10_000) {
+        val listas = ui.onAllNodes(hasScrollToNodeAction())
+        listas.fetchSemanticsNodes().indices.reversed().any { runCatching { listas[it].performScrollToNode(que) }.isSuccess }
+    }
+
     /// Una pastilla de una fila que se desliza.
     private fun pastilla(texto: String) { ui.waitUntilAtLeastOneExists(hasText(texto), 10_000); ui.onNodeWithText(texto).performScrollTo().performClick() }
     private fun tocarIcono(que: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(que), 10_000); ui.onNodeWithContentDescription(que).performClick() }
@@ -1014,6 +1020,45 @@ class RecorridoTest {
             atras()
             esperar("1 próximo.")
             captura("115-viajes")
+        }
+    }
+
+    // Un extracto pegado: elegir la cuenta, quitar una fila, importar, ver que no cuadra, arreglarlo y deshacerlo todo.
+    @Test
+    fun importar() {
+        entrar()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            acceder()
+            abrirDelMenu("finanzas")
+            val antes = movimientos().size
+            tocar("movimientos.")
+            esperar("importar extracto.")
+            captura("130-movimientos")
+            tocar("importar extracto.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("o pega aquí el extracto."), 10_000)
+            captura("131-importar")
+            ui.onNodeWithContentDescription("o pega aquí el extracto.").performTextInput("Fecha;Concepto;Importe;Saldo\n${hoy.minusDays(3)};Panaderia Sol;-3,20;500,00\n${hoy.minusDays(2)};Libreria Luna;-18,75;481,25\n${hoy.minusDays(1)};Nomina;1200,00;1681,25")
+            tocar("ver las filas.")
+            esperar("elígela o confírmala")
+            tocar("banco.")
+            ui.waitUntilAtLeastOneExists(hasText("importar 3 movimientos."), 15_000)
+            captura("132-filas")
+            bajarA(hasContentDescription("marcar Libreria Luna"))
+            ui.onNodeWithContentDescription("marcar Libreria Luna").performClick()
+            tocar("importar 2 movimientos.")
+            cuando("importado") { movimientos().size == antes + 2 }
+            assertTrue(movimientos().any { it["bankNote"].texto == "Nomina" || it["note"].texto == "Nomina" })
+            esperar("el saldo no cuadra.")
+            captura("133-cuadre")
+            bajarA(hasText("fijar el saldo de partida."))
+            tocar("fijar el saldo de partida.")
+            cuando("saldo de partida") { nube.datos["financePro"]["accounts"]["bancos"]["balance0"].toString() != "900" }
+            esperar("y cuadra con el extracto")
+            bajarA(hasText("deshacer la importación."))
+            tocar("deshacer la importación.")
+            tocar("volver.")
+            cuando("deshecho") { movimientos().size == antes && nube.datos["financePro"]["accounts"]["bancos"]["balance0"].toString() == "900" }
+            assertEquals("[1]", nube.datos["financePro"]["loQueNoEntiendo"].toString())
         }
     }
 

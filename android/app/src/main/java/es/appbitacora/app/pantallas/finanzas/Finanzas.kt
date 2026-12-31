@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.FilaMov
+import es.appbitacora.app.datos.FotoImportacion
 import es.appbitacora.app.datos.Ids
 import es.appbitacora.app.datos.ModeloBusqueda
 import es.appbitacora.app.datos.ModeloCuentas
@@ -73,12 +74,17 @@ class ServicioFinanzas(
     val cambiar: suspend (String) -> JsonElement?,
     val preparar: () -> Unit,
     val web: () -> Unit,
+    val fotos: FotosFinanzas,
+    val avisar: (String) -> Unit,
+    val alSalir: () -> Unit,
 )
 
-// FinanzasView.swift: cuentas, plan, movimientos y resumen. Importar extractos, las inversiones y
-// las categorías se cambian en la web.
+/// La foto de antes de la última importación.
+class FotosFinanzas(val leer: suspend () -> FotoImportacion?, val guardar: suspend (FotoImportacion?) -> Unit)
+
+// FinanzasView.swift: cuentas, plan, movimientos y resumen. Las inversiones y las categorías se cambian en la web.
 @Composable
-fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boolean, tapar: (Boolean) -> Unit, volver: () -> Unit, editar: (id: String?, tipo: String) -> Unit, revisar: () -> Unit, repartir: () -> Unit, suscripciones: () -> Unit) {
+fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boolean, tapar: (Boolean) -> Unit, volver: () -> Unit, editar: (id: String?, tipo: String) -> Unit, revisar: () -> Unit, repartir: () -> Unit, suscripciones: () -> Unit, importar: () -> Unit) {
     var pestana by rememberSaveable { mutableStateOf("cuentas") }
     var rango by rememberSaveable { mutableStateOf("6m") }
     var vista by rememberSaveable { mutableStateOf("patrimonio") }
@@ -118,7 +124,7 @@ fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boole
                 pestanaCuentas(m, cifras, { rango = it }, { vista = it }, { editar(null, it) }, revisar, { cuenta = it; buscado = ""; pestana = "movimientos" }, s.web) { cambiar(it) }
             }
             "plan" -> plan?.valor?.let { pestanaPlan(it, cuentas?.valor, cifras, repartir) }
-            "movimientos" -> movimientos?.valor?.let { pestanaMovimientos(it, cifras, buscado, { buscado = it }, cuenta, { cuenta = it }, { editar(null, "expense") }) { f -> editar(f.id, f.tipo) } }
+            "movimientos" -> movimientos?.valor?.let { pestanaMovimientos(it, cifras, buscado, { buscado = it }, cuenta, { cuenta = it }, { editar(null, "expense") }, importar) { f -> editar(f.id, f.tipo) } }
             "resumen" -> resumen?.valor?.let { pestanaResumen(it, cifras, suscripciones) }
         }
     }
@@ -278,7 +284,7 @@ private fun LazyListScope.pestanaPlan(m: ModeloPlanificacion, c: ModeloCuentas?,
     }
 }
 
-private fun LazyListScope.pestanaMovimientos(m: ModeloBusqueda, cifras: Cifras, buscado: String, buscar: (String) -> Unit, cuenta: String, ponerCuenta: (String) -> Unit, nuevo: () -> Unit, abrir: (FilaMov) -> Unit) {
+private fun LazyListScope.pestanaMovimientos(m: ModeloBusqueda, cifras: Cifras, buscado: String, buscar: (String) -> Unit, cuenta: String, ponerCuenta: (String) -> Unit, nuevo: () -> Unit, importar: () -> Unit, abrir: (FilaMov) -> Unit) {
     item(key = "buscador") {
         Row(Modifier.fillMaxWidth().clip(CircleShape).background(Lienzo.tarjeta).padding(horizontal = Medida.m), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
@@ -287,6 +293,12 @@ private fun LazyListScope.pestanaMovimientos(m: ModeloBusqueda, cifras: Cifras, 
         }
     }
     item(key = "filtro") { Chips(listOf("" to "todas.") + m.cuentas.map { it.id to it.nombre.lowercase() + "." }, cuenta, elegir = ponerCuenta) }
+    item(key = "importar") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
+            Acceso("nuevo.", "coin", true, Modifier.weight(1f), nuevo)
+            Acceso("importar extracto.", "bank", false, Modifier.weight(1f), importar)
+        }
+    }
     if (m.grupos.isEmpty()) item(key = "nada") {
         Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
             EstadoVacio(if (buscado.isNotBlank() || cuenta.isNotEmpty()) "ningún movimiento coincide." else "todavía no hay movimientos.", "finanzas")
