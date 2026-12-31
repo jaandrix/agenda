@@ -44,6 +44,7 @@ import es.appbitacora.app.nucleo.InterpreteApuntar
 import es.appbitacora.app.nucleo.MotorFinanzas
 import es.appbitacora.app.nucleo.MotorParado
 import es.appbitacora.app.nucleo.MotorSync
+import es.appbitacora.app.nucleo.PreciosInversion
 import es.appbitacora.app.nucleo.Preferencias
 import es.appbitacora.app.nucleo.RemotoSupabase
 import es.appbitacora.app.nucleo.SesionCerrada
@@ -106,6 +107,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
 
     val ocio = EstadoOcio(Imagenes(app, Entorno.archivos), BuscadorPortadas(servidor, Entorno.transporte), preferencias, viewModelScope, ::guardar)
 
+    val precios = PreciosInversion(servidor, finanzas, preferencias, ::guardar)
     val bandeja = EstadoBandeja(servidor, ::guardar, ::avisar)
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
@@ -323,6 +325,9 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /// Los precios de lo invertido, cada minuto con Finanzas a la vista.
+    suspend fun actualizarPrecios(forzar: Boolean) { (_fase.value as? Fase.Dentro)?.motor?.documento?.value?.let { precios.actualizar(it, forzar) } }
+
     suspend fun fotoImportacion(): FotoImportacion? = (_fase.value as? Fase.Dentro)?.let { f -> withContext(Dispatchers.IO) { almacen.fotoImportacion(f.motor.uid) } }
     suspend fun guardarFotoImportacion(foto: FotoImportacion?) {
         val f = _fase.value as? Fase.Dentro ?: return
@@ -433,6 +438,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             _bloqueo.value = false
             _avisosEventos.value = false
             withContext(Dispatchers.Default) { ProgramadorAvisos.olvidar(getApplication()); Widgets.actualizar(getApplication()) }
+            precios.olvidar()
             finanzas.olvidar()
             withContext(Dispatchers.IO) { auth.salir() }
         }

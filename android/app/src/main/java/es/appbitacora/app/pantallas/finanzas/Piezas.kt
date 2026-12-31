@@ -53,10 +53,10 @@ class Leido<T>(val valor: T?, val error: String?)
 
 /// Pregunta al motor cada vez que cambian los datos o la llamada. Mientras calcula, se ve lo último que respondió.
 @Composable
-fun <T> leerFinanzas(motor: MotorFinanzas, doc: DocumentoBitacora, llamada: String, forma: KSerializer<T>, conUltima: Boolean = true): Leido<T> {
+fun <T> leerFinanzas(motor: MotorFinanzas, doc: DocumentoBitacora, llamada: String, forma: KSerializer<T>, conUltima: Boolean = true, vuelta: Int = 0): Leido<T> {
     fun modelo(j: JsonElement?) = j?.let { runCatching { JsonFinanzas.decodeFromJsonElement(forma, it) }.getOrNull() }
     var r by remember(forma) { mutableStateOf(Leido(if (conUltima) modelo(motor.ultima(llamada)) else null, null)) }
-    LaunchedEffect(doc, llamada) {
+    LaunchedEffect(doc, llamada, vuelta) {
         r = try {
             val j = motor.leer(doc, llamada)
             val m = withContext(Dispatchers.Default) { modelo(j) }

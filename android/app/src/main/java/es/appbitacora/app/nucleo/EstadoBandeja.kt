@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.SerializationException
-import java.io.IOException
 
 data class PropuestasPendientes(val filas: List<FilaBandeja> = emptyList(), val enLaWeb: Int = 0)
 
@@ -64,7 +63,7 @@ class EstadoBandeja(private val servidor: Servidor, private val guardar: suspend
                 avisadas = _pendientes.value.filas.map { it.id }.toSet()
             }
             porBorrar = aplicar.isNotEmpty() || leidas.any { it.ref in atendidas && it.ref !in confirmadas }
-        } catch (_: IOException) {
+        } catch (_: ErrorRed) {
         } catch (_: SesionCerrada) {
         } catch (_: SerializationException) {
         } finally {

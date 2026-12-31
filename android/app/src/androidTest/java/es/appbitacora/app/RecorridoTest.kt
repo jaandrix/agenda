@@ -91,6 +91,8 @@ class RecorridoTest {
                 url.endsWith("/challenge") -> Respuesta(200, """{"id":"reto"}""")
                 url.endsWith("/verify") -> if ("123456" in cuerpo!!) Respuesta(200, sesion("[]")) else Respuesta(422, "{}")
                 "logout" in url -> Respuesta(204, "")
+                "functions/v1/cotizaciones" in url -> Respuesta(200, if ("buscar" in cuerpo!!) """{"resultados":[{"fuente":"coingecko","id":"bitcoin","nombre":"Bitcoin","simbolo":"BTC","tipo":"cripto"}]}"""
+                    else """{"cripto":{"bitcoin":{"eur":50000,"cambio24h":1.5}},"valores":{}}""")
                 "functions/v1/portadas" in url -> Respuesta(200, """{"resultados":[{"titulo":"El faro","autor":"Ana Ruiz","anio":2019,"imagen":"https://portadas.test/faro.png"},{"titulo":"El faro del fin","autor":"Otra","anio":2001,"imagen":"https://portadas.test/otra.png"}]}""")
                 "rest/v1/recomendaciones" in url -> { if (metodo == "DELETE") recomendaciones = "[]"; Respuesta(200, recomendaciones) }
                 "geocoding-api" in url -> Respuesta(200, """{"results":[{"name":"Edimburgo","latitude":55.95,"longitude":-3.19,"country_code":"GB","country":"Reino Unido","timezone":"Europe/London"}]}""")
@@ -1365,6 +1367,66 @@ class RecorridoTest {
             abrirDelMenu("conexiones")
             esperar("relacionados.")
             captura("173-conexiones")
+        }
+    }
+
+    // Inversiones: una cuenta nueva, una compra con su precio del momento, el plan, el mes y el objetivo.
+    @Test
+    fun inversiones() {
+        entrar()
+        abrirApp {
+            acceder()
+            fun cuenta() = nube.datos["financeProfile"]["investmentAccounts"].lista?.lastOrNull()
+            fun posicion() = cuenta()["posiciones"].lista?.firstOrNull()
+            fun escribir(donde: String, que: String) {
+                ui.waitUntilAtLeastOneExists(hasContentDescription(donde), 15_000)
+                ui.onNodeWithContentDescription(donde).performScrollTo().performTextInput(que)
+            }
+            fun guardar(boton: String = "guardar.") { tocar(boton); ui.waitUntilDoesNotExist(hasText(boton), 15_000) }
+            abrirDelMenu("finanzas")
+            ui.waitUntilAtLeastOneExists(hasText("2196,40", substring = true), 60_000)
+            bajarA(hasText("+ inversión."))
+            tocar("+ inversión.")
+            escribir("Trade Republic, MyInvestor.", "cripto")
+            guardar("crear la cuenta.")
+            cuando("cuenta") { cuenta()["name"].texto == "cripto" }
+            esperar("cuenta de inversión.")
+            tocar("+ compra o venta.")
+            escribir("bitcoin, VWCE, un isin.", "bitco")
+            ui.waitUntilAtLeastOneExists(hasText("Bitcoin"), 15_000)
+            tocar("Bitcoin")
+            escribir("cantidad.", "0,5")
+            escribir("precio por unidad.", "40.000")
+            captura("190-compra")
+            guardar()
+            cuando("compra") { posicion()["operaciones"].lista?.singleOrNull()["precio"].toString() == "40000" }
+            esperar("Bitcoin")
+            ui.waitUntilAtLeastOneExists(hasText("+5000,00", substring = true), 20_000)
+            captura("191-inversion")
+            quieto(ui.onAllNodesWithText("Bitcoin").onFirst()).performClick()
+            esperar("el plan.")
+            tocar("cambiar.")
+            escribir("por qué la tienes.", "a largo plazo")
+            guardar()
+            cuando("plan") { posicion()["plan"]["motivo"].texto == "a largo plazo" }
+            captura("192-posicion")
+            tocarIcono("volver")
+            esperar("cuenta de inversión.")
+            bajarA(hasText("cuenta en tu patrimonio."))
+            tocarIcono("cuenta en tu patrimonio.")
+            cuando("fuera del patrimonio") { cuenta()["enPatrimonio"].booleano == false }
+            captura("193-cuenta")
+            tocarIcono("volver")
+            esperar("resumen.")
+            tocar("resumen.")
+            bajarA(hasText("camino al objetivo."))
+            tocar("cambiar.")
+            ui.waitUntilAtLeastOneExists(hasContentDescription("inversión."), 15_000)
+            Thread.sleep(700)
+            escribir("inversión.", "1.500,50")
+            guardar()
+            cuando("objetivo") { nube.datos["financeProfile"]["investedTarget"].toString() == "1500.5" && nube.datos["financeProfile"]["cashTarget"].toString() == "5000" }
+            captura("194-objetivo")
         }
     }
 

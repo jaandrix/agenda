@@ -62,7 +62,13 @@ import es.appbitacora.app.diseno.TonoCapsula
 import es.appbitacora.app.diseno.pulsable
 import es.appbitacora.app.diseno.tarjeta
 import es.appbitacora.app.nucleo.MotorFinanzas
+import es.appbitacora.app.nucleo.PreciosInversion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import es.appbitacora.app.nucleo.MotorFinanzas.Companion.llamada
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -77,12 +83,16 @@ class ServicioFinanzas(
     val fotos: FotosFinanzas,
     val avisar: (String) -> Unit,
     val alSalir: () -> Unit,
-)
+    val precios: PreciosInversion,
+    val actualizarPrecios: suspend (forzar: Boolean) -> Unit,
+) {
+    suspend fun pedirPrecios() = actualizarPrecios(true)
+}
 
 /// La foto de antes de la última importación.
 class FotosFinanzas(val leer: suspend () -> FotoImportacion?, val guardar: suspend (FotoImportacion?) -> Unit)
 
-// FinanzasView.swift: cuentas, plan, movimientos y resumen. Las inversiones y las categorías se cambian en la web.
+// FinanzasView.swift: cuentas, plan, movimientos y resumen. Las categorías se cambian en la web.
 @Composable
 fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boolean, tapar: (Boolean) -> Unit, volver: () -> Unit, editar: (id: String?, tipo: String) -> Unit, revisar: () -> Unit, repartir: () -> Unit, suscripciones: () -> Unit, importar: () -> Unit) {
     var pestana by rememberSaveable { mutableStateOf("cuentas") }
@@ -95,15 +105,25 @@ fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boole
     val alcance = rememberCoroutineScope()
     fun cambiar(l: String) { alcance.launch { s.cambiar(l) } }
 
+    var inversion by rememberSaveable { mutableStateOf<String?>(null) }
+    var nuevaInversion by remember { mutableStateOf(false) }
+    var objetivo by remember { mutableStateOf(false) }
+    val vuelta by s.precios.vuelta.collectAsStateWithLifecycle(context = Dispatchers.Main)
+
     LaunchedEffect(doc) { delay(300); s.preparar() }
+    val ciclo = LocalLifecycleOwner.current
+    LaunchedEffect(ciclo) { ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { s.actualizarPrecios(false); delay(60_000) } } }
+    inversion?.let { id -> InversionPantalla(id, doc, s, cifras) { inversion = null }; return }
+    if (nuevaInversion) NuevaInversionHoja(s, { inversion = it }) { nuevaInversion = false }
+    if (objetivo) ObjetivoHoja(doc, s) { objetivo = false }
     LaunchedEffect(buscado) { if (buscado.isNotBlank()) delay(200); filtro = buscado.trim() }
 
     val cuentas = if (pestana == "cuentas" || pestana == "plan")
-        leerFinanzas(s.motor, doc, llamada("pestana", "cuentas", objeto("rango" to js(rango), "ver" to js(vista)).toString()), ModeloCuentas.serializer()) else null
+        leerFinanzas(s.motor, doc, llamada("pestana", "cuentas", objeto("rango" to js(rango), "ver" to js(vista)).toString()), ModeloCuentas.serializer(), vuelta = vuelta) else null
     val plan = if (pestana == "plan") leerFinanzas(s.motor, doc, llamada("pestana", "planificacion", "{}"), ModeloPlanificacion.serializer()) else null
     val movimientos = if (pestana == "movimientos")
         leerFinanzas(s.motor, doc, llamada("buscar", objeto("search" to js(filtro), "account" to js(cuenta)).toString()), ModeloBusqueda.serializer()) else null
-    val resumen = if (pestana == "resumen") leerFinanzas(s.motor, doc, llamada("pestana", "resumen", "{}"), ModeloResumen.serializer()) else null
+    val resumen = if (pestana == "resumen") leerFinanzas(s.motor, doc, llamada("pestana", "resumen", "{}"), ModeloResumen.serializer(), vuelta = vuelta) else null
     val leido = movimientos ?: resumen ?: plan ?: cuentas
 
     LazyColumn(
@@ -121,17 +141,17 @@ fun FinanzasPantalla(doc: DocumentoBitacora, s: ServicioFinanzas, tapadas: Boole
         else if (leido?.valor == null) item(key = "calculando") { Box(Modifier.tarjeta()) { EstadoVacio("haciendo cuentas…", "finanzas") } }
         when (pestana) {
             "cuentas" -> cuentas?.valor?.let { m ->
-                pestanaCuentas(m, cifras, { rango = it }, { vista = it }, { editar(null, it) }, revisar, { cuenta = it; buscado = ""; pestana = "movimientos" }, s.web) { cambiar(it) }
+                pestanaCuentas(m, cifras, { rango = it }, { vista = it }, { editar(null, it) }, revisar, { cuenta = it; buscado = ""; pestana = "movimientos" }, { inversion = it }, { nuevaInversion = true }) { cambiar(it) }
             }
             "plan" -> plan?.valor?.let { pestanaPlan(it, cuentas?.valor, cifras, repartir) }
             "movimientos" -> movimientos?.valor?.let { pestanaMovimientos(it, cifras, buscado, { buscado = it }, cuenta, { cuenta = it }, { editar(null, "expense") }, importar) { f -> editar(f.id, f.tipo) } }
-            "resumen" -> resumen?.valor?.let { pestanaResumen(it, cifras, suscripciones) }
+            "resumen" -> resumen?.valor?.let { pestanaResumen(it, cifras, suscripciones) { objetivo = true } }
         }
     }
 }
 
 private fun LazyListScope.pestanaCuentas(m: ModeloCuentas, cifras: Cifras, ponerRango: (String) -> Unit, ponerVista: (String) -> Unit, nuevo: (String) -> Unit, revisar: () -> Unit,
-                                         verCuenta: (String) -> Unit, web: () -> Unit, cambiar: (String) -> Unit) {
+                                         verCuenta: (String) -> Unit, verInversion: (String) -> Unit, nuevaInversion: () -> Unit, cambiar: (String) -> Unit) {
     item(key = "grafica") { GraficaPatrimonio(m.grafica, cifras, ponerRango, ponerVista) }
     item(key = "nuevos") {
         Row(horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
@@ -191,13 +211,13 @@ private fun LazyListScope.pestanaCuentas(m: ModeloCuentas, cifras: Cifras, poner
         }
     }
     val p = m.patrimonio
-    if (p != null && (p.inversiones.isNotEmpty() || p.ahorro.isNotEmpty())) item(key = "todo") {
-        Bloque("todo tu dinero.", "en la web." to web) {
+    if (p != null) item(key = "todo") {
+        Bloque("todo tu dinero.", "+ inversión." to nuevaInversion) {
             FilaDato("en total.", cifras(p.total))
             p.ahorro.forEach { FilaDato("${it.nombre.lowercase()}.", cifras(it.valor)) }
             p.inversiones.forEach { x ->
                 Separador()
-                Row(Modifier.fillMaxWidth().padding(vertical = Medida.xs), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().pulsable(0.98f) { verInversion(x.id) }.padding(vertical = Medida.xs), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${x.nombre}.", style = Letra.cuerpoFuerte, color = Lienzo.tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (x.etiquetas.isNotEmpty()) Text(x.etiquetas, style = Letra.pie, color = Lienzo.tintaSecundaria)
@@ -319,7 +339,7 @@ private fun LazyListScope.pestanaMovimientos(m: ModeloBusqueda, cifras: Cifras, 
     }
 }
 
-private fun LazyListScope.pestanaResumen(m: ModeloResumen, cifras: Cifras, suscripciones: () -> Unit) {
+private fun LazyListScope.pestanaResumen(m: ModeloResumen, cifras: Cifras, suscripciones: () -> Unit, objetivo: () -> Unit) {
     listOf("este mes." to m.esteMes, "mes anterior." to m.mesAnterior).forEach { (titulo, x) ->
         item(key = titulo) {
             val neto = x.entra - x.sale
@@ -366,10 +386,10 @@ private fun LazyListScope.pestanaResumen(m: ModeloResumen, cifras: Cifras, suscr
     }
     item(key = "objetivo") {
         val o = m.objetivo
-        Bloque("camino al objetivo.") {
+        Bloque("camino al objetivo.", (if (o.objetivo > 0) "cambiar." else "poner uno.") to objetivo) {
             if (o.objetivo > 0) BarraFina(o.actual / o.objetivo, Lienzo.naranja)
             Text(when {
-                o.objetivo == 0.0 -> "tu patrimonio es de ${cifras(o.actual)}. ponte un objetivo en la web para ver cuándo llegas."
+                o.objetivo == 0.0 -> "tu patrimonio es de ${cifras(o.actual)}. ponte un objetivo para ver cuándo llegas."
                 o.conseguido -> "objetivo conseguido: tienes ${cifras(o.actual)} de ${cifras(o.objetivo)}."
                 o.ritmo <= 0 || o.mesesHasta == null -> "a este ritmo no llegas: en los últimos meses tu patrimonio ${if (o.ritmo < 0) "baja" else "no crece"}. te faltan ${cifras(o.objetivo - o.actual)}."
                 else -> "al ritmo de los últimos meses (${cifras(o.ritmo)} al mes) llegarías en ${o.mesesHasta} ${if (o.mesesHasta == 1) "mes" else "meses"}. te faltan ${cifras(o.objetivo - o.actual)}."

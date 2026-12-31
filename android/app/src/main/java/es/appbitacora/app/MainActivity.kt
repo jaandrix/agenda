@@ -322,7 +322,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
     var tapadas by remember(ocultasEnCuenta) { mutableStateOf(ocultasEnCuenta || estado.preferencias.taparCifras) }
     val finanzas = remember(estado) {
         ServicioFinanzas(estado.finanzas, estado::cambiarFinanzas, estado::prepararFinanzas, { estado.abrirWeb(contexto, "finances") },
-            FotosFinanzas(estado::fotoImportacion, estado::guardarFotoImportacion), estado::avisar, estado::saleUnMomento)
+            FotosFinanzas(estado::fotoImportacion, estado::guardarFotoImportacion), estado::avisar, estado::saleUnMomento, estado.precios, estado::actualizarPrecios)
     }
 
     val ocio = remember(estado) { ServicioOcio(estado.ocio, estado.social, estado.preferencias, { estado.hacer(it) }, estado::guardar, estado::avisar, estado::saleUnMomento) { estado.abrirEnlace(contexto, it) } }

@@ -107,7 +107,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 - Panorama: la gráfica del saldo (está en Finanzas) y las tarjetas elegibles, que siguen en la web como en el iPhone.
 
-- Finanzas: fichas de inversión, salud, objetivo y las copias de la nube. Están en la web.
+- Finanzas: salud (cierre del mes, colchones, bizums), las categorías, la lista de deseos y las copias de la nube. Están en la web.
 - Eventos: los partidos de tus equipos y la tarea de «valorar» que la web crea al pasar un estreno.
 - Viajes: los documentos del viaje, los festivos del destino y el mapa dentro de la app.
 - Convertir una tarea en recurrente.
@@ -121,6 +121,7 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 - **Profesorado.** La semana y el día de cada clase, dar una sesión, lo que quedó sin dar, la nota de cada clase y quién ha entregado cada deber; en la ficha, el avance del temario, los alumnos, el horario y las notas. Tres operaciones que solo tocan `profesorado`. El cuadrante, correr el temario, importar y exportar siguen en la web.
 - **Conexiones.** Lo que se relaciona con cada viaje, equipo, persona, etiqueta, asignatura, lugar o nota con enlaces, con su dibujo. Solo lee.
 - **Propuestas.** Lo que dejan Claude, ChatGPT o el correo: tareas, eventos, notas, rutinas, enlaces, viajes, cumpleaños, documentos, envíos y entradas con QR se aplican solos; los gastos, los ingresos y los borrados esperan a que se validen aquí. Con historial y deshacer. Una propuesta se borra del servidor solo cuando la nube ya la tiene en `registroConector`. Lo demás (ocio, despensa, estudios, traspasos, ahorros, inversiones, extractos, lo dictado a Siri) y deshacer lo que aplicó la web se queda en la web.
+- **Inversiones (`pantallas/finanzas/Inversiones.kt`).** Cada cuenta con lo que vale, lo puesto y lo ganado; sus posiciones, compras y ventas con coste medio, el plan de cada una, el mes, la proyección (solo un fondo), los datos del fondo y el histórico; cuentas nuevas y el objetivo de patrimonio. Las cuentas las hace el motor de la web. Los precios se piden a `cotizaciones` cada minuto con Finanzas a la vista y los últimos se quedan en el móvil.
 - Las pruebas del emulador esperan a que la pantalla no se mueva antes de tocar: con el teclado subiendo, el toque caía fuera.
 
 ## Reglas para cada bloque
@@ -135,8 +136,8 @@ SwiftUI). **La referencia es la app de iPhone, no la web**: cada pantalla se por
 
 ## Siguientes apartados, por orden
 
-Queda en la web, de Finanzas, las fichas de inversión. La referencia es su carpeta en `ios/BitacoraApp/BitacoraNative/Features/`.
-Después, publicación, cuando Alejandro lo pida.
+No queda ningún apartado sin versión nativa; lo que falta de cada uno está en «Lo que no hace todavía». Lo siguiente es una
+prueba con un Android real y una cuenta de verdad. Después, publicación, cuando Alejandro lo pida.
 
 ### Publicación (cuando Alejandro lo pida)
 Firma de release (keystore en secretos de GitHub), `bundleRelease`, ficha de Play, icono definitivo (hoy es una «b.»

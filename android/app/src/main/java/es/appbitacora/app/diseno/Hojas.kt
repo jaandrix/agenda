@@ -171,14 +171,14 @@ object CamposConFoco { var cuantos by mutableIntStateOf(0); internal set }
 @Composable
 fun CampoTexto(valor: String, cambiar: (String) -> Unit, pista: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.cuerpo,
                lineas: Int = 1, tinta: Color = Lienzo.tinta, tintaPista: Color = Lienzo.tintaTerciaria,
-               teclado: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), acciones: KeyboardActions = KeyboardActions.Default) {
+               teclado: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), acciones: KeyboardActions = KeyboardActions.Default, etiqueta: String = pista) {
     var conFoco by remember { mutableStateOf(false) }
     if (conFoco) DisposableEffect(Unit) { CamposConFoco.cuantos++; onDispose { CamposConFoco.cuantos-- } }
     BasicTextField(
         value = valor, onValueChange = cambiar, singleLine = lineas == 1, maxLines = lineas,
         textStyle = estilo.copy(color = tinta), cursorBrush = SolidColor(if (tinta == Lienzo.tinta) Lienzo.naranja else tinta),
         keyboardOptions = teclado, keyboardActions = acciones,
-        modifier = modifier.fillMaxWidth().onFocusChanged { conFoco = it.isFocused }.semantics { contentDescription = pista },
+        modifier = modifier.fillMaxWidth().onFocusChanged { conFoco = it.isFocused }.semantics { contentDescription = etiqueta },
         decorationBox = { interior ->
             Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = Medida.toque), contentAlignment = Alignment.CenterStart) {
                 if (valor.isEmpty()) Text(pista, style = estilo, color = tintaPista)

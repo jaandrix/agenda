@@ -20,6 +20,11 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("avisosEventos", false)
         set(v) = p.edit().putBoolean("avisosEventos", v).apply()
 
+    /// Los últimos precios de las inversiones (`bitacora-precios` en la web).
+    var precios: String?
+        get() = p.getString("precios", null)
+        set(v) = p.edit().putString("precios", v).apply()
+
     /// La cuenta abierta: los widgets leen su copia sin arrancar la app.
     var uid: String?
         get() = p.getString("uid", null)
@@ -63,7 +68,7 @@ class Preferencias(contexto: Context) {
 
     /// Al salir de la cuenta: no queda nada suyo; la apariencia es del móvil y se queda.
     fun olvidar(uid: String) {
-        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid").remove("estudiosPlegadas")
+        val e = p.edit().remove("borrador.$uid").remove("borradorEn.$uid").remove("avisosEventos").remove("bloqueo").remove("uid").remove("estudiosPlegadas").remove("precios")
         p.all.keys.filter { it.startsWith("visita.") || it.startsWith("ocio.") }.forEach { e.remove(it) }
         e.apply()
     }

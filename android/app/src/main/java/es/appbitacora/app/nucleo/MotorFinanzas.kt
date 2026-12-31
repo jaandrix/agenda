@@ -27,6 +27,8 @@ class MotorFinanzas(contexto: Context) {
     private var dia: String? = null
     private var sinPreparar = true
     private var ultimaPreparacion: String? = null
+    /// Los últimos precios de las inversiones: no van en el documento, así que cada página nueva los recibe al empezar.
+    var precios: String? = null
 
     /// Lee una función de `__fin`. El texto es el JSON que devuelve.
     suspend fun leer(doc: DocumentoBitacora, llamada: String): JsonElement = pagina.usar { evaluar, nueva ->
@@ -85,7 +87,11 @@ class MotorFinanzas(contexto: Context) {
     private suspend fun cargar(doc: DocumentoBitacora, evaluar: suspend (String) -> String, nueva: Boolean) {
         val hoy = Fechas.dia().toString()
         val valores = CLAVES.map { doc.valor(it) }
-        if (nueva) { puesto = null; ultimaPreparacion = null }
+        if (nueva) {
+            puesto = null
+            ultimaPreparacion = null
+            precios?.let { pedir(evaluar, llamada("inversionPrecios", it)) }
+        }
         if (dia != hoy) {
             dia = hoy
             sinPreparar = true
