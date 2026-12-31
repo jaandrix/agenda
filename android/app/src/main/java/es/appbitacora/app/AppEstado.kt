@@ -51,6 +51,7 @@ import es.appbitacora.app.nucleo.SyncFondo
 import es.appbitacora.app.nucleo.ArchivosPorHttp
 import es.appbitacora.app.nucleo.TransporteArchivos
 import es.appbitacora.app.nucleo.Servidor
+import es.appbitacora.app.nucleo.EstadoBandeja
 import es.appbitacora.app.nucleo.EstadoDocumentos
 import es.appbitacora.app.nucleo.EstadoSocial
 import es.appbitacora.app.nucleo.RepositorioSocial
@@ -104,6 +105,8 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
     val social = EstadoSocial(RepositorioSocial(servidor), viewModelScope, ::avisar, ::guardar)
 
     val ocio = EstadoOcio(Imagenes(app, Entorno.archivos), BuscadorPortadas(servidor, Entorno.transporte), preferencias, viewModelScope, ::guardar)
+
+    val bandeja = EstadoBandeja(servidor, ::guardar, ::avisar)
 
     private val _fase = MutableStateFlow<Fase>(Fase.Cargando)
     val fase: StateFlow<Fase> = _fase.asStateFlow()
@@ -209,7 +212,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 when (f.motor.sincronizar()) {
-                    FinSync.BIEN -> espera = ESPERA_MINIMA
+                    FinSync.BIEN -> { espera = ESPERA_MINIMA; bandeja.revisar(f.motor) }
                     FinSync.REINTENTAR -> {
                         val ms = espera
                         espera = minOf(espera * 2, ESPERA_MAXIMA)
@@ -423,6 +426,7 @@ class AppEstado(app: Application) : AndroidViewModel(app) {
             SyncFondo.quitar(getApplication())
             documentos.olvidar()
             social.olvidar()
+            bandeja.olvidar()
             ocio.imagenes.olvidar()
             f.motor.cerrar(borrar = true)
             preferencias.olvidar(f.motor.uid)

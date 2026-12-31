@@ -21,7 +21,7 @@ object Apartados {
     val nativos = mapOf("calendar" to "calendario", "planner" to "plan", "habits" to "rutinas", "notes" to "notas", "finances" to "finanzas", "events" to "eventos",
         "avisos" to "avisos", "settings" to "ajustes", "studies" to "estudios", "compra" to "despensa", "goals" to "objetivos", "documents" to "documentos", "friends" to "social",
         "projects" to "proyectos", "travels" to "viajes", "culture" to "ocio", "links" to "enlaces", "actualizaciones" to "envios", "collectibles" to "coleccionables", "work" to "empleo", "tags" to "etiquetas", "home" to "panorama",
-        "profesorado" to "profesorado", "graph" to "conexiones")
+        "profesorado" to "profesorado", "graph" to "conexiones", "bandeja" to "propuestas")
 
     val perfiles = listOf("estudiante" to "estudiante.", "trabajador" to "trabajo.", "ambos" to "las dos.")
 

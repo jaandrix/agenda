@@ -63,6 +63,7 @@ object AplicarOperaciones {
         is OperacionEtiqueta -> op.aplicar(valores)
         is OperacionLista -> op.aplicar(valores)
         is OperacionProfesorado -> op.aplicar(valores)
+        is OperacionBandeja -> op.aplicar(valores)
     }
 }
 

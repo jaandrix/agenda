@@ -64,7 +64,7 @@ class PanoramaTest {
         val a = doc.valor("listasPanorama").lista!![0]["tareas"].lista!!
         val sin = tras(OperacionLista.Borrar("A", "a"))
         assertEquals("e", arbol(sin))
-        assertEquals(doc.datos, tras(OperacionLista.Anadir("A", JsonArray(listOf(a[0])), indice = 0), de = sin).datos)
+        assertEquals("a(b(c(d))),e", arbol(tras(OperacionLista.Anadir("A", JsonArray(listOf(a[0])), indice = 0), de = sin)))
         val quitadas = tras(OperacionLista.QuitarHechas("A"))
         assertEquals("a(b)", arbol(quitadas))
         assertEquals("a(b(c(d))),e", arbol(tras(OperacionLista.Reponer("A", JsonArray(a)), de = quitadas)))

@@ -27,6 +27,7 @@ import es.appbitacora.app.pantallas.guardados.EnlacesPantalla
 import es.appbitacora.app.pantallas.conexiones.ConexionesPantalla
 import es.appbitacora.app.pantallas.empleo.EmpleoPantalla
 import es.appbitacora.app.pantallas.profesorado.ProfesoradoPantalla
+import es.appbitacora.app.pantallas.propuestas.PropuestasPantalla
 import es.appbitacora.app.pantallas.panorama.PanoramaPantalla
 import es.appbitacora.app.pantallas.guardados.EnviosPantalla
 import es.appbitacora.app.pantallas.guardados.EtiquetasPantalla
@@ -362,6 +363,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             "empleo" -> EmpleoPantalla(d, { estado.hacer(it) }, estado::guardar, { estado.abrirWeb(contexto, "work") }, alMenu)
                             "panorama" -> PanoramaPantalla(d, { estado.hacer(it) }, estado::guardar, estado::avisar, ::abrirVista, { estado.abrirWeb(contexto, "home") }, alMenu)
                             "profesorado" -> ProfesoradoPantalla(d, { estado.hacer(it) }, estado::guardar, { estado.abrirWeb(contexto, "profesorado") }, alMenu)
+                            "propuestas" -> PropuestasPantalla(d, estado.bandeja, f.motor, { estado.abrirWeb(contexto, "bandeja") }, alMenu)
                             "conexiones" -> ConexionesPantalla(d, ::abrirVista, alMenu)
                             "etiquetas" -> EtiquetasPantalla(d, { estado.hacer(it) }, estado::guardar, ::abrirVista, alMenu)
                             "coleccionables" -> ColeccionablesPantalla(d, estado::guardar, alMenu)
@@ -382,7 +384,7 @@ private fun Armazon(f: Fase.Dentro, estado: AppEstado, recibido: MutableStateFlo
                             }
                             "finanzas" -> FinanzasPantalla(d, finanzas, tapadas, { tapadas = it; if (!ocultasEnCuenta) estado.preferencias.taparCifras = it }, alMenu,
                                 { id, tipo -> hoja = HojaAbierta.Movimiento(MovimientoAbierto(id, tipo)) }, { hoja = HojaAbierta.Revisar }, { hoja = HojaAbierta.Reparto }, { hoja = HojaAbierta.Suscripciones }) { hoja = HojaAbierta.Importar }
-                            else -> MenuPantalla(d, sync, f.correo, remember { estado.preferencias.masUsados() }, ::abrirVista, estado::sincronizar) { salir() }
+                            else -> MenuPantalla(d, sync, f.correo, estado.bandeja.pendientes.collectAsStateWithLifecycle(context = Dispatchers.Main).value.filas.size, remember { estado.preferencias.masUsados() }, ::abrirVista, estado::sincronizar) { salir() }
                         }
                     }
                 }

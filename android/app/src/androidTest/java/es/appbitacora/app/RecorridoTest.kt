@@ -74,6 +74,7 @@ class RecorridoTest {
     private val hoy = Fechas.diaLogico()
     private class Nube(@Volatile var datos: JsonObject) {
         @Volatile var sinRed = false
+        @Volatile var bandeja = emptyList<String>()
         @Volatile var archivos = listOf("1700000000000_seguro_del_coche.pdf", "1700000000001_factura.png")
         val gastos = java.util.concurrent.CopyOnWriteArrayList(listOf("""{"id":"g1","grupo_id":"gr","tipo":"gasto","titulo":"cena del viernes","importe":90.00,"pagado_por":"m2","modo":"igual","fecha":"2026-12-20","categoria":"comida",
             "reparto":[{"miembro":"m1","importe":30},{"miembro":"m2","importe":30},{"miembro":"m3","importe":30}]}"""))
@@ -111,6 +112,10 @@ class RecorridoTest {
                 "rest/v1/grupos_gastos" in url -> Respuesta(200, """[{"id":"gr","nombre":"Fin de semana","descripcion":"la casa rural","creador_id":"prueba"}]""")
                 "rest/v1/gastos_compartidos" in url -> { if (metodo == "POST") gastos.add(0, cuerpo!!); Respuesta(200, gastos.joinToString(",", "[", "]")) }
                 "rest/v1/eventos_compartidos" in url -> { if (metodo == "DELETE") compartidos = "[]"; Respuesta(200, compartidos) }
+                "rest/v1/conector_bandeja" in url -> {
+                    if (metodo == "DELETE") bandeja = bandeja.filter { "\"id\":\"([^\"]+)\"".toRegex().find(it)!!.groupValues[1] !in url }
+                    Respuesta(200, bandeja.joinToString(",", "[", "]"))
+                }
                 "rest/v1/amistades" in url -> Respuesta(200, """[{"friend_id":"u2","friend_nombre":"Marta"}]""")
                 "rest/v1/solicitudes_amistad" in url -> Respuesta(200, """[{"id":7,"remitente_id":"u3","destinatario_id":"prueba","estado":"pendiente"}]""")
                 "rest/v1/codigos_amigo" in url -> Respuesta(200, """[{"codigo":"ABCD2345"}]""")
@@ -1358,6 +1363,37 @@ class RecorridoTest {
             abrirDelMenu("conexiones")
             esperar("relacionados.")
             captura("173-conexiones")
+        }
+    }
+
+    // Propuestas: un evento que se aplica solo, un gasto que se valida, un borrado que se descarta y deshacer.
+    @Test
+    fun propuestas() {
+        nube.bandeja = listOf("""{"id":"p1","creado":"1","op":{"tipo":"evento","titulo":"taller de cerámica","fecha":"$hoy","hora":"19:00"}}""",
+            """{"id":"p2","creado":"2","op":{"tipo":"movimiento","type":"expense","fecha":"$hoy","cuenta":"bancos","importe":7.5,"concepto":"barro"}}""",
+            """{"id":"p3","creado":"3","op":{"tipo":"borrar","coleccion":"tarea","id":"t1","resumen":"regar las plantas"}}""",
+            """{"id":"p4","creado":"4","op":{"tipo":"receta","nombre":"lentejas"}}""")
+        entrar()
+        abrirApp {
+            acceder()
+            fun evento() = nube.datos["entries"].lista!!.any { it["id"].texto == "ia_p1" }
+            cuando("evento solo") { evento() }
+            abrirDelMenu("propuestas")
+            esperar("2 esperan tu visto bueno.")
+            cuando("fila borrada") { nube.bandeja.size == 3 }
+            captura("180-propuestas")
+            quieto(ui.onAllNodesWithText("validar.").onFirst()).performClick()
+            cuando("gasto") { movimientos().any { it["id"].texto == "ia_p2" } }
+            esperar("una espera tu visto bueno.")
+            quieto(ui.onAllNodesWithText("descartar.").onLast()).performClick()
+            esperar("nada esperando.")
+            cuando("en el historial") { nube.datos["registroConector"].lista!!.size == 3 }
+            assertTrue(dia("$hoy").any { it["id"].texto == "t1" })
+            bajarA(hasText("evento «taller de cerámica» hoy a las 19:00."))
+            quieto(ui.onAllNodesWithText("deshacer.").onLast()).performClick()
+            cuando("deshecho") { !evento() }
+            captura("181-historial")
+            cuando("solo queda la receta") { nube.bandeja.size == 1 }
         }
     }
 

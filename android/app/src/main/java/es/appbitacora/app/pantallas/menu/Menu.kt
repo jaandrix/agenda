@@ -78,10 +78,10 @@ private fun cuentas(doc: DocumentoBitacora): Map<String, Int> {
 // MenuView.swift: buscador, «más usados.», los apartados en sus cuatro grupos (los que no son nativos abren la web) y lo de
 // este móvil: sincronización y salir.
 @Composable
-fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usados: List<String>, abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
+fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, propuestas: Int, usados: List<String>, abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
     var filtro by rememberSaveable { mutableStateOf("") }
     val grupos = remember(doc) { Apartados.visibles(doc) }
-    val cuenta = remember(doc) { cuentas(doc) }
+    val cuenta = remember(doc, propuestas) { cuentas(doc) + ("bandeja" to propuestas) }
     val abrirVista: (Apartado) -> Unit = { abrir(Apartados.destino(it.vista, doc)) }
     LazyColumn(
         Modifier.fillMaxSize(),

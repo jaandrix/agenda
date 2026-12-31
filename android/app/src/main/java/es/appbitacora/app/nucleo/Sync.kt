@@ -227,6 +227,9 @@ class MotorSync(
 
     suspend fun cargar() = conDatos { }
 
+    /// La copia de la nube, sin la cola: lo que está aquí ya no se puede perder.
+    suspend fun enLaNube(): DocumentoBitacora? = conDatos { base }
+
     /// Guarda los cambios en la cola (todos o ninguno) y los enseña ya. No sube: eso es `sincronizar`.
     suspend fun encolar(ops: List<Operacion>) = conDatos {
         if (cerrado) throw SesionCerrada()
