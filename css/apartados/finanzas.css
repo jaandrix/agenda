@@ -397,7 +397,7 @@
 
 /* Patrimonio, líquido o todo: pequeño y en la esquina, al lado de la cifra, que es la que manda. */
 .fin-grafica { position: relative; }
-/* Gráfica (01-01-2027): relleno de tinta con grano (.fin-tinta, un lienzo bajo las líneas), rejilla y escala a la derecha.
+/* Gráfica (01-01-2027): una sombra suave bajo la línea (.fin-tinta, un lienzo aparte), rejilla y escala a la derecha.
    Los dos colores de ingresos y gastos están comprobados para daltonismo en claro y en oscuro. */
 .fin-grafica { --fin-entra: #5F82CC; --fin-sale: #BF5F50; }
 body:not(.papel) .fin-grafica { --fin-entra: #6F92DA; --fin-sale: #C96C59; }

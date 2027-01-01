@@ -959,24 +959,8 @@
             return renderFinanzasGrafica(false);
         }
 
-        // El grano del relleno: una loseta que se hace una vez y se repite. Va en un lienzo aparte, debajo de las líneas, para
-        // que pasar el dedo no obligue a pintarlo otra vez (un filtro de SVG se recalculaba en cada movimiento).
-        let financeGranoLoseta = null;
-        function financeGrano() {
-            if (financeGranoLoseta) return financeGranoLoseta;
-            const n = 192, c = document.createElement('canvas'), x = c.getContext('2d'), d = x.createImageData(n, n);
-            let semilla = 7;
-            const ruido = Float32Array.from({ length: n * n }, () => (semilla = semilla * 16807 % 2147483647) / 2147483647);
-            const en = (i, j) => ruido[(j + n) % n * n + (i + n) % n];
-            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-                const v = en(i, j) * .5 + (en(i + 1, j) + en(i - 1, j) + en(i, j + 1) + en(i, j - 1)) * .125;
-                d.data[(j * n + i) * 4 + 3] = Math.max(0, Math.min(1, (v - .3) * 3.2)) * 255;
-            }
-            c.width = c.height = n;
-            x.putImageData(d, 0, 0);
-            return financeGranoLoseta = c;
-        }
-
+        // El relleno: una sombra del color de la línea, que se apaga hacia abajo y se marca un poco justo debajo de ella. Va en un
+        // lienzo aparte, bajo las líneas, para que pasar el dedo no obligue a pintarlo otra vez.
         function financeTinta(el, W, H, areas, llevaba) {
             const c = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1), x = c.getContext('2d');
             c.width = Math.round(W * k); c.height = Math.round(H * k);
@@ -984,19 +968,22 @@
             c.className = `fin-tinta${llevaba === null ? '' : ' fin-dibuja'}`;
             c.setAttribute('aria-hidden', 'true');
             if (!x) return;
-            areas.forEach(({ path, color, arriba, abajo }, n) => {
+            areas.forEach(({ path, linea, color, arriba, abajo }, n) => {
                 const p = new Path2D(path);
                 const t = document.createElement('canvas'), y = t.getContext('2d');
                 t.width = c.width; t.height = c.height;
                 y.scale(k, k);
                 const g = y.createLinearGradient(0, arriba, 0, abajo);
-                y.fillStyle = color; y.globalAlpha = 1;
-                [[0, .92], [1, .2]].forEach(([en, a]) => g.addColorStop(en, `rgba(0,0,0,${a})`));
-                y.fill(p);
+                [[0, .34], [.35, .2], [.7, .07], [1, 0]].forEach(([en, a]) => g.addColorStop(en, `rgba(0,0,0,${a})`));
+                y.fillStyle = color; y.fill(p);
                 y.globalCompositeOperation = 'destination-in';
                 y.fillStyle = g; y.fillRect(0, 0, W, H);
-                y.setTransform(1, 0, 0, 1, 0, 0);
-                y.fillStyle = y.createPattern(financeGrano(), 'repeat'); y.fillRect(0, 0, t.width, t.height);
+                // La línea se traza fuera del lienzo y solo entra su sombra, recortada al área.
+                y.globalCompositeOperation = 'source-over'; y.globalAlpha = .38;
+                y.clip(p);
+                y.shadowColor = color; y.shadowBlur = 26 * k; y.shadowOffsetX = 2 * W * k; y.shadowOffsetY = 7 * k;
+                y.translate(-2 * W, 0);
+                y.strokeStyle = color; y.lineWidth = 9; y.lineJoin = 'round'; y.stroke(new Path2D(linea));
                 // La segunda área tapa a la primera en lugar de mezclarse: así los dos colores siguen siendo los de la leyenda.
                 if (n) { x.save(); x.scale(k, k); x.globalCompositeOperation = 'destination-out'; x.fill(p); x.restore(); }
                 x.drawImage(t, 0, 0);
@@ -1057,7 +1044,7 @@
                     <line class="fin-cursor" x1="0" x2="0" y1="${pT}" y2="${base}" style="display:none"/>
                     ${lineas.map(l => punto(l.v(serie[n - 1]), l.id)).join('')}
                 </svg>`;
-                financeTinta(el, W, H, lineas.map(l => ({ path: cierra(l.l), color: l.color, arriba: y(l.alto), abajo: base })), dibuja ? llevaba : null);
+                financeTinta(el, W, H, lineas.map(l => ({ path: cierra(l.l), linea: l.l, color: l.color, arriba: y(l.alto), abajo: base })), dibuja ? llevaba : null);
                 el._geo = { x, y, iw, n };
             });
         }

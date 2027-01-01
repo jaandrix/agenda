@@ -35,8 +35,8 @@
      12.5 (lo secundario) y --fs-mini 11 (fechas, horas, metadatos). El
      nombre del apartado (34) solo va en la cabecera.
    - El único color de acento del escritorio es --azul-stoic (aquí
-     abajo): para la línea de las gráficas y poco más. Las gráficas, sin
-     relleno ni sombra bajo la línea.
+     abajo): para la línea de las gráficas y poco más. La de
+     Finanzas lleva una sombra suave bajo la línea.
    - Movimiento: --ease-suave y --ease-muelle (aquí abajo), solo
      transform y opacity, nada que se eleve al pasar el ratón, y
      prefers-reduced-motion respetado.
@@ -76,6 +76,32 @@
         --badge-default-text: #161616;
         --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px -14px rgba(0, 0, 0, .10);
         --nav-activo: #E3E3E3;
+    }
+    /* Asfalto en el ordenador (01-01-2027): carbón neutro y tinta crema. El móvil conserva su casi negro, con más contraste. */
+    body:not(.papel):not(.fundador):not(.mobile-standalone) {
+        --bg-app: #1B1A19;
+        --bg-sidebar: #1B1A19;
+        --bg-card: #262422;
+        --bg-card-hover: #33302D;
+        --bg-input: #302D2A;
+        --bg-modal: #262422;
+        --bg-fab: #E8E4DA;
+        --border: #3C3A36;
+        --border-strong: #4C4944;
+        --text-primary: #E8E4DA;
+        --text-secondary: #B3AEA3;
+        --text-muted: #A19C91;
+        --accent: #E8E4DA;
+        --accent-contrast: #1B1A19;
+        --badge-pending-bg: #37342F;
+        --badge-pending-text: #E8E4DA;
+        --badge-progress-bg: #474339;
+        --badge-progress-text: #E8E4DA;
+        --badge-done-bg: #E8E4DA;
+        --badge-done-text: #1B1A19;
+        --badge-default-bg: #302D2A;
+        --badge-default-text: #D2CDC2;
+        --shadow: 0 8px 28px rgba(8, 8, 7, .5);
     }
 }
 
