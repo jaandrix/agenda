@@ -185,10 +185,12 @@ class RecorridoTest {
     private fun movimientos() = nube.datos["financePro"]["transactions"].lista.orEmpty()
     /// Espera a que no se mueva: con el teclado subiendo o bajando, el toque caía en otro sitio.
     private fun quieto(n: androidx.compose.ui.test.SemanticsNodeInteraction): androidx.compose.ui.test.SemanticsNodeInteraction {
-        var antes = n.fetchSemanticsNode().positionOnScreen
+        // La posición se lee en el hilo de la pantalla: desde el de la prueba podía coincidir con un dibujo y cerrar la app.
+        fun donde() = n.fetchSemanticsNode().let { nodo -> ui.runOnUiThread { nodo.positionOnScreen } }
+        var antes = donde()
         repeat(15) {
             Thread.sleep(150)
-            val ahora = n.fetchSemanticsNode().positionOnScreen
+            val ahora = donde()
             if (ahora == antes) return n
             antes = ahora
         }
@@ -198,7 +200,7 @@ class RecorridoTest {
     /// Baja hasta algo en la lista que lo tenga: la de una hoja o la que quede debajo.
     private fun bajarA(que: androidx.compose.ui.test.SemanticsMatcher) = ui.waitUntil("está en una lista", 10_000) {
         val listas = ui.onAllNodes(hasScrollToNodeAction())
-        listas.fetchSemanticsNodes().indices.reversed().any { runCatching { listas[it].performScrollToNode(que) }.isSuccess }
+        listas.fetchSemanticsNodes().indices.reversed().any { try { listas[it].performScrollToNode(que); true } catch (_: AssertionError) { false } }
     }
 
     /// Una pastilla de una fila que se desliza.
@@ -396,7 +398,7 @@ class RecorridoTest {
             Thread.sleep(500)
             val r = runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(nombre)) }
             if (r.isSuccess) break
-            if (n == 20) throw r.exceptionOrNull()!!
+            r.exceptionOrNull()!!.let { if (n == 20 || it !is AssertionError) throw it }
         }
         // Por accesibilidad y no con el dedo: la fila puede haber quedado justo debajo de la barra.
         ui.onAllNodesWithText(nombre).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
