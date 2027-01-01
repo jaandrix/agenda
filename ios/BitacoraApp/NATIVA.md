@@ -327,3 +327,6 @@ de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (m
 se desplazaba otra pantalla) por leer `scenePhase` y `openURL` del entorno: **en una pantalla entera, `alVolverALaApp` y
 `AbrirFuera.abrir`**. La revisión de los datos tampoco la lee ya cada pantalla: **`tareaDeDatos("clave")` en vez de
 `tareaVisible(id: c.revision)`**, y `AlCambiarLosDatos` en vez de `onChange(of: c.revision)`.
+Ocio, lo que más se atascaba al desplazarse: filas de cuatro sueltas (`FilaOcio`) en vez de una `LazyVGrid` dentro de una
+`LazyVStack`, y la portada que ya está en memoria se pinta en la primera pasada. Tocar la pantalla solo busca un teclado que
+cerrar si se ha entrado en un campo (`TecladoGlobal.campo`).

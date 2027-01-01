@@ -9,6 +9,8 @@ import UIKit
 enum TecladoGlobal {
     private static var instalado = false
     private static let quitador = Quitador()
+    // El último campo en el que se entró. Sin ninguno, tocar no busca qué cerrar: lo hacía con cada toque de la app.
+    fileprivate static weak var campo: UIView?
 
     static func instalar() {
         guard !instalado else { return }
@@ -20,6 +22,11 @@ enum TecladoGlobal {
                 guard let v = n.object as? UITextView, v.isEditable, v.inputAccessoryView == nil else { return }
                 v.inputAccessoryView = barra()
                 v.reloadInputViews()
+            }
+        }
+        for aviso in [UITextField.textDidBeginEditingNotification, UITextView.textDidBeginEditingNotification] {
+            centro.addObserver(forName: aviso, object: nil, queue: nil) { n in
+                MainActor.assumeIsolated { campo = n.object as? UIView }
             }
         }
         centro.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { n in
@@ -59,7 +66,8 @@ enum TecladoGlobal {
         @objc func listo() { TecladoGlobal.cerrar() }
 
         @objc func tocado(_ g: UITapGestureRecognizer) {
-            if g.state == .ended { g.view?.endEditing(true) }
+            guard g.state == .ended, TecladoGlobal.campo?.isFirstResponder == true else { return }
+            g.view?.endEditing(true)
         }
 
         // Un toque en otro campo no cierra: pasa a ese campo sin que el teclado baje y suba.

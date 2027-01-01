@@ -191,6 +191,9 @@ struct PortadaOcio: View {
 
     @State private var cargada: (url: URL, imagen: UIImage)? = nil
     @State private var visible = false
+    // La de memoria, sujeta mientras se ve la portada y sin volver a dibujar por guardarla.
+    private final class Sujeta { var url: URL?; var imagen: UIImage? }
+    @State private var sujeta = Sujeta()
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     private var direccion: URL? { url.isEmpty ? nil : URL(string: url) }
@@ -214,7 +217,7 @@ struct PortadaOcio: View {
             .accessibilityHidden(true)
             .task(id: url) {
                 guard let u = direccion, cargada?.url != u else { return }
-                if let ya = Imagenes.guardada(Imagenes.clave(u, lado: lado)) { cargada = (u, ya); visible = true; return }
+                if let ya = Imagenes.guardada(Imagenes.clave(u, lado: lado)) { sujeta.url = u; sujeta.imagen = ya; return }
                 visible = false
                 guard let r = await Imagenes.cargarDetalle(u, lado: lado) else { return }
                 cargada = (u, r.imagen)
@@ -224,10 +227,16 @@ struct PortadaOcio: View {
     }
 
     @ViewBuilder private var imagen: some View {
-        if let u = direccion, let img = cargada.flatMap({ $0.url == u ? $0.imagen : nil }) {
-            Image(uiImage: img).resizable().scaledToFill()
-                .opacity(visible ? 1 : 0)
-                .scaleEffect(visible || sinMovimiento ? 1 : 1.04)
+        // La que ya está en memoria se pinta en la primera pasada; antes cada portada se dibujaba sin imagen y luego otras
+        // dos veces.
+        if let u = direccion {
+            let propia = cargada.flatMap { $0.url == u ? $0.imagen : nil }
+            if let img = propia ?? (sujeta.url == u ? sujeta.imagen : nil) ?? Imagenes.guardada(Imagenes.clave(u, lado: lado)) {
+                let seVe = visible || propia == nil
+                Image(uiImage: img).resizable().scaledToFill()
+                    .opacity(seVe ? 1 : 0)
+                    .scaleEffect(seVe || sinMovimiento ? 1 : 1.04)
+            }
         }
     }
 
@@ -239,14 +248,26 @@ struct PortadaOcio: View {
     }
 }
 
-// Entrada escalonada solo para las primeras celdas de la primera carga: en una rejilla perezosa larga, cada celda que
-// aparece al hacer scroll volvería a animarse.
+// Entrada escalonada solo para las primeras filas de la primera carga. Lo decide al nacer: quitar el efecto después
+// rehacía las doce primeras portadas un segundo más tarde, justo al empezar a desplazarse.
 struct AparicionOcio: ViewModifier {
     let indice: Int
-    let activa: Bool
+    @State private var visible: Bool
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if activa { content.entradaEscalonada(indice) } else { content }
+    init(indice: Int, activa: Bool) {
+        self.indice = indice
+        _visible = State(initialValue: !activa)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(visible ? 1 : 0)
+            .offset(y: visible || sinMovimiento ? 0 : 8)
+            .onAppear {
+                guard !visible else { return }
+                withAnimation(Muelle.o(Muelle.entrada, reducido: sinMovimiento).delay(Double(indice) * Muelle.escalon)) { visible = true }
+            }
     }
 }
 
