@@ -1275,7 +1275,7 @@
             // Colores exactos de styles.css y css/escritorio.css (fondo, barra lateral, borde, tarjeta, tinta, acento).
             const paletas = {
                 papel:    { bg: '#F3F3F3', sidebar: '#EAEAEA', border: '#E4E4E2', card: '#FFFFFF', ink: '#161616', accent: '#7A94C7' },
-                asfalto:  { bg: '#1E1D1B', sidebar: '#171614', border: '#353430', card: '#2B2A27', ink: '#EFEDE3', accent: '#8CA3D1' },
+                asfalto:  { bg: '#1B1A19', sidebar: '#1B1A19', border: '#3C3A36', card: '#262422', ink: '#E8E4DA', accent: '#8CA3D1' },
                 acuarela: { bg: '#E7E2D9', sidebar: '#EDE9E2', border: '#D5CFC3', card: '#F2EFE9', ink: '#161514', accent: '#8A2233' },
                 pizarra:  { bg: '#C0C8CA', sidebar: '#B4BEC1', border: '#A3AFB3', card: '#DDE3E5', ink: '#1A2D42', accent: '#2E4156' },
                 oliva:    { bg: '#F7F5EE', sidebar: '#ECE9DE', border: '#DDD8C8', card: '#FFFFFF', ink: '#2E3524', accent: '#667447' },
