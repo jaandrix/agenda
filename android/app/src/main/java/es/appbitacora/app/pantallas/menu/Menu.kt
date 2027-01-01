@@ -35,14 +35,11 @@ import es.appbitacora.app.datos.CrearApunte
 import es.appbitacora.app.datos.DocumentoBitacora
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.LecturaPlan
-import es.appbitacora.app.datos.booleano
+import es.appbitacora.app.datos.LecturaRutinas
 import es.appbitacora.app.datos.get
 import es.appbitacora.app.datos.lista
-import es.appbitacora.app.datos.objeto
-import es.appbitacora.app.datos.Pausas
 import es.appbitacora.app.datos.texto
 import es.appbitacora.app.diseno.CampoTexto
-import es.appbitacora.app.diseno.Chips
 import es.appbitacora.app.diseno.EstadoVacio
 import es.appbitacora.app.diseno.EtiquetaSeccion
 import es.appbitacora.app.diseno.Hoja
@@ -73,22 +70,18 @@ private fun cuentas(doc: DocumentoBitacora): Map<String, Int> {
     val plan = LecturaPlan.vista(doc, hoy, hoy)
     return mapOf(
         "planner" to plan.tareas.count { !it.hecha } + plan.recurrentes.count { !it.hecha },
-        "habits" to doc.valor("habits").lista.orEmpty().count { h ->
-            val o = h.objeto ?: return@count false
-            o["activo"].booleano != false && !Pausas.enPausa(o, hoy.toString()) && o["completadas"][hoy.toString()].booleano != true
-        },
+        "habits" to LecturaRutinas.vista(doc, hoy).rutinas.count { !it.hecha },
         "actualizaciones" to doc.valor("pedidos").lista.orEmpty().count { it["estado"].texto != "entregado" },
     )
 }
 
 // MenuView.swift: buscador, «más usados.», los apartados en sus cuatro grupos (los que no son nativos abren la web) y lo de
-// este móvil: apariencia, sincronización y salir.
+// este móvil: sincronización y salir.
 @Composable
-fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usados: List<String>, apariencia: String, ponerApariencia: (String) -> Unit,
-                 abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
+fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, propuestas: Int, usados: List<String>, abrir: (String) -> Unit, sincronizar: () -> Unit, salir: () -> Unit) {
     var filtro by rememberSaveable { mutableStateOf("") }
     val grupos = remember(doc) { Apartados.visibles(doc) }
-    val cuenta = remember(doc) { cuentas(doc) }
+    val cuenta = remember(doc, propuestas) { cuentas(doc) + ("bandeja" to propuestas) }
     val abrirVista: (Apartado) -> Unit = { abrir(Apartados.destino(it.vista, doc)) }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -121,12 +114,6 @@ fun MenuPantalla(doc: DocumentoBitacora, sync: EstadoSync, correo: String?, usad
         item { EtiquetaSeccion("este móvil.") }
         item {
             Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.s)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.s)) {
-                    IconoCuadrado("tema", TonoIcono.CLARO)
-                    Text("apariencia", style = Letra.cuerpoFuerte, color = Lienzo.tinta)
-                }
-                Chips(listOf("sistema" to "sistema.", "claro" to "claro.", "oscuro" to "oscuro."), apariencia, elegir = ponerApariencia)
-                Separador()
                 Fila("nube", "sincronizar ahora", estadoLargo(sync), alTocar = sincronizar)
                 Separador()
                 Fila("web", "bitácora web", "appbitacora.es", web = true) { abrir("") }

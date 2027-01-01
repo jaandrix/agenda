@@ -1,11 +1,15 @@
 package es.appbitacora.app.diseno
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -52,7 +56,8 @@ object Medida {
     val alturaBarra = 60.dp
     val anchoApuntar = 70.dp
     val separacionInferior = 8.dp
-    val reservaBarra = 74.dp
+    /// La barra de la app más la del sistema, que con tres botones es el doble de alta que con gestos.
+    val reservaBarra: Dp @Composable get() = 74.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val bloqueFecha = 48.dp
     val barraFina = 4.dp

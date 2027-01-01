@@ -51,6 +51,7 @@ import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Puntito
 import es.appbitacora.app.diseno.TipoPunto
+import es.appbitacora.app.diseno.pulsable
 import es.appbitacora.app.diseno.tarjeta
 import es.appbitacora.app.diseno.tarjetaTipo
 import kotlinx.coroutines.delay
@@ -132,12 +133,12 @@ fun recordarAhora(): ZonedDateTime {
 
 /// Un evento: con categoría, su símbolo en el color del tipo; sin ella, el puntito. Tarjeta rellena del pastel del tipo.
 @Composable
-fun FilaEvento(evento: EventoDia, suave: Boolean = false) {
+fun FilaEvento(evento: EventoDia, suave: Boolean = false, abrir: () -> Unit) {
     val tipo = if (suave) TipoPunto.OTRO else TipoPunto.de(evento.tipo)
     val tinta = tipo.tintaRelleno
     val simbolo = CategoriaEvento.imagenFila(evento.tipoEvento)
     Row(
-        Modifier.tarjetaTipo(tipo, relleno = Medida.xxs, radio = Medida.radioFila).padding(end = Medida.s - Medida.xxs),
+        Modifier.pulsable(0.98f, alTocar = abrir).tarjetaTipo(tipo, relleno = Medida.xxs, radio = Medida.radioFila).padding(end = Medida.s - Medida.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(Medida.toque), contentAlignment = Alignment.Center) {

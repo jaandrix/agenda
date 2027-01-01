@@ -81,6 +81,19 @@ sealed class OperacionPlan : Operacion() {
         override fun aplicar(valores: Valores): Cambios = cambiarTarea(valores, id) { t, _ -> Limite.poner(t, fecha, hora) }
     }
 
+    /// «Recordarme»: `tipo` «hora» (a la de la tarea) o «fecha» con `cuando` (AAAA-MM-DDTHH:MM, de Madrid). Null lo quita.
+    @Serializable
+    @SerialName("recordatorio")
+    data class Recordatorio(val id: String, val tipo: String?, val cuando: String? = null) : OperacionPlan() {
+        override fun aplicar(valores: Valores): Cambios = cambiarTarea(valores, id) { t, _ ->
+            when (tipo) {
+                "hora" -> t.con("recordatorio" to objeto("tipo" to js("hora")))
+                "fecha" -> if (cuando == null) t else t.con("recordatorio" to objeto("tipo" to js("fecha"), "cuando" to js(cuando)))
+                else -> t.sin("recordatorio")
+            }
+        }
+    }
+
     @Serializable
     @SerialName("subtarea")
     data class CrearSubtarea(val id: String, val subId: String, val texto: String) : OperacionPlan() {
@@ -154,6 +167,30 @@ sealed class OperacionPlan : Operacion() {
             t = if (ajustes.sinAmontonar) t.con("sinAmontonar" to js(true)) else t.sin("sinAmontonar")
             if (n >= 0) lista[n] = t else lista.add(t)
             return mapOf("recurringTasks" to JsonArray(lista))
+        }
+    }
+
+    /// toggleRecurringTaskActiveState, con el valor puesto y no alternando.
+    @Serializable
+    @SerialName("activarRecurrente")
+    data class ActivarRecurrente(val id: String, val activa: Boolean) : OperacionPlan() {
+        override val claves get() = listOf("recurringTasks")
+        override fun aplicar(valores: Valores): Cambios {
+            val lista = valores["recurringTasks"].lista ?: return emptyMap()
+            if (lista.none { it["id"].comoId == id }) return emptyMap()
+            return mapOf("recurringTasks" to JsonArray(lista.map { x -> if (x["id"].comoId == id) x.objeto?.con("activo" to js(activa)) ?: x else x }))
+        }
+    }
+
+    /// deleteRecurringTask: las marcas de días ya hechos se quedan en el calendario.
+    @Serializable
+    @SerialName("borrarRecurrente")
+    data class BorrarRecurrente(val id: String) : OperacionPlan() {
+        override val claves get() = listOf("recurringTasks")
+        override fun aplicar(valores: Valores): Cambios {
+            val lista = valores["recurringTasks"].lista ?: return emptyMap()
+            if (lista.none { it["id"].comoId == id }) return emptyMap()
+            return mapOf("recurringTasks" to JsonArray(lista.filter { it["id"].comoId != id }))
         }
     }
 

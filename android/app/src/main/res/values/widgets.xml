@@ -1,0 +1,33 @@
+<resources>
+    <color name="w_fondo">#FFFFFF</color>
+    <color name="w_tinta">#111213</color>
+    <color name="w_suave">#5F6267</color>
+    <color name="w_acento">#2B5CE6</color>
+    <color name="w_boton">#111213</color>
+    <color name="w_sobre_boton">#F2F2F0</color>
+    <color name="w_sutil">#E9EAED</color>
+    <dimen name="w_radio">24dp</dimen>
+    <string name="w_hoy">hoy.</string>
+    <string name="w_hoy_que">lo que te queda por hacer hoy.</string>
+    <string name="w_semana">la semana.</string>
+    <string name="w_semana_que">tu semana y lo siguiente que viene.</string>
+    <string name="w_rapido">apuntar rápido.</string>
+    <string name="w_rapido_que">un gasto, un ingreso o lo que sea, sin buscarlo.</string>
+    <style name="WTexto">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/w_tinta</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="WTitulo" parent="WTexto">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="WSuave" parent="WTexto">
+        <item name="android:textColor">@color/w_suave</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>

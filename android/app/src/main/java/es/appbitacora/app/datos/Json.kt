@@ -29,7 +29,8 @@ val JsonElement?.comoId: String?
 
 /// Un número, venga como número o como texto («15»).
 val JsonElement?.decimal: BigDecimal? get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.trim()?.toBigDecimalOrNull()
-val JsonElement?.entero: Int? get() = decimal?.let { runCatching { it.toBigInteger().intValueExact() }.getOrNull() }
+// Sin intValueExact: no existe antes de Android 12.
+val JsonElement?.entero: Int? get() = decimal?.toBigInteger()?.takeIf { it.bitLength() < 32 }?.toInt()
 
 operator fun JsonElement?.get(clave: String): JsonElement? = (this as? JsonObject)?.get(clave)
 

@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonObject
 object Proyectos {
     // proyectoDatos (js/proyecto.js): `tareas` sale de `tasks` si no hay, y lo que el conector añadió a `tasks` entra. Los ids
     // son deterministas para que reaplicar dé lo mismo.
-    private fun normalizado(p: JsonObject): JsonObject {
+    internal fun normalizado(p: JsonObject): JsonObject {
         val tasks = p["tasks"].lista.orEmpty()
         fun estado(x: JsonElement) = js(if (x["done"].booleano == true) "hecha" else "pendiente")
         val guardadas = p["tareas"].lista
@@ -31,6 +31,16 @@ object Proyectos {
         return p.con("tareas" to JsonArray(tareas))
     }
 
+    /// Cambia el proyecto y rehace `tasks`, que usan la ficha, el conector y las estadísticas. Null si ya no está.
+    fun cambiar(entradas: List<JsonElement>, id: String, f: (JsonObject) -> JsonObject): List<JsonElement>? {
+        val n = entradas.indexOfFirst { it["id"].comoId == id && it["type"].texto == "project" }
+        if (n < 0) return null
+        val p = f(normalizado(entradas[n].objeto ?: return null))
+        return entradas.toMutableList().also { it[n] = p.con("tasks" to tasks(p["tareas"].lista.orEmpty())) }
+    }
+
+    private fun tasks(tareas: List<JsonElement>) = JsonArray(tareas.map { objeto("text" to js(it["texto"].texto ?: ""), "done" to js(it["estado"].texto == "hecha")) })
+
     /// Cambia una tarea de un proyecto y rehace `tasks`. Null si el proyecto o la tarea ya no están.
     fun cambiarTarea(entradas: List<JsonElement>, proyectoId: String, tareaId: String, f: (JsonObject) -> JsonObject): List<JsonElement>? {
         val n = entradas.indexOfFirst { it["id"].comoId == proyectoId && it["type"].texto == "project" }
@@ -40,8 +50,7 @@ object Proyectos {
         val m = tareas.indexOfFirst { it["id"].comoId == tareaId }
         if (m < 0) return null
         tareas[m] = f(tareas[m].objeto ?: return null)
-        val tasks = tareas.map { objeto("text" to js(it["texto"].texto ?: ""), "done" to js(it["estado"].texto == "hecha")) }
-        return entradas.toMutableList().also { it[n] = p.con("tareas" to JsonArray(tareas), "tasks" to JsonArray(tasks)) }
+        return entradas.toMutableList().also { it[n] = p.con("tareas" to JsonArray(tareas), "tasks" to tasks(tareas)) }
     }
 }
 

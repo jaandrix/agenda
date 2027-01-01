@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.DocumentoBitacora
+import es.appbitacora.app.datos.EventoDia
 import es.appbitacora.app.datos.Fechas
 import es.appbitacora.app.datos.LecturaCalendario
 import es.appbitacora.app.datos.LecturaPlan
@@ -54,7 +55,7 @@ import java.time.YearMonth
 // CalendarioView.swift, en lectura: el mes en rejilla con puntitos por tipo y, debajo, el día elegido (eventos con el
 // símbolo de su categoría y las tareas del plan de ese día).
 @Composable
-fun CalendarioPantalla(doc: DocumentoBitacora, abrir: (TareaPlan) -> Unit, apuntar: (LocalDate) -> Unit, marcar: (TareaPlan) -> Unit) {
+fun CalendarioPantalla(doc: DocumentoBitacora, abrir: (TareaPlan) -> Unit, abrirEvento: (EventoDia, LocalDate) -> Unit, apuntar: (LocalDate) -> Unit, marcar: (TareaPlan) -> Unit) {
     val hoy = Fechas.diaLogico(recordarAhora().toInstant())
     var mesTexto by rememberSaveable { mutableStateOf(YearMonth.from(hoy).toString()) }
     var diaTexto by rememberSaveable { mutableStateOf(hoy.toString()) }
@@ -117,7 +118,7 @@ fun CalendarioPantalla(doc: DocumentoBitacora, abrir: (TareaPlan) -> Unit, apunt
         if (eventos.isEmpty() && tareas.isEmpty()) {
             item { Box(Modifier.tarjeta()) { EstadoVacio("nada este día.", "calendario") } }
         }
-        items(eventos) { FilaEvento(it) }
+        items(eventos) { e -> FilaEvento(e) { abrirEvento(e, dia) } }
         items(tareas) { t -> FilaTareaTarjeta(t, hoy, abrir, marcar) }
     }
 }

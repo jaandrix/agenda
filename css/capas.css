@@ -70,12 +70,15 @@
 :is(body.mobile-standalone, body.pwa) #modal-container .modal-close .ico { width: 15px; height: 15px; }
 #modal-container .finance-modal-note { font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
 /* La acción pegada abajo tapa también el hueco de debajo: al deslizar asomaba el contenido por los dos lados. */
-#modal-container .modal-sheet > .btn-modal-primary:nth-last-child(-n+2) { box-shadow: 0 -10px 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
+/* Los velos de arriba y de abajo solo con algo pasando por debajo (hojaVelos en vault.js): fijos, lavaban lo primero y lo
+   último de la hoja, que salía borroso recién abierta. */
+#modal-container .modal-sheet.hoja-pasa-abajo > .btn-modal-primary:nth-last-child(-n+2) { box-shadow: 0 -10px 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
 #modal-container :is(.btn-modal-primary, .btn-secondary, .btn-modal-danger) { border-radius: 10px; }
 
 #modal-container :is(.finance-empty-line, .finance-empty-state) { font-size: 13px; line-height: 1.5; }
 input:is([type=checkbox], [type=radio]) { accent-color: var(--text-primary); }
-body:not(.mobile-standalone) #finance-pro-tx-modal-body > .btn-modal-primary { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
+body:not(.mobile-standalone) #finance-pro-tx-modal-body > .btn-modal-primary { position: sticky; bottom: 0; z-index: 2; }
+body:not(.mobile-standalone) .hoja-pasa-abajo > #finance-pro-tx-modal-body > .btn-modal-primary { box-shadow: 0 0 0 2px var(--bg-modal), 0 -24px 16px -6px var(--bg-modal), 0 32px 0 2px var(--bg-modal); }
 
 /* Elegir un archivo: el botón del navegador, como los de la casa. */
 input[type=file] { max-width: 100%; font: 500 13px var(--font-family); color: var(--text-secondary); }

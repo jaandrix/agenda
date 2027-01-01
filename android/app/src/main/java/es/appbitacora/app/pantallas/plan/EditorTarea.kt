@@ -1,5 +1,12 @@
 package es.appbitacora.app.pantallas.plan
 
+import es.appbitacora.app.datos.AvisosDeseados
+import es.appbitacora.app.datos.get
+import es.appbitacora.app.datos.texto
+import es.appbitacora.app.pantallas.ajustes.SIN_PERMISO
+import es.appbitacora.app.pantallas.ajustes.recordarPermisoAvisos
+import java.time.LocalDateTime
+import kotlinx.serialization.json.JsonObject
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,22 +75,33 @@ class TareaAbierta(val tarea: TareaPlan?, val dia: LocalDate?) {
     val id: String = tarea?.id ?: Ids.nuevo(if (dia == null) "backlog" else "planner")
 }
 
-private data class CamposTarea(val titulo: String, val notas: String, val dia: LocalDate?, val hora: String?, val prioridad: String, val limite: LocalDate?, val horaLimite: String?)
+private data class CamposTarea(val titulo: String, val notas: String, val dia: LocalDate?, val hora: String?, val prioridad: String, val limite: LocalDate?, val horaLimite: String?,
+                               val recordar: String = "", val cuando: LocalDateTime? = null)
 
-// EditorTareaView.swift, sin «recordarme» (los avisos aún no están en Android). Solo se mandan los campos que cambian.
+// EditorTareaView.swift. Solo se mandan los campos que cambian.
 @Composable
-fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<Operacion>) -> Boolean, cerrarHoja: () -> Unit) {
+fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<Operacion>) -> Boolean, avisar: (String) -> Unit, cerrarHoja: () -> Unit) {
     val hoy = remember { Fechas.diaLogico() }
     val t = a.tarea
-    val inicial = remember { CamposTarea(t?.titulo ?: "", t?.notas ?: "", a.dia, t?.hora, t?.prioridad ?: "", t?.limite, t?.horaLimite) }
+    val inicial = remember {
+        val r = t?.let { guardada(it.id, doc)["recordatorio"] }
+        CamposTarea(t?.titulo ?: "", t?.notas ?: "", a.dia, t?.hora, t?.prioridad ?: "", t?.limite, t?.horaLimite,
+            // Uno que ya no se puede cumplir (sin hora, o mal escrito) cuenta como ninguno.
+            if (AvisosDeseados.cuando(r, a.dia?.toString(), t?.hora) == null) "" else r["tipo"].texto ?: "", if (r["tipo"].texto == "fecha") AvisosDeseados.cuando(r, null, null) else null)
+    }
+    val permiso = recordarPermisoAvisos { if (!it) avisar(SIN_PERMISO) }
     var c by remember { mutableStateOf(inicial) }
     var pide by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
+    var diaAviso by remember { mutableStateOf(hoy) }
     val alcance = rememberCoroutineScope()
     val foco = remember { FocusRequester() }
     val soloMarcar = t?.deTrabajo == true
     val titulo = c.titulo.trim().take(500)
-    val limpios = c.copy(titulo = titulo, notas = c.notas.trim().take(2000), hora = if (c.dia == null) null else c.hora, horaLimite = if (c.limite == null) null else c.horaLimite)
+    val limpios = c.copy(titulo = titulo, notas = c.notas.trim().take(2000), hora = if (c.dia == null) null else c.hora, horaLimite = if (c.limite == null) null else c.horaLimite,
+        // Sin hora no hay «a su hora»; y «otro momento.» sin elegir es ninguno.
+        recordar = if (c.recordar == "hora" && (c.dia == null || c.hora == null) || c.recordar == "fecha" && c.cuando == null) "" else c.recordar,
+        cuando = if (c.recordar == "fecha") c.cuando else null)
     val cambiado = !soloMarcar && limpios != inicial
 
     Hoja(cerrarHoja, intentarCerrar = { if (cambiado) { pide = "descartar"; false } else true }) { cerrar ->
@@ -99,7 +117,7 @@ fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                 Column(Modifier.tarjeta(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
                     Text(c.titulo, style = Letra.tituloTarjeta, color = Lienzo.tinta)
                     if (c.notas.isNotEmpty()) Text(c.notas, style = Letra.cuerpo, color = Lienzo.tintaSecundaria)
-                    Text("viene de estudios o de un proyecto: se cambia allí, en la web. aquí solo se marca.", style = Letra.pie, color = Lienzo.tintaSecundaria)
+                    Text("viene de estudios o de un proyecto: se cambia allí. aquí solo se marca.", style = Letra.pie, color = Lienzo.tintaSecundaria)
                 }
             } else {
                 Column(Modifier.tarjeta(relleno = Medida.s)) {
@@ -119,6 +137,14 @@ fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
                         Separador()
                         FilaValor("hora.", c.hora ?: "sin hora", c.hora?.let { { c = c.copy(hora = null) } }) { pide = "hora" }
                     }
+                }
+                Column(Modifier.tarjeta(relleno = Medida.s).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
+                    EtiquetaSeccion("recordarme.")
+                    Chips(listOfNotNull("" to "no.", if (c.dia != null && c.hora != null) "hora" to "a su hora." else null, "fecha" to "otro momento."), limpios.recordar) { k ->
+                        if (k.isNotEmpty()) permiso()
+                        if (k == "fecha") pide = "avisoDia" else c = c.copy(recordar = k)
+                    }
+                    if (limpios.recordar == "fecha") c.cuando?.let { FilaValor("cuándo.", Fechas.relativa(it.toLocalDate(), Fechas.dia()) + ", %02d:%02d".format(it.hour, it.minute)) { pide = "avisoDia" } }
                 }
                 Column(Modifier.tarjeta(relleno = Medida.s).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Medida.xs)) {
                     EtiquetaSeccion("prioridad.")
@@ -145,6 +171,12 @@ fun EditorTarea(a: TareaAbierta, doc: DocumentoBitacora, guardar: suspend (List<
             "hora" -> ElegirHora(c.hora, { pide = null }) { c = c.copy(hora = it); pide = null }
             "limite" -> ElegirFecha(c.limite ?: c.dia ?: hoy, { pide = null }) { c = c.copy(limite = it); pide = null }
             "horaLimite" -> ElegirHora(c.horaLimite, { pide = null }) { c = c.copy(horaLimite = it); pide = null }
+            "avisoDia" -> ElegirFecha(c.cuando?.toLocalDate() ?: c.dia ?: hoy, { pide = null }) { diaAviso = it; pide = "avisoHora" }
+            "avisoHora" -> ElegirHora(c.cuando?.let { "%02d:%02d".format(it.hour, it.minute) } ?: c.hora, { pide = null }) { h ->
+                val m = LocalDateTime.of(diaAviso, java.time.LocalTime.parse(h))
+                if (m.atZone(Fechas.madrid) <= Fechas.ahora()) avisar("ese momento ya ha pasado.") else c = c.copy(recordar = "fecha", cuando = m)
+                pide = null
+            }
             "borrar" -> Confirmar("¿borrar esta tarea?", si = "borrar.", alCancelar = { pide = null }) { pide = null; enviar(listOf(OperacionPlan.BorrarTarea(a.id))) }
             "descartar" -> Confirmar("¿descartar los cambios?", si = "descartar.", no = "seguir.", alCancelar = { pide = null }) { pide = null; cerrar() }
         }
@@ -169,16 +201,19 @@ private fun operaciones(a: TareaAbierta, antes: CamposTarea, c: CamposTarea): Li
         if (campos.isNotEmpty()) add(OperacionPlan.ParcharTarea(a.id, campos))
     }
     if (c.limite != antes.limite || c.horaLimite != antes.horaLimite) add(OperacionPlan.LimiteTarea(a.id, c.limite?.toString(), c.horaLimite))
+    if (c.recordar != antes.recordar || c.cuando != antes.cuando) add(OperacionPlan.Recordatorio(a.id, c.recordar.ifEmpty { null }, c.cuando?.let { "%sT%02d:%02d".format(it.toLocalDate(), it.hour, it.minute) }))
+}
+
+private fun guardada(id: String, doc: DocumentoBitacora): JsonObject? {
+    val p = Planificador.planificador(doc.valor("dayPlanner"))
+    return Planificador.buscar(id, p)?.let { Planificador.tareaEn(it, p) }
 }
 
 /// Se guardan al momento, sin esperar a «guardar.».
 @Composable
 private fun ColumnScope.Subtareas(id: String, doc: DocumentoBitacora, hacer: (Operacion) -> Unit) {
     var nueva by remember { mutableStateOf("") }
-    val subs = remember(doc) {
-        val p = Planificador.planificador(doc.valor("dayPlanner"))
-        Planificador.buscar(id, p)?.let { Planificador.tareaEn(it, p) }?.let { LecturaPlan.tarea(it) }?.subtareas.orEmpty()
-    }
+    val subs = remember(doc) { guardada(id, doc)?.let { LecturaPlan.tarea(it) }?.subtareas.orEmpty() }
     fun anadir() {
         val texto = nueva.trim()
         if (texto.isEmpty()) return

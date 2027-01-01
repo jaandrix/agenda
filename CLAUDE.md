@@ -95,6 +95,7 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   esperar a que la hoja suba va en `trasAbrirModal(fn)`. **El foco al abrir se pide solo con `enfocarSiTeclado(() => el)`**
   (en táctil no enfoca: el teclado que salía solo daba tirones). Duraciones de la hoja móvil en `--modal-abrir` /
   `--modal-cerrar`. `window.tiemposModal` guarda lo que tarda cada apertura.
+  **Velos de la hoja (01-01-2027):** el difuminado bajo el título y sobre el botón pegado solo sale con `.hoja-pasa-arriba` / `.hoja-pasa-abajo` (`hojaVelos`): fijo, lavaba lo primero y lo último de la hoja.
   **Capas del móvil (29-10, plan de la PWA):** tras `showModal`/`ponerModal`, `modoCapa('compacta' | 'detalle' | 'editor')`
   (vault.js). Editor = formulario a pantalla completa con «cancelar.» arriba (`cancelarEditor`, pregunta si hay cambios),
   la acción principal pegada abajo y sin cerrar tocando fuera: crear/editar evento, movimiento, tarea y rutina. Detalle =

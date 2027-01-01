@@ -43,6 +43,7 @@ import es.appbitacora.app.diseno.CampoTexto
 import es.appbitacora.app.diseno.CasillaMarcar
 import es.appbitacora.app.diseno.Chips
 import es.appbitacora.app.diseno.Confirmar
+import es.appbitacora.app.diseno.Enlace
 import es.appbitacora.app.diseno.EtiquetaSeccion
 import es.appbitacora.app.diseno.Hoja
 import es.appbitacora.app.diseno.Letra
@@ -68,9 +69,16 @@ fun EditorRecurrente(a: RecurrenteAbierta, guardar: suspend (List<Operacion>) ->
     var j by remember { mutableStateOf(inicial.second) }
     var guardando by remember { mutableStateOf(false) }
     var descartar by remember { mutableStateOf(false) }
+    var borrar by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
     val foco = remember { FocusRequester() }
     Hoja(cerrarHoja, intentarCerrar = { if (texto to j != inicial) { descartar = true; false } else true }) { cerrar ->
+        // Al pausar o reanudar se guarda también lo que se haya cambiado arriba.
+        fun hacer(op: Operacion) {
+            guardando = true
+            val ops = if (op is OperacionPlan.ActivarRecurrente && texto.isNotBlank() && texto to j != inicial) listOf(OperacionPlan.GuardarRecurrente(a.id, texto.trim(), j, hoy.toString()), op) else listOf(op)
+            alcance.launch { if (guardar(ops)) cerrar() else guardando = false }
+        }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Medida.margen),
             verticalArrangement = Arrangement.spacedBy(Medida.entreTarjetas)) {
             Text(if (a.recurrente == null) "tarea que se repite." else "se repite.", style = Letra.titulo, color = Lienzo.tinta, modifier = Modifier.semantics { heading() })
@@ -104,7 +112,12 @@ fun EditorRecurrente(a: RecurrenteAbierta, guardar: suspend (List<Operacion>) ->
                     Opcion("si se me pasa, que siga pendiente.", j.sinAmontonar) { j = j.copy(sinAmontonar = it) }
                 }
             }
-            if (a.recurrente != null) Text("para pausarla o borrarla, en la web.", style = Letra.pie, color = Lienzo.tintaSecundaria, modifier = Modifier.padding(horizontal = Medida.xxs))
+            if (a.recurrente != null) Row(horizontalArrangement = Arrangement.spacedBy(Medida.m)) {
+                Enlace(if (a.recurrente.activa) "pausar." else "reanudar.") {
+                    if (!guardando) hacer(OperacionPlan.ActivarRecurrente(a.id, !a.recurrente.activa))
+                }
+                Enlace("borrar.", Lienzo.negativo) { if (!guardando) borrar = true }
+            }
         }
         Box(Modifier.padding(horizontal = Medida.margen, vertical = Medida.s)) {
             BotonCapsula(if (guardando) "guardando…" else "guardar.", ancho = true, activo = texto.isNotBlank() && !guardando) {
@@ -112,6 +125,7 @@ fun EditorRecurrente(a: RecurrenteAbierta, guardar: suspend (List<Operacion>) ->
                 alcance.launch { if (guardar(listOf(OperacionPlan.GuardarRecurrente(a.id, texto.trim(), j, hoy.toString())))) cerrar() else guardando = false }
             }
         }
+        if (borrar) Confirmar("¿borrar esta tarea que se repite?", si = "borrar.", no = "cancelar.", alCancelar = { borrar = false }) { borrar = false; hacer(OperacionPlan.BorrarRecurrente(a.id)) }
         if (descartar) Confirmar("¿descartar los cambios?", si = "descartar.", no = "seguir.", alCancelar = { descartar = false }) { descartar = false; cerrar() }
     }
     if (a.recurrente == null) LaunchedEffect(Unit) { delay(250); runCatching { foco.requestFocus() } }

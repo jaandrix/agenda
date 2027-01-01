@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+    android:background="@drawable/w_fondo" android:clipToOutline="true" android:padding="14dp">
+    <LinearLayout android:id="@+id/w_dias" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/w_titulo" style="@style/WTexto" android:layout_width="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/w_hora" style="@style/WSuave" android:layout_marginStart="8dp" />
+    </LinearLayout>
+</LinearLayout>

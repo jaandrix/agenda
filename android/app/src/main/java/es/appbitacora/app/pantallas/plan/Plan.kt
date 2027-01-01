@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import es.appbitacora.app.datos.DocumentoBitacora
@@ -45,6 +42,7 @@ import es.appbitacora.app.diseno.Lienzo
 import es.appbitacora.app.diseno.Medida
 import es.appbitacora.app.diseno.Segmento
 import es.appbitacora.app.diseno.Separador
+import es.appbitacora.app.diseno.TarjetaPlegable
 import es.appbitacora.app.diseno.TipoPunto
 import es.appbitacora.app.diseno.TonoCapsula
 import es.appbitacora.app.diseno.TonoRedondo
@@ -126,16 +124,7 @@ fun PlanPantalla(doc: DocumentoBitacora, sync: EstadoSync, abrir: (TareaPlan) ->
 
     @Composable
     fun Tarjeta(id: String, titulo: String, detalle: String, contenido: @Composable () -> Unit) {
-        val abierta = id !in plegadas
-        Column(Modifier.tarjeta(relleno = Medida.xs)) {
-            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 36.dp).pulsable(0.99f) { if (abierta) plegadas.add(id) else plegadas.remove(id) }
-                .padding(horizontal = Medida.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Medida.xs)) {
-                Icono(if (abierta) "abajo" else "derecha", Lienzo.tintaTerciaria, tamano = 12.dp)
-                Text(titulo, style = Letra.rotulo, color = Lienzo.tintaSecundaria, modifier = Modifier.weight(1f))
-                Text(detalle, style = Letra.pieFuerte, color = Lienzo.tintaTerciaria)
-            }
-            if (abierta) contenido()
-        }
+        TarjetaPlegable(titulo, detalle, id !in plegadas, { if (!plegadas.remove(id)) plegadas.add(id) }) { contenido() }
     }
 
     @Composable
@@ -182,6 +171,14 @@ fun PlanPantalla(doc: DocumentoBitacora, sync: EstadoSync, abrir: (TareaPlan) ->
                 grupos.forEach { g -> item(key = g.id) { Tarjeta(g.id, g.titulo, "${g.tareas.count { !it.hecha }}") { Filas(g.tareas) } } }
                 if (rec.isNotEmpty()) item(key = "recurrentes") { Recurrentes(rec) }
                 if (dia == hoy) item(key = "nuevaRecurrente") { Enlace("+ tarea que se repite.") { recurrente(null) } }
+                if (v.enPausa.isNotEmpty()) item(key = "enPausa") {
+                    Tarjeta("enPausa", "en pausa.", "${v.enPausa.size}") {
+                        v.enPausa.forEachIndexed { i, r ->
+                            if (i > 0) Separador()
+                            Text(r.texto, style = Letra.cuerpo, color = Lienzo.tintaSecundaria, modifier = Modifier.fillMaxWidth().pulsable(0.98f) { recurrente(r) }.padding(horizontal = Medida.xs, vertical = Medida.s))
+                        }
+                    }
+                }
             }
             "hechas" -> {
                 val hechas = v.tareas.filter { it.hecha }

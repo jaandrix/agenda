@@ -99,6 +99,8 @@ object Repeticion {
 
     fun primerDia(e: JsonObject): LocalDate? = Fechas.desdeIso(e["date"].texto)
 
+    fun diasSemana(e: JsonObject): List<Int> = regla(e)?.let { r -> primerDia(e)?.let { diasSemana(e, r, it) } }.orEmpty()
+
     private fun diasSemana(e: JsonObject, r: JsonObject, base: LocalDate): List<Int> =
         r["dias"].lista.orEmpty().takeIf { it.isNotEmpty() }?.mapNotNull { it.entero } ?: listOf(Fechas.diaJs(base))
 
@@ -120,6 +122,44 @@ object Repeticion {
             else -> false
         }
     }
+
+    /// Como la web, mira 800 días: basta para «cada año».
+    fun entre(e: JsonObject, desde: LocalDate, max: Int): List<LocalDate> {
+        val base = primerDia(e) ?: return emptyList()
+        return generateSequence(maxOf(desde, base)) { it.plusDays(1) }.take(800).filter { toca(e, it) }.take(max).toList()
+    }
+
+    val nombresDias = listOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
+
+    /// repiteTexto: «cada lunes y jueves, hasta el 3 de mayo de 2027».
+    fun texto(e: JsonObject): String {
+        val r = regla(e) ?: return ""
+        val base = primerDia(e) ?: return ""
+        val ancla = Fechas.desdeIso(r["ancla"].texto) ?: base
+        fun largo(d: LocalDate) = "${d.dayOfMonth} de ${Fechas.meses[d.monthValue - 1]}"
+        val t = when (r["cada"].texto) {
+            "dia" -> "cada día"
+            "semana" -> {
+                val n = diasSemana(e, r, base).filter { it in 0..6 }.distinct().sortedBy { (it + 6) % 7 }.map { nombresDias[it] }
+                if (n.size == 7) "cada día" else "cada " + (if (n.size > 1) n.dropLast(1).joinToString(", ") + " y " else "") + (n.lastOrNull() ?: "semana")
+            }
+            "mes" -> "cada mes, el día ${ancla.dayOfMonth}"
+            else -> "cada año, el ${largo(ancla)}"
+        }
+        return t + (Fechas.desdeIso(r["hasta"].texto)?.let { ", hasta el ${largo(it)} de ${it.year}" } ?: "")
+    }
+
+    /// avisosDeEvento: minutos de antelación; sin `avisos`, una hora antes.
+    fun avisos(e: JsonObject): List<Int> {
+        if (e["sinAviso"].booleano == true) return emptyList()
+        return e["avisos"].lista.orEmpty().mapNotNull { it.entero }.filter { it in 0..10080 }.distinct().sorted().ifEmpty { listOf(60) }
+    }
+
+    val opcionesAviso = listOf(0 to "a la hora", 10 to "10 min antes", 30 to "30 min antes", 60 to "una hora antes", 120 to "2 horas antes",
+        1440 to "un día antes", 2880 to "2 días antes", 10080 to "una semana antes")
+
+    fun textoAvisos(l: List<Int>): String =
+        if (l.isEmpty()) "sin aviso" else l.joinToString(", ") { n -> opcionesAviso.firstOrNull { it.first == n }?.second ?: "$n min antes" }
 
     fun enMes(e: JsonObject, mes: YearMonth): List<LocalDate> = (1..mes.lengthOfMonth()).map { mes.atDay(it) }.filter { toca(e, it) }
 }

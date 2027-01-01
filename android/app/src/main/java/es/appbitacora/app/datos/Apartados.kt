@@ -17,8 +17,30 @@ object Apartados {
 
     private fun a(vista: String, nombre: String) = Apartado(vista, nombre)
 
-    /// Los que ya tienen pantalla propia en Android, con la pestaña que los abre.
-    val nativos = mapOf("calendar" to "calendario", "planner" to "plan")
+    /// Los que ya tienen pantalla propia en Android, con la pestaña o la pantalla que los abre.
+    val nativos = mapOf("calendar" to "calendario", "planner" to "plan", "habits" to "rutinas", "notes" to "notas", "finances" to "finanzas", "events" to "eventos",
+        "avisos" to "avisos", "settings" to "ajustes", "studies" to "estudios", "compra" to "despensa", "goals" to "objetivos", "documents" to "documentos", "friends" to "social",
+        "projects" to "proyectos", "travels" to "viajes", "culture" to "ocio", "links" to "enlaces", "actualizaciones" to "envios", "collectibles" to "coleccionables", "work" to "empleo", "tags" to "etiquetas", "home" to "panorama",
+        "profesorado" to "profesorado", "graph" to "conexiones", "bandeja" to "propuestas")
+
+    val perfiles = listOf("estudiante" to "estudiante.", "trabajador" to "trabajo.", "ambos" to "las dos.")
+
+    /// APARTADOS_OPCIONALES, con los textos de AjustesPaginas.swift: vista, título y qué es.
+    val opcionales = listOf(
+        Triple("studies", "estudios.", "asignaturas, horario, exámenes y entregas."),
+        Triple("work", "empleo.", "tu trabajo actual, el historial, la agenda laboral y tu cv."),
+        Triple("estudiar", "repaso.", "pestaña de estudios: pomodoro, temario y tarjetas de repaso."),
+        Triple("universidad", "carrera.", "pestaña de estudios: tu carrera por cuatrimestres."),
+        Triple("profesorado", "profesorado.", "si das clase: el cuadrante del curso con todas tus clases."),
+        Triple("compra", "despensa.", "la lista de la compra por secciones, tickets y recetas."),
+        Triple("actualizaciones", "envíos.", "tus pedidos por internet y por dónde van."),
+        Triple("transporte", "transporte.", "tus paradas de bus de zaragoza, en directo."),
+        Triple("projects", "proyectos.", "proyectos con fases, lista o tablero."),
+        Triple("links", "enlaces.", "webs y recursos guardados por carpetas."),
+        Triple("tags", "etiquetas.", "todo lo que lleva la misma etiqueta, junto."),
+        Triple("graph", "conexiones.", "cómo se relacionan tus viajes, personas, lugares y etiquetas."),
+        Triple("collectibles", "coleccionables.", "tu colección con su valor de mercado."),
+    )
 
     fun web(vista: String) = "https://appbitacora.es/app/#$vista"
 

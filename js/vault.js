@@ -102,7 +102,27 @@
             sheet.querySelectorAll('.modal-close').forEach(b => b.setAttribute('aria-label', 'cerrar'));
             nombrarCampos(sheet);
             barraHoja(sheet);
+            hojaVelos(sheet);
             sheet.querySelectorAll('.guia-contenido').forEach(barraHoja);
+        }
+
+        // Dice si queda algo de la hoja por encima o por debajo de lo que se ve: con eso se ponen los velos del título y del
+        // botón pegado (css/capas.css). Se mira en el fotograma siguiente, con el diseño ya hecho, para no forzarlo al abrir.
+        function hojaVelos(el) {
+            if (el._velos) return el._velos();
+            let pedida = 0;
+            const mirar = () => {
+                pedida = 0;
+                const arriba = el.scrollTop > 2, abajo = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+                if (el.classList.contains('hoja-pasa-arriba') !== arriba) el.classList.toggle('hoja-pasa-arriba', arriba);
+                if (el.classList.contains('hoja-pasa-abajo') !== abajo) el.classList.toggle('hoja-pasa-abajo', abajo);
+            };
+            const pedir = () => { pedida ||= requestAnimationFrame(mirar); };
+            el._velos = pedir;
+            el.addEventListener('scroll', pedir, { passive: true });
+            el.addEventListener('toggle', pedir, true);
+            new ResizeObserver(pedir).observe(el);
+            new MutationObserver(pedir).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
         }
 
         // La barra de deslizar de las hojas, en el ordenador. Va encima (no quita sitio), aparece cuando la hoja ya ha llegado,
