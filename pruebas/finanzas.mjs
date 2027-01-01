@@ -33,6 +33,15 @@ export function cargarApp(propio = {}) {
             return { ...r, nuevos: financePro.transactions.length - antes, excluidas: imp.excluidas.size, cuadre: financeProCuadreExtracto(imp) };
         };
     `, ctx);
+    // Con `hoy`, un día fijo: sin él, lo que mira el mes en curso solo pasaba en el mes en que se escribió.
+    if (propio.hoy) vm.runInContext(`{
+        const Real = Date;
+        globalThis.__ponerHoy = dia => { globalThis.Date = class extends Real {
+            constructor(...a) { if (a.length) super(...a); else super(dia + 'T12:00:00'); }
+            static now() { return new Real(dia + 'T12:00:00').getTime(); }
+        }; };
+        __ponerHoy('${propio.hoy}');
+    }`, ctx);
     return { ctx, run: c => vm.runInContext(c, ctx) };
 }
 
@@ -539,7 +548,7 @@ const SALUD = `__vaciar({ bancos: 1000, online: 100 });
         { id: 'bizum', date: __d(3), account: 'online', type: 'income', amount: 20, note: 'Bizum de Persona 2' });`;
 
 test('salud: propone ahorro, inversión, traspaso y reembolso sin tocar nada hasta que se acepta', () => {
-    const { run } = cargarApp();
+    const { run } = cargarApp({ hoy: '2026-12-14' });
     run(SALUD);
     const antes = run('JSON.stringify(financePro)');
     const p = JSON.parse(run('JSON.stringify(saludPropuestas().map(p => [p.tipo, p.t.id, p.con ? p.con.id : null]).sort())'));
@@ -555,7 +564,7 @@ test('salud: propone ahorro, inversión, traspaso y reembolso sin tocar nada has
 });
 
 test('salud: un reembolso vinculado resta de la categoría de su compra y no es ingreso', () => {
-    const { run } = cargarApp();
+    const { run } = cargarApp({ hoy: '2026-12-14' });
     run(SALUD);
     run(`saludAccion('resolver', { id: 'devuelve', como: 'reembolso', compra: 'compra' })`);
     assert.equal(run(`financeProCategoryExpense('cat_compras', __mes)`), 50);
@@ -656,7 +665,7 @@ test('salud: ficha del fondo, suscripciones y esperas solo guardan lo que se esc
 });
 
 test('salud: los fallos de la simulación con datos reales (reembolsos mal unidos, Bizums y reparto sin margen)', () => {
-    const { run } = cargarApp();
+    const { run } = cargarApp({ hoy: '2026-12-14' });
     run(`__vaciar({ online: 0 });
         financePro.categories = financeProDefaultCategories();
         financePro.categories.push({ id: 'cat_comida_ing', name: 'Comida y bebida', type: 'income' });
@@ -1214,7 +1223,7 @@ test('gráfica de patrimonio: una aportación a inversión o emergencia a mitad 
 });
 
 test('cuentas operativas ilimitadas, y la gráfica en patrimonio, líquido y todo acaba en la misma cifra que el resumen', () => {
-    const { run } = cargarApp();
+    const { run } = cargarApp({ hoy: '2026-12-14' });
     run(PATRIMONIO + 'prepararFinanzas();');
     const r = JSON.parse(run(`JSON.stringify({
         cuentas: financeProCuentas().length, cuarta: financeProAccountBalance('cuarta'),
@@ -1226,6 +1235,13 @@ test('cuentas operativas ilimitadas, y la gráfica en patrimonio, líquido y tod
     r.v.forEach(([total, ultimo, previo]) => { assert.equal(ultimo, total); assert.equal(previo, total, 'sin salto en el último día'); });
     const antes = JSON.parse(run(`(() => { financeProfile.history = [{ month: '2026-01', cash: 0, invested: 0, emergency: 0, vacation: 40, accounts: { cash: 0, vacation: 40, ca1: 60 } }]; return JSON.stringify([financeAparteDelPatrimonio()('2025-12'), financeAparteDelPatrimonio()('2026-01')]); })()`));
     assert.deepEqual(antes, [0, 100]);
+});
+
+test('el día 1, con la foto del mes anterior, la gráfica no da un salto', () => {
+    const { run } = cargarApp({ hoy: '2026-12-31' });
+    run(PATRIMONIO + `prepararFinanzas(); __ponerHoy('2027-01-01'); invalidarCachesDerivadas(); prepararFinanzas();`);
+    const r = JSON.parse(run(`JSON.stringify(['liquido', 'patrimonio', 'todo'].map(x => { const s = financeGrafSerie(null, x).serie; return s.slice(-2).map(p => finRedondo(p.v)); }))`));
+    assert.deepEqual(r, [[1060.25, 1060.25], [1460.55, 1460.55], [2160.55, 2160.55]]);
 });
 
 test('resumen fiscal anual: método FIFO en ventas, intereses con retención y tramos IRPF España', () => {
