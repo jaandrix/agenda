@@ -41,6 +41,7 @@ enum DemoPortada {
                 case "pestana": if let t = p.last.flatMap({ pestanas[$0] }) { c.tocarPestana(t) }
                 case "apartado": c.abrirApartado(p[1])
                 case "menu": c.rutaMas.append(p[1])
+                case "apariencia": UserDefaults.standard.set(p[1], forKey: Apariencia.clave)
                 // «sitio x»: lo que pase desde ahora se apunta ahí; «repintes x»: lo repintado hasta ahora, a nombre de x.
                 case "sitio": VigiaFrenazos.compartido.estoyEn(p.dropFirst().joined(separator: " "))
                 case "repintes": repintes.append(Repintes.volcar(p.dropFirst().joined(separator: " ")))

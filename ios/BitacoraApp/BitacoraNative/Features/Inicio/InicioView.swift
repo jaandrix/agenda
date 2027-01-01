@@ -627,9 +627,9 @@ struct CarruselDias: View, Equatable {
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: lejosDeHoy)
     }
 
-    // El mes del jueves de la semana (como la ISO): «noviembre» o «noviembre 2027» si no es este año.
+    // El mes del día elegido si está en esa semana y, si no, el de su jueves (como la ISO). Con el año si no es este.
     private func tituloMes(_ l: LocalDay) -> String {
-        let j = l.sumando(dias: 3)
+        let j = marcado.inicioSemanaLunes == l ? marcado : l.sumando(dias: 3)
         let mes = PanoramaView.meses[j.month - 1]
         return j.year == hoy.year ? mes + "." : "\(mes) \(j.year)."
     }

@@ -171,18 +171,19 @@ struct PrincipalView: View {
                 // Antes, al salir el teclado, todas las pestañas se recolocaban a mitad de la animación del modal.
                 pantallas(reserva: reserva, ancho: g.size.width)
                 if !teclado {
+                    // El marco flexible es lo que llega al borde de abajo: una vista de alto fijo se quedaba en la zona segura.
                     MarDeInicio(ancho: g.size.width)
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(.all, edges: .bottom)
                     barra
                         // Se funde al tocar el +: si no, se veía a través del modal mientras nacía.
                         .opacity(apuntarActual != nil ? 0 : 1)
                         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: apuntarActual != nil)
                         .padding(.bottom, margen)
                         .background { FondoBarra() }
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        .ignoresSafeArea(.keyboard, edges: .bottom)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(.all, edges: .bottom)
+                        .transition(.offset(y: 120).combined(with: .opacity))
                 }
             }
             .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: teclado)
