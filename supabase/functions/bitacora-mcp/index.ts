@@ -20,6 +20,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 import { buscarActivo, preciosDePosiciones } from '../_shared/cotizaciones.ts';
+import { invLibroCalcular, invLibroLimpiar, invLibroPonerValores, invLibroReparto, invLibroUnir } from '../_shared/libro-inversion.js';
 
 // Lee un QR de una imagen que manda la IA cuando no ha podido decodificarlo ella (anadir_entrada.imagen_base64).
 // Devuelve los bytes tal cual (como binaryData de jsQR en la web), así el QR regenerado es idéntico al original.
@@ -526,6 +527,60 @@ function sinPuntoMedio(v: any): any {
     return v;
 }
 
+// ---------------------------------------------------------------- el recorrido de una cuenta de inversión
+function cuentaDelLibro(data: any, nombre: any) {
+    const cuentas = data.financeProfile?.investmentAccounts || [], q = norm(nombre).trim();
+    const acc = q && (cuentas.find((c: any) => norm(c.name).trim() === q) || (() => { const l = cuentas.filter((c: any) => norm(c.name).includes(q) || q.includes(norm(c.name).trim())); return l.length === 1 ? l[0] : null; })());
+    if (!acc) throw new Error(`No sé qué cuenta es «${nombre || ''}». Las que hay: ${cuentas.map((c: any) => c.name).join(', ') || 'ninguna'}.`);
+    return acc;
+}
+// Lo enviado a la cuenta según los movimientos, con las mismas reglas que invCuentaDeMovimiento e invTraspasosPorMes (js/inversion.js).
+function enviosDe(data: any, acc: any) {
+    const cuentas = data.financeProfile?.investmentAccounts || [], clave = (c: any) => norm(c.traspasoTexto).trim();
+    const suya = (t: any) => {
+        if (t.investmentAccountId && cuentas.some((c: any) => c.id === t.investmentAccountId)) return t.investmentAccountId;
+        const texto = norm(`${t.note || ''} ${t.bankNote || ''}`), l = cuentas.filter((c: any) => clave(c) && texto.includes(clave(c)));
+        return l.length ? (l.length === 1 ? l[0].id : null) : cuentas.length === 1 && !clave(cuentas[0]) ? cuentas[0].id : null;
+    };
+    const l = (data.financePro?.transactions || []).filter((t: any) => esInversion(t, data) && Math.abs(Number(t.amount) || 0) >= 1 && esFecha(t.date) && suya(t) === acc.id)
+        .map((t: any) => ({ fecha: t.date, importe: (t.type === 'income' ? -1 : 1) * Math.abs(Number(t.amount)) })).sort((a: any, b: any) => a.fecha.localeCompare(b.fecha));
+    let suma = 0;
+    while (l.length) { const mes = l[0].fecha.slice(0, 7), n = l.filter((x: any) => x.fecha.slice(0, 7) === mes); suma = n.reduce((s: number, x: any) => s + x.importe, 0); if (suma > 0) break; l.splice(0, n.length); }
+    return l;
+}
+function valorDeCuenta(acc: any) {
+    const c = [...(acc.contributions || [])].sort((a: any, b: any) => String(a.month).localeCompare(String(b.month))), vale = (x: any) => x.value !== undefined && x.value !== null && x.value !== '';
+    const aportado = c.reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0), u = [...c].reverse().find(vale);
+    return { aportado, valor: u ? Number(u.value) + c.filter((x: any) => x.month > u.month).reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0) : aportado };
+}
+const repartoDe = (acc: any, envios: any[]) => {
+    const { valor, aportado } = valorDeCuenta(acc), r: any = (acc.posiciones || []).length ? null : invLibroReparto(acc, valor, envios);
+    if (!r || r.fondos === undefined) return undefined;
+    return { segun: r.origen === 'correo' ? `el correo de ${r.mes}` : `su recorrido, hasta ${r.fecha}`, en_los_fondos: euros(r.fondos), efectivo_sin_invertir: euros(r.efectivo), ganancia_de_lo_invertido: r.ganancia === null ? undefined : euros(r.ganancia), rentabilidad_de_lo_invertido_pct: r.pct === null ? undefined : Math.round(r.pct * 100) / 100, ganancia_sobre_lo_enviado: euros(valor - aportado), rentabilidad_sobre_lo_enviado_pct: aportado > 0 ? Math.round((valor - aportado) / aportado * 10000) / 100 : undefined };
+};
+function resumenLibro(crudo: any, envios: any[]) {
+    const acc = structuredClone(crudo);
+    invLibroPonerValores(acc, envios);
+    const l: any = invLibroCalcular(acc.libro, envios), { valor, aportado } = valorDeCuenta(acc);
+    return {
+        cuadra: !l.avisos.length, descuadres: l.avisos.map((x: any) => `${x.fecha}: ${x.texto}${x.euros === undefined ? '' : ` ${x.euros > 0 ? '+' : ''}${euros(x.euros)}`}`), datos_estimados: l.estimados,
+        la_cuenta_quedaria: { valor: euros(valor), aportado_segun_bitacora: euros(aportado), ingresado_segun_el_recorrido: euros(l.ingresado), reparto: repartoDe(acc, envios) },
+        efectivo_calculado: euros(l.efectivo), comprado_menos_vendido: euros(l.invertido), intereses: euros(l.intereses), retenciones: euros(l.retenciones), comisiones: euros(l.comisiones), ganancia_de_ventas: euros(l.realizado),
+        fondos: l.fondos.map((f: any) => ({ fondo: f.nombre, isin: f.isin || undefined, participaciones: f.participaciones, costo: euros(f.coste), valor: f.valor === undefined ? undefined : euros(f.valor) })),
+        cambios: l.cambios.map((c: any) => ({ de: c.de, a: c.a, desde: c.desde, hasta: c.hasta, completo: c.completo, salio: euros(c.antes), llego: euros(c.despues), diferencia: euros(c.diferencia), de_los_fondos_de_paso: euros(c.intermedios), entre_venta_y_compra: euros(c.camino), comisiones_aparte: euros(c.comisiones), dias: c.dias, frente_a_seguir_igual: c.frenteASeguir === undefined ? undefined : euros(c.frenteASeguir) })),
+        mes_a_mes: l.meses.map((m: any) => ({ mes: m.mes, ingresado: m.ingresado, efectivo: m.efectivo, comprado_menos_vendido: m.invertido, total_real: m.foto?.total, fondos_reales: m.foto?.fondos })),
+    };
+}
+function leerLibro(acc: any, envios: any[]) {
+    const hay = ['eventos', 'fotos', 'cambios'].some(k => (acc.libro?.[k] || []).length);
+    return {
+        cuenta: acc.name, notas: acc.notes || undefined, tiene_posiciones_sueltas: (acc.posiciones || []).length || undefined, reparto_ahora: repartoDe(acc, envios),
+        meses: [...(acc.contributions || [])].sort((a: any, b: any) => String(a.month).localeCompare(String(b.month))).map((c: any) => ({ mes: c.month, aportado: Number(c.amount) || 0, valor: c.value ?? undefined, origen: c.deLibro ? 'recorrido' : c.guardado ? 'guardado a mano' : c.desdeCorreo ? 'correo' : 'movimientos', correo: c.correo })),
+        enviado_desde_sus_cuentas: envios, intereses_apuntados: (acc.intereses || []).length ? acc.intereses : undefined,
+        recorrido: hay ? { nota: acc.libro.nota, eventos: acc.libro.eventos, fotos: acc.libro.fotos, cambios: acc.libro.cambios } : 'Todavía no hay recorrido.', calculo: hay ? resumenLibro(acc, envios) : undefined,
+    };
+}
+
 async function encolarOp(userId: string, op: any) {
     op = sinPuntoMedio(op);
     const { error } = await sbAdmin.from('conector_bandeja').insert({ user_id: userId, op });
@@ -697,7 +752,7 @@ async function patrimonio(data: any) {
             ganancia_pct: aportado > 0 ? Math.round((valor - aportado) / aportado * 10000) / 100 : undefined,
             intereses_anio: interesesAnio.length ? { bruto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.bruto) || 0), 0)), retencion: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.retencion) || 0), 0)), neto: euros(interesesAnio.reduce((s: number, i: any) => s + (Number(i.neto) || 0), 0)) } : undefined,
             aportaciones_ultimos_meses: contrib.slice(-6).map((c: any) => ({ mes: c.month, aportado: euros(Number(c.amount) || 0), valor: c.value !== undefined && c.value !== null && c.value !== '' ? euros(Number(c.value)) : undefined })),
-            posiciones: posiciones.length ? posiciones : undefined, notas: acc.notes || undefined,
+            reparto: repartoDe(acc, enviosDe(data, acc)), posiciones: posiciones.length ? posiciones : undefined, notas: acc.notes || undefined,
         };
     });
     const sumLiq = claves.reduce((s, k) => s + res[k], 0);
@@ -1483,6 +1538,43 @@ const HERRAMIENTAS = [
         annotations: { readOnlyHint: true },
     },
     {
+        name: 'libro_inversion',
+        description: 'El recorrido completo de una cuenta de inversión (por ejemplo una cartera automatizada de MyInvestor), para reconstruirlo con documentos del banco, correos y fotos: cuánto está de verdad en los fondos y cuánto en efectivo sin invertir, qué costó cada fondo, qué se perdió al cambiar de cartera y si todo cuadra. Flujo: leer (lo que hay en Bitácora: todos los meses, los datos de los correos, los traspasos enviados y el recorrido actual con sus ids), ensayar tantas veces como haga falta (calcula y devuelve los descuadres SIN guardar nada) y, cuando cuadre o el usuario acepte lo que queda por aclarar, proponer (una sola propuesta con todo, que espera validación en la bandeja y se deshace de una vez). NUNCA inventes una cifra: si falta un dato, dilo y pide el documento; si el usuario acepta una estimación, márcala con estimado=true. Cada apunte lleva en fuente de dónde sale («extracto de julio», «correo del 3-09», «foto de las órdenes»).',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                accion: { type: 'string', enum: ['leer', 'ensayar', 'proponer'] },
+                cuenta: { type: 'string', description: 'Nombre de la cuenta de inversión en Bitácora' },
+                modo: { type: 'string', enum: ['reemplazar', 'anadir', 'quitar'], description: 'reemplazar: esto es el recorrido entero (por defecto si aún no hay). anadir: suma a lo que hay, y lo que lleve un id existente lo corrige (por defecto si ya hay). quitar: quita los ids dados' },
+                eventos: {
+                    type: 'array', description: 'Los apuntes, en orden (dentro de un día, en el orden en que pasaron). El importe va siempre en positivo y en euros.',
+                    items: { type: 'object', properties: {
+                        id: { type: 'string', description: 'Solo para corregir uno que ya existe' },
+                        fecha: { type: 'string', description: 'AAAA-MM-DD' },
+                        tipo: { type: 'string', enum: ['ingreso', 'retirada', 'compra', 'venta', 'traspaso_sale', 'traspaso_entra', 'comision', 'interes', 'retencion'], description: 'ingreso/retirada: dinero que llega a la cuenta de efectivo o sale al banco. compra/venta: participaciones con o hacia el efectivo. traspaso_sale/traspaso_entra: cambio de un fondo a otro sin pasar por el efectivo ni tributar; conserva lo que costó. interes: en bruto. retencion: lo que retienen de los intereses. comision: lo que se cobra del efectivo (los gastos internos del fondo ya van en su precio: no se apuntan)' },
+                        importe: { type: 'number' }, fondo: { type: 'string', description: 'Obligatorio en compra, venta y traspasos' }, isin: { type: 'string' },
+                        participaciones: { type: 'number' }, precio: { type: 'number', description: 'Valor liquidativo por participación, en euros' },
+                        grupo: { type: 'string', description: 'El mismo texto en la salida y la entrada (o entradas) de un traspaso, para emparejarlas' },
+                        efectivo_despues: { type: 'number', description: 'El saldo de efectivo que enseña el extracto tras ese apunte: sirve para comprobar' },
+                        fuente: { type: 'string' }, nota: { type: 'string' }, estimado: { type: 'boolean' },
+                    }, required: ['fecha', 'tipo', 'importe'] },
+                },
+                fotos: {
+                    type: 'array', description: 'Cifras reales en un día (un informe, una captura, un correo mensual con fecha del último día del mes). Con dos de las tres (total, fondos, efectivo) se calcula la otra. Ojo: el correo mensual de MyInvestor da solo los fondos.',
+                    items: { type: 'object', properties: { id: { type: 'string' }, fecha: { type: 'string' }, total: { type: 'number' }, fondos: { type: 'number' }, efectivo: { type: 'number' }, detalle: { type: 'array', items: { type: 'object', properties: { fondo: { type: 'string' }, isin: { type: 'string' }, valor: { type: 'number' } } } }, fuente: { type: 'string' }, estimado: { type: 'boolean' } }, required: ['fecha'] },
+                },
+                cambios: {
+                    type: 'array', description: 'Cada cambio de una cartera a otra (por ejemplo de Indie a Rock): entre desde y hasta, Bitácora suma los traspasos y separa la diferencia en lo que se movieron los fondos de paso y lo que se quedó entre una venta y su compra',
+                    items: { type: 'object', properties: { id: { type: 'string' }, desde: { type: 'string' }, hasta: { type: 'string' }, de: { type: 'string' }, a: { type: 'string' }, sin_cambio: { type: 'number', description: 'Lo que valdrían los fondos de antes el día de hasta si no se hubieran movido (sus participaciones por el valor liquidativo de ese día). Solo con precios reales' }, fuente: { type: 'string' }, nota: { type: 'string' } }, required: ['desde', 'hasta'] },
+                },
+                ids: { type: 'array', items: { type: 'string' }, description: 'quitar: ids de apuntes, fotos o cambios' },
+                nota: { type: 'string', description: 'Lo que convenga saber del recorrido: qué falta, qué se ha estimado' },
+                notas_cuenta: { type: 'string', description: 'proponer: sustituye la descripción de la cuenta (por ejemplo si ya no es la cartera que dice)' },
+            },
+            required: ['accion', 'cuenta'],
+        },
+    },
+    {
         name: 'posicion',
         description: 'Apunta en una cuenta de inversión de Finanzas una compra o venta de un activo concreto (cripto, acción, ETF o fondo), su plan, los ajustes de la cuenta (horizonte, riesgo, en_patrimonio, es_emergencia), o un abono de intereses de una cuenta remunerada (accion=interes: sube la ganancia y el valor de la cuenta sin contar como ingreso del mes ni como aportación, guardando bruto, retención y neto). Lo cobrado en una venta se queda como efectivo dentro de la cuenta; si el usuario lo pasa a su banco, apúntalo aparte con registrar_movimiento tipo sacar_inversion. Si la cuenta no existe, se crea. Espera validación en la bandeja.',
         inputSchema: {
@@ -1875,6 +1967,7 @@ const PERMISOS_DE: Record<string, (a: any) => string[]> = {
     editar_evento: () => ['editar'], editar_entrada: () => ['editar'], editar_tarea: () => ['editar'], estudios_editar: () => ['editar'],
     borrar: a => a.tipo === 'movimiento' ? ['editar', 'dinero'] : ['editar'],
     registrar_movimiento: () => ['anadir', 'dinero'], importar_extracto: () => ['anadir', 'dinero'], inversion: () => ['anadir', 'dinero'],
+    libro_inversion: a => a.accion === 'leer' || a.accion === 'ensayar' ? leerDinero() : ['editar', 'dinero'],
     posicion: a => [a.accion === 'compra' || a.accion === 'venta' ? 'anadir' : 'editar', 'dinero'],
     presupuesto: a => a.accion === 'ver' ? leerDinero() : ['editar', 'dinero'],
     fondo_emergencia: () => ['editar', 'dinero'],
@@ -2833,6 +2926,23 @@ async function llamar(userId: string, nombre: string, a: any, escribe = true) {
             Object.assign(op, { accion: 'poner', cambios: cambios.map(({ _cat, ...c }: any) => c) });
             await encolar(userId, op);
             return `${mes}: ${cambios.map((c: any) => `${c._cat} ${c.importe}\u00a0€${c.casillaId ? '' : ' (nueva)'}`).join(', ')}.${SOLO}`;
+        }
+        case 'libro_inversion': {
+            const acc = cuentaDelLibro(data, a.cuenta), envios = enviosDe(data, acc);
+            if (a.accion === 'leer') return leerLibro(acc, envios);
+            const hay = ['eventos', 'fotos', 'cambios'].some(k => (acc.libro?.[k] || []).length);
+            const modo = ['reemplazar', 'anadir', 'quitar'].includes(a.modo) ? a.modo : hay ? 'anadir' : 'reemplazar';
+            const { libro, rechazos } = invLibroLimpiar(a, Date.now().toString(36));
+            const trae = (libro.eventos?.length || 0) + (libro.fotos?.length || 0) + (libro.cambios?.length || 0);
+            if (modo === 'quitar' ? !(a.ids || []).length : !trae && !(a.accion === 'proponer' && a.notas_cuenta !== undefined)) throw new Error(`No hay nada que ${modo === 'quitar' ? 'quitar: faltan los ids' : 'apuntar'}.${rechazos.length ? ` Rechazado: ${rechazos.slice(0, 10).join('; ')}.` : ''}`);
+            const despues = { ...structuredClone(acc), libro: invLibroUnir(acc.libro, { modo, libro, ids: a.ids }) };
+            const resultado = resumenLibro(despues, envios);
+            if (a.accion !== 'proponer') return { ensayo: 'No se ha guardado nada.', rechazados: rechazos.length ? rechazos : undefined, ...resultado };
+            // Con algo mal escrito no se propone a medias: el usuario validaría un recorrido con huecos.
+            if (rechazos.length) return { sin_proponer: 'Corrige esto y vuelve a proponer: no se ha mandado nada a la bandeja.', rechazados: rechazos };
+            const n = trae || (a.ids || []).length;
+            await encolar(userId, { tipo: 'libro_inversion', cuentaId: acc.id, cuenta: acc.name, modo, libro, ids: modo === 'quitar' ? a.ids.map(String) : undefined, ...(a.notas_cuenta !== undefined ? { notas: String(a.notas_cuenta).trim().slice(0, 400) } : {}), resumen: `${n} ${n === 1 ? 'apunte' : 'apuntes'}, ${resultado.descuadres.length ? `${resultado.descuadres.length} sin cuadrar` : 'todo cuadra'}` });
+            return `Recorrido de «${acc.name}»: ${n} ${n === 1 ? 'apunte' : 'apuntes'}. ${resultado.descuadres.length ? `Sin cuadrar: ${resultado.descuadres.join('; ')}` : 'Todo cuadra.'}${PENDIENTE}`;
         }
         case 'posicion': {
             const accion = String(a.accion || '');

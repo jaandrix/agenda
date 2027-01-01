@@ -81,7 +81,7 @@
                     // Solo donde no hay valor tuyo: los meses rellenados por el correo y los que existían sin valor (la fila la
                     // creó antes un traspaso y el correo llegó después: auditoría F-09). Un valor apuntado a mano no se toca.
                     const sinValor = c.value === undefined || c.value === null || c.value === '';
-                    if (c.guardado || !c.correo || (!c.desdeCorreo && !sinValor)) return;
+                    if (c.guardado || c.deLibro || !c.correo || (!c.desdeCorreo && !sinValor)) return;
                     const g = Number(c.correo.gananciasInicio);
                     c.value = isFinite(g) && c.correo.gananciasInicio !== null && c.correo.gananciasInicio !== '' ? Math.round((enviado + g) * 100) / 100 : Number(c.correo.valor);
                 });
@@ -301,7 +301,7 @@
             // noviembre: salió una pérdida de 453 € que no existía). Se enseña al lado como referencia, con lo esperable.
             const valor = existe && existe.value !== undefined && existe.value !== null && existe.value !== '' ? existe.value : '';
             const ref = invReferencia(acc, d, mes, aportacion);
-            const estado = existe?.guardado ? `guardado${existe.guardadoEn ? ' el ' + new Date(existe.guardadoEn + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : ''}.`
+            const estado = existe?.deLibro ? 'del recorrido de la cuenta, con la cifra real de ese mes.' : existe?.guardado ? `guardado${existe.guardadoEn ? ' el ' + new Date(existe.guardadoEn + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : ''}.`
                 : existe?.desdeCorreo ? 'rellenado con el correo del banco y tus movimientos: revísalo y guárdalo.'
                 : existe?.deMovimientos ? 'aportación de tus movimientos: falta el valor de la cuenta.'
                 : existe ? 'apuntado.' : heredado ? `sin guardar: trae lo de ${financeMonthLabel(anterior.month).toLowerCase()}.` : 'sin guardar.';
@@ -327,7 +327,7 @@
             if (!meses.length || (auto && meses.length < 2)) return '';
             const mes = invFichaMes || financeMonthKey(), porMes = invTraspasosPorMes(acc);
             const cartera = meses.some(m => m.c.correo), rent = meses.some(m => m.rent !== null && m !== d.meses[0]);
-            const origen = c => c.guardado ? 'guardado por ti' : c.deCotizacion ? 'del mercado' : c.desdeCorreo ? 'del correo' : c.deMovimientos ? 'de tus movimientos' : 'a mano';
+            const origen = c => c.deLibro ? 'del recorrido de la cuenta' : c.guardado ? 'guardado por ti' : c.deCotizacion ? 'del mercado' : c.desdeCorreo ? 'del correo' : c.deMovimientos ? 'de tus movimientos' : 'a mano';
             return `<section class="inv-bloque">
                 <div class="inv-bloque-cab"><h3>mes a mes.</h3>${auto ? '' : '<span class="inv-sub">pulsa un mes para corregirlo.</span>'}</div>
                 <div class="inv-tabla-caja"><table class="inv-tabla inv-tabla-meses">
@@ -350,6 +350,8 @@
             abrirMenuAcciones(boton, [
                 ['apuntar una compra o venta', () => openInvOperacion(id)],
                 ['apuntar un interés', () => openInvInteres(id)],
+                ...(acc.posiciones || []).length ? [] : [['apuntar el efectivo de hoy', () => openInvEfectivo(id)]],
+                ...acc.libro ? [['ver el recorrido', () => openInvRecorrido(id)]] : [],
                 ['ajustes de la cuenta', () => { invAjustesAbiertos = true; invRepintar(); invLlevarA('.inv-ajustes-caja'); }],
                 ['revisar con claude', () => abrirTareaClaude('inversion')]
             ]);
@@ -371,6 +373,7 @@
                 ${vacia ? `<div class="vista-vacio inv-vacia"><b>esta cuenta está por estrenar.</b><span>Si compras algo concreto (bitcoin, una acción, un etf), apunta la compra y su valor irá al día solo. Si es un fondo o una cuenta, pon cada mes lo que vale.</span><button class="vista-btn principal" onclick="openInvOperacion('${jsAttr(acc.id)}')">apuntar una compra.</button></div>`
                     : `<div class="inv-valor"><b>${financeMoney(d.valor)}</b><span>${Math.abs(d.ganancia) < .005 ? `lo mismo que has puesto, ${financeMoney(d.aportado)}.` : `<strong class="${invClase(d.ganancia)}">${invSigno(d.ganancia, financeMoney(Math.abs(d.ganancia)))}${d.acumulada === null ? '' : ` (${invPct(d.acumulada)})`}</strong> sobre los ${financeMoney(d.aportado)} que has puesto.`}</span></div>
                 ${invClavesHtml(acc, d, caracter)}`}
+                ${invDentroHtml(acc, d)}
                 ${invHistoriaHtml(acc, d)}
                 ${(acc.posiciones || []).length ? invPosicionesHtml(acc) : ''}
                 ${caracter === 'volatil' ? invEscenariosHtml(acc, d) : ''}
@@ -483,6 +486,7 @@
             const previo = acc.contributions.find(c => c.month === mes);
             const fila = { ...(previo || {}), month: mes, amount: Math.round(aportacion * 100) / 100, value: Math.round(Number(valorTxt) * 100) / 100, guardado: true, guardadoEn: todayISO() };
             delete fila.desdeCorreo;
+            delete fila.deLibro;
             if (movMes) fila.deMovimientos = true; else delete fila.deMovimientos;
             acc.contributions = acc.contributions.filter(c => c.month !== mes).concat(fila);
             syncInvestedTotal();
@@ -883,6 +887,120 @@
             </section>`;
         }
 
+        // ---- qué hay dentro: los fondos y el efectivo que espera (libro-inversion.js) ----
+        const invEnvios = acc => invTraspasos(acc).map(t => ({ fecha: t.date, importe: (t.type === 'income' ? -1 : 1) * Math.abs(Number(t.amount) || 0) }));
+        const invImporte = v => invSigno(v, financeMoney(Math.abs(v)));
+        function invDentroHtml(acc, d) {
+            if ((acc.posiciones || []).length || (!acc.libro && invCaracter(acc) !== 'fondo')) return '';
+            const r = invLibroReparto(acc, d.valor, invEnvios(acc));
+            if (!r) return '';
+            const id = jsAttr(acc.id), l = r.libro, pct = v => `${(v / d.valor * 100).toFixed(1).replace('.', ',')} %`;
+            const fila = (clase, nombre, v) => `<div class="inv-dentro-fila"><i class="${clase}" aria-hidden="true"></i><span>${nombre}</span><small>${pct(v)}</small><b>${financeMoney(v)}</b></div>`;
+            const cuando = r.origen === 'correo' ? `Según el correo de ${financeMonthLabel(r.mes).toLowerCase()}` : r.fecha ? `Según su recorrido, hasta el ${invFechaCorta(r.fecha)}` : '';
+            return `${r.fondos === undefined ? '' : `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>qué hay dentro.</h3></div>
+                <div class="inv-reparto" aria-hidden="true">${r.fondos > 0 ? `<i style="flex-grow:${r.fondos}"></i>` : ''}${r.efectivo > 0 ? `<i class="resto" style="flex-grow:${r.efectivo}"></i>` : ''}</div>
+                <div class="inv-dentro">${fila('', 'en los fondos.', r.fondos)}${fila('resto', 'efectivo, sin invertir.', r.efectivo)}</div>
+                <dl class="inv-claves">
+                    ${r.ganancia === null ? '' : `<div><dt>lo invertido ha dado.</dt><dd class="${invClase(r.ganancia)}">${invImporte(r.ganancia)} (${invPct(r.pct, 2)})</dd></div>`}
+                    ${l?.comisiones ? `<div><dt>comisiones pagadas.</dt><dd>${financeMoney(l.comisiones)}</dd></div>` : ''}
+                    ${l?.intereses ? `<div><dt>intereses del efectivo.</dt><dd>${financeMoney(l.intereses - l.retenciones)}</dd></div>` : ''}
+                </dl>
+                <p class="inv-texto">${cuando}. Lo que envías después cuenta como efectivo hasta que conste su compra.</p>
+            </section>`}
+            ${l?.fondos.length ? `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>los fondos.</h3></div>
+                <div class="inv-dentro sin-punto">${l.fondos.map(f => `<div class="inv-dentro-fila"><span>${escapeHtml(f.nombre)}<small>${[f.participaciones ? `${f.participaciones.toLocaleString('es-ES', { maximumFractionDigits: 4 })} participaciones` : '', f.valor === undefined ? '' : `costó ${financeMoney(f.coste)}`].filter(Boolean).join(', ')}</small></span><b>${f.valor === undefined ? `costó ${financeMoney(f.coste)}` : financeMoney(f.valor)}</b></div>`).join('')}</div>
+            </section>` : ''}
+            ${l ? l.cambios.map(invCambioHtml).join('') + invCuadreHtml(l, id) : ''}`;
+        }
+
+        function invCambioHtml(c) {
+            const titulo = c.de && c.a ? `de ${c.de} a ${c.a}.` : 'cambio de cartera.';
+            const fila = (t, v, signo) => `<div class="inv-dentro-fila"><span>${t}</span><b class="${signo ? invClase(v) : ''}">${signo ? invImporte(v) : financeMoney(v)}</b></div>`;
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>${escapeHtml(titulo)}</h3><span class="inv-sub">${invFechaCorta(c.desde)} a ${invFechaCorta(c.hasta)}${c.dias ? `, ${c.dias} ${c.dias === 1 ? 'día' : 'días'} de cambio` : ''}.</span></div>
+                ${c.completo ? `<div class="inv-dentro sin-punto">
+                    ${fila('salió de los fondos de antes.', c.antes)}${fila('llegó a los de ahora.', c.despues)}
+                    ${fila('diferencia.', c.diferencia, true)}
+                    ${Math.abs(c.intermedios) > .004 ? fila('de ella, lo que se movieron los fondos de paso.', c.intermedios, true) : ''}
+                    ${Math.abs(c.camino) > .004 && Math.abs(c.intermedios) > .004 ? fila('y lo que se quedó entre una venta y su compra.', c.camino, true) : ''}
+                    ${c.comisiones ? fila('comisiones cobradas esos días, aparte.', -c.comisiones, true) : ''}
+                    ${c.frenteASeguir !== undefined ? fila('frente a haberte quedado donde estabas.', c.frenteASeguir, true) : ''}
+                </div>` : '<p class="inv-texto">Faltan apuntes: no consta lo que salió o lo que llegó.</p>'}
+                ${c.nota ? `<p class="inv-texto">${escapeHtml(c.nota)}</p>` : ''}
+            </section>`;
+        }
+
+        function invCuadreHtml(l, id) {
+            const con = l.avisos;
+            return `<section class="inv-bloque">
+                <div class="inv-bloque-cab"><h3>${con.length ? 'esto no cuadra.' : 'todo cuadra.'}</h3><button class="vista-btn" onclick="openInvRecorrido('${id}')">ver el recorrido.</button></div>
+                ${con.length ? `<ul class="inv-cuadre">${con.slice(0, 12).map(a => `<li><span>${invFechaCorta(a.fecha)}</span><p>${escapeHtml(a.texto)}</p><b>${a.euros === undefined ? '' : invImporte(a.euros)}</b></li>`).join('')}</ul>${con.length > 12 ? `<p class="inv-texto">Y ${con.length - 12} más.</p>` : ''}`
+                    : '<p class="inv-texto">Los apuntes dan las mismas cifras que el banco.</p>'}
+                ${l.estimados ? `<p class="inv-texto">${l.estimados === 1 ? 'Un dato es estimado' : `${l.estimados} datos son estimados`}: en el recorrido van marcados.</p>` : ''}
+            </section>`;
+        }
+
+        // Todo el recorrido, de lo último a lo primero. Un apunte suelto se quita con la X; lo demás lo reescribe tu IA.
+        function openInvRecorrido(accId) {
+            const acc = invCuenta(accId);
+            if (!acc?.libro) return;
+            const filas = [...(acc.libro.eventos || []).map(x => ({ ...x, clase: INV_LIBRO_TIPOS[x.tipo] })), ...(acc.libro.fotos || []).map(x => ({ ...x, clase: 'cifra real' }))]
+                .sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0);
+            const importe = x => x.tipo ? `${{ 1: '+', '-1': '−', 0: '' }[INV_LIBRO_EFECTIVO[x.tipo]]}${financeMoney(x.importe)}` : financeMoney(x.total ?? x.fondos ?? x.efectivo);
+            const detalle = x => [x.fondo || x.isin, x.participaciones ? `${x.participaciones.toLocaleString('es-ES', { maximumFractionDigits: 6 })} participaciones` : '', !x.tipo && x.fondos !== undefined && x.efectivo !== undefined ? `${financeMoney(x.fondos)} en fondos y ${financeMoney(x.efectivo)} en efectivo` : '', x.nota, x.fuente, x.estimado ? 'estimado' : ''].filter(Boolean).join(', ');
+            let anio = '';
+            openSheet({ mode: 'detalle', volver: () => openFichaInversion(accId), content: `<div class="inv-ficha">
+                <div class="modal-title">recorrido de ${escapeHtml(acc.name)}.</div>
+                ${acc.libro.nota ? `<p class="inv-texto">${escapeHtml(acc.libro.nota)}</p>` : ''}
+                <ol class="inv-recorrido">${filas.map(x => { const a = x.fecha.slice(0, 4), cab = a === anio ? '' : `<li class="anio">${a}</li>`; anio = a; return `${cab}<li><span>${invFechaCorta(x.fecha)}</span><div><b>${escapeHtml(x.clase)}</b>${detalle(x) ? `<small>${escapeHtml(detalle(x))}</small>` : ''}</div><b class="cifra-der">${importe(x)}</b><button class="vista-icono-btn" title="quitar" aria-label="quitar ${escapeHtml(x.clase)} del ${invFechaCorta(x.fecha)}" onclick="borrarInvApunte('${jsAttr(accId)}','${jsAttr(x.id)}')"><i class='ico ico-x' aria-hidden=true></i></button></li>`; }).join('') || '<li class="anio">sin apuntes.</li>'}</ol>
+            </div>` });
+        }
+
+        function invPonerLibro(acc, libro) {
+            if (libro && ['eventos', 'fotos', 'cambios'].some(k => (libro[k] || []).length)) acc.libro = libro; else delete acc.libro;
+            invLibroPonerValores(acc, invEnvios(acc));
+            invSincronizarMovimientos();
+            syncInvestedTotal();
+            invalidarCachesDerivadas();
+        }
+
+        function borrarInvApunte(accId, apunteId) {
+            commitFinanceChange(() => {
+                const acc = invCuenta(accId);
+                if (!acc?.libro) return false;
+                invPonerLibro(acc, invLibroUnir(acc.libro, { modo: 'quitar', ids: [apunteId] }));
+            }, { ok: () => { invPintarPrecios(); if (invCuenta(accId)?.libro) openInvRecorrido(accId); else openFichaInversion(accId); } });
+        }
+
+        function openInvEfectivo(accId) {
+            const acc = invCuenta(accId);
+            if (!acc) return;
+            openSheet({ mode: 'compacta', content: `<div class="inv-op">
+                <div class="modal-title">efectivo de hoy.</div>
+                <p class="finance-modal-note" style="margin-top:0">Lo que tu banco enseña ahora en ${escapeHtml(acc.name)} sin invertir. El resto cuenta como invertido.</p>
+                <div class="horario-form-horas">
+                    <label><span class="modal-label">efectivo (€)</span><input id="inv-efectivo" class="modal-input" type="text" inputmode="decimal" placeholder="86,20"></label>
+                    <label><span class="modal-label">en los fondos (€, opcional)</span><input id="inv-en-fondos" class="modal-input" type="text" inputmode="decimal" placeholder="1.420,00"></label>
+                </div>
+                <button class="btn-modal-primary" style="margin-top:14px" onclick="guardarInvEfectivo('${jsAttr(accId)}',this)">guardar.</button>
+            </div>` });
+            enfocarSiTeclado(() => document.getElementById('inv-efectivo'));
+        }
+
+        function guardarInvEfectivo(accId, boton) {
+            const lee = q => { const v = (document.getElementById(q)?.value || '').trim(); return v === '' ? undefined : invNumero(v); };
+            const efectivo = lee('inv-efectivo'), fondos = lee('inv-en-fondos');
+            if (!(efectivo >= 0) || (fondos !== undefined && !(fondos >= 0))) { showToast('Pon el efectivo que hay', true); return; }
+            const { libro } = invLibroLimpiar({ fotos: [{ fecha: todayISO(), efectivo, fondos, fuente: 'a mano' }] }, Date.now().toString(36));
+            commitFinanceChange(() => {
+                const acc = invCuenta(accId);
+                if (!acc) return false;
+                invPonerLibro(acc, invLibroUnir(acc.libro, { modo: 'anadir', libro }));
+            }, { boton, ok: () => { invPintarPrecios(); openFichaInversion(accId); showToast('Efectivo guardado'); } });
+        }
+
         // ---- apuntar una compra o una venta ----
         let invOpBorrador = null;
         let invBuscarTemporizador = null;
@@ -1129,13 +1247,20 @@
             return invRedondo(cuota);
         }
 
+        // Si el recorrido de la cuenta trae sus intereses, mandan ellos: sumarlos a los apuntados sueltos los contaría dos veces.
+        function invInteresesFiscales(acc) {
+            const l = (acc.libro?.eventos || []).filter(e => e.tipo === 'interes' || e.tipo === 'retencion');
+            if (!l.some(e => e.tipo === 'interes')) return acc.intereses || [];
+            return l.map(e => e.tipo === 'interes' ? { fecha: e.fecha, bruto: e.importe, retencion: 0, neto: e.importe } : { fecha: e.fecha, bruto: 0, retencion: e.importe, neto: -e.importe });
+        }
+
         function invResumenFiscalDatos(anio) {
             const pref = String(anio || new Date().getFullYear());
             const cuentas = financeProfile.investmentAccounts || [];
             const interesesPorCuenta = [];
             let totBruto = 0, totRet = 0, totNeto = 0;
             cuentas.forEach(acc => {
-                const lista = (acc.intereses || []).filter(i => String(i.fecha || '').startsWith(pref));
+                const lista = invInteresesFiscales(acc).filter(i => String(i.fecha || '').startsWith(pref));
                 if (!lista.length) return;
                 const bruto = invRedondo(lista.reduce((s, i) => s + (Number(i.bruto) || 0), 0));
                 const retencion = invRedondo(lista.reduce((s, i) => s + (Number(i.retencion) || 0), 0));
@@ -1148,6 +1273,7 @@
             const ventas = [];
             let totGanancia = 0;
             cuentas.forEach(acc => {
+                if (acc.libro) invLibroCalcular(acc.libro).ventas.filter(v => v.fecha.startsWith(pref)).forEach(v => { totGanancia = invRedondo(totGanancia + v.ganancia); ventas.push({ cuenta: acc.name, simbolo: '', ...v }); });
                 (acc.posiciones || []).forEach(p => {
                     const ops = [...(p.operaciones || [])].sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
                     const lotes = [];
@@ -1182,7 +1308,7 @@
             const resultado = invRedondo(cuota - totRet);
             const anios = new Set([String(new Date().getFullYear())]);
             cuentas.forEach(a => {
-                (a.intereses || []).forEach(i => { if (/^\d{4}/.test(i.fecha || '')) anios.add(i.fecha.slice(0, 4)); });
+                invInteresesFiscales(a).forEach(i => { if (/^\d{4}/.test(i.fecha || '')) anios.add(i.fecha.slice(0, 4)); });
                 (a.posiciones || []).forEach(p => (p.operaciones || []).forEach(o => { if (o.tipo === 'venta' && /^\d{4}/.test(o.fecha || '')) anios.add(o.fecha.slice(0, 4)); }));
             });
             return { anio: pref, anios: [...anios].sort().reverse(), interesesPorCuenta, totBruto, totRet, totNeto, ventas, totGanancia, baseAhorro, cuota, resultado };

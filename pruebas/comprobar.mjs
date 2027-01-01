@@ -139,7 +139,7 @@ for (const archivo of archivosJs) if (!archivo.startsWith('bajo-demanda/') && !c
 
 // Las tandas, a la vez: una detrás de otra tardaban el doble. Finanzas del iPhone usa este mismo código (MotorFinanzas):
 // si un cambio aquí rompe la app nativa, se ve antes de subir.
-const TANDAS = [['los recibos y el modo cocina', ['recibos.mjs', 'cocina.mjs']], ['Finanzas', ['finanzas.mjs']], ['los objetivos', ['objetivos.mjs', 'objetivos-ios.mjs']], ['el dinero de cada plan', ['dinero-plan.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
+const TANDAS = [['los recibos y el modo cocina', ['recibos.mjs', 'cocina.mjs']], ['Finanzas', ['finanzas.mjs', 'libro-inversion.mjs']], ['los objetivos', ['objetivos.mjs', 'objetivos-ios.mjs']], ['el dinero de cada plan', ['dinero-plan.mjs']], ['Finanzas del iPhone', ['finanzas-ios.mjs']], ['apuntar', ['apuntar.mjs', 'apuntar-p0.mjs']],
     ['los archivos del conector', ['conector-archivos.mjs', 'letra.mjs', 'cv-fiel.mjs']], ['sincronizar', ['sincronizar.mjs', 'concurrencia-ios.mjs']], ['calendario', ['calendario.mjs', 'eventos-repetidos.mjs', 'calendario-ics.mjs', 'calendario-tareas.mjs']], ['el planificador y las notas', ['planificador.mjs']], ['la papelera', ['papelera.mjs', 'importar-tareas.mjs', 'recibir.mjs']], ['el conector', readdirSync(join(raiz, 'pruebas')).filter(f => /^conector-.*\.mjs$/.test(f))], ['lo que se publica y el alta', ['publicado.mjs', 'alta.mjs', 'acceso.mjs', 'profesorado-alumnos.mjs', 'nota-necesaria.mjs', 'calendario-escolar.mjs', 'paginas.mjs', 'extracto.mjs']], ['la copia cifrada', ['copia-externa.mjs']], ['viajes, despensa, tu gente y el anuario', ['viaje-antes.mjs', 'despensa-dia.mjs', 'gente.mjs', 'gente-ios.mjs', 'anuario.mjs']]];
 await Promise.all(TANDAS.map(([nombre, archivos]) => new Promise(ok => {
     let salida = '';
@@ -160,7 +160,7 @@ const SECCION_GUIA = {
     'listas.js': 'resumen', 'resumen.js': 'resumen', 'planificador.js': 'planificador', 'calendario.js': 'home', 'compra.js': 'compra',
     'notas-objetivos.js': 'notas y objetivos', 'objetivos.js': 'objetivos', 'metodo.js': 'objetivos', 'eventos.js': 'eventos', 'finanzas.js': 'finanzas',
     'finanzas-pro.js': 'finanzas', 'finanzas-resumen.js': 'finanzas', 'finanzas-salud.js': 'finanzas', 'presupuesto.js': 'finanzas',
-    'suscripciones.js': 'finanzas', 'inversion.js': 'finanzas', 'trabajo-estudios.js': 'trabajo y estudios', 'agenda-laboral.js': 'trabajo',
+    'suscripciones.js': 'finanzas', 'inversion.js': 'finanzas', 'libro-inversion.js': 'finanzas', 'trabajo-estudios.js': 'trabajo y estudios', 'agenda-laboral.js': 'trabajo',
     'cv.js': 'trabajo', 'universidad.js': 'universidad', 'estudiar.js': 'estudiar', 'test.js': 'estudiar', 'profesorado.js': 'profesorado',
     'profesorado-aula.js': 'profesorado', 'documentos.js': 'documentos', 'proyecto.js': 'proyectos', 'enlaces-proyectos.js': 'enlaces y proyectos',
     'ocio.js': 'ocio', 'viajes.js': 'viajes', 'actualizaciones.js': 'actualizaciones', 'coleccionables.js': 'coleccionables',

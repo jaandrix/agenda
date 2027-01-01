@@ -25,7 +25,8 @@ const srv = await (async () => {
     };
     globalThis.__sb = { from: consulta };
     const ruta = join(mkdtempSync(join(tmpdir(), 'bitacora-mcp-')), 'index.ts');
-    writeFileSync(ruta, `const createClient = () => globalThis.__sb;
+    writeFileSync(ruta, `import { invLibroCalcular, invLibroLimpiar, invLibroPonerValores, invLibroReparto, invLibroUnir } from '${new URL('../supabase/functions/_shared/libro-inversion.js', import.meta.url).href}';
+const createClient = () => globalThis.__sb;
 const buscarActivo = async () => [{ fuente: 'yahoo', id: 'AAA', simbolo: 'AAA', nombre: 'Etf', tipo: 'etf' }], preciosDePosiciones = async () => ({});
 globalThis.Deno = { env: { get: () => 'x' }, serve: () => {} };
 ` + FUENTE.replace(/^import .*$/gm, '') + '\nexport { llamar, HERRAMIENTAS, INSTRUCCIONES };\n');
@@ -56,7 +57,7 @@ const LLAMADAS = [
     ['estudios_crear', { asignatura: 'Estadística', tipo: 'examen', titulo: 'x', fecha: '2027-01-22' }], ['estudios_editar', { id: 'ex', nota: '7' }], ['viaje', { titulo: 'Lisboa', destino: 'Lisboa' }], ['viaje', { id: 'vi', quitar: ['p1'] }],
     ['suscripcion', { accion: 'alta', nombre: 'x', importe: 3, dia: 4 }], ['suscripcion', { accion: 'baja', nombre: 'Revista' }], ['deseo', { titulo: 'x', precio: 3 }], ['habito', { accion: 'crear', nombre: 'x' }], ['habito', { accion: 'pausar', nombre: 'Correr' }],
     ['tarea_recurrente', { accion: 'crear', texto: 'x', frecuencia: 'diaria' }], ['objetivo', { titulo: 'x' }], ['objetivo', { titulo: 'Leer', accion: 'hitos', hitos: ['dos'] }], ['objetivo', { titulo: 'Leer', accion: 'progreso', actual: 3 }], ['objetivo', { titulo: 'Leer', accion: 'quitar' }],
-    ['inversion', { cuenta: 'Broker', mes: M, valor_cartera: 100 }], ['posicion', { accion: 'cuenta', cuenta: 'Broker', riesgo: 'alto' }], ['posicion', { accion: 'interes', cuenta: 'Broker', importe: 3, neto: 3 }], ['fondo_emergencia', { valor: 100 }],
+    ['libro_inversion', { accion: 'proponer', cuenta: 'Broker', eventos: [{ fecha: '2027-01-02', tipo: 'ingreso', importe: 5 }] }], ['inversion', { cuenta: 'Broker', mes: M, valor_cartera: 100 }], ['posicion', { accion: 'cuenta', cuenta: 'Broker', riesgo: 'alto' }], ['posicion', { accion: 'interes', cuenta: 'Broker', importe: 3, neto: 3 }], ['fondo_emergencia', { valor: 100 }],
     ['presupuesto', { accion: 'sueldo', mes: M, sueldo: 1200 }], ['presupuesto', { accion: 'poner', mes: M, categoria: 'Comida', importe: 50 }], ['guardar_enlace', { url: 'https://x.es', titulo: 'x' }], ['cumpleanos', { nombre: 'Ana', fecha: '03-04' }],
     ['horario_clase', { accion: 'anadir', dia: 'lunes', hora: '12:00', asignatura: 'x', texto: 'x' }], ['documento', { titulo: 'x' }], ['ocio', { tipo: 'libro', titulo: 'x' }], ['ocio', { tipo: 'libro', titulo: 'Novela', valoracion: 4 }],
     ['tarjetas', { mazo: 'x', tarjetas: [{ frente: 'a', reverso: 'b' }] }], ['compra', { cosas: ['pan'] }], ['listas', { accion: 'crear_lista', titulo: 'x' }], ['receta', { nombre: 'x', ingredientes: ['pan'] }],
