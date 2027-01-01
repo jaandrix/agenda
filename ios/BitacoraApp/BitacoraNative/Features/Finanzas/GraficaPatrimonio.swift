@@ -182,8 +182,10 @@ struct GraficaPatrimonio: View {
                 .frame(width: w).offset(y: h + 6)
             }
             .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 0)
+            // Con distancia cero, arrastrar hacia abajo sobre la gráfica no movía la página: solo cuenta de lado.
+            .simultaneousGesture(DragGesture(minimumDistance: 14)
                 .onChanged { v in
+                    guard tocado != nil || abs(v.translation.width) > abs(v.translation.height) else { return }
                     let i = Int(((v.location.x - 3) / max(w - 6, 1) * CGFloat(max(n - 1, 1))).rounded())
                     let nuevo = min(max(i, 0), n - 1)
                     if nuevo != tocado { Haptica.seleccion() }

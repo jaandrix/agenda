@@ -224,8 +224,6 @@ final class RecorridoUITests: XCTestCase {
             app.swipeDown(velocity: .fast)
             Thread.sleep(forTimeInterval: 0.8)
         }
-        try mandar("pestana inicio", espera: 0.5)
-        try mandar("apartado finances", espera: 1.2)
         app.swipeDown(); app.swipeDown()
         Thread.sleep(forTimeInterval: 0.6)
         app.buttons["movimientos."].firstMatch.tap()
@@ -258,7 +256,9 @@ final class RecorridoUITests: XCTestCase {
         try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas.txt"))
         try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas.txt"))
         // Lo mismo en oscuro, con lo medido ya guardado.
-        try mandar("apariencia oscuro", espera: 1)
+        app.terminate(); try mandarDeCero()
+        app.launchArguments = ["-bitacora-pistaMasUsadosVista", "YES", "-bitacora-apariencia", "oscuro"]
+        app.launch(); sleep(9)
         for p in ["inicio", "mas", "finanzas"] { try mandar("pestana " + p, espera: 1); try captura("oscuro-" + p) }
         app.swipeUp()
         Thread.sleep(forTimeInterval: 0.6)
