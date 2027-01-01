@@ -479,23 +479,7 @@
         }
 
         // Iconos sólidos de cada bloque de Ajustes (familia TARJETA BITACORA).
-        const AJUSTES_ICONOS = {
-            calendario: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M24 8h12v10h28V8h12v10h6a10 10 0 0 1 10 10v54a10 10 0 0 1-10 10H18A10 10 0 0 1 8 82V28a10 10 0 0 1 10-10h6zM20 40v40h60V40z"/><path d="M50 46l14 14H56v14H44V60h-8z"/></svg>',
-            amigos: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="34" cy="34" r="16"/><circle cx="68" cy="40" r="13"/><path d="M6 86c0-17 13-30 28-30s28 13 28 30zM58 86c0-8-2-15-6-21 4-3 10-5 16-5 13 0 26 11 26 26z"/></svg>',
-            suscripcion: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 8a42 42 0 1 1 0 84 42 42 0 0 1 0-84zm0 20a22 22 0 1 0 0 44 22 22 0 0 0 0-44z"/></svg>',
-            datos: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M30 8l24 26H38v28H22V34H6zM70 92L46 66h16V38h16v28h16z"/></svg>',
-            conector: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="24" cy="50" r="18"/><circle cx="76" cy="50" r="18"/><rect x="30" y="44" width="40" height="12" rx="6"/></svg>',
-            avisos: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 6a8 8 0 0 1 8 8v3a28 28 0 0 1 20 27v20l10 12v6H12v-6l10-12V44a28 28 0 0 1 20-27v-3a8 8 0 0 1 8-8zM38 86h24a12 12 0 0 1-24 0z"/></svg>',
-            apariencia: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zm0 12v64a32 32 0 0 0 0-64z"/></svg>',
-            bitacora: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zM44 42v32h12V42zm6-20a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/></svg>',
-            prompts: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M10 22l34 28-34 28V62l15-12-15-12zM50 70h40v12H50z"/></svg>',
-            solucionador: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M62 8a26 26 0 0 0-24 36L8 74l18 18 30-30a26 26 0 0 0 36-24l-16 16-16-4-4-16z"/></svg>',
-            avanzado: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M34 14L6 50l28 36 10-8-22-28 22-28zm32 0l-10 8 22 28-22 28 10 8 28-36z"/></svg>',
-            sesiones: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M14 16h56a8 8 0 0 1 8 8v4H56a12 12 0 0 0-12 12v26H14a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8zM24 74h20v10H24z"/><path d="M58 36h28a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H58a8 8 0 0 1-8-8V44a8 8 0 0 1 8-8zm14 44a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>',
-            riesgo: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6l46 84H4zM44 36v28h12V36zm6 34a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"/></svg>',
-            apartados: '<svg viewBox="0 0 100 100" fill="currentColor"><rect x="8" y="8" width="38" height="38" rx="10"/><rect x="54" y="8" width="38" height="38" rx="19"/><rect x="8" y="54" width="38" height="38" rx="19"/><rect x="54" y="54" width="38" height="38" rx="10"/></svg>',
-            guia: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M8 18c14-6 28-6 38 2v66c-10-8-24-8-38-2zm84 0c-14-6-28-6-38 2v66c10-8 24-8 38-2z"/></svg>',
-        };
+        const AJUSTES_ICONOS = { calendario: icono('calendario'), amigos: icono('social'), suscripcion: icono('tarjeta'), datos: icono('sincronizar'), conector: icono('conector'), avisos: icono('avisos'), apariencia: icono('apariencia'), bitacora: icono('info'), prompts: icono('consola'), solucionador: icono('llave'), avanzado: icono('codigo'), sesiones: icono('sesiones'), riesgo: icono('riesgo'), apartados: icono('panorama'), guia: icono('estudios') };
 
         // Desde el 11-12 no se apaga ningún apartado: se ordenan en la barra lateral (+ sube, − baja a «más apartados.»).
         function renderAjustesApartados() {

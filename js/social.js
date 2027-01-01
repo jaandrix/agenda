@@ -144,17 +144,7 @@ function setSocialTab(t) {
     setTimeout(() => document.getElementById('social-' + t)?.scrollIntoView({ behavior: vtReducido() ? 'auto' : 'smooth', block: 'start' }), 30);
 }
 
-const SOCIAL_ICONOS = {
-    gastos: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M18 6h64v88l-11-8-10 8-11-8-10 8-11-8-11 8zM30 26v9h40v-9zm0 18v9h40v-9zm0 18v9h24v-9z"/></svg>',
-    grupo: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="32" cy="30" r="15"/><circle cx="68" cy="30" r="15"/><path d="M4 86c0-18 12-32 28-32 9 0 16 4 21 10-4 6-6 14-6 22zm92 0H53c0-18 7-32 15-32 16 0 28 14 28 32z"/></svg>',
-    evento: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M10 18h80v74H10zm10 24v40h60V42z"/><rect x="26" y="6" width="12" height="22" rx="4"/><rect x="62" y="6" width="12" height="22" rx="4"/><path d="M32 52h14v14H32z"/></svg>',
-    recibido: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M8 52h22l8 14h24l8-14h22v40H8z"/><path d="M42 8h16v28h14L50 60 28 36h14z"/></svg>',
-    amigos: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="30" r="20"/><path d="M12 92c0-22 17-38 38-38s38 16 38 38z"/></svg>',
-    codigo: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M8 8h36v36H8zm12 12v12h12V20zM56 8h36v36H56zm12 12v12h12V20zM8 56h36v36H8zm12 12v12h12V68zM56 56h14v14H56zm22 0h14v14H78zM56 78h14v14H56zm22 0h14v14H78z"/></svg>',
-    nombre: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M8 20h56l28 30-28 30H8zm16 22v16h28V42z"/></svg>',
-    solicitud: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="40" cy="30" r="18"/><path d="M6 90c0-20 15-34 34-34 8 0 15 2 21 7-3 6-5 13-5 21v6z"/><path d="M74 58h10v14h14v10H84v14H74V82H60V72h14z"/></svg>',
-    mas: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M42 12h16v30h30v16H58v30H42V58H12V42h30z"/></svg>',
-};
+const SOCIAL_ICONOS = { gastos: icono('ticket'), grupo: icono('social'), evento: icono('calendario'), recibido: icono('bandeja'), amigos: icono('persona'), codigo: icono('qr'), nombre: icono('etiquetas'), solicitud: icono('invitar'), mas: icono('mas') };
 
 function bloqueSocial(id, icono, titulo, texto, cuerpo, clase = '') {
     return `

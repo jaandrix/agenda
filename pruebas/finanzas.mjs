@@ -996,7 +996,7 @@ test('posiciones: la ficha de la cuenta y el panel de todo tu dinero se abren', 
         showModal = h => { globalThis.__modal = String(h); }; ponerModal = showModal; modoCapa = () => {}; openSheet = ({ content }) => showModal(content);
         const f = [];
         ['openFichaInversion("i_tr")', 'openInvOperacion("i_tr")', 'openInvPosicion("i_tr", financeProfile.investmentAccounts[0].posiciones[0].id)', 'renderFinanzasPatrimonio()', 'renderPatrimonioMovil()']
-            .forEach(p => { try { const h = eval(p); if (p.startsWith('render') && !String(h).includes('trade republic')) f.push(p + ': no sale la cuenta'); } catch (e) { f.push(p + ': ' + e.message); } });
+            .forEach(p => { try { const h = eval(p); if (p.startsWith('render') && !/trade republic/i.test(h)) f.push(p + ': no sale la cuenta'); } catch (e) { f.push(p + ': ' + e.message); } });
         return JSON.stringify(f);
     })()`));
     assert.deepEqual(fallos, []);

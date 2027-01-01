@@ -6604,15 +6604,10 @@ body.mobile-standalone .pomo-pastilla { bottom:calc(18px + env(safe-area-inset-b
    títulos enormes, menú numerado), con más aire y menos líneas.
    ============================================================ */
 body.mobile-standalone:not(.papel):not(.fundador), body.pwa:not(.papel):not(.fundador) {
-    --bg-app:#121211; --bg-card:#1d1d1b; --bg-card-hover:#262624; --bg-input:#1f1f1d; --bg-modal:#1d1d1b;
-    --text-primary:#f4f2eb; --text-secondary:#a29f96; --text-muted:#8a877f;
-    --border:rgba(244,242,235,.08); --border-strong:rgba(244,242,235,.16);
-    --accent:#f4f2eb; --accent-contrast:#121211; --m-punto:#2a2a27; --m-superficie:#1d1d1b;
+    --bg-app: #000; --bg-card: #1B1D22; --bg-card-hover: #262930; --bg-input: #1F2126; --bg-modal: #1B1D22; --m-superficie: #1B1D22; --text-primary: #F2F2F0; --text-secondary: #A9A9A4; --accent: #F2F2F0; --accent-contrast: #111; --m-punto: #2A2C31; --text-muted: #8F8F8A; --border: rgba(242, 242, 240, .08); --border-strong: rgba(242, 242, 240, .2);
 }
 body.mobile-standalone.papel:not(.acuarela):not(.pizarra):not(.oliva), body.pwa.papel:not(.acuarela):not(.pizarra):not(.oliva) {
-    --bg-app:#efeee9; --bg-card:#ffffff; --bg-card-hover:#f6f5f1; --bg-modal:#ffffff;
-    --text-secondary:#6d695d; --text-muted:#6d695d;
-    --border:rgba(22,21,20,.07); --m-superficie:#ffffff; --m-punto:#e2e0d9;
+    --bg-app: #F0F2F5; --bg-card-hover: #F6F7F9; --text-primary: #161616; --text-secondary: #5F6368; --text-muted: #6B6F75; --bg-input: #E9ECF1; --border: rgba(22, 30, 50, .07); --border-strong: rgba(22, 30, 50, .2); --m-punto: #DFE3E9; --bg-card: #FFFFFF; --bg-modal: #FFFFFF; --m-superficie: #FFFFFF;
 }
 body.mobile-standalone.acuarela, body.pwa.acuarela, body.mobile-standalone.fundador, body.pwa.fundador, body.mobile-standalone.pizarra, body.pwa.pizarra, body.mobile-standalone.oliva, body.pwa.oliva { --m-superficie:var(--bg-card); }
 body.mobile-standalone { background:var(--bg-app); }
@@ -8358,9 +8353,6 @@ body.mobile-standalone .anual-overlay, body.pwa .anual-overlay { transition: non
 .pano-tareas-contexto { align-self:end; color:var(--text-secondary); font-size:12px; }
 .pano-revision-accion { font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
 .pano-sin-tarjetas { margin-top:14px; }
-.cal-hoy { display:flex; align-items:center; gap:10px 16px; margin:0 0 12px; padding:10px 0 0; color:var(--text-primary); font-size:13.5px; }
-.cal-hoy > b { font-size:16px; }
-.cal-hoy > span { color:var(--text-secondary); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-width:768px) {
     /* Ventana estrecha sin instalar (también un portátil con zoom): el nombre del apartado en una línea y, a su lado,
        el botón de apuntar; la barra de abajo solo sale desde 769 px. */
@@ -8797,7 +8789,7 @@ body.mobile-standalone .pres-guardar, body.pwa .pres-guardar { bottom:calc(112px
 #mobile-shell .m-home-editorial .m-pendientes-inicio .m-fila-titulo { font-size:17px; font-weight:500; }
 /* La pestaña encendida de la barra de abajo, con el tinte del acento y un punto bajo el nombre. */
 #mobile-shell .m-tab.activa svg { background:color-mix(in srgb, var(--m-acento) 16%, transparent); color:var(--m-acento); }
-body:is(.pizarra, .oliva) #mobile-shell .m-tab.activa svg { background:color-mix(in srgb, var(--text-primary) 16%, transparent); color:var(--text-primary); }
+
 body:is(.pizarra, .oliva) #mobile-shell .m-tab.activa > span::after { background:var(--text-primary) !important; }
 #mobile-shell .m-tab.activa > span { position:relative; overflow:visible; }
 #mobile-shell .m-tab.activa > span::after { content:''; position:absolute; left:50%; bottom:-8px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:var(--m-acento); }
@@ -9237,11 +9229,6 @@ body.acuarela .cal-month-cell.is-today .cal-num, body.acuarela .planner-action-c
 @media (min-width: 769px) { #fab { display:none !important; } }
 @media (max-width: 768px) { .barra-apuntar { display:none; } }
 @media (prefers-reduced-motion: reduce) { .barra-panel, .barra-apuntar.aviso .barra-caja { animation:none; } }
-/* El mes del calendario descuenta la barra para seguir cabiendo sin desplazar */
-@media (min-width: 1024px) { .cal-month-cell { min-height: clamp(54px, calc((100vh - 470px) / 6), 150px); } }
-/* El tiempo, al final de la franja «hoy.» */
-.cal-hoy .tiempo-widget { top:0; min-height:0; margin-left:auto; flex:none; }
-.cal-hoy > span { flex:1; }
 
 /* ============================================================
    PANORAMA CON COLOR (05-11): cada tarjeta lleva su tono (un punto junto al título y la cifra grande), apagado
@@ -9296,103 +9283,23 @@ body:is(.pizarra, :not(.papel)) .pano.pano-res .pano-sem-dia.hoy small { color:v
 .plazo-chip.urgente { color:#c8460e; background:color-mix(in srgb, #e8601c 14%, transparent); }
 body:not(.papel) .plazo-chip.urgente { color:#f08a4b; }
 
-/* 06-11: planificador de escritorio a dos columnas (propuesta de ChatGPT). Todo cuelga de .pl-ed para no tocar el móvil,
-   que comparte .planner-backlog en «siguientes pasos.». */
-.pl-ed { --pl-granate:#e39aa3; --pl-regla:color-mix(in srgb, var(--text-primary) 11%, transparent); max-width:1240px; }
-body.papel .pl-ed { --pl-granate:#a3243b; }
-.pl-cab { margin:0 0 30px; }
-.pl-sub { display:flex; flex-wrap:wrap; align-items:center; gap:6px 22px; margin-top:12px; font-size:16px; color:var(--text-secondary); }
-.pl-sub > span:first-child { color:var(--text-primary); opacity:.85; }
-.pl-cuerpo { display:grid; grid-template-columns:minmax(0, 68fr) minmax(260px, 32fr); align-items:start; }
-.pl-agenda { padding-right:30px; min-width:0; }
-.pl-lado { border-left:1px solid var(--pl-regla); padding-left:30px; min-height:100%; align-self:stretch; display:flex; flex-direction:column; gap:30px; }
 
-.pl-control { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; padding-bottom:28px; border-bottom:1px solid var(--pl-regla); }
-.pl-dias { display:inline-flex; gap:2px; padding:4px; border:1px solid var(--pl-regla); border-radius:12px; background:color-mix(in srgb, var(--text-primary) 4%, transparent); }
-.pl-dias button { border:0; background:none; border-radius:8px; padding:8px 18px; font-family:var(--font-family); font-size:14px; font-weight:500; color:var(--text-secondary); cursor:pointer; transition:color .15s ease, background-color .15s ease; }
-.pl-dias button:hover { color:var(--text-primary); }
-.pl-dias button.activa { background:var(--text-primary); color:var(--bg-app); font-weight:600; }
 .pl-acciones { display:flex; gap:14px; }
 .pl-btn { border:1px solid color-mix(in srgb, var(--text-primary) 32%, transparent); background:none; border-radius:10px; padding:10px 20px; font-family:var(--font-family); font-size:13.5px; font-weight:600; color:var(--text-primary); cursor:pointer; transition:background-color .15s ease, border-color .15s ease; }
 .pl-btn:hover { border-color:var(--text-primary); }
 .pl-btn-primario { background:var(--text-primary); border-color:var(--text-primary); color:var(--bg-app); }
 .pl-btn-primario:hover { background:color-mix(in srgb, var(--text-primary) 88%, var(--bg-app)); }
-.pl-btn:active, .pl-dias button:active { transform:scale(.97); }
-.pl-ed .luz-dia { background:none; border:0; border-bottom:1px solid var(--pl-regla); border-radius:0; padding:0 0 14px 8px; margin:0 0 4px; }
+.pl-btn:active { transform:scale(.97); }
 
 /* Línea de tiempo: hora | punto sobre la línea | círculo | texto | quitar. La línea es el ::before de cada fila. */
-.pl-ed .planner-timeline { --pl-linea:94px; }
-.pl-ed .planner-item { grid-template-columns:62px 20px 18px minmax(0, 1fr) 24px; gap:0 14px; padding:19px 0 19px 8px; border-bottom:1px solid var(--pl-regla); box-shadow:none; cursor:pointer; }
-.pl-ed .planner-item:last-child { border-bottom:0; }
-.pl-ed .planner-item::before { width:1px; margin-left:0; background:color-mix(in srgb, var(--text-primary) 24%, transparent); border-radius:0; }
-.pl-ed .planner-item:first-child::before { top:31px; }
-.pl-ed .planner-item:last-child::before { height:31px; }
-.pl-ed .planner-item:only-child::before { display:none; }
-.pl-ed .planner-item-time { font-size:16px; font-weight:500; text-align:left; padding-top:1px; color:var(--text-primary); opacity:.85; }
-.pl-punto { position:relative; z-index:1; justify-self:center; width:7px; height:7px; margin-top:8px; border-radius:50%; background:var(--text-secondary); box-shadow:0 0 0 4px var(--bg-app); }
-.pl-punto-evento { width:11px; height:11px; margin-top:6px; }
-.pl-ed .planner-item-check { width:18px; height:18px; margin:3px 0 0; border-width:1.5px; border-color:var(--text-secondary); background:var(--bg-app); }
-.pl-ed .planner-item-check:hover { border-color:var(--text-primary); }
-.pl-ed .planner-item-check:checked { background:var(--text-primary); border-color:var(--text-primary); }
-.pl-ed .planner-item-check:checked::after { content:''; position:absolute; box-sizing:content-box; left:5px; top:2px; width:3px; height:7px; border:solid var(--bg-app); border-width:0 2px 2px 0; transform:rotate(45deg); }
-.pl-ed .planner-item-title { display:block; font-size:17px; font-weight:600; line-height:1.35; }
-.pl-ed .planner-item-notes { font-size:13.5px; margin-top:6px; line-height:1.45; }
-.pl-ed .planner-item-subtasks { margin-top:8px; }
-.pl-ed .planner-subtask-row { font-size:13px; color:var(--text-secondary); }
-.pl-ed .planner-item-subtasks:not(:has(.planner-subtask-row)) { margin:0; }
-.pl-ed .planner-subtask-add { position:absolute; top:21px; right:44px; font-size:12.5px; }
 /* Sin ratón, o en estrecho, «+ subtarea» está siempre a la vista: va debajo del texto, no encima del título. */
-@media (max-width:768px), (hover:none) {
-    .pl-ed .planner-subtask-add { position:static; min-height:32px; }
-}
-.pl-ed .planner-item-editar:hover { text-decoration:none; }
-.pl-ed .planner-item:hover .planner-item-editar { text-decoration:underline; text-decoration-color:var(--border-strong); text-underline-offset:4px; }
-.pl-ed .planner-item-done .planner-item-title { color:var(--text-secondary); text-decoration:line-through; text-decoration-thickness:1.5px; }
-.pl-ed .planner-item-done .planner-item-time, .pl-ed .planner-item-done .planner-item-notes { opacity:.75; }
-.pl-ed .planner-item-delete { align-self:start; margin-top:2px; }
-.pl-ed .planner-item-evento .planner-item-title { font-weight:500; }
 /* En curso o pendiente de ayer: la hora y el punto en granate, nada más. */
-.pl-ed .pl-granate .planner-item-time { color:var(--pl-granate); opacity:1; }
-.pl-ed .pl-granate .pl-punto:not(.pl-punto-evento) { background:var(--pl-granate); }
-.pl-ed .planner-item-arrastrado .planner-item-check { border-color:var(--pl-granate); }
-.pl-ed .planner-item-arrastrado .planner-item-check:checked { background:var(--pl-granate); border-color:var(--pl-granate); }
-.pl-ed .planner-item-arrastrado:not(.planner-item-done) .planner-item-title span { text-decoration:none; }
-.pl-ed .planner-item.prioridad-baja .planner-item-check { border-color:var(--text-secondary); }
-.pl-ed .planner-item.prioridad-alta .planner-item-check { box-shadow:inset 0 0 0 1.5px var(--m-acento); }
-.pl-ed .planner-item.prioridad-alta:not(.planner-item-done) .planner-item-title { font-weight:700; }
 .pl-vacio { padding:30px 0 30px 8px; font-size:15px; color:var(--text-secondary); }
 .pl-enlace { border:0; background:none; padding:0; margin-left:6px; font:inherit; font-weight:700; color:var(--text-primary); cursor:pointer; }
 .pl-enlace:hover { text-decoration:underline; text-underline-offset:3px; }
 
 /* Columna de la derecha: listas planas con reglas, sin tarjeta. */
-.pl-lado .planner-backlog { background:none; border:0; border-radius:0; padding:0; margin:0; }
-.pl-lado .planner-backlog-head { margin-bottom:10px; align-items:baseline; }
-.pl-lado .planner-backlog-title { font-size:24px; font-weight:800; letter-spacing:-.01em; color:var(--text-primary); }
-.pl-lado .planner-backlog-add { font-size:13px; font-weight:600; color:var(--text-secondary); font-family:var(--font-family); }
-.pl-lado .planner-backlog-add:hover { color:var(--text-primary); }
-.pl-lado .planner-backlog-row { align-items:center; gap:14px; padding:15px 0 15px 4px; border-top:0; border-bottom:1px solid var(--pl-regla); }
-.pl-lado .planner-backlog-row input { margin:0; }
-.pl-lado .planner-backlog-row-title { font-size:15px; font-weight:500; line-height:1.35; }
-.pl-lado .planner-backlog-row-notes { font-size:12.5px; }
-.pl-lado .planner-backlog-schedule, .pl-lado .proy-hoy { border:0; background:none; padding:2px 0; font-family:var(--font-family); font-size:14px; font-weight:500; color:var(--text-secondary); cursor:pointer; }
-.pl-lado .planner-backlog-schedule:hover, .pl-lado .proy-hoy:hover { color:var(--text-primary); }
-.pl-lado .planner-backlog-hechas { margin-top:12px; }
 .pl-vacio-linea { padding:12px 0 14px 4px; font-size:13.5px; color:var(--text-secondary); border-bottom:1px solid var(--pl-regla); }
-@media (hover:hover) {
-    .pl-lado .planner-backlog-row .planner-item-delete { opacity:0; }
-    .pl-lado .planner-backlog-row:hover .planner-item-delete, .pl-ed .planner-item-delete:focus-visible { opacity:.55; }
-}
-@media (max-width:1050px) {
-    .pl-cuerpo { grid-template-columns:1fr; }
-    .pl-agenda { padding-right:0; }
-    .pl-lado { border-left:0; border-top:1px solid var(--pl-regla); padding:30px 0 0; margin-top:20px; }
-}
-@media (max-width:640px) {
-    .pl-ed .planner-timeline { --pl-linea:72px; }
-    .pl-ed .planner-item { grid-template-columns:48px 16px 22px minmax(0, 1fr) 24px; gap:0 10px; }
-    .pl-ed .planner-item-time { font-size:14px; }
-}
-
 /* 06-11: la luz, en un botón discreto al final del planificador */
 .luz-boton { display:block; margin:18px 0 6px; padding:0; border:0; background:none; font:600 12.5px var(--font-family); color:var(--text-secondary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .luz-boton:hover { color:var(--text-primary); }

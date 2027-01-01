@@ -476,7 +476,7 @@
         }
 
         // Ajustes: la tarjeta de servicios.
-        AJUSTES_ICONOS.lugar = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 4c19 0 34 15 34 34 0 24-34 58-34 58S16 62 16 38C16 19 31 4 50 4zm0 20a14 14 0 1 0 0 28 14 14 0 0 0 0-28z"/></svg>';
+        AJUSTES_ICONOS.lugar = icono('lugar');
         function renderAjustesServicios() {
             const f = servicios.festivos;
             return `<div class="serv-ajustes">
@@ -692,7 +692,7 @@
         // ------------------------------------------------------------
         const ENTRADA_URL = `${SUPABASE_URL}/functions/v1/entrada`;
         const CORREO_DOMINIO = 'in.appbitacora.es';
-        AJUSTES_ICONOS.atajos = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M44 6h12v34h16L50 64 28 40h16zM8 58h22l8 14h24l8-14h22v36H8z"/></svg>';
+        AJUSTES_ICONOS.atajos = icono('rayo');
 
         function renderAjustesAtajos() {
             const siri = servicios.siriToken, correo = servicios.correoToken;

@@ -1011,7 +1011,7 @@
                 const W = el.clientWidth;
                 if (!W) return;
                 const serie = flujo || g.serie, n = serie.length, movil = W < 520;
-                const H = movil ? 210 : Math.max(240, escritorio ? el.clientHeight : 0), pT = 12, base = H - 26;
+                const H = movil ? 150 : Math.max(240, escritorio ? el.clientHeight : 0), pT = 12, base = H - 26;
                 const vals = flujo ? flujo.flatMap(m => [m.entra, m.sale]) : serie.map(d => d.v);
                 const min = Math.min(...vals), max = Math.max(...vals);
                 // Desde cero, para que el relleno diga la verdad; un saldo que apenas se mueve muy por encima se acerca, y el

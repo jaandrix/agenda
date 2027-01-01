@@ -104,7 +104,7 @@
             updateAddButton();
             updateFabIcon();
 
-            if (mobileStandaloneActive) renderMobileShell(); else financeVigilarCifras();
+            if (mobileStandaloneActive) renderMobileShell(); else { financeVigilarCifras(); marPintar(); }
             suaveDespues(suave);
         }
 
@@ -708,7 +708,7 @@
             const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
             return `<header class="portada-saludo ${animar ? 'animar' : ''}">
                 <h2>${palabras.map(trozo).join(' ')} ${trozo(`<a href="javascript:void(0)" class="username-link" onclick="editUserName()" title="cambiar tu nombre.">${nombre}</a><span class="ps-punto">.</span>`, palabras.length)}</h2>
-                <p class="ps-fecha" style="--i:${palabras.length + 1}">${escapeHtml(fecha)}</p>
+                <p class="ps-fecha" style="--i:${palabras.length + 1}">${escapeHtml(fecha)}. ${marQuedan()}</p>
             </header>`;
         }
 
@@ -811,9 +811,8 @@
         function renderCalendar() {
             calSeguirHoy();
             let html = `<div class="cal-home">${renderPortadaSaludo()}`;
-            html += renderCalendarioHoy().replace(/<\/section>$/, `${renderTiempoWidget()}</section>`);
-            html += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
-                <div class="culture-tabs" style="margin-bottom:0">
+            html += `<div class="cal-fila">
+                <div class="culture-tabs">
                     ${[['day','día.'],['week','semana.'],['month','mes.']].map(([id,label]) => `
                         <button class="culture-tab ${calViewMode===id?'active':''}" onclick="setCalView('${id}')">${label}</button>
                     `).join('')}
@@ -823,6 +822,7 @@
                 </button>
                 <button class="year-cal-btn" onclick="abrirMenuCalendario(this)" title="Opciones del calendario" aria-label="Opciones del calendario" aria-haspopup="menu" aria-expanded="false"><i class='ico ico-puntos' aria-hidden=true></i></button>
                 ${calEnHoy() ? '' : '<button class="cal-ir-hoy" onclick="calIrHoy()">hoy.</button>'}
+                ${renderTiempoWidget()}
             </div>`;
 
             const body = calViewMode === 'month' ? renderCalMonth() : calViewMode === 'week' ? renderCalWeek() : renderCalDay();
@@ -870,14 +870,15 @@
             const prevMonth = new Date(calYear, calMonth, 0);
             const daysInPrevMonth = prevMonth.getDate();
 
+            const linea = renderLineaFestivos('cal-linea', true);
             let html = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
                 <button class="cal-nav-arrow" onclick="changeMonth(-1)" aria-label="Mes anterior"><i class='ico ico-izq' aria-hidden=true></i></button>
                 <span style="font-size:17px;font-weight:600;color:var(--text-primary)">${CAL_MONTH_NAMES[calMonth]} ${calYear}</span>
                 <button class="cal-nav-arrow" onclick="changeMonth(1)" aria-label="Mes siguiente"><i class='ico ico-der' aria-hidden=true></i></button>
             </div>
-            ${renderLineaFestivos('cal-linea', true)}
-            <div class="vt-interior ${calPref().titulos ? 'cal-con-titulos' : ''}" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">`;
+            ${linea}
+            <div class="vt-interior ${calPref().titulos ? 'cal-con-titulos' : ''}" style="--filas:${Math.ceil((offset + daysInMonth) / 7)};${linea ? '--linea:60px;' : ''}display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">`;
 
             dayNames.forEach(d => {
                 html +=

@@ -84,6 +84,8 @@ targets:
         buildPhase: resources
       - path: BitacoraNative/Features/Finanzas/finanzas-puente.js
         buildPhase: resources
+      - path: ../../js/iconos.js
+        buildPhase: resources
       - path: ../../js/nucleo.js
         buildPhase: resources
       - path: ../../js/datos.js

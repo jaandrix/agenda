@@ -1283,18 +1283,8 @@ async function cambiarApunte(id) {
     saveData().catch(e => console.error(e));
 }
 
-const APUNTAR_ICONOS = {
-    cumple: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M46 6h8l4 12a8 8 0 1 1-16 0z"/><rect x="44" y="30" width="12" height="18" rx="3"/><path d="M12 54a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v12c-6 0-8 6-13 6s-7-6-13-6-8 6-13 6-7-6-13-6-8 6-13 6-7-6-12-6z"/><path d="M12 74c6 0 8 6 13 6s7-6 13-6 8 6 13 6 7-6 13-6 8 6 13 6 7-6 11-6v20H12z"/></svg>',
-    examen: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M20 6h60a8 8 0 0 1 8 8v72a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8zm8 18v10h44V24zm0 20v10h28V44zm6 34 24-24 8 8-24 24-14 2z"/></svg>',
-    tarea: '<svg viewBox="0 0 100 100" fill="currentColor"><circle cx="17" cy="22" r="9"/><rect x="34" y="16" width="58" height="12" rx="6"/><circle cx="17" cy="50" r="9"/><rect x="34" y="44" width="46" height="12" rx="6"/><circle cx="17" cy="78" r="9"/><rect x="34" y="72" width="52" height="12" rx="6"/></svg>',
-    evento: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M24 8h12v10h28V8h12v10h6a10 10 0 0 1 10 10v54a10 10 0 0 1-10 10H18A10 10 0 0 1 8 82V28a10 10 0 0 1 10-10h6zM20 40v40h60V40z"/><rect x="30" y="50" width="16" height="16" rx="4"/></svg>',
-    gasto: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zM30 38v11h40V38zm0 16v11h40V54z"/></svg>',
-    nota: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M18 6h48l22 22v56a10 10 0 0 1-10 10H18A10 10 0 0 1 8 84V16A10 10 0 0 1 18 6zm6 40v10h52V46zm0 20v10h40V66zM60 10v24h24z"/></svg>',
-    compra: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M6 12h16l12 50h48l10-36H32l-3-14z"/><circle cx="40" cy="82" r="8"/><circle cx="76" cy="82" r="8"/></svg>',
-    rutina: '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zm0 14a30 30 0 1 0 0 60 30 30 0 0 0 0-60z"/><circle cx="50" cy="50" r="12"/></svg>',
-    ocio: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M10 14h34a10 10 0 0 1 10 10v66a8 8 0 0 0-8-8H10zM90 14H62a8 8 0 0 0-8 8v68a8 8 0 0 1 8-8h28z"/></svg>',
-    viaje: '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 4l10 34 32 14v10L58 52 54 80l10 8v8L50 90l-14 6v-8l10-8-4-28-34 10V52l32-14z"/></svg>',
-};
+// Este archivo corre también sin la app (el motor del iPhone y de Android, /herramientas/extracto/), donde no hay dibujos.
+const APUNTAR_ICONOS = typeof icono !== 'function' ? {} : { cumple: icono('cumple'), examen: icono('examen'), tarea: icono('tarea'), evento: icono('calendario'), gasto: icono('gasto'), nota: icono('notas'), compra: icono('despensa'), rutina: icono('rutinas'), ocio: icono('ocio'), viaje: icono('viajes') };
 
 // ---- lo que se comparte desde otra app en Android (28-12) ----
 // El service worker lo deja en «#recibir&…». Se quita de la dirección y espera aquí por si antes hay que entrar en la

@@ -9,7 +9,7 @@ const COMPARTIR_WEB = 'https://appbitacora.es/c/#';
 const COMPARTIR_TIPOS = { quedada: 'quedada.', invitacion: 'invitación.', lista: 'lista.', viaje: 'viaje.', despensa: 'despensa.' };
 const compartidoCache = {};
 let quedadaOpciones = [];
-SOCIAL_ICONOS.enlace = '<svg viewBox="0 0 100 100" fill="currentColor"><path d="M4 44 96 6 72 94 50 62 82 20 40 56z"/></svg>';
+SOCIAL_ICONOS.enlace = icono('enlaces');
 
 async function compartirPedir(cuerpo) {
     const { data: { session } } = await sb.auth.getSession();

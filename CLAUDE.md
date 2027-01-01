@@ -50,10 +50,10 @@ tranquilo y propio. Es un proyecto personal en producción real, no una maqueta.
   módulos ES), repartidos por apartado en la carpeta `js/` (hasta el 2026-10-06 era un
   único `app.js` de ~21.000 líneas; se dividió en trozos contiguos sin cambiar el
   código). `index.html` los carga en este orden, que importa:
-  `nucleo` (config, auth, constantes, navegación, versión móvil, buscador) → `datos`
+  `iconos` → `nucleo` (config, auth, constantes, navegación, versión móvil, buscador) → `datos`
   (carga, guardado y fusión con la nube, tema, tipografía) → `interfaz` →
   `planificador` (y hábitos) → `coleccionables` → `entradas` (modal de crear/editar,
-  guardar, borrar, exportar) → `calendario` (dispatcher `render()`, Home, tiempo) →
+  guardar, borrar, exportar) → `calendario` (dispatcher `render()`, Home, tiempo) → `mar` →
   `resumen` (panorama, patrones, avisos) → `ocio` → `viajes` →
   `trabajo-estudios` → `agenda-laboral` → `enlaces-proyectos` → `eventos` → `ajustes` (y notificaciones
   push) → `notas-objetivos` → `objetivos` → `finanzas` → `finanzas-pro` → `documentos` → `vault` →
@@ -278,6 +278,14 @@ a menor resolución.
    o `pypdf`/`reportlab` (instalables con `py -m pip install`) en su lugar.
 
 ## Mapa rápido de apartados grandes ya construidos
+
+- **Rediseño del 01-01-2027 (estudio aprobado por Alejandro; `js/mar.js`, `css/mar.css`, que se carga la última):** manda sobre lo que diga más abajo del calendario, el planificador, el menú y el inicio del móvil.
+  - **Color por ámbito:** `AMBITOS` y `ambitoDe(x)`; clases `.a-dia` (azul), `.a-casa` (verde), `.a-obra` (ámbar), `.a-gente` (coral), `.a-app`, con `--amb` (puntos) y `--amb-tinta` (iconos y letras). Un apartado nuevo se apunta en `AMBITOS`.
+  - **El mar:** `marCosas(iso)` da lo que tiene hora; en el ordenador `marPintar()` (al final de `render()`) pone `#mar` (dibujo, fijo) y `#mar-cosas` (botones); alto con nombres si cabe bajo el calendario y `.mar-bajo` si no. En el móvil es la zona `data-z="mar"`, decorativa. Ya no existe la franja «hoy.» ni «ahora.».
+  - **Iconos:** `js/iconos.js` **se genera** con `node scripts/iconos.mjs` (recetas de dibujo en `ICO`); se usan con `icono('nombre')`. No dibujar SVG sueltos. `apuntar.js` corre también sin la app y por eso mira si `icono` existe. El motor del iPhone carga `iconos.js` antes que `nucleo.js`.
+  - **Planificador del ordenador:** tres columnas (`renderPlannerDia`), huecos libres (`plannerLibre`), pendientes arrastrables (`pendienteArrastrar`, `asignarPendiente(id, offset, hora)`).
+  - **Móvil:** menú en cuadrícula (`.m-caja`, `mobileMenuGrupos`), cuentas en mosaico (`renderPatrimonioMovil`, elegido por Alejandro: no volver a la lista) y hoja de cuenta (`openCuentaMovil`).
+
 
 - **iPhone 3.14 (30-12), velocidad y volver:** pestañas montadas de antemano, sin formateadores ni análisis de datos en el hilo principal, páginas en `LazyVStack` y `CabeceraPagina` en todo apartado. Antes de dar por bueno un cambio de fluidez, `gh workflow run ios-capturas.yml -f recorrido=true` (tiempos y captura de cada apartado). El origen de los datos externos se cita en `legal.html#fuentes`: **un servicio nuevo se apunta ahí**.
 - **iPhone 3.11 (30-12):** la app nativa lleva dentro `js/bajo-demanda/gente.js` y `presentar-nucleo.js`: **al tocar gente.js o las funciones que usa (listadas en `gente-puente.js`), `node --test pruebas/gente-ios.mjs`**; el canal del mando lo pone `mando.js` y habla con la misma `/p/`. Detalle en `ios/BitacoraApp/NATIVA.md`.

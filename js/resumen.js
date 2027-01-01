@@ -184,16 +184,6 @@
             return panoTarjeta('pano-hoy-estable ancha', PANO_ICO_HOY, 'hoy.', 'Lo que queda de tu día.', 'openTuDia()', `${despejado || cuerpo}${pendiente}${manana}<span class="pano-cifras">${cifra(d.eventos.length, d.eventos.length === 1 ? 'evento' : 'eventos')}${cifra(d.pendientes.length, d.pendientes.length === 1 ? 'tarea para hoy' : 'tareas para hoy')}${cifra(Math.max(0, d.rutinas.total - d.rutinas.hechas), 'rutinas restantes')}</span>`);
         }
 
-        function renderCalendarioHoy() {
-            const d = panoramaDatosHoy();
-            const partes = [];
-            if (d.siguiente) partes.push(`${escapeHtml(d.siguiente.hora)} ${escapeHtml(d.siguiente.titulo)}`);
-            if (d.pendientes.length) partes.push(`${d.pendientes.length} tarea${d.pendientes.length === 1 ? '' : 's'} pendiente${d.pendientes.length === 1 ? '' : 's'}`);
-            if (d.entrega) partes.push(`${escapeHtml(d.entrega.titulo)}, ${fechaEs(d.entrega.fecha, { day:'numeric', month:'short' }).replace('.', '')}`);
-            const texto = partes.length ? partes.join(', ') + '.' : 'hoy está despejado.';
-            return `<section class="cal-hoy"><b>hoy.</b><span>${texto}</span></section>`;
-        }
-
         function renderPanoramaTarjetas() {
             const hoy = todayISO(), indice = indiceEntradas();
             const ahora = new Date(), horaAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;

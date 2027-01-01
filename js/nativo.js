@@ -150,7 +150,7 @@ function nativoNombreBiometria() {
 
 // Ajustes → conexiones → «app del iphone.» (solo dentro de la app). El estado vive en la app (UserDefaults), no en
 // la nube: es de este iPhone.
-if (typeof AJUSTES_ICONOS === 'object') AJUSTES_ICONOS.iphone = '<svg viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd"><path d="M30 4h40a10 10 0 0 1 10 10v72a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10V14A10 10 0 0 1 30 4zm2 14v58h36V18zm18 64a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>';
+if (typeof AJUSTES_ICONOS === 'object') AJUSTES_ICONOS.iphone = icono('iphone');
 if (typeof AJUSTES_CLAVES === 'object') AJUSTES_CLAVES['app del iphone.'] = 'face id touch id bloqueo candado avisos notificaciones icono insignia compartir app nativa';
 
 function renderAjustesNativo() {

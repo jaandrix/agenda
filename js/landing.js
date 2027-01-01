@@ -232,6 +232,9 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2027-01-01', rama: 'todos', nombre: 'tu día es un mar', para: 'todo el mundo.', texto: 'El inicio estrena aspecto: abajo, cada cosa de hoy es una ola a su hora y el sol va por la hora que es. Los iconos son nuevos, más redondos, y cada parte de tu vida tiene su color.' },
+    { fecha: '2027-01-01', rama: 'todos', nombre: 'el planificador, tres días a la vez', para: 'quien planifica en el ordenador.', texto: 'Hoy, mañana y pasado en la misma pantalla, con las horas libres dichas en palabras. Los pendientes sin día se arrastran al hueco que quieras.' },
+    { fecha: '2027-01-01', rama: 'todos', nombre: 'el móvil, renovado', para: 'quien usa Bitácora en el teléfono.', texto: 'Un gris claro nuevo y un oscuro más profundo, el menú en cuadrícula con un botón para cada apartado y las cuentas de Finanzas en un mosaico.' },
     { fecha: '2027-01-01', rama: 'finances', nombre: 'tu cartera, cuadrada al céntimo', para: 'quien invierte en carteras o fondos.', texto: 'La ficha separa lo que está en los fondos de lo que espera en efectivo, y dice cuánto ha dado cada parte. Tu IA puede reconstruir todo el recorrido con tus extractos y correos, y Bitácora te enseña lo que no cuadra.' },
     { fecha: '2027-01-01', rama: 'finances', nombre: 'lo que entra y lo que sale', para: 'quien quiere saber si le queda dinero cada mes.', texto: 'La gráfica de Finanzas gana una pestaña con tus ingresos y tus gastos mes a mes, y lo que te queda de media. Y cambia de aspecto: una sombra suave bajo la línea y la escala a un lado.' },
     { fecha: '2027-01-01', rama: 'todos', nombre: 'un asfalto más sereno', para: 'quien usa el tema oscuro en el ordenador.', texto: 'El tema oscuro pasa en el ordenador a un carbón neutro con la letra en crema. En el móvil sigue como estaba.' },

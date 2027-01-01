@@ -53,7 +53,7 @@ test('tableta, ordenador y versión clásica siguen como estaban', async () => {
 test('menú corto: solo en cuentas que empiezan de cero, y se amplía desde el propio menú', async () => {
     const r = await tel(async () => {
         const t = ms => new Promise(ok => setTimeout(ok, ms));
-        const filas = () => [...document.querySelectorAll('#m-menu section:not(.m-mtarjeta-ajustes) .m-mfila-txt')].map(x => x.textContent);
+        const filas = () => [...document.querySelectorAll('#m-menu section:not(.m-mtarjeta-ajustes) :is(.m-mfila-txt, .m-caja > span)')].map(x => x.textContent);
         const antes = filas().length;
         const guardado = { entries, notes, tx: financePro.transactions, bienvenida };
         // Con datos, la bienvenida no recorta nada.
@@ -74,14 +74,14 @@ test('menú corto: solo en cuentas que empiezan de cero, y se amplía desde el p
     await captura(tel, 'menu-corto-abierto');
     assert.equal(r.conDatos, false);
     assert.ok(r.antes > 20);
-    assert.deepEqual(r.corto, ['inicio', 'planificador', 'notas', 'finanzas', 'estudios', 'avisos', 'ajustes', 'más apartados']);
+    assert.deepEqual(r.corto, ['plan', 'notas', 'finanzas', 'estudios', 'avisos', 'ajustes', 'más apartados']);
     assert.ok(r.mas >= 26, String(r.mas));
     assert.deepEqual(r.barra, ['calendar', 'planner', 'compra', 'notes', 'finances', 'studies']);
     assert.match(r.foco, /m-mfila/);
-    const e = await tel(async () => { mobileMenuAlternarMas(); await new Promise(ok => setTimeout(ok, 300)); return document.querySelectorAll('#m-menu .m-mfila').length; });
+    const e = await tel(async () => { mobileMenuAlternarMas(); await new Promise(ok => setTimeout(ok, 300)); return document.querySelectorAll('#m-menu :is(.m-mfila, .m-caja)').length; });
     await captura(tel, 'menu-corto');
     assert.ok(e < 12);
-    assert.ok(await tel(async () => { await ponerMenuCorto(false); const n = document.querySelectorAll('#m-menu .m-mfila').length; toggleMenuMovil(); return n; }) > 20);
+    assert.ok(await tel(async () => { await ponerMenuCorto(false); const n = document.querySelectorAll('#m-menu :is(.m-mfila, .m-caja)').length; toggleMenuMovil(); return n; }) > 20);
 });
 
 test('«cuéntame tu semana.» enseña cada cosa, deja cambiarla y la crea solo al confirmar', async () => {
@@ -206,7 +206,7 @@ test('traer tareas de Todoist: vista previa antes de crear y «deshacer.»', asy
 
 test('la fila «avisos» del menú dice cuántos hay sin ver', async () => {
     const r = await tel(async () => {
-        const cuenta = () => [...document.querySelectorAll('#m-menu .m-mfila')].find(x => /^avisos/.test(x.querySelector('.m-mfila-txt').textContent))?.querySelector('.m-mfila-cuenta')?.textContent || '';
+        const cuenta = () => [...document.querySelectorAll('#m-menu :is(.m-mfila, .m-caja)')].find(x => /^avisos/.test(x.querySelector('.m-mfila-txt, span').textContent))?.querySelector('.m-mfila-cuenta')?.textContent || '';
         const t = ms => new Promise(ok => setTimeout(ok, ms));
         closeModal(); await t(400);
         if (mobileMenuAbierto) { toggleMenuMovil(); await t(400); }

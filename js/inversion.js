@@ -1232,7 +1232,35 @@
             if (typeof cargarCuentasConjuntas === 'function' && !cuentasConjuntasCargadas) setTimeout(() => cargarCuentasConjuntas(), 0);
             return todoTuDineroHtml('fin-patrimonio', 'fin-patrimonio tud');
         }
-        function renderPatrimonioMovil() { return todoTuDineroHtml('m-patrimonio', 'tud m-tud'); }
+        // En el móvil, un mosaico (01-01-2027, elegido por Alejandro): dos cuentas por fila con su color de grupo. El total va
+        // arriba, en la gráfica. Tocar una cuenta abre su hoja, con ajustar el saldo y apuntar dentro.
+        function renderPatrimonioMovil() {
+            const { g, total, grupos } = todoTuDineroGrupos();
+            if ([...g.emergenciaCuentas, ...g.inversiones].some(x => x.vivo)) setTimeout(() => invActualizarPrecios(), 0);
+            const trozos = grupos.filter(x => !x.aparte && x.suma > 0);
+            const importe = v => { const [e, c] = financeMoney(v).split(','); return c ? `${e}<small>,${c}</small>` : e; };
+            const casilla = (x, id, sola) => `<button type="button" class="m-cas${sola ? ' sola' : ''}${financeMoney(x.valor).length > 12 ? ' larga' : ''}" onclick="${x.cuenta ? `openCuentaMovil('${jsAttr(x.cuenta)}')` : x.clic}"><span class="m-cas-nombre"><i class="${id}" aria-hidden="true"></i><span>${escapeHtml(x.nombre)}</span>${x.nota ? `<em class="tud-pct">${x.nota}</em>` : x.pct == null ? '' : `<em class="tud-pct ${invClase(x.pct)}">${invPct(x.pct)}</em>`}</span><b>${importe(x.valor)}</b></button>`;
+            return `<section class="tud m-mosaico" id="m-patrimonio">
+                ${total > 0 && trozos.length > 1 ? `<div class="tud-barra" aria-hidden="true">${trozos.map(x => `<i class="${x.id}" style="flex-grow:${x.suma}"></i>`).join('')}</div>` : ''}
+                ${grupos.filter(x => x.filas.length).map(x => `<div class="m-mos-cab"><span>${x.nombre}.</span>${x.filas.length > 1 ? `<span>${financeMoney(x.suma)}</span>` : ''}</div>
+                <div class="m-mos-grupo">${x.filas.map(f => casilla(f, x.id, x.filas.length === 1)).join('')}${x.filas.length > 1 && x.filas.length % 2 && x.mas ? `<button type="button" class="m-cas-mas" aria-label="${x.mas[0]}" onclick="${x.mas[1]}">+ cuenta.</button>` : ''}</div>`).join('')}
+                <button type="button" class="m-mos-nueva" onclick="openTipoCuentaNueva(this)">+ añadir otra cuenta.</button>
+            </section>`;
+        }
+        function openTipoCuentaNueva(boton) {
+            abrirMenuAcciones(boton, [['banco o efectivo.', () => openNuevaCuentaProModal()], ['conjunta con alguien.', () => openNuevaCuentaConjunta()], ['ahorro remunerado.', () => openAddInvestmentAccountModal(true)], ['inversión.', () => openAddInvestmentAccountModal()]]);
+        }
+        function openCuentaMovil(k) {
+            const nombre = financePro.accounts[k]?.name || k, ultimos = financeProOrdenados().filter(t => t.account === k || t.transferTo === k).slice(0, 6);
+            openSheet({ mode: 'detalle', content: `
+                <div class="modal-title">${escapeHtml(nombre)}.</div>
+                <div class="cta-hoja-saldo">${financeMoney(financeProAccountBalance(k))}</div>
+                <div class="cta-hoja-acc">
+                    <button class="btn-modal-primary" onclick="openFinanceProTransactionModal(null,'${jsAttr(k)}')">+ movimiento.</button>
+                    <button class="btn-secondary" onclick="openFinanceProBalanceAdjustModal('${jsAttr(k)}')">ajustar el saldo.</button>
+                </div>
+                ${ultimos.length ? `<div class="m-lista">${ultimos.map(mobileFinFilaMov).join('')}</div>` : '<p class="tud-vacio">todavía no hay movimientos en esta cuenta.</p>'}` });
+        }
 
         // ---- resumen fiscal anual (IRPF del ahorro en España: intereses + ventas por método FIFO) ----
         function invIrpfAhorro(base) {

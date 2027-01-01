@@ -86,18 +86,6 @@
             return dayPlanner.days[key];
         }
 
-        // Escritorio (06-11, propuesta de ChatGPT): agenda editorial a dos columnas, sin tarjetas. Cabecera con la fecha y
-        // una raya por tarea; a la izquierda la línea de tiempo del día elegido y a la derecha lo que no pertenece a un día
-        // (pendientes sin día, recurrentes de hoy, siguientes pasos), que no se mueve al cambiar de pestaña.
-        function plannerProgreso(todos, dueToday, today) {
-            const total = todos.length + dueToday.length;
-            const hechas = todos.filter(i => i.done).length + dueToday.filter(t => t.completadas?.[today]).length;
-            const n = Math.min(total, 24);
-            const llenas = total ? Math.round(hechas * n / total) : 0;
-            const marcas = Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'on' : ''}"></i>`).join('');
-            return { total, hechas, marcas };
-        }
-
         function setPlannerDayOffset(offset) {
             const tipo = !isMobileStandaloneMode() ? 'fundido' : offset > plannerDayOffset ? 'adelante' : offset < plannerDayOffset ? 'atras' : 'fundido';
             conTransicion(tipo, () => {
@@ -107,9 +95,9 @@
         }
 
         // La fila entera abre la tarea; el círculo, las subtareas y los botones hacen lo suyo.
-        function plannerFilaClic(ev, id) {
+        function plannerFilaClic(ev, id, offset) {
             if (ev.target.closest('input, button, label, a, .planner-item-enlace')) return;
-            openAddPlannerItem(id);
+            openAddPlannerItem(id, offset);
         }
 
         // Las herramientas del día (js/bajo-demanda/dia.js y papel.js) no tienen botón propio en la pantalla: viven en este menú.
@@ -162,95 +150,98 @@
             return plannerItemsForOffset(offset).filter(it => !tareaApartada(it, dia));
         }
 
+        // Escritorio (01-01-2027): los tres días a la vez, sin tarjetas, con los huecos libres dichos en palabras. Los pendientes
+        // sin día van abajo y se arrastran al hueco que se quiera (o se pulsan y se elige el día). El móvil tiene su vista.
+        const PLANNER_DIAS = [['hoy', 0], ['mañana', 1], ['pasado', 2]];
+        const plannerMinutos = h => { const [a, b] = String(h || '').split(':').map(Number); return (a || 0) * 60 + (b || 0); };
+        const plannerHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        function plannerLibre(min) {
+            const h = Math.floor(min / 60), media = min % 60 >= 30, n = h === 1 ? 'una' : MAR_NUMEROS[h] || h;
+            return h === 1 && media ? 'hora y media libre' : `${n} hora${h === 1 ? '' : 's'}${media ? ' y media' : ''} libre${h === 1 ? '' : 's'}`;
+        }
+        function renderPlannerHueco(offset, hora, texto) {
+            return `<button type="button" class="pl-hueco" data-off="${offset}" data-hora="${hora}" title="añadir una tarea a las ${hora}" onclick="openAddPlannerItem('', ${offset}, '${hora}')">${texto}</button>`;
+        }
+
+        function renderPlannerFila(it, offset, pasada, enCurso) {
+            const granate = enCurso || (it.arrastrado && !it.done);
+            if (it.esEvento) return `
+                <div class="pl-fila pl-evento a-${it.ambito} ${pasada ? 'pasada' : ''} ${enCurso ? 'granate' : ''}" role="button" tabindex="0" onclick="openEntryDetail('${jsAttr(it.id)}')">
+                    <span class="pl-hora">${escapeHtml(it.time)}</span><i class="pl-punto" aria-hidden="true"></i>
+                    <div class="pl-txt"><div class="pl-nombre">${escapeHtml(it.title)}</div>${it.sub && it.sub !== 'evento' ? `<div class="pl-nota">${escapeHtml(it.sub.replace(/^evento, /, ''))}</div>` : ''}</div>
+                </div>`;
+            const id = jsAttr(it.id);
+            const titulo = it.valorarPeliculaId
+                ? `<span class="planner-item-enlace" onclick="openEditEntry('${jsAttr(it.valorarPeliculaId)}')" title="Abrir la película para valorarla">${escapeHtml(it.title)}</span>`
+                : `<span tabindex="0" role="button" onkeydown="if(event.key==='Enter'){event.preventDefault();openAddPlannerItem('${id}', ${offset})}">${escapeHtml(it.title)}</span>`;
+            return `
+                <div class="pl-fila a-${ambitoDe(it)} ${granate ? 'granate' : ''} ${it.done ? 'hecha' : ''}" data-id="${escapeHtml(it.id)}" onclick="plannerFilaClic(event, '${id}', ${offset})">
+                    <span class="pl-hora">${escapeHtml(it.time || '')}</span>
+                    <input type="checkbox" class="pl-check" ${it.done ? 'checked' : ''} onchange="togglePlannerItemDone('${id}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
+                    <div class="pl-txt">
+                        <div class="pl-nombre">${prioEtiqueta(it.prioridad)}${titulo}${plannerSubCuenta(it)}${duracionChip(it)}${plazoChip(it)}</div>
+                        ${it.arrastrado && !it.done ? '<div class="pl-nota granate">de otro día</div>' : ''}
+                        ${it.notes ? `<div class="pl-nota">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
+                        ${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}
+                        ${renderPlannerSubtasks(it, offset)}
+                    </div>
+                    <button class="planner-item-delete" title="Eliminar" aria-label="Eliminar ${escapeHtml(it.title)}" onclick="deletePlannerItem('${id}', ${offset})"><i class='ico ico-x' aria-hidden=true></i></button>
+                </div>`;
+        }
+
+        function renderPlannerRecurrentes() {
+            const today = currentPlannerDayKey();
+            return recurringTasksDueToday().map(t => {
+                const hecha = !!t.completadas?.[today], desde = !hecha && recurrenteAtrasadaDesde(t, today), id = jsAttr(t.id);
+                return `<div class="pl-fila pl-recurrente a-dia ${hecha ? 'hecha' : ''}" data-id="${escapeHtml(t.id)}">
+                    <span class="pl-hora"><i class="ico ico-repetir" title="se repite" aria-label="se repite"></i></span>
+                    <input type="checkbox" class="pl-check" ${hecha ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${id}')" aria-label="${escapeHtml(t.texto)}: hecha">
+                    <div class="pl-txt"><div class="pl-nombre">${escapeHtml(t.texto)}</div>${desde ? `<div class="pl-nota">pendiente desde el ${fechaEs(desde, { weekday: 'short', day: 'numeric' })}.</div>` : ''}<button type="button" class="planner-subtask-add" onclick="pasarRecurrenteARutina('${id}')">pasar a rutina</button></div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderPlannerDia(nombre, offset) {
+            const todos = plannerVisibles(offset), eventos = plannerEventosDia(offset, todos), ahora = new Date(), esHoy = offset === 0;
+            const ya = esHoy ? ahora.getHours() * 60 + ahora.getMinutes() : -1;
+            const conHora = [...todos.filter(i => i.time), ...eventos.filter(e => e.time)].sort((a, b) => plannerMinutos(a.time) - plannerMinutos(b.time));
+            const sinHora = [...eventos.filter(e => !e.time), ...todos.filter(i => !i.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3))];
+            const enCurso = esHoy ? [...conHora].reverse().find(it => !it.done && plannerMinutos(it.time) <= ya) : null;
+            const inicio = esHoy ? plannerMinutos(plannerHoraRedonda(ahora)) : 9 * 60;
+            let libre = esHoy ? inicio : null, filas = '';
+            conHora.forEach(it => {
+                const m = plannerMinutos(it.time), fin = plannerMinutos(it.fin) > m ? plannerMinutos(it.fin) : m + (Number(it.duracion) || 60);
+                if (libre !== null && m - libre >= 90) filas += renderPlannerHueco(offset, plannerHora(libre), plannerLibre(m - libre));
+                filas += renderPlannerFila(it, offset, esHoy && m < ya, it === enCurso);
+                libre = Math.max(libre ?? 0, fin);
+            });
+            const resto = libre ?? inicio;
+            if (resto < 22 * 60) filas += renderPlannerHueco(offset, plannerHora(resto), conHora.length ? 'el resto, libre' : esHoy ? 'lo que queda, libre' : 'todo el día, libre');
+            const recurrentes = esHoy ? renderPlannerRecurrentes() : '', today = currentPlannerDayKey();
+            const due = esHoy ? recurringTasksDueToday() : [], total = todos.length + due.length, hechas = todos.filter(i => i.done).length + due.filter(t => t.completadas?.[today]).length;
+            const cuenta = !hechas ? '' : hechas === total ? ', todo hecho' : `, ${MAR_NUMEROS[hechas] || hechas} hecha${hechas === 1 ? '' : 's'}`;
+            return `
+                <section class="pl-dia" data-off="${offset}">
+                    <header class="pl-dia-cab"><h2>${nombre}.</h2><span>${escapeHtml(fechaEs(currentPlannerDayKey(ahora, offset), { weekday: 'long', day: 'numeric' }).replace(',', ''))}${cuenta}</span><button type="button" class="pl-mas" onclick="openAddPlannerItem('', ${offset})" aria-label="añadir una tarea, ${nombre}" title="+ tarea."><i class="ico ico-mas" aria-hidden="true"></i></button></header>
+                    ${filas}
+                    ${sinHora.length || recurrentes ? `<div class="pl-sinhora">sin hora</div>${sinHora.map(it => renderPlannerFila(it, offset)).join('')}${recurrentes}` : ''}
+                </section>`;
+        }
+
         function renderPlanner() {
             resetDayPlannerIfNeeded();
-            const offset = plannerDayOffset;
-            const todos = plannerVisibles(offset);
-            const eventosDia = plannerEventosDia(offset, todos);
-            const items = [...todos.filter(i => i.time), ...eventosDia.filter(e => e.time)].sort((a, b) => String(a.time).padStart(5, '0').localeCompare(String(b.time).padStart(5, '0')));
-            const sinHora = [...eventosDia.filter(e => !e.time), ...todos.filter(i => !i.time).sort((a, b) => (PLANNER_PRIORIDAD_ORDEN[a.prioridad] ?? 3) - (PLANNER_PRIORIDAD_ORDEN[b.prioridad] ?? 3))];
-            const now = new Date();
-            const nowMinutes = now.getHours() * 60 + now.getMinutes();
-            const today = currentPlannerDayKey(now);
-            const dueToday = recurringTasksDueToday();
-            const prog = plannerProgreso(todos, offset === 0 ? dueToday : [], today);
-            const fecha = fechaEs(currentPlannerDayKey(now, offset), { weekday: 'long', day: 'numeric', month: 'long' });
-            const minutos = it => { const [h, m] = String(it.time || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-            // Lo que está en curso (la última cosa con hora que ya empezó y sigue sin hacer) lleva la hora en granate.
-            const enCurso = offset === 0 ? [...items].reverse().find(it => !it.done && minutos(it) <= nowMinutes) : null;
-            const filas = [...sinHora, ...items];
-
+            const pie = renderPlannerVencen() + (typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : '');
             return `
-            <div class="planner-view pl-ed">
-                <header class="pl-cab">
-                    <div class="pl-sub" title="Cada día empieza a las 4:00. Lo que no marques se arrastra a hoy, en granate.">
-                        <span>${escapeHtml(fecha)}</span>
-                        ${prog.total ? `<span>${prog.hechas} de ${prog.total} hechas.</span>` : ''}
-                    </div>
-                </header>
-                ${renderMinimosAviso()}
-                <div class="pl-cuerpo">
-                    <section class="pl-agenda">
-                        <div class="pl-control">
-                            <div class="pl-dias" role="tablist" aria-label="Día">
-                                ${PLANNER_DAY_TABS.map(t => `<button role="tab" aria-selected="${offset === t.offset}" class="${offset === t.offset ? 'activa' : ''}" onclick="setPlannerDayOffset(${t.offset})">${t.label}</button>`).join('')}
-                            </div>
-                            <div class="pl-acciones">
-                                <button class="pl-btn pl-btn-primario" onclick="openAddPlannerItem()">+ tarea.</button>
-                                <button class="pl-btn" onclick="openManageRecurringTasks()">recurrentes.</button>
-                                <button class="pl-btn pl-btn-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu" title="más opciones"><i class="ico ico-puntos" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
-                        <div class="planner-timeline pl-linea vt-interior">
-                            ${filas.length ? filas.map(it => {
-                                const isPast = offset === 0 && !!it.time && minutos(it) < nowMinutes;
-                                const granate = it === enCurso || (it.arrastrado && !it.done);
-                                if (it.esEvento) return `
-                                <div class="planner-item planner-item-evento ${isPast ? 'pl-pasada' : ''} ${granate ? 'pl-granate' : ''}" role="button" tabindex="0" onclick="openEntryDetail('${jsAttr(it.id)}')">
-                                    <div class="planner-item-time">${it.time ? escapeHtml(it.time) : '—'}</div>
-                                    <i class="pl-punto pl-punto-evento" style="background:${escapeHtml(colorTema(it.color))}" aria-hidden="true"></i>
-                                    <span aria-hidden="true"></span>
-                                    <div class="planner-item-body"><div class="planner-item-title"><span>${escapeHtml(it.title)}</span></div>${it.sub ? `<div class="planner-item-notes">${escapeHtml(it.sub)}</div>` : ''}</div>
-                                    <span></span>
-                                </div>`;
-                                const titulo = it.valorarPeliculaId
-                                    ? `<span class="planner-item-enlace" onclick="openEditEntry('${it.valorarPeliculaId}')" title="Abrir la película para valorarla">${prioEtiqueta(it.prioridad)}${escapeHtml(it.title)}</span>`
-                                    : `<span class="planner-item-editar" tabindex="0" role="button" onkeydown="if(event.key==='Enter'){event.preventDefault();openAddPlannerItem('${it.id}')}" ${it.arrastrado && !it.done ? 'title="Pendiente de ayer"' : ''}>${prioEtiqueta(it.prioridad)}${escapeHtml(it.title)}</span>`;
-                                return `
-                                <div class="planner-item ${isPast ? 'pl-pasada' : ''} ${granate ? 'pl-granate' : ''} ${it.done ? 'planner-item-done' : ''} ${it.arrastrado ? 'planner-item-arrastrado' : ''} ${it.prioridad ? `prioridad-${it.prioridad}` : ''}" onclick="plannerFilaClic(event, '${it.id}')">
-                                    <div class="planner-item-time">${it.time ? escapeHtml(it.time) : '—'}</div>
-                                    <i class="pl-punto" aria-hidden="true"></i>
-                                    <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="togglePlannerItemDone('${it.id}', ${offset})" aria-label="${escapeHtml(it.title)}: hecha">
-                                    <div class="planner-item-body">
-                                        <div class="planner-item-title">${titulo}${plannerSubCuenta(it)}${duracionChip(it)}${plazoChip(it)}</div>
-                                        ${it.notes ? `<div class="planner-item-notes">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
-                                        ${it.done ? '' : luzAviso(it.title, servMasDias(currentPlannerDayKey(), offset), it.time)}
-                                        ${renderPlannerSubtasks(it, offset)}
-                                    </div>
-                                    <button class="planner-item-delete" title="Eliminar" aria-label="Eliminar ${escapeHtml(it.title)}" onclick="deletePlannerItem('${it.id}', ${offset})"><i class='ico ico-x' aria-hidden=true></i></button>
-                                </div>`;
-                            }).join('') : `
-                                <div class="pl-vacio">nada ${offset === 0 ? 'para hoy' : (offset === 1 ? 'para mañana' : 'para pasado mañana')} todavía. <button class="pl-enlace" onclick="openAddPlannerItem()">+ tarea.</button></div>
-                            `}
-                        </div>
-                    </section>
-                    <aside class="pl-lado">
-                        ${offset === 0 ? renderPlannerVencen() : ''}
-                        ${renderPlannerBacklog()}
-                        <div class="planner-backlog pl-recurrentes">
-                            <div class="planner-backlog-head"><div class="planner-backlog-title">recurrentes de hoy.</div></div>
-                            ${dueToday.length ? dueToday.map(t => `
-                                <div class="planner-backlog-row ${t.completadas?.[today] ? 'done' : ''}">
-                                    <input type="checkbox" class="planner-item-check" ${t.completadas?.[today] ? 'checked' : ''} onchange="toggleRecurringTaskDoneToday('${t.id}')" aria-label="${escapeHtml(t.texto)}: hecha">
-                                    <div class="planner-backlog-row-body"><div class="planner-backlog-row-title">${escapeHtml(t.texto)}</div>${!t.completadas?.[today] && recurrenteAtrasadaDesde(t, today) ? `<div class="planner-item-notes">pendiente desde el ${fechaEs(recurrenteAtrasadaDesde(t, today), { weekday: 'short', day: 'numeric' })}.</div>` : ''}</div>
-                                    <button type="button" class="pl-enlace" style="font-size:11px;flex-shrink:0" onclick="pasarRecurrenteARutina('${t.id}')" title="Convertir en rutina">pasar a rutina.</button>
-                                </div>`).join('') : `<div class="pl-vacio-linea">nada que se repita hoy.</div>`}
-                        </div>
-                        ${typeof renderSiguientesPasos === 'function' ? renderSiguientesPasos() : ''}
-                        ${offset <= 1 ? renderLuzBoton(servMasDias(currentPlannerDayKey(), offset)) : ''}
-                        ${offset === 0 ? renderEnEsteDiaBoton() : ''}
-                    </aside>
+            <div class="planner-view pl3">
+                <div class="pl-acciones">
+                    <button class="pl-btn" onclick="openManageRecurringTasks()">recurrentes.</button>
+                    <button class="pl-btn pl-btn-menu" onclick="plannerMenu(this)" aria-label="más opciones del día" aria-haspopup="menu" title="más opciones"><i class="ico ico-puntos" aria-hidden="true"></i></button>
                 </div>
+                ${renderMinimosAviso()}
+                <div class="pl-tres">${PLANNER_DIAS.map(([n, o]) => renderPlannerDia(n, o)).join('')}</div>
+                ${renderPlannerBacklog()}
+                ${pie ? `<div class="pl-pie">${pie}</div>` : ''}
+                <div class="pl-sueltos">${renderLuzBoton(currentPlannerDayKey())}${renderEnEsteDiaBoton()}</div>
             </div>`;
         }
 
@@ -289,16 +280,60 @@
         function renderPlannerBacklog() {
             resetDayPlannerIfNeeded();
             const items = backlogVisibles();
-            const quedan = dayPlanner.backlog.length;
             return `
-            <div class="planner-backlog">
-                <div class="planner-backlog-head">
-                    <div class="planner-backlog-title">pendientes sin día.</div>
-                    <button class="planner-backlog-add" onclick="openAddBacklogTask()">+ añadir.</button>
+            <section class="pl-sindia">
+                <header><h3>pendientes sin día.</h3><span>${items.some(it => !it.done) ? 'arrástralas al hueco que quieras' : dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartadas por la semana de mínimos' : 'lo que quieras hacer sin ponerle día todavía'}</span></header>
+                <div class="pl-fichas">
+                    ${items.map(it => `<div class="pl-ficha a-${ambitoDe(it)} ${it.done ? 'hecha' : ''}" data-id="${escapeHtml(it.id)}" ${it.done ? '' : `onpointerdown="pendienteArrastrar(event, '${jsAttr(it.id)}')"`}>
+                        <input type="checkbox" class="pl-check" ${it.done ? 'checked' : ''} onchange="toggleBacklogTaskDone('${jsAttr(it.id)}')" aria-label="${escapeHtml(it.title)}: hecha">
+                        <button type="button" aria-haspopup="menu" title="${escapeHtml(notaLegible(it.notes || '') || 'ponerle día')}" onclick="pendienteMenu(this, '${jsAttr(it.id)}')">${escapeHtml(it.title)}${duracionChip(it)}${plazoChip(it)}</button>
+                    </div>`).join('')}
+                    <button class="pl-ficha-mas" onclick="openAddBacklogTask()">+ añadir.</button>
+                    ${backlogBotonHechas('pl-ficha-mas')}
                 </div>
-                ${items.length ? items.map(it => renderBacklogRow(it)).join('') : `<div class="pl-vacio-linea">${dayPlanner.backlog.some(it => tareaApartada(it)) ? 'apartados por la semana de mínimos.' : quedan ? 'todo hecho por aquí.' : 'apunta aquí lo que quieras hacer sin ponerle día todavía.'}</div>`}
-                ${backlogBotonHechas('planner-backlog-hechas')}
-            </div>`;
+            </section>`;
+        }
+        function pendienteMenu(boton, id) {
+            if (Date.now() - pendienteMovidoEn < 400) return;
+            const it = dayPlanner.backlog.find(x => x.id === id);
+            abrirMenuAcciones(boton, [...(it?.done ? [] : [['hoy.', () => asignarPendiente(id, 0, plannerHoraRedonda())], ['mañana.', () => asignarPendiente(id, 1, '')], ['pasado mañana.', () => asignarPendiente(id, 2, '')]]), ['eliminar.', () => deleteBacklogTask(id)]]);
+        }
+
+        // Con el ratón, de la ficha a un hueco (con su hora) o a cualquier parte de un día (sin hora). Con el dedo se pulsa y se
+        // elige: arrastrar competiría con el scroll.
+        let pendienteMovidoEn = 0;
+        function pendienteArrastrar(e, id) {
+            if (e.button || e.pointerType === 'touch' || e.target.closest('input')) return;
+            const ficha = e.currentTarget, r = ficha.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+            let fantasma = null, destino = null;
+            const mover = ev => {
+                if (!fantasma) {
+                    if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+                    fantasma = ficha.cloneNode(true);
+                    fantasma.classList.add('volando');
+                    document.body.appendChild(fantasma);
+                    ficha.classList.add('fuera');
+                    document.body.classList.add('pl-arrastrando');
+                }
+                fantasma.style.transform = `translate(${r.left + ev.clientX - x0}px, ${r.top + ev.clientY - y0}px)`;
+                const bajo = document.elementFromPoint(ev.clientX, ev.clientY), nuevo = bajo?.closest('.pl-hueco') || bajo?.closest('.pl-dia') || null;
+                if (nuevo !== destino) { destino?.classList.remove('destino'); destino = nuevo; destino?.classList.add('destino'); }
+            };
+            const acabar = ev => {
+                window.removeEventListener('pointermove', mover);
+                window.removeEventListener('pointerup', acabar);
+                window.removeEventListener('pointercancel', acabar);
+                if (!fantasma) return;
+                pendienteMovidoEn = Date.now();
+                fantasma.remove();
+                ficha.classList.remove('fuera');
+                document.body.classList.remove('pl-arrastrando');
+                destino?.classList.remove('destino');
+                if (destino && ev.type === 'pointerup') asignarPendiente(id, Number(destino.dataset.off), destino.dataset.hora || '');
+            };
+            window.addEventListener('pointermove', mover);
+            window.addEventListener('pointerup', acabar);
+            window.addEventListener('pointercancel', acabar);
         }
 
         function renderPlannerVencen() {
@@ -316,19 +351,6 @@
                     </div>
                 </div>`).join('')}
             </div>`;
-        }
-
-        function renderBacklogRow(it) {
-            return `
-                <div class="planner-backlog-row ${it.done ? 'done' : ''}">
-                    <input type="checkbox" class="planner-item-check" ${it.done ? 'checked' : ''} onchange="toggleBacklogTaskDone('${it.id}')" aria-label="${escapeHtml(it.title)}: hecha">
-                    <div class="planner-backlog-row-body">
-                        <div class="planner-backlog-row-title">${escapeHtml(it.title)}${duracionChip(it)}${plazoChip(it)}</div>
-                        ${it.notes ? `<div class="planner-backlog-row-notes">${escapeHtml(notaLegible(it.notes))}</div>` : ''}
-                    </div>
-                    ${it.done ? '' : `<button class="planner-backlog-schedule" title="Asignar a hoy" onclick="scheduleBacklogTaskToday('${it.id}')"><i class="ico ico-der" aria-hidden="true"></i> hoy</button>`}
-                    <button class="planner-item-delete" title="Eliminar" aria-label="Eliminar ${escapeHtml(it.title)}" onclick="deleteBacklogTask('${it.id}')"><i class='ico ico-x' aria-hidden=true></i></button>
-                </div>`;
         }
 
         function openAddBacklogTask() {
@@ -378,19 +400,18 @@
             try { await saveData(); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
 
-        // Pasa una tarea pendiente sin día a la timeline de hoy, con la
-        // misma hora redondeada por defecto que usa "+ Evento".
-        async function scheduleBacklogTaskToday(id) {
+        // Pone día (y hora, si la trae) a una tarea pendiente.
+        async function asignarPendiente(id, offset, time) {
             resetDayPlannerIfNeeded();
             const item = dayPlanner.backlog.find(it => it.id === id);
             if (!item) return;
-            const time = plannerHoraRedonda();
             const { apartada, ...resto } = item;
-            plannerItemsForOffset(0).push({ ...resto, id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, notes: item.notes || '', done: false });
+            plannerItemsForOffset(offset).push({ ...resto, id: 'planner_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), time, notes: item.notes || '', done: false });
             dayPlanner.backlog = dayPlanner.backlog.filter(it => it.id !== id);
             if (currentView === 'planner') render();
-            try { await saveData(); showToast('Añadida a la timeline de hoy'); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
+            try { await saveData(); showToast(`Para ${['hoy', 'mañana', 'pasado mañana'][offset]}${time ? ` a las ${time}` : ''}`); } catch (e) { console.error(e); showToast('No se pudo guardar en la nube', true); }
         }
+        function scheduleBacklogTaskToday(id) { return asignarPendiente(id, 0, plannerHoraRedonda()); }
 
         // Subtareas de un elemento del planificador: mismo patrón que las
         // tareas de un proyecto, pero por ítem del día. Desde el 22-11 con el círculo y el contador de las listas de
@@ -567,10 +588,10 @@
             return { fecha: document.getElementById('planner-plazo-fecha')?.value || '', hora: document.getElementById('planner-plazo-hora')?.value || '' };
         }
 
-        function openAddPlannerItem(id, off = plannerDayOffset) {
+        function openAddPlannerItem(id, off = plannerDayOffset, hora = '') {
             const offset = off;
             const it = id ? plannerItemsForOffset(offset).find(x => x.id === id) : null;
-            const defaultTime = offset === 0 ? plannerHoraRedonda() : '09:00';
+            const defaultTime = hora || (offset === 0 ? plannerHoraRedonda() : '09:00');
             const titleSuffix = offset === 0 ? 'de hoy' : (offset === 1 ? 'de mañana' : 'de pasado mañana');
             window._plannerBorrador = { sinHora: it ? !it.time : false, prioridad: it?.prioridad || '' };
             const b = window._plannerBorrador;
@@ -1561,7 +1582,7 @@ function plannerEventosDia(offset, tareas) {
             const time = e.time || e.startTime || '';
             const title = e.type === 'birthday' ? 'cumpleaños de ' + e.title : e.type === 'work' ? (e.company || e.title || 'trabajo') : (e.title || '');
             const cat = categories.find(c => c.id === e.categoryId);
-            return { esEvento: true, id: e.id, time, title, color: (typeof tintaCategoria === 'function' ? tintaCategoria(cat?.color) : cat?.color) || 'var(--text-secondary)', sub: { event: 'evento', birthday: 'cumpleaños', travel: 'viaje', work: 'trabajo' }[e.type] + (e.place ? `, ${e.place}` : '') };
+            return { esEvento: true, id: e.id, time, fin: e.endTime || '', ambito: ambitoDe(e), title, color: (typeof tintaCategoria === 'function' ? tintaCategoria(cat?.color) : cat?.color) || 'var(--text-secondary)', sub: { event: 'evento', birthday: 'cumpleaños', travel: 'viaje', work: 'trabajo' }[e.type] + (e.place ? `, ${e.place}` : '') };
         })
         .filter(e => !ya.has(`${e.time}|${e.title.trim().toLowerCase()}`));
 }

@@ -1224,13 +1224,14 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const partes = {
                 top: renderMobileTopbar(view),
                 pagina: mobilePaginaSegura(view, entra),
+                mar: view === 'calendar' ? marMovil(mobileDiaSel || isoLocal(new Date())) : '',
                 tab: renderMobileTabbar(view),
                 menu: mobileMenuAbierto || !mobileZonas.menu ? renderMobileMenu(view) : mobileZonas.menu,
             };
             const zonas = shell.querySelectorAll('.m-zona[data-z]');
-            let paginaNueva = zonas.length !== 4;
-            if (zonas.length !== 4) {
-                shell.innerHTML = `<div class="m-app"><div class="m-zona" data-z="top">${partes.top}</div><div class="m-zona" data-z="pagina">${partes.pagina}</div></div><div class="m-zona" data-z="tab">${partes.tab}</div><div class="m-zona" data-z="menu">${partes.menu}</div>`;
+            let paginaNueva = zonas.length !== 5;
+            if (zonas.length !== 5) {
+                shell.innerHTML = `<div class="m-app"><div class="m-zona" data-z="top">${partes.top}</div><div class="m-zona" data-z="pagina">${partes.pagina}</div></div><div class="m-zona" data-z="mar">${partes.mar}</div><div class="m-zona" data-z="tab">${partes.tab}</div><div class="m-zona" data-z="menu">${partes.menu}</div>`;
                 mobileZonas = { ...partes };
             } else zonas.forEach(z => {
                 const k = z.dataset.z;
@@ -1239,6 +1240,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             // La gráfica se dibuja sobre lo pintado: solo si la página ha cambiado. Antes se programaba en cada repintado,
             // aunque no cambiara nada, y volvía a medirla y animarla.
             if (paginaNueva && view === 'finances') financeDibujarGrafica();
+            shell.classList.toggle('con-mar', view === 'calendar' && !mobileMenuAbierto);
             document.body.classList.toggle('m-menu-abierto', mobileMenuAbierto);
             mobileMarcarPestana(view);
             if (scrollMenu) { const cuerpo = shell.querySelector('.m-menu-cuerpo'); if (cuerpo) cuerpo.scrollTop = scrollMenu; }
@@ -1266,13 +1268,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (document.body.classList.contains('m-plegada') !== plegada) document.body.classList.toggle('m-plegada', plegada);
         }
 
-        const M_ICONOS = {
-            inicio: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M50 8Q72 30 92 46Q86 47 82 47Q79 68 82 88Q50 83 18 88Q21 68 18 47Q14 47 8 46Q28 30 50 8ZM40 64a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></svg>',
-            plan: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M6 18Q22.5 13.0 50 10Q77.5 13.0 94 18Q77.5 23.0 50 26Q22.5 23.0 6 18ZM6 50Q17.1 45.0 36 42Q55.9 45.0 68 50Q55.9 55.0 36 58Q17.1 55.0 6 50ZM6 82Q19.4 77.0 42 74Q65.6 77.0 80 82Q65.6 87.0 42 90Q19.4 87.0 6 82Z"/></svg>',
-            mas: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><rect x="39.5" y="14.5" width="21" height="71" rx="10.5"/><rect x="14.5" y="39.5" width="71" height="21" rx="10.5"/></svg>',
-            calendario: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 18Q21.0 19.1 26 18Q30.1 12.7 30 4Q34.6 12.7 36 18Q49.0 19.1 62 18Q63.5 12.7 68 4Q68.0 12.7 72 18Q78.0 18.2 90 16Q85.2 50.7 88 90Q49.9 83.3 12 88Q14.7 50.7 10 18ZM54 64a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/></svg>',
-            menu: '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 16Q50 21 90 16Q86 23 90 30Q50 25 10 30Q14 23 10 16ZM10 43Q50 48 90 43Q86 50 90 57Q50 52 10 57Q14 50 10 43ZM10 70Q50 75 90 70Q86 77 90 84Q50 79 10 84Q14 77 10 70Z"/></svg>',
-        };
+        const M_ICONOS = { inicio: icono('inicio'), plan: icono('plan'), mas: icono('mas'), calendario: icono('calendario'), menu: icono('menu') };
 
         const M_ABREVIATURAS = { documentos: 'docs', universidad: 'uni', profesorado: 'profe', coleccionables: 'colecc', conexiones: 'conex', sugerencias: 'ideas', actualizaciones: 'envíos', etiquetas: 'etiq', planificador: 'plan' };
         function mobileAbreviatura(nombre) {
@@ -1289,7 +1285,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 ${pestana('calendar', M_ICONOS.inicio, 'inicio.')}
                 ${pestana('planner', M_ICONOS.plan, 'plan.')}
                 <button class="m-tab-mas" onpointerdown="apuntarAlToque(event)" onclick="if(!event.detail)openApuntar()" aria-label="Apuntar algo">${M_ICONOS.mas}</button>
-                ${pestana(reciente, (NAV_ICONOS[reciente] || NAV_ICONOS_96[reciente]) ? navIcono(reciente) : `<i class="m-tab-letra">${escapeHtml(nombre.charAt(0))}</i>`, escapeHtml(mobileAbreviatura(nombre)) + '.', `aria-label="${escapeHtml(nombre)}"`)}
+                ${pestana(reciente, NAV_ICONOS[reciente] ? navIcono(reciente) : `<i class="m-tab-letra">${escapeHtml(nombre.charAt(0))}</i>`, escapeHtml(mobileAbreviatura(nombre)) + '.', `aria-label="${escapeHtml(nombre)}"`)}
                 <button class="m-tab m-tab-menu" onpointerdown="mobileMenuPulsar(event)" oncontextmenu="return false" onclick="if (mobileMenuLargo) mobileMenuLargo = false; else toggleMenuMovil()" aria-label="Menú. Mantén pulsado para tus apartados más usados.">${M_ICONOS.menu}<span>menú.</span>${bandejaPendiente.length ? '<i class="m-menu-aviso" aria-hidden="true"></i>' : ''}</button>
             </nav>`;
         }
@@ -1335,22 +1331,23 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 const nombre = (v === 'calendar' ? 'inicio' : NAV_VIEW_LABELS[v]).toLowerCase();
                 const cuenta = mobileCuentaMenu(v);
                 const icoKey = v === 'calendar' ? 'inicio' : v;
-                const icoHtml = (NAV_ICONOS[icoKey] || NAV_ICONOS_96[icoKey]) ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
+                const icoHtml = NAV_ICONOS[icoKey] ? navIcono(icoKey) : escapeHtml(nombre.charAt(0));
                 return `<button class="m-mfila ${v === view ? 'activa' : ''}" onclick="mobileIr('${v}')">
                                 <i class="m-mfila-ico">${icoHtml}</i><span class="m-mfila-txt">${escapeHtml(nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}${flecha}
                             </button>`;
+            };
+            const caja = v => {
+                const nombre = (v === 'calendar' ? 'inicio' : NAV_VIEW_LABELS[v]).toLowerCase(), cuenta = mobileCuentaMenu(v);
+                return `<button class="m-caja a-${(AMBITOS.find(a => a.vistas.includes(v)) || { id: 'app' }).id} ${v === view ? 'activa' : ''}" data-vista="${v}" onclick="mobileIr('${v}')">${navIcono(v === 'calendar' ? 'inicio' : v)}<span>${escapeHtml(nombre === 'planificador' ? 'plan' : nombre)}</span>${cuenta ? `<b class="m-mfila-cuenta">${cuenta}</b>` : ''}</button>`;
             };
             return `
             <div class="m-menu ${mobileMenuAbierto ? 'abierto' : 'm-menu-dormido'}" id="m-menu">
                 <div class="m-menu-top">
                     <span class="m-menu-titulo">menú.</span>
-                    <button class="m-menu-x" onclick="toggleMenuMovil()" aria-label="Cerrar el menú"><svg viewBox="0 0 100 100" fill="currentColor"><path d="M22 12l28 28 28-28 10 10-28 28 28 28-10 10-28-28-28 28-10-10 28-28-28-28z"/></svg></button>
+                    <button class="m-menu-buscar" onclick="toggleMenuMovil();openBuscar()"><i class="ico ico-buscar" aria-hidden="true"></i>buscar en todo.</button>
                 </div>
                 <div class="m-menu-cuerpo">
-                    <button class="m-menu-buscar" onclick="toggleMenuMovil();openBuscar()"><i class="ico ico-buscar" aria-hidden="true"></i>buscar en todo.</button>
-                    ${configApartados().menuCorto ? renderMobileMenuCorto(fila) : navSeccionesVisibles().map(sec => `
-                        <div class="m-menu-grupo">${escapeHtml(sec.label.toLowerCase())}.</div>
-                        <section class="m-mtarjeta">${sec.items.map(it => fila(it.view)).join('')}</section>`).join('')}
+                    ${configApartados().menuCorto ? renderMobileMenuCorto(fila, caja) : mobileMenuGrupos(caja)}
                     <div class="m-menu-grupo">a tu gusto.</div>
                     <section class="m-mtarjeta m-mtarjeta-ajustes">
                         <div class="m-mopcion"><span>tema.</span>
@@ -1373,12 +1370,18 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function menuCortoPorPerfil(perfil) {
             return ['calendar', 'planner', 'notes', 'finances', ...(perfil !== 'trabajador' ? ['studies'] : []), ...(perfil !== 'estudiante' ? ['work'] : [])];
         }
-        function renderMobileMenuCorto(fila) {
+        // Agrupado por ámbito (js/mar.js); lo que no es de ninguno, en «la app.». El inicio ya está en la barra de abajo.
+        function mobileMenuGrupos(caja) {
+            const vistas = navSeccionesVisibles().flatMap(s => s.items.map(i => i.view)).filter(v => v !== 'calendar');
+            return AMBITOS.map(a => ({ ...a, v: a.id === 'app' ? vistas.filter(v => !AMBITOS.some(x => x.vistas.includes(v))) : a.vistas.filter(v => vistas.includes(v)) })).filter(a => a.v.length)
+                .map(a => `<div class="m-menu-grupo">${a.nombre}.</div><section class="m-cajas">${a.v.map(caja).join('')}</section>`).join('');
+        }
+        function renderMobileMenuCorto(fila, caja) {
             const arriba = barraPrincipales(), resto = barraApartados().filter(v => !arriba.includes(v));
             const mover = (v, subir) => `<div class="m-mfila-par">${fila(v)}<button class="m-mfila-mover" onclick="mobileMenuMover('${v}', ${subir})" aria-label="${subir ? 'Añadir al menú' : 'Quitar del menú'} ${escapeHtml(NAV_VIEW_LABELS[v].toLowerCase())}"><i class="ico ${subir ? 'ico-mas' : 'ico-menos'}" aria-hidden="true"></i></button></div>`;
             const sistema = BARRA_SISTEMA.filter(v => MENU_CORTO_SISTEMA.includes(v) || (v === 'bandeja' && bandejaPendiente.length));
             return `
-                <section class="m-mtarjeta">${arriba.map(v => mobileMenuMas && v !== 'calendar' ? mover(v, false) : fila(v)).join('')}${sistema.map(fila).join('')}</section>
+                ${mobileMenuMas ? `<section class="m-mtarjeta">${arriba.map(v => v !== 'calendar' ? mover(v, false) : fila(v)).join('')}${sistema.map(fila).join('')}</section>` : `<section class="m-cajas">${[...arriba.filter(v => v !== 'calendar'), ...sistema].map(caja).join('')}</section>`}
                 <section class="m-mtarjeta m-menu-mas">
                     <button class="m-mfila" onclick="mobileMenuAlternarMas()" aria-expanded="${mobileMenuMas}"><i class="m-mfila-ico"><i class="ico ico-mas" aria-hidden="true"></i></i><span class="m-mfila-txt">más apartados</span><span class="m-mfila-resto">${resto.length}</span></button>
                     ${mobileMenuMas ? `${resto.map(v => mover(v, true)).join('')}${BARRA_SISTEMA.filter(v => !sistema.includes(v)).map(fila).join('')}
@@ -1445,11 +1448,13 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             if (!pagina || currentView !== 'calendar') { render(); return; }
             pagina.innerHTML = renderMobileInicio();
             mobileZonas.pagina = null;
+            const zonaMar = document.querySelector('#mobile-shell .m-zona[data-z="mar"]');
+            if (zonaMar) zonaMar.innerHTML = mobileZonas.mar = marMovil(date);
             mobileCentrarCarrusel();
             if (date === antes) return;
             pagina.style.setProperty('--m-dx', date > antes ? '18px' : '-18px');
             const lunes = iso => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return isoLocal(x); };
-            const piezas = ['.m-ahora', '.m-dia'];
+            const piezas = ['.m-dia'];
             if (lunes(date) !== lunes(antes) && !mobileCarruselGesto) piezas.push('.m-semana-carrusel');
             piezas.forEach(sel => pagina.querySelector(sel)?.classList.add('m-cambia-dia'));
             mobileCentrarCarrusel();
@@ -1601,12 +1606,17 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             }).join('');
             const etiqueta = mobileVerMes ? `${MOBILE_MESES[m]}${y !== new Date().getFullYear() ? ' ' + y : ''}.` : `${MOBILE_MESES[lunes.getMonth()]}${semana[6].getMonth() !== lunes.getMonth() ? ' – ' + MOBILE_MESES[semana[6].getMonth()] : ''}.`;
 
-            // El panel del día se calcula antes que «ahora.»: deja apuntado lo que tiene hora (mobileDiaConHora).
+            // El panel del día se calcula antes que el saludo: deja apuntado cuánto hay (mobileDiaCuenta).
             const panel = renderMobileDiaPanel(sel, hoy);
+            const dSel = new Date(sel + 'T12:00:00'), fest = festivoDe(sel), festTxt = fest ? ` festivo, ${escapeHtml(fest.nombre.toLowerCase())}.` : '';
+            const saludo = sel === hoy
+                ? `<h1>${escapeHtml(greetingText().replace(/\.$/, ''))}.</h1><p>${MOBILE_DIAS_LARGOS[dSel.getDay()]}, ${dSel.getDate()} de ${MOBILE_MESES[dSel.getMonth()]}.${festTxt} ${marQuedan()}</p>`
+                : `<h1>${MOBILE_DIAS_LARGOS[dSel.getDay()]} ${dSel.getDate()}.</h1><p>${MOBILE_MESES[dSel.getMonth()]}${dSel.getFullYear() !== new Date().getFullYear() ? ' de ' + dSel.getFullYear() : ''}.${festTxt} ${mobileDiaCuenta}</p>`;
             return `<div class="m-home-editorial">
+            <header class="m-saludo">${saludo}</header>
             <section class="m-mes">
                 <div class="m-mes-cab">
-                    <span class="m-etiqueta">${etiqueta}</span>
+                    ${sel === hoy ? `<span class="m-etiqueta">${etiqueta}</span>` : ''}
                     ${sel !== hoy ? `<button class="m-hoy-link" onclick="mobileElegirDia('${hoy}')">volver a hoy.</button>` : ''}
                     <div class="m-mes-flechas">
                         <button onclick="${mobileVerMes ? 'mobileCambiarMes(-1)' : 'mobileCarruselPaso(-1)'}" aria-label="${mobileVerMes ? 'Mes anterior' : 'Semana anterior'}"><i class='ico ico-izq' aria-hidden=true></i></button>
@@ -1618,7 +1628,6 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 <div class="m-mes-letras">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l, i) => `<span class="${i === letraHoy && y === new Date().getFullYear() && m === new Date().getMonth() ? 'hoy' : ''}">${l}</span>`).join('')}</div>
                 <div class="m-mes-puntos ${entra ? 'm-entra' : ''}">${celdas.join('')}</div>` : `<div class="m-semana-carrusel">${[-1, 0, 1].map(k => `<div class="m-semana-tira">${tiraDe(k)}</div>`).join('')}</div>`}
             </section>
-            ${renderMobileAhora(sel, hoy, sel === hoy ? renderMobileBus() : '')}
             ${panel}
             ${renderLineaFestivos('m-serv-linea', true)}
             ${renderMobileTeselas()}
@@ -1672,21 +1681,12 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             mobileBusReloj = setTimeout(() => { if (document.getElementById('m-bus-txt')) mobileBusActualizar(); }, 30000);
         }
 
-        // «ahora.»: hoy, la hora y lo siguiente con hora; otro día por venir, «lo próximo.»; un día pasado, nada.
-        let mobileDiaConHora = [];
-        // Desde el 06-11 (captura de Alejandro) es un bloque: la hora, lo siguiente con hora y, si hay parada guardada, el bus.
-        function renderMobileAhora(sel, hoy, bus = '') {
-            if (sel < hoy) return '';
-            const pendientes = mobileDiaConHora.filter(f => !f.hecha);
-            if (sel !== hoy) {
-                const p = pendientes[0];
-                return `<section class="m-ahora m-ahora-bloque"><div class="m-ahora-tit">lo próximo.</div>${p ? `<div class="m-ahora-hora">${escapeHtml(p.hora)}</div><div class="m-ahora-sig">${escapeHtml(p.nombre)}</div>` : '<div class="m-ahora-sig m-ahora-nada">nada con hora.</div>'}</section>`;
-            }
-            const ya = new Date(), horaAhora = `${String(ya.getHours()).padStart(2, '0')}:${String(ya.getMinutes()).padStart(2, '0')}`;
-            const p = pendientes.find(f => f.hora > horaAhora);
-            return `<section class="m-ahora m-ahora-bloque"><div class="m-ahora-tit">ahora.</div><div class="m-ahora-hora">${horaAhora}</div>${p ? `<div class="m-ahora-sig"><span>siguiente,</span> <b>${escapeHtml(p.hora)}</b> ${escapeHtml(p.nombre)}</div>` : '<div class="m-ahora-sig m-ahora-nada">nada más con hora.</div>'}${bus ? `<div class="m-ahora-regla"></div>${bus}` : ''}</section>`;
+        // Mañana, a la vista sin ir al planificador: las tres primeras cosas con hora.
+        function renderMobileManana() {
+            const iso = servMasDias(todayISO(), 1), lista = marCosas(iso).slice(0, 3);
+            return lista.length ? `<div class="m-manana"><div class="m-bloque-tit">mañana.</div>${lista.map(c => `<button class="m-manana-fila a-${c.ambito}" onclick="mobileElegirDia('${iso}')"><span>${escapeHtml(c.hora)}</span><i aria-hidden="true"></i><span>${escapeHtml(c.titulo)}</span></button>`).join('')}</div>` : '';
         }
-
+        let mobileDiaCuenta = '';
         function renderMobileDiaPanel(sel, hoy) {
             const filas = [];
             const offset = Math.round((new Date(sel + 'T12:00:00') - new Date(currentPlannerDayKey() + 'T12:00:00')) / 86400000);
@@ -1702,7 +1702,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 if (e.type === 'work') {
                     const horario = (e.startTime || e.endTime) ? `de ${e.startTime || '--'} a ${e.endTime || '--'}` : '';
                     const meta = [horario, e.position].filter(Boolean).map(escapeHtml).join(', ');
-                    filas.push({ hora, nombre: `trabajando en ${e.company || 'tu empresa'}`, html: `<div class="m-fila" data-open-entry="${e.id}"><span class="m-fila-hora">${escapeHtml(e.startTime || '—')}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">trabajando en ${escapeHtml(e.company || 'tu empresa')}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}</div></div>` });
+                    filas.push({ hora, ambito: 'obra', html: `<div class="m-fila" data-open-entry="${e.id}"><span class="m-fila-hora">${escapeHtml(e.startTime || '—')}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">trabajando en ${escapeHtml(e.company || 'tu empresa')}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}</div></div>` });
                     return;
                 }
                 if (e._recurringPayment) {
@@ -1712,7 +1712,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 const titulo = e.type === 'birthday' ? `cumpleaños de ${escapeHtml(e.title)}` : escapeHtml(e.title || '');
                 const cat = categories.find(c => c.id === e.categoryId);
                 const meta = (esPartidoAuto(e) ? [e._datos?.competicion || EVENT_TYPE_LABELS[e.eventType], e.place] : [e._sus?.nombre, e.time && e.endTime ? `hasta las ${e.endTime}` : '', e.place, cat?.name]).filter(Boolean).map(escapeHtml).join(', ');
-                filas.push({ hora, nombre: e.type === 'birthday' ? `cumpleaños de ${e.title}` : e.title || '', html: `<div class="m-fila" data-open-entry="${e.id}"><span class="m-fila-hora">${escapeHtml(hora) || '—'}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${titulo}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}</div>${(e.entradas || []).length ? `<button class="m-mini m-fila-qr" onclick="event.stopPropagation();abrirEntradas('${e.id}',0)" aria-label="Ver la entrada">${ENTRADA_ICONO}<span>qr.</span></button>` : esPartidoAuto(e) ? ETIQUETA_AUTO : '<span class="m-fila-bola" aria-hidden="true"></span>'}</div>` });
+                filas.push({ hora, ambito: ambitoDe(e), html: `<div class="m-fila" data-open-entry="${e.id}"><span class="m-fila-hora">${escapeHtml(hora) || '—'}</span><div class="m-fila-cuerpo"><div class="m-fila-titulo">${titulo}</div>${meta ? `<div class="m-fila-meta">${meta}</div>` : ''}</div>${(e.entradas || []).length ? `<button class="m-mini m-fila-qr" onclick="event.stopPropagation();abrirEntradas('${e.id}',0)" aria-label="Ver la entrada">${ENTRADA_ICONO}<span>qr.</span></button>` : esPartidoAuto(e) ? ETIQUETA_AUTO : '<span class="m-fila-bola" aria-hidden="true"></span>'}</div>` });
             });
             // Hoy, lo hecho se queda a la vista 30 minutos (por si se marcó sin querer) y luego se va; con
             // «ver las hechas.» vuelven todas.
@@ -1721,7 +1721,7 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             const sigue = (hecha, cuando) => !esHoy || !hecha || mobileVerHechas || mobileHechaReciente(cuando) || !(ocultas += 1);
             tareasDia.forEach(it => {
                 if (!sigue(it.done, it.hechaEn)) return;
-                filas.push({ hora: it.time || '', nombre: it.title, hecha: !!it.done, html: renderMobileFilaTarea(it, offset) });
+                filas.push({ hora: it.time || '', ambito: ambitoDe(it), hecha: !!it.done, html: renderMobileFilaTarea(it, offset) });
             });
             if (sel === hoy) {
                 const diaRec = currentPlannerDayKey();
@@ -1732,33 +1732,29 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
                 });
             }
             filas.sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
-            const d = new Date(sel + 'T12:00:00');
-            const titulo = sel === hoy ? 'hoy.' : `${MOBILE_DIAS_LARGOS[d.getDay()]} ${d.getDate()}.`;
             // Horario: lo que no tiene hora arriba; lo demás en una línea de
             // tiempo con la hora a la izquierda y, si es hoy, una marca de
             // "ahora" entre lo pasado y lo que viene.
             const sinHora = filas.filter(f => !f.hora), conHora = filas.filter(f => f.hora);
-            mobileDiaConHora = conHora;
             const ahora = new Date(), horaAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
             // Lista continua (06-11): sin la marca de «ahora» (la hora ya va arriba, en «ahora.»); lo que está en curso, la
             // última cosa sin hacer cuya hora ya ha llegado, va en el color del tema, como lo arrastrado de ayer.
             const enCurso = sel === hoy ? conHora.filter(f => !f.hecha && f.hora <= horaAhora).pop() : null;
             const linea = conHora.map(f => {
                 const pasada = sel < hoy || (sel === hoy && f.hora < horaAhora);
-                return `<div class="m-tl-item ${pasada ? 'pasada' : ''} ${f === enCurso ? 'en-curso' : ''}"><div class="m-tl-hora">${escapeHtml(f.hora)}</div><div class="m-tl-eje"><i></i></div><div class="m-tl-carta">${f.html}</div></div>`;
+                return `<div class="m-tl-item ${pasada ? 'pasada' : ''} ${f === enCurso ? 'en-curso' : ''} a-${f.ambito || 'dia'}"><div class="m-tl-hora">${escapeHtml(f.hora)}</div><div class="m-tl-eje"><i></i></div><div class="m-tl-carta">${f.html}</div></div>`;
             }).join('');
             const nPend = filas.filter(f => f.hecha === false).length, nHechas = filas.filter(f => f.hecha).length + ocultas;
             const cuenta = [nPend ? `${nPend} ${nPend === 1 ? 'pendiente' : 'pendientes'}` : '', nHechas ? `${nHechas} ${nHechas === 1 ? 'hecha' : 'hechas'}` : ''].filter(Boolean).join(', ');
+            mobileDiaCuenta = sel > hoy && filas.length ? `${MAR_NUMEROS[filas.length] || filas.length} ${filas.length === 1 ? 'cosa' : 'cosas'}.` : cuenta ? cuenta + '.' : filas.length ? '' : 'libre.';
             return `
             <section class="m-dia">
-                <div class="m-dia-cab">
-                    <div><div class="m-dia-titulo">${titulo}</div><div class="m-dia-sub">${festivoDe(sel) ? `festivo, ${escapeHtml(festivoDe(sel).nombre.toLowerCase())}. ` : ''}${cuenta || 'libre.'}</div><i class="m-dia-raya" aria-hidden="true"></i></div>
-                </div>
                 ${conHora.length ? `<div class="m-tl">${linea}</div>` : ''}
-                ${sinHora.length ? `<div class="m-pendiente-dia"><div class="m-bloque-tit">pendiente para ${sel === hoy ? 'hoy' : 'este día'}.</div><div class="m-lista m-tl-sinhora">${sinHora.map(f => f.html).join('')}</div></div>` : ''}
+                ${esHoy ? renderMobileBus() : ''}
+                ${sinHora.length ? `<div class="m-pendiente-dia"><div class="m-bloque-tit">sin hora.</div><div class="m-lista m-tl-sinhora">${sinHora.map(f => f.html).join('')}</div></div>` : ''}
                 ${!filas.length ? `<div class="m-vacio">${ocultas ? 'todo hecho.' : 'nada este día.'}</div>` : ''}
                 ${esHoy ? renderMobileVencen() : ''}
-                ${esHoy ? renderMobilePendientesInicio(sigue) : ''}
+                ${esHoy ? renderMobilePendientesInicio(sigue) + renderMobileManana() : ''}
                 ${ocultas || (esHoy && mobileVerHechas) ? `<button class="m-enlace m-ver-hechas" onclick="mobileVerHechas=!mobileVerHechas;renderMobileShell()">${mobileVerHechas ? 'ocultar las hechas.' : `ver ${ocultas === 1 ? 'la hecha' : `las ${ocultas} hechas`}.`}</button>` : ''}
                 ${renderEntradaTuDia(sel)}
             </section>`;
@@ -2068,8 +2064,8 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
         function renderMobileFinances() {
             const ahora = new Date();
             const tab = ['resumen', 'cuentas', 'movimientos', 'planificacion'].includes(financeTab) ? financeTab : 'cuentas';
-            const pestanas = `<div class="m-pestanas m-pestanas-fin" role="tablist">${[['cuentas', 'cuentas.'], ['planificacion', 'planificación.'], ['movimientos', 'movimientos.'], ['resumen', 'resumen.']].map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'activa' : ''}" onclick="mobileFinPestana('${k}')">${t}</button>`).join('')}</div>`;
-            const cab = `${renderMobileCabecera('finanzas', `${MOBILE_MESES[ahora.getMonth()]}.`, `<button class="m-ojo" onclick="toggleBlurFinances()" aria-pressed="${blurFinances}" aria-label="${blurFinances ? 'Mostrar las cifras' : 'Ocultar las cifras'}">${blurFinances ? FINANCE_EYE_OFF_ICON : FINANCE_EYE_ICON}</button>`)}${pestanas}`;
+            const pestanas = `<div class="m-pestanas m-pestanas-fin" role="tablist">${[['cuentas', 'cuentas.'], ['planificacion', 'plan.'], ['movimientos', 'movimientos.'], ['resumen', 'resumen.']].map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'activa' : ''}" onclick="mobileFinPestana('${k}')">${t}</button>`).join('')}</div>`;
+            const cab = `${renderMobileCabecera('finanzas', tab === 'cuentas' ? '' : `${MOBILE_MESES[ahora.getMonth()]}.`, `<button class="m-ojo" onclick="toggleBlurFinances()" aria-pressed="${blurFinances}" aria-label="${blurFinances ? 'Mostrar las cifras' : 'Ocultar las cifras'}">${blurFinances ? FINANCE_EYE_OFF_ICON : FINANCE_EYE_ICON}</button>`)}${pestanas}`;
 
             if (tab === 'movimientos') {
                 const todos = financeProOrdenados();
@@ -2101,11 +2097,11 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
 
             return `${cab}
                 ${renderFinanzasGrafica(true)}
+                ${renderPatrimonioMovil()}
                 <div class="m-acciones m-acciones-uno">
                     <button class="m-boton m-boton-acento" onclick="openFinanceProTransactionModal()">+ movimiento.</button>
                 </div>
-                ${mobileFinPorAjustar()}${renderAvisoPresupuestos()}${renderSuscripcionesDetectadas()}
-                ${renderPatrimonioMovil()}`;
+                ${mobileFinPorAjustar()}${renderAvisoPresupuestos()}${renderSuscripcionesDetectadas()}`;
         }
 
         // El horario de la semana, un día cada vez: los días arriba y, debajo,
@@ -2672,61 +2668,16 @@ ${escapeHtml(String(e?.stack || '').split('\n').slice(0, 3).join('\n'))}</pre></
             requestAnimationFrame(barraColocarIndicador);
         }
 
+        // Qué icono de js/iconos.js lleva cada apartado. Se dibujan en scripts/iconos.mjs, todos con la misma receta.
         const NAV_ICONOS = {
-            calendar: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 18Q21.0 19.1 26 18Q30.1 12.7 30 4Q34.6 12.7 36 18Q49.0 19.1 62 18Q63.5 12.7 68 4Q68.0 12.7 72 18Q78.0 18.2 90 16Q85.2 50.7 88 90Q49.9 83.3 12 88Q14.7 50.7 10 18ZM54 64a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/>',
-            home: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M8 8Q26.0 11.7 44 10Q40.3 26.8 42 44Q26.0 40.3 10 42Q11.7 25.2 8 8ZM56 10Q74.0 11.7 92 8Q88.3 25.2 90 42Q74.0 40.3 58 44Q59.7 26.8 56 10ZM10 58Q26.0 59.7 42 56Q40.3 74.0 44 92Q26.0 88.3 8 90Q11.7 74.0 10 58ZM58 56Q74.0 59.7 90 58Q88.3 74.8 92 92Q74.0 88.3 56 90Q59.7 73.2 58 56Z"/>',
-            planner: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M6 18Q22.5 13.0 50 10Q77.5 13.0 94 18Q77.5 23.0 50 26Q22.5 23.0 6 18ZM6 50Q17.1 45.0 36 42Q55.9 45.0 68 50Q55.9 55.0 36 58Q17.1 55.0 6 50ZM6 82Q19.4 77.0 42 74Q65.6 77.0 80 82Q65.6 87.0 42 90Q19.4 87.0 6 82Z"/>',
-            habits: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M58.0 4.7Q60.4 27.0 65.0 44.5Q72.7 60.9 85.2 79.6Q64.6 70.5 47.2 65.8Q29.2 64.2 6.8 65.7Q24.9 52.4 37.7 39.7Q48.1 24.9 58.0 4.7ZM41 52a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"/>',
-            notes: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 92Q14.7 73.0 26 50Q60.6 24.8 92 6Q76.3 36.0 54 70Q30.4 84.2 10 92ZM8 94Q18.9 89.5 30 86Q21.6 79.4 14 72Q11.5 83.1 8 94Z"/>',
-            events: '<path stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M43 5.5C45.0 4.5 48.5 25.5 53.5 25.9C58.5 26.3 92.3 6.0 93.1 9.1C93.9 12.2 64.3 49.0 61.9 56.5C59.5 64.0 71.1 83.0 69.1 84.4C67.1 85.8 47.9 69.6 41.5 70.6C35.1 71.6 7.0 95.9 5.5 94.6C4.0 93.2 25.7 62.0 26.5 57.1C27.3 52.2 13.2 47.5 13.9 45.4C14.6 43.3 30.2 40.4 33.1 36.4C36.0 32.4 41.0 6.5 43 5.5Z"/>',
-            finances: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M6 92Q15.0 90.6 18 92Q24.2 74.9 26 58Q31.6 74.9 34 92Q38.9 90.6 42 92Q48.1 63.0 54 32Q58.2 63.0 64 92Q66.5 90.6 72 92Q75.7 51.0 84 6Q85.8 51.0 94 92Q50.0 90.6 6 92Z"/>',
-            work: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M6 32Q22.4 32.8 34 32Q37.1 23.6 38 12Q50.0 14.4 62 12Q62.9 23.6 66 32Q77.6 32.8 94 32Q89.6 59.4 92 90Q50.0 86.1 8 90Q10.4 59.4 6 32ZM42 20Q50.0 20.0 58 20Q58.0 26.0 58 32Q50.0 32.0 42 32Q42.0 26.0 42 20Z"/>',
-            studies: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M6 20Q25.5 28.4 45 30Q42.8 60.4 45 92Q25.5 82.6 6 80Q8.2 50.6 6 20ZM55 30Q74.5 27.5 94 18Q91.8 49.7 94 80Q74.5 82.5 55 92Q57.2 60.3 55 30Z"/>',
-            profesorado: '<path fill-rule="evenodd" d="M14 8h72a6 6 0 0 1 6 6v72a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6zm6 12v18h24V20zm36 0v18h24V20zM20 50v30h24V50zm36 0v30h24V50z"/>',
-            documents: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M14 6Q40.2 9.2 64 6Q74.2 20.2 88 30Q84.3 60.7 86 94Q51.2 89.2 16 92Q18.1 48.7 14 6ZM62 8Q62.0 20.0 62 32Q74.0 32.0 86 32Q74.0 20.0 62 8Z"/>',
-            goals: '<path fill-rule="evenodd" d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zm0 16a28 28 0 1 0 0 56 28 28 0 0 0 0-56z"/><circle cx="50" cy="50" r="14"/>',
-            compra: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M8 38Q22 39 30 38Q36 24 40 12Q46 14 48 16Q44 26 42 38Q50 39 58 38Q56 26 52 16Q54 14 60 12Q64 24 70 38Q78 39 92 38Q84 64 80 88Q50 83 20 88Q16 64 8 38ZM34 56Q50 58 66 56Q64 62 66 68Q50 66 34 68Q36 62 34 56Z"/>',
-            culture: '<path fill-rule="evenodd" d="M50 6a44 44 0 1 1 0 88 44 44 0 0 1 0-88zM40 30v40l32-20z"/>',
-            friends: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M36.0 -4.0Q40.4 16.3 45.9 30.1Q59.7 35.6 80.0 40.0Q59.7 44.4 45.9 49.9Q40.4 63.7 36.0 84.0Q31.6 63.7 26.1 49.9Q12.3 44.4 -8.0 40.0Q12.3 35.6 26.1 30.1Q31.6 16.3 36.0 -4.0ZM91.2 48.8Q83.7 60.7 80.0 70.0Q83.7 79.3 91.2 91.2Q79.3 83.7 70.0 80.0Q60.7 83.7 48.8 91.2Q56.3 79.3 60.0 70.0Q56.3 60.7 48.8 48.8Q60.7 56.3 70.0 60.0Q79.3 56.3 91.2 48.8Z"/>',
-            travels: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M8 22Q18.0 20.6 28 13Q27.0 46.0 28 78Q18.0 79.9 8 88Q9.0 54.5 8 22ZM39 13Q50.0 20.6 61 22Q59.9 54.5 61 88Q50.0 79.9 39 78Q40.1 46.0 39 13ZM72 22Q82.0 20.6 92 13Q91.0 46.0 92 78Q82.0 79.9 72 88Q73.0 54.5 72 22ZM41 49a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"/>',
-            actualizaciones: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M50 8Q70 18 90 26Q86 50 90 74Q70 82 50 92Q30 82 10 74Q14 50 10 26Q30 18 50 8ZM22 30Q50 24 78 30Q64 42 50 52Q36 42 22 30Z"/>',
-            transporte: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M18 10Q50 14 82 10Q86 44 84 76Q50 72 16 76Q14 44 18 10ZM28 24Q50 27 72 24Q70 36 72 48Q50 45 28 48Q30 36 28 24ZM21 86a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM65 86a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"/>',
-            collectibles: '<path d="M30 8h40l24 26-44 58L6 34z"/>',
-            tags: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 14Q30 17 48 12Q68 34 90 52Q72 72 52 90Q34 68 12 48Q17 30 10 14ZM22 30a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z"/>',
-            graph: '<path stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M19.64 24.17Q49.84 28.43 79.64 34.17Q75.34 27.6 80.36 29.83Q50.16 25.57 20.36 19.83Q24.66 26.4 19.64 24.17ZM17.97 22.84Q30.67 51.31 41.97 80.84Q42.29 76.02 46.03 79.16Q33.33 50.69 22.03 21.16Q21.71 25.98 17.97 22.84ZM78.24 30.68Q61.07 55.12 42.24 78.68Q47.55 77.14 45.76 81.32Q62.93 56.88 81.76 33.32Q76.45 34.86 78.24 30.68Z"/><path stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M9 22a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM69 32a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM33 80a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z"/>',
-            projects: '<rect x="8" y="8" width="24" height="84" rx="8"/><rect x="38" y="8" width="24" height="56" rx="8"/><rect x="68" y="8" width="24" height="70" rx="8"/>',
-            links: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M1.1 64.4Q17.16 53.72 30.1 38.3Q42.6 56.11 59.5 71Q43.44 81.68 30.5 97.1Q18 79.29 1.1 64.4ZM18.8 67.7a11.5 11.5 0 1 0 23 0a11.5 11.5 0 1 0 -23 0ZM40.5 29Q56.56 18.32 69.5 2.9Q82 20.71 98.9 35.6Q82.84 46.28 69.9 61.7Q57.4 43.89 40.5 29ZM58.2 32.3a11.5 11.5 0 1 0 23 0a11.5 11.5 0 1 0 -23 0Z"/><path stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M36.5 57.4Q48.03 48.2 58.8 37.4Q60.86 41.32 63.5 42.6Q51.97 51.8 41.2 62.6Q39.14 58.68 36.5 57.4Z"/>',
-            avisos: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M50 4Q60.1 18.8 72 28Q73.0 49.2 78 70Q83.1 73.1 94 80Q50.0 77.7 6 80Q16.9 73.1 22 70Q27.0 49.2 28 28Q39.9 18.8 50 4ZM40 88Q50.0 88.2 60 88Q54.6 91.4 50 95Q45.4 91.4 40 88Z"/>',
-            bandeja: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 48Q22 50 34 48Q40 58 50 60Q60 58 66 48Q78 50 90 48Q86 68 88 88Q50 83 12 88Q14 68 10 48ZM50 8Q54 21 67 25Q54 29 50 42Q46 29 33 25Q46 21 50 8Z"/>',
-            suggestions: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 14Q50 20 90 14Q84 44 90 72Q64 68 42 72Q28 80 14 90Q20 78 22 70Q16 70 10 72Q16 44 10 14ZM50 29Q53 40 64 43Q53 46 50 57Q47 46 36 43Q47 40 50 29Z"/>',
-            settings: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M50.0 4.0Q56.4 19.2 65.0 24.0Q73.5 29.0 89.8 27.0Q79.9 40.2 80.0 50.0Q79.9 59.8 89.8 73.0Q73.5 71.0 65.0 76.0Q56.4 80.8 50.0 96.0Q43.6 80.8 35.0 76.0Q26.5 71.0 10.2 73.0Q20.1 59.8 20.0 50.0Q20.1 40.2 10.2 27.0Q26.5 29.0 35.0 24.0Q43.6 19.2 50.0 4.0ZM36 50a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z"/>',
-            vault: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M16 44Q50 48 84 44Q80 68 84 90Q50 86 16 90Q20 68 16 44ZM42 67a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM28 44Q28 14 50 12Q72 14 72 44Q64 44 62 44Q62 24 50 22Q38 24 38 44Q36 44 28 44Z"/>',
-            inicio: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M50 8Q72 30 92 46Q86 47 82 47Q79 68 82 88Q50 83 18 88Q21 68 18 47Q14 47 8 46Q28 30 50 8ZM40 64a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z"/>',
-            menu: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M10 16Q50 21 90 16Q86 23 90 30Q50 25 10 30Q14 23 10 16ZM10 43Q50 48 90 43Q86 50 90 57Q50 52 10 57Q14 50 10 43ZM10 70Q50 75 90 70Q86 77 90 84Q50 79 10 84Q14 77 10 70Z"/>',
-            listas: '<path fill-rule="evenodd" stroke="currentColor" stroke-width="7" stroke-linejoin="round" d="M9 20a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM34 14Q63 18 92 14Q89 20 92 26Q63 22 34 26Q37 20 34 14ZM9 50a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM34 44Q58 48 82 44Q79 50 82 56Q58 52 34 56Q37 50 34 44ZM9 80a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM34 74Q61 78 88 74Q85 80 88 86Q61 82 34 86Q37 80 34 74Z"/>',
+            calendar: 'calendario', home: 'panorama', planner: 'plan', habits: 'rutinas', notes: 'notas', events: 'eventos', finances: 'finanzas', work: 'empleo',
+            studies: 'estudios', estudiar: 'estudios', universidad: 'estudios', profesorado: 'profesorado', documents: 'documentos', goals: 'objetivos', compra: 'despensa',
+            culture: 'ocio', friends: 'social', travels: 'viajes', actualizaciones: 'envios', transporte: 'transporte', collectibles: 'coleccionables', tags: 'etiquetas',
+            graph: 'conexiones', projects: 'proyectos', links: 'enlaces', avisos: 'avisos', bandeja: 'bandeja', suggestions: 'sugerencias', settings: 'ajustes',
+            vault: 'vault', inicio: 'inicio', menu: 'menu', listas: 'listas',
         };
-        // Iconos de Alejandro (11-12, hoja-iconos.html): trazos y máscaras en su viewBox de 96. Cada máscara lleva
-        // un id único por pintado (ID se sustituye): con ids repetidos, una copia oculta dejaba sin máscara a las demás.
-        const NAV_ICONOS_96 = {
-
-
-
-
-
-
-
-            collectibles: '<g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="33,26 63,26 78,41 48,74 18,41" stroke-width="18"/></g>',
-            culture: '<path transform="scale(.96)" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M20 13C40 14 70 10 92 5C94 7 82 18 75 25C66 34 55 43 55 50C55 57 66 66 74 75C80 82 82 87 80 89C60 90 30 92 8 96C6 94 20 84 26 76C34 66 45 57 45 50C45 43 34 34 26 25C20 19 16 14 20 13Z"/>',
-            goals: '<defs><mask id="m-objetivos-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><line x1="44" y1="52" x2="88" y2="8" stroke-width="24" fill="none"/></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-objetivos-0-ID)"><circle cx="44" cy="52" r="28" stroke-width="14" fill="none"/></g><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="44" cy="52" r="10" stroke="none"/><line x1="44" y1="52" x2="80" y2="16" stroke-width="11" fill="none"/></g>',
-            projects: '<defs><mask id="m-proyectos-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 48 50)"><circle cx="48" cy="38" r="7" stroke="none"/></g></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-proyectos-0-ID)"><g transform="rotate(45 48 50)"><line x1="48" y1="26" x2="48" y2="58" stroke-width="30" fill="none"/><line x1="23" y1="58" x2="23" y2="70" stroke-width="12" fill="none"/><line x1="73" y1="58" x2="73" y2="70" stroke-width="12" fill="none"/><circle cx="48" cy="86" r="6" stroke="none"/></g></g>',
-
-            profesorado: '<defs><mask id="m-profesorado-0-ID" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96"><rect width="96" height="96" fill="#fff"/><g fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><circle cx="53" cy="27" r="3.8" stroke="none"/><circle cx="64" cy="27" r="3.8" stroke="none"/><circle cx="75" cy="27" r="3.8" stroke="none"/></g></mask></defs><g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" mask="url(#m-profesorado-0-ID)"><line x1="53" y1="27" x2="75" y2="27" stroke-width="30" fill="none"/><circle cx="41" cy="48" r="5" stroke="none"/><circle cx="25" cy="56" r="11" stroke="none"/><path d="M10 92 A16 16 0 0 1 42 92 Z" stroke-width="6"/></g>',
-        };
-        let navIconoN = 0;
         function navIcono(view) {
-            if (NAV_ICONOS_96[view]) return `<svg class="nav-ico" viewBox="0 0 96 96" aria-hidden="true">${NAV_ICONOS_96[view].replace(/-ID/g, '-' + (++navIconoN))}</svg>`;
-            const d = NAV_ICONOS[view];
-            return d ? `<svg class="nav-ico" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${d}</svg>` : '<span class="nav-ico" aria-hidden="true"></span>';
+            return NAV_ICONOS[view] ? icono(NAV_ICONOS[view], 'nav-ico') : '<span class="nav-ico" aria-hidden="true"></span>';
         }
 
         function barraFila(view, mover) {

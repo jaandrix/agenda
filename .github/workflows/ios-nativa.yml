@@ -10,6 +10,7 @@ on:
       # Si la web cambia sus datos sin tocar iOS, la prueba del contrato tiene que enterarse.
       # Todos los que la app lleva dentro (project.yml); pruebas/contrato-ios.mjs avisa si falta alguno.
       - 'js/datos.js'
+      - 'js/iconos.js'
       - 'js/nucleo.js'
       - 'js/apuntar.js'
       - 'js/entradas.js'

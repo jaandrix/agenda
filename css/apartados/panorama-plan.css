@@ -101,40 +101,14 @@
     /* ============ PLANIFICADOR ============
        Agenda en una tarjeta blanca y, a la derecha, una columna de tarjetas. El nombre del
        apartado y el del día ya están arriba: no se repiten. */
-    .pl-ed { --pl-regla: color-mix(in srgb, var(--text-primary) 6%, transparent); max-width: none; }
-    .pl-cab { margin: 0 0 18px; }
-    .pl-sub { margin-top: 0; font-size: var(--fs-sub); gap: 4px 18px; justify-content: center; }
-    .pl-sub > span:first-child { opacity: 1; display: inline-block; }
-    .pl-sub > span:first-child::first-letter { text-transform: uppercase; }
 
-    .pl-cuerpo { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 440px); gap: 20px; }
-    .pl-agenda { padding: 24px 32px 12px; border-radius: 16px; background: var(--bg-card); }
-    .pl-lado { border-left: 0; padding-left: 0; gap: 16px; min-height: 0; align-self: start; }
-    .pl-control { padding-bottom: 14px; border-bottom: 0; }
-    .pl-dias { border: 0; background: var(--bg-input); border-radius: 12px; }
-    .pl-dias button { border-radius: 8px; }
-    .pl-dias button.activa { background: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
     .pl-btn { border: 0; background: none; color: var(--text-secondary); padding: 10px 14px; }
     .pl-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
     .pl-btn-primario { background: var(--text-primary); color: var(--bg-card); padding: 10px 20px; }
     .pl-btn-primario:hover { background: color-mix(in srgb, var(--text-primary) 88%, var(--bg-card)); color: var(--bg-card); }
-    .pl-ed .planner-item { padding: 16px 0 16px 4px; border-bottom: 0; }
-    .pl-ed .planner-item::before { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
-    .pl-punto { box-shadow: 0 0 0 4px var(--bg-card); }
-    .pl-ed .planner-item-check { background: var(--bg-card); }
-    .pl-ed .planner-item-check:checked::after { border-color: var(--bg-card); }
-    .pl-ed .planner-item-time { opacity: .75; }
-    .pl-ed .pl-granate .planner-item-time { opacity: 1; }
-    .pl-ed .luz-dia { border-bottom: 0; }
     .pl-vacio { padding: 36px 0; text-align: center; }
 
-    .pl-lado .planner-backlog, .pl-lado > div, .pl-lado > section {
-        background: var(--bg-card); border: 0; border-radius: 16px; padding: 22px 24px; margin: 0;
-    }
-    .pl-lado .planner-backlog-title { font-size: var(--fs-titulo); letter-spacing: -.3px; }
-    .pl-lado .planner-backlog-row { padding: 11px 0 11px 0; border-bottom: 0; }
     .pl-vacio-linea { border-bottom: 0; padding: 4px 0; color: var(--text-muted); }
-    .pl-lado .planner-backlog-add { color: var(--text-secondary); }
 
     /* ============ RUTINAS ============
        Una tarjeta por rutina en una rejilla que crece; el título y la cuenta del día
@@ -161,22 +135,13 @@
     .rutinas-idea:hover { background: var(--bg-card-hover); }
 
     /* Escala única: lo que el planificador y las rutinas traían más grande baja a las medidas comunes. */
-    .pl-ed .planner-item-time { font-size: var(--fs-cuerpo); }
-    .pl-ed .planner-item-title { font-size: var(--fs-cuerpo); }
-    .pl-ed .planner-item-notes, .pl-ed .planner-subtask-row, .pl-vacio-linea { font-size: var(--fs-sub); }
-    .pl-ed .planner-subtask-add, .pl-lado .planner-backlog-add { font-size: var(--fs-sub); }
-    .pl-dias button, .pl-btn { font-size: var(--fs-sub); }
+    .pl-vacio-linea { font-size: var(--fs-sub); }
+    .pl-btn { font-size: var(--fs-sub); }
     .pl-vacio { font-size: var(--fs-cuerpo); }
-    .pl-lado .planner-backlog-row-title, .pl-lado .planner-backlog-schedule, .pl-lado .proy-hoy { font-size: var(--fs-cuerpo); }
-    .pl-lado .planner-backlog-row-notes { font-size: var(--fs-sub); }
     .rutinas .rutina-nombre { font-size: var(--fs-titulo); }
     .rutinas .rutina-meta, .rutinas .rutina-objetivo { font-size: var(--fs-sub); }
     .rutinas .rutina-paso { font-size: var(--fs-cuerpo); }
     .rutinas .rutina-dia i { font-size: var(--fs-mini); }
-}
-
-@media (min-width: 769px) and (max-width: 1100px) {
-    .pl-cuerpo { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Color de la paleta en Panorama (12-12, «queda demasiado soso»): cada tarjeta tiene su color (--pc para
