@@ -302,7 +302,7 @@ struct BandejaView: View {
     // El tipo de propuesta → el icono del catálogo común.
     private static func icono(_ tipo: String) -> String {
         switch tipo {
-        case "movimiento", "editar_movimiento", "importar", "inversion", "posicion": return "finanzas"
+        case "movimiento", "editar_movimiento", "importar", "inversion", "posicion", "libro_inversion": return "finanzas"
         case "borrar": return "borrar"
         case "tarea", "editar_tarea", "tarea_recurrente": return "plan"
         case "evento", "editar_evento": return "calendario"

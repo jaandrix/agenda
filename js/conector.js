@@ -758,6 +758,17 @@
                 if (typeof actualizarHistorialPresupuestos === 'function') actualizarHistorialPresupuestos();
                 return linea('presupuesto', texto, { accion: 'presupuesto', mes, antes });
             }
+            // El recorrido de una cuenta de inversión (herramienta libro_inversion): entra entero, de una vez, y se deshace igual.
+            if (op.tipo === 'libro_inversion') {
+                const acc = (financeProfile.investmentAccounts || []).find(c => c.id === op.cuentaId);
+                if (!acc || !['reemplazar', 'anadir', 'quitar'].includes(op.modo)) return null;
+                const antes = JSON.parse(JSON.stringify(acc));
+                const { libro } = invLibroLimpiar(op.libro || {}, String(ref).slice(-10));
+                invPonerLibro(acc, invLibroUnir(acc.libro, { modo: op.modo, libro, ids: (op.ids || []).map(String) }));
+                if (op.notas !== undefined) acc.notes = String(op.notas || '').slice(0, 400);
+                const n = acc.libro ? (acc.libro.eventos || []).length + (acc.libro.fotos || []).length : 0;
+                return linea('inversion', `recorrido de ${acc.name}: ${n} ${n === 1 ? 'apunte' : 'apuntes'}.`, { accion: 'posicion', cuentaId: acc.id, antes });
+            }
             // Compras, ventas, plan de una posición y horizonte o riesgo de una cuenta de inversión (herramienta posicion).
             if (op.tipo === 'posicion') {
                 const n = x => stripAccents(String(x || '').toLowerCase()).trim();
@@ -1465,7 +1476,7 @@
             if (op.tipo === 'clase') return 'estudios';
             if (op.tipo === 'objetivo') return 'objetivos';
             if (op.tipo === 'listas') return 'panorama';
-            if (op.tipo === 'inversion' || op.tipo === 'posicion' || op.tipo === 'presupuesto') return 'finanzas';
+            if (op.tipo === 'inversion' || op.tipo === 'posicion' || op.tipo === 'libro_inversion' || op.tipo === 'presupuesto') return 'finanzas';
             if (op.tipo === 'laboral' || op.tipo === 'carrera') return 'empleo';
             if (op.tipo === 'profe') return 'profesorado';
             if (op.tipo === 'test') return 'estudios';
@@ -1550,6 +1561,7 @@
                 case 'ticket': return { tipo: 'ticket de la compra', texto: op.tienda || '', meta: [op.total ? financeMoney(Number(op.total)) : '', `${(op.lineas || []).length} productos`].filter(Boolean).join(', ') };
                 case 'proyecto': return { tipo: 'proyecto', texto: op.accion === 'crear' ? op.titulo : op.accion === 'tareas' ? (op.tareas || []).join(', ') : op.tarea || op.fase || op.texto || '', meta: op.accion };
                 case 'inversion': return { tipo: 'foto de inversión', texto: `${op.cuenta || 'cuenta'}, ${op.mes}`, meta: op.correo ? `cartera ${financeMoney(Number(op.correo.valor))}` : '' };
+                case 'libro_inversion': return { tipo: 'recorrido de la inversión', texto: `${op.cuenta || 'cuenta'}${op.resumen ? `. ${op.resumen}` : ''}`, meta: { reemplazar: 'sustituye el recorrido entero', anadir: 'añade apuntes', quitar: 'quita apuntes' }[op.modo] || '' };
                 case 'posicion': return { tipo: 'inversión', texto: `${op.cuenta || 'cuenta'}${op.activo?.nombre ? `, ${op.activo.nombre}` : ''}`, meta: op.operacion ? `${op.accion} de ${op.operacion.cantidad} a ${financeMoney(Number(op.operacion.precio))}` : op.accion };
                 case 'presupuesto': return { tipo: 'presupuesto', texto: op.mes, meta: op.accion === 'poner' ? `${(op.cambios || []).length} casilla${(op.cambios || []).length === 1 ? '' : 's'}` : op.accion };
                 case 'listas': return { tipo: 'listas de panorama', texto: op.resumen || op.accion, meta: '' };

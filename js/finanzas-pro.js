@@ -720,10 +720,13 @@
             { id: 'liquido', nombre: 'líquido.', sub: 'lo que tienes hoy en tus cuentas.' },
             { id: 'todo', nombre: 'todo.', sub: 'también lo que tienes aparte del patrimonio.' }
         ];
+        // Ingresos y gastos va aparte: no es un saldo, son los totales de cada mes (el iPhone lee la lista de arriba).
+        const FINANCE_GRAF_FLUJO = { id: 'flujo', nombre: 'ingresos y gastos.', corto: 'entra y sale.', sub: '' };
+        const FINANCE_GRAF_PESTANAS = [...FINANCE_GRAF_VER, FINANCE_GRAF_FLUJO];
         let financeGrafVer = (() => {
             try {
                 const v = localStorage.getItem('bitacora-fin-ver');
-                return FINANCE_GRAF_VER.some(x => x.id === v) ? v : localStorage.getItem('bitacora-fin-extras') === '0' ? 'liquido' : 'patrimonio';
+                return FINANCE_GRAF_PESTANAS.some(x => x.id === v) ? v : localStorage.getItem('bitacora-fin-extras') === '0' ? 'liquido' : 'patrimonio';
             } catch (e) { return 'patrimonio'; }
         })();
         const FINANCE_PRO_CHART_RANGES = [
@@ -756,20 +759,22 @@
                     const a = el.querySelector(q), b = nueva.querySelector(q);
                     if (!a || !b) return;
                     [...b.attributes].forEach(x => a.setAttribute(x.name, x.value));
-                    if (q !== '.fin-graf') a.innerHTML = b.innerHTML;
+                    a.innerHTML = b.innerHTML;
                 });
                 el.classList.remove('scrub');
                 const orden = [...nueva.querySelectorAll('[role="tab"]')];
-                el.querySelectorAll('[role="tab"]').forEach((b, i) => b.setAttribute('aria-selected', orden[i].getAttribute('aria-selected')));
+                el.querySelectorAll('[role="tab"]').forEach((b, i) => { b.setAttribute('aria-selected', orden[i].getAttribute('aria-selected')); b.hidden = orden[i].hidden; });
             });
             financeDibujarGrafica();
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             document.querySelectorAll('.fin-graf').forEach(el => {
-                const linea = el.querySelector('.fin-linea');
-                if (!linea) return;
-                linea.classList.remove('fin-dibuja');
-                linea.animate({ strokeDasharray: ['1 1', '1 1'], strokeDashoffset: [1, 0] }, { duration: 620, easing: 'cubic-bezier(.45, .05, .35, 1)' });
-                el.querySelector('.fin-area')?.animate({ opacity: [0, getComputedStyle(el.querySelector('.fin-area')).opacity] }, { duration: 620, easing: 'ease-out' });
+                el.querySelectorAll('.fin-linea').forEach(linea => {
+                    linea.classList.remove('fin-dibuja');
+                    linea.animate({ strokeDasharray: ['1 1', '1 1'], strokeDashoffset: [1, 0] }, { duration: 620, easing: 'cubic-bezier(.45, .05, .35, 1)' });
+                });
+                const tinta = el.querySelector('.fin-tinta');
+                tinta?.classList.remove('fin-dibuja');
+                tinta?.animate({ opacity: [0, 1] }, { duration: 620, easing: 'ease-out' });
                 el.querySelectorAll('.fin-fin, .fin-fin-halo').forEach(p => p.animate({ opacity: [0, 1] }, { duration: 160, delay: 560, fill: 'backwards' }));
             });
             document.querySelectorAll('.fin-graf-cifra, .fin-graf-delta, .fin-grafica:not(.scrub) .fin-graf-sub').forEach(x => x.animate({ opacity: [0, 1] }, { duration: 220, easing: 'ease-out' }));
@@ -790,7 +795,7 @@
             const paso = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
             if (!paso) return;
             e.preventDefault();
-            const l = [...e.currentTarget.querySelectorAll('[role="tab"]')], i = l.indexOf(document.activeElement);
+            const l = [...e.currentTarget.querySelectorAll('[role="tab"]:not([hidden])')], i = l.indexOf(document.activeElement);
             const b = l[(i + paso + l.length) % l.length];
             b.focus(); b.click();
         }
@@ -870,23 +875,62 @@
             return res;
         }
 
+        // Lo que entró y salió en cada mes ya cerrado (el que está en curso va a medias y siempre parecería malo). Como en
+        // financeProMonthTotals: sin traspasos, ahorros ni ajustes, y con los reembolsos de salud descontados.
+        function financeFlujoSerie(meses) {
+            financeProSaldos();
+            const clave = `flujo|${meses || ''}`, memo = financeSaldosCache.diaria || (financeSaldosCache.diaria = {});
+            if (memo[clave]) return memo[clave];
+            const actual = financeMonthKey();
+            const primero = financePro.transactions.reduce((m, t) => t.date && t.date < m ? t.date : m, actual).slice(0, 7);
+            const res = [], d = new Date(Number(primero.slice(0, 4)), Number(primero.slice(5, 7)) - 1, 1);
+            for (; financeMonthKey(d) < actual; d.setMonth(d.getMonth() + 1)) res.push(financeMonthKey(d));
+            return memo[clave] = (meses ? res.slice(-meses) : res).map(mes => { const t = financeProMonthTotals(mes); return { mes, entra: t.income, sale: t.expense }; });
+        }
+
+        function financeFlujoLeyenda(entra, sale, cola) {
+            return `<span class="fin-clave"><i class="entra" aria-hidden="true"></i>ingresos, ${financeMoney(entra)}${cola}</span> <span class="fin-clave"><i class="sale" aria-hidden="true"></i>gastos, ${financeMoney(sale)}${cola}</span>`;
+        }
+        const financeConSigno = c => `${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}`;
+
+        function financeFlujoCabecera() {
+            const s = window._finGraf?.flujo || [], n = s.length || 1;
+            const entra = finRedondo(s.reduce((a, m) => a + m.entra, 0) / n), sale = finRedondo(s.reduce((a, m) => a + m.sale, 0) / n);
+            return { cifra: financeConSigno(finRedondo(entra - sale)), delta: `${entra >= sale ? 'te quedan' : 'te faltan'} de media al mes.`, sub: financeFlujoLeyenda(entra, sale, ' al mes') };
+        }
+
         function renderFinanzasGrafica(movil) {
-            const rango = FINANCE_PRO_CHART_RANGES.find(r => r.key === financeProChartRange) || FINANCE_PRO_CHART_RANGES[2];
-            const ver = FINANCE_GRAF_VER.find(x => x.id === financeGrafVer) || FINANCE_GRAF_VER[0];
-            const { serie, total } = financeGrafSerie(rango.months, ver.id);
-            const cambio = serie.length > 1 ? total - serie[0].v : 0;
-            window._finGraf = { serie, rango };
+            const ver = FINANCE_GRAF_PESTANAS.find(x => x.id === financeGrafVer) || FINANCE_GRAF_PESTANAS[0], esFlujo = ver === FINANCE_GRAF_FLUJO;
+            // Con un solo mes no hay nada que comparar: ingresos y gastos empieza en tres.
+            const clave = esFlujo && financeProChartRange === '1m' ? '3m' : financeProChartRange;
+            const rango = FINANCE_PRO_CHART_RANGES.find(r => r.key === clave) || FINANCE_PRO_CHART_RANGES[2];
             const periodo = rango.months === 1 ? 'en el último mes' : rango.months === 12 ? 'en el último año' : rango.months ? `en los últimos ${rango.months} meses` : 'desde el primer movimiento';
-            const delta = c => `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b>`;
+            let cifra, delta, sub, hay, etiqueta;
+            if (esFlujo) {
+                const flujo = financeFlujoSerie(rango.months);
+                window._finGraf = { flujo, rango, serie: [] };
+                const c = financeFlujoCabecera();
+                ({ cifra, delta, sub } = c);
+                hay = flujo.length > 1;
+                if (!hay) { cifra = ''; delta = ''; sub = ''; }
+                etiqueta = `Ingresos y gastos ${periodo}: ${flujo.map(m => `${financeMonthLabel(m.mes).toLowerCase()}, entraron ${financeMoney(m.entra)} y salieron ${financeMoney(m.sale)}`).join('; ')}.`;
+            } else {
+                const { serie, total } = financeGrafSerie(rango.months, ver.id);
+                window._finGraf = { serie, rango };
+                const cambio = serie.length > 1 ? total - serie[0].v : 0;
+                hay = serie.length > 1;
+                cifra = financeMoney(total);
+                delta = hay ? `<b class="${cambio < 0 ? 'neg' : ''}">${financeConSigno(cambio)}</b> ${periodo}.` : '';
+                sub = ver.sub;
+                etiqueta = hay ? `${ver.nombre} ${periodo}: de ${financeMoney(serie[0].v)} a ${financeMoney(total)}, diferencia ${cambio >= 0 ? 'positiva' : 'negativa'} de ${financeMoney(Math.abs(cambio))}.` : '';
+            }
             return `<section class="${movil ? '' : 'finance-panel '}fin-grafica ${movil ? 'movil' : ''}" ${movil ? '' : 'id="finance-pro-chart-panel"'}>
-                <div class="fin-graf-ver" role="tablist" aria-label="Qué enseña la gráfica" onkeydown="financeGrafTecla(event)">${FINANCE_GRAF_VER.map(x => `<button type="button" role="tab" aria-selected="${x.id === ver.id}" onclick="financeGrafPonerVer('${x.id}')">${x.nombre}</button>`).join('')}</div>
-                <div class="fin-graf-cifra" data-value="${total}">${financeMoney(total)}</div>
-                <div class="fin-graf-delta" data-base="${serie.length ? serie[0].v : 0}" data-texto="${periodo}">${serie.length > 1 ? `${delta(cambio)} ${periodo}.` : ''}</div>
-                <small class="fin-graf-sub" data-texto="${ver.sub}">${ver.sub}</small>
-                ${serie.length > 1
-                    ? `<div class="fin-graf" role="img" aria-label="${ver.nombre} ${periodo}: de ${financeMoney(serie[0].v)} a ${financeMoney(total)}, diferencia ${cambio >= 0 ? 'positiva' : 'negativa'} de ${financeMoney(Math.abs(cambio))}." onpointermove="financeGrafScrub(event)" onpointerdown="financeGrafScrub(event)" onpointerleave="financeGrafSoltar()"></div>
-                <div class="vista-seg fin-graf-rango" role="tablist" aria-label="Periodo" onkeydown="financeGrafTecla(event)">${FINANCE_PRO_CHART_RANGES.map(r => `<button type="button" role="tab" aria-selected="${r.key === rango.key}" onclick="financeProSetChartRange('${r.key}')"><span class="largo">${r.label}</span><span class="corto">${r.corto}</span></button>`).join('')}</div>`
-                    : `<p class="asig-vacio fin-graf-vacio">La gráfica empieza en cuanto apuntes o importes tu primer movimiento.</p>`}
+                <div class="fin-graf-ver" role="tablist" aria-label="Qué enseña la gráfica" onkeydown="financeGrafTecla(event)">${FINANCE_GRAF_PESTANAS.map(x => `<button type="button" role="tab" aria-selected="${x.id === ver.id}"${movil && x.corto ? ` aria-label="${x.nombre}"` : ''} onclick="financeGrafPonerVer('${x.id}')">${movil && x.corto || x.nombre}</button>`).join('')}</div>
+                <div class="fin-graf-cifra">${cifra}</div>
+                <div class="fin-graf-delta" data-texto="${periodo}">${delta}</div>
+                <small class="fin-graf-sub" data-texto="${ver.sub}">${sub}</small>
+                <div class="fin-graf${hay ? '' : ' vacia'}" role="img" aria-label="${escapeHtml(etiqueta)}" onpointermove="financeGrafScrub(event)" onpointerdown="financeGrafScrub(event)" onpointerleave="financeGrafSoltar()">${hay ? '' : `<p class="asig-vacio fin-graf-vacio">${esFlujo ? 'Aparece en cuanto haya dos meses completos de movimientos.' : 'La gráfica empieza en cuanto apuntes o importes tu primer movimiento.'}</p>`}</div>
+                <div class="vista-seg fin-graf-rango" role="tablist" aria-label="Periodo" onkeydown="financeGrafTecla(event)">${FINANCE_PRO_CHART_RANGES.map(r => `<button type="button" role="tab" aria-selected="${r.key === rango.key}"${esFlujo && r.key === '1m' ? ' hidden' : ''} onclick="financeProSetChartRange('${r.key}')"><span class="largo">${r.label}</span><span class="corto">${r.corto}</span></button>`).join('')}</div>
             </section>`;
         }
 
@@ -915,12 +959,61 @@
             return renderFinanzasGrafica(false);
         }
 
+        // El grano del relleno: una loseta que se hace una vez y se repite. Va en un lienzo aparte, debajo de las líneas, para
+        // que pasar el dedo no obligue a pintarlo otra vez (un filtro de SVG se recalculaba en cada movimiento).
+        let financeGranoLoseta = null;
+        function financeGrano() {
+            if (financeGranoLoseta) return financeGranoLoseta;
+            const n = 192, c = document.createElement('canvas'), x = c.getContext('2d'), d = x.createImageData(n, n);
+            let semilla = 7;
+            const ruido = Float32Array.from({ length: n * n }, () => (semilla = semilla * 16807 % 2147483647) / 2147483647);
+            const en = (i, j) => ruido[(j + n) % n * n + (i + n) % n];
+            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+                const v = en(i, j) * .5 + (en(i + 1, j) + en(i - 1, j) + en(i, j + 1) + en(i, j - 1)) * .125;
+                d.data[(j * n + i) * 4 + 3] = Math.max(0, Math.min(1, (v - .3) * 3.2)) * 255;
+            }
+            c.width = c.height = n;
+            x.putImageData(d, 0, 0);
+            return financeGranoLoseta = c;
+        }
+
+        function financeTinta(el, W, H, areas, llevaba) {
+            const c = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1), x = c.getContext('2d');
+            c.width = Math.round(W * k); c.height = Math.round(H * k);
+            c.style.cssText = `width:${W}px;height:${H}px${llevaba === null ? '' : `;--fin-llevaba:${Math.round(llevaba)}ms`}`;
+            c.className = `fin-tinta${llevaba === null ? '' : ' fin-dibuja'}`;
+            c.setAttribute('aria-hidden', 'true');
+            if (!x) return;
+            areas.forEach(({ path, color, arriba, abajo }, n) => {
+                const p = new Path2D(path);
+                const t = document.createElement('canvas'), y = t.getContext('2d');
+                t.width = c.width; t.height = c.height;
+                y.scale(k, k);
+                const g = y.createLinearGradient(0, arriba, 0, abajo);
+                y.fillStyle = color; y.globalAlpha = 1;
+                [[0, .92], [1, .2]].forEach(([en, a]) => g.addColorStop(en, `rgba(0,0,0,${a})`));
+                y.fill(p);
+                y.globalCompositeOperation = 'destination-in';
+                y.fillStyle = g; y.fillRect(0, 0, W, H);
+                y.setTransform(1, 0, 0, 1, 0, 0);
+                y.fillStyle = y.createPattern(financeGrano(), 'repeat'); y.fillRect(0, 0, t.width, t.height);
+                // La segunda área tapa a la primera en lugar de mezclarse: así los dos colores siguen siendo los de la leyenda.
+                if (n) { x.save(); x.scale(k, k); x.globalCompositeOperation = 'destination-out'; x.fill(p); x.restore(); }
+                x.drawImage(t, 0, 0);
+            });
+            el.prepend(c);
+        }
+
+        const financePasoEje = bruto => { const p = 10 ** Math.floor(Math.log10(bruto)); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= bruto * .999); };
+        const financeEjeTexto = v => `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('es-ES', { useGrouping: 'always', maximumFractionDigits: 1 })} €`;
+
         function financeDibujarGrafica() {
             financeGrafMarca();
             const g = window._finGraf;
             const animar = !!window._finAnimar;
             window._finAnimar = false;
-            if (!g || g.serie.length < 2) return;
+            const flujo = g?.flujo;
+            if (!g || (flujo || g.serie).length < 2) return;
             const escritorio = matchMedia('(min-width: 769px)').matches && !document.body.classList.contains('mobile-standalone');
             if (animar && escritorio && matchMedia('(prefers-reduced-motion: no-preference)').matches) window._finDibujoDesde = performance.now();
             // Un repintado a media animación (precios, sincronizar) rehace el SVG: sigue por donde iba.
@@ -930,74 +1023,95 @@
             document.querySelectorAll('.fin-graf').forEach(el => {
                 const W = el.clientWidth;
                 if (!W) return;
-                const serie = g.serie, n = serie.length;
-                const movil = W < 520;
-                const H = movil ? 190 : Math.max(220, escritorio ? el.clientHeight : 0), pT = 18, pB = 24, pR = 10;
-                const iw = W - pR, ih = H - pT - pB;
-                const vals = serie.map(d => d.v);
-                const min = Math.min(...vals), max = Math.max(...vals), marg = (max - min) * 0.14 || Math.abs(max) * 0.05 || 1;
-                const lo = min - marg, hi = max + marg;
-                const x = i => (i / (n - 1)) * (iw - 6) + 3;
-                const y = v => pT + ih - ((v - lo) / (hi - lo)) * ih;
-                const linea = escritorio
-                    ? financeMonotonePath(financeIndicesLinea(n, iw - 6).map(i => [x(i), y(serie[i].v)]))
-                    : financeSmoothPath(serie.map((d, i) => [x(i), y(d.v)]));
-                const area = `${linea} L${x(n - 1).toFixed(1)},${pT + ih}L${x(0).toFixed(1)},${pT + ih}Z`;
-                const inicios = serie.map((d, i) => ({ d, i })).filter(({ d, i }) => i === 0 || d.f.endsWith('-01'));
-                const cada = Math.max(1, Math.ceil(inicios.length / (movil ? 5 : 9)));
-                const meses = inicios.filter((_, j) => j % cada === 0).map(({ d, i }) => {
-                    const cx = x(i) + (i === 0 ? 0 : 0);
-                    return cx > 14 && cx < iw - 2 ? `<text x="${Math.min(cx, iw - 14).toFixed(1)}" y="${H - 6}" text-anchor="middle">${MESES[Number(d.f.slice(5, 7)) - 1]}</text>` : '';
-                }).join('');
+                const serie = flujo || g.serie, n = serie.length, movil = W < 520;
+                const H = movil ? 210 : Math.max(240, escritorio ? el.clientHeight : 0), pT = 12, base = H - 26;
+                const vals = flujo ? flujo.flatMap(m => [m.entra, m.sale]) : serie.map(d => d.v);
+                const min = Math.min(...vals), max = Math.max(...vals);
+                // Desde cero, para que el relleno diga la verdad; un saldo que apenas se mueve muy por encima se acerca, y el
+                // eje lo enseña.
+                const desdeCero = flujo || min <= 0 || (max - min) > max * .25;
+                let paso = financePasoEje(((desdeCero ? Math.max(max, 0) - Math.min(min, 0) : max - min) || Math.abs(max) || 1) / (movil ? 3 : 4));
+                const lo = desdeCero ? Math.min(0, Math.floor(min / paso) * paso) : Math.floor(min / paso) * paso;
+                const hi = Math.max(lo + paso, max + (max - lo) * .05);
+                const marcas = [];
+                for (let v = lo; v <= hi + paso * .001; v += paso) marcas.push(v);
+                const iw = W - Math.max(...marcas.map(v => financeEjeTexto(v).length)) * 6.6 - 10;
+                const x = i => i / (n - 1) * iw, y = v => base - (v - lo) / (hi - lo) * (base - pT);
+                const traza = v => flujo ? financeMonotonePath(serie.map((d, i) => [x(i), y(v(d))])) : financeMonotonePath(financeIndicesLinea(n, iw).map(i => [x(i), y(serie[i].v)]));
+                const inicios = serie.map((d, i) => ({ mes: flujo ? d.mes : d.f, i })).filter(({ mes }) => flujo || mes.endsWith('-01'));
+                const cada = Math.max(1, Math.ceil(inicios.length / (movil ? 6 : 12)));
+                // En un mes solo hay uno o dos días 1: las fechas se reparten.
+                const cortes = flujo || inicios.length > 2 ? inicios.filter((_, j) => flujo ? (inicios.length - 1 - j) % cada === 0 : j % cada === 0).map(({ mes, i }) => ({ i, t: MESES[Number(mes.slice(5, 7)) - 1] }))
+                    : [0, 1, 2, 3].map(k => Math.round(k * (n - 1) / 4)).map(i => ({ i, t: `${Number(serie[i].f.slice(8))} ${MESES[Number(serie[i].f.slice(5, 7)) - 1]}` }));
+                const rejilla = [...marcas.map(v => `<line x1="0" x2="${iw}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`), ...cortes.map(c => `<line x1="${x(c.i).toFixed(1)}" x2="${x(c.i).toFixed(1)}" y1="${pT}" y2="${base}"/>`)].join('');
+                const textos = cortes.filter(c => flujo || x(c.i) < iw - 30).map(c => `<text x="${(x(c.i) + (flujo ? 0 : 5)).toFixed(1)}" y="${H - 7}" text-anchor="${!flujo || c.i === 0 ? 'start' : c.i === n - 1 ? 'end' : 'middle'}">${c.t}</text>`).join('')
+                    + marcas.map(v => `<text class="fin-eje" x="${W}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${financeEjeTexto(v)}</text>`).join('');
+                const cierra = l => `${l} L${iw.toFixed(1)},${base} L0,${base}Z`, estilo = getComputedStyle(el), clase = `fin-linea${dibuja ? ' fin-dibuja' : ''}`;
+                const lineas = flujo ? [['entra', d => d.entra], ['sale', d => d.sale]].map(([id, v]) => ({ id, v, l: traza(v), color: estilo.getPropertyValue(`--fin-${id}`).trim(), alto: Math.max(...serie.map(v)) }))
+                    : [{ id: '', l: traza(), color: estilo.color, v: d => d.v, alto: max }];
+                const punto = (v, id) => `<circle class="fin-fin-halo" cx="${x(n - 1).toFixed(1)}" cy="${y(v).toFixed(1)}" r="7"/><circle class="fin-fin ${id}" cx="${x(n - 1).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.5"/>`;
                 el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true"${dibuja ? ` style="--fin-llevaba:${Math.round(llevaba)}ms"` : ''}>
-                    <line x1="0" x2="${iw}" y1="${y(serie[0].v).toFixed(1)}" y2="${y(serie[0].v).toFixed(1)}" class="fin-base"/>
-                    <path d="${area}" fill="currentColor" stroke="none" class="fin-area"/>
-                    <path d="${linea}" fill="none" stroke="currentColor" class="fin-linea${dibuja ? ' fin-dibuja' : ''}" pathLength="1"/>
-                    ${meses}
-                    <line class="fin-cursor" x1="0" x2="0" y1="${pT - 8}" y2="${pT + ih}" style="display:none"/>
-                    <circle class="fin-fin-halo" cx="${x(n - 1).toFixed(1)}" cy="${y(serie[n - 1].v).toFixed(1)}" r="7"/>
-                    <circle class="fin-fin" cx="${x(n - 1).toFixed(1)}" cy="${y(serie[n - 1].v).toFixed(1)}" r="4.5"/>
+                    <g class="fin-rejilla">${rejilla}</g>
+                    ${lineas.map(l => `<path d="${l.l}" fill="none" stroke="${l.color}" class="${clase} ${l.id}" pathLength="1"/>`).join('')}
+                    ${textos}
+                    <line class="fin-cursor" x1="0" x2="0" y1="${pT}" y2="${base}" style="display:none"/>
+                    ${lineas.map(l => punto(l.v(serie[n - 1]), l.id)).join('')}
                 </svg>`;
-                el._geo = { x, y, iw, n, escritorio };
+                financeTinta(el, W, H, lineas.map(l => ({ path: cierra(l.l), color: l.color, arriba: y(l.alto), abajo: base })), dibuja ? llevaba : null);
+                el._geo = { x, y, iw, n };
             });
         }
 
-        // Al pasar el dedo o el ratón, la cifra grande dice el saldo de ese día y cuánto ha cambiado desde el principio.
+        function financeGrafPuntos(el, i, alturas) {
+            const cx = el._geo.x(i).toFixed(1);
+            ['.fin-fin', '.fin-fin-halo'].forEach(q => el.querySelectorAll(q).forEach((c, k) => { c.setAttribute('cx', cx); c.setAttribute('cy', alturas[k].toFixed(1)); }));
+            return cx;
+        }
+
+        // Al pasar el dedo o el ratón, la cifra grande dice el saldo de ese día y cuánto ha cambiado desde el principio; en
+        // ingresos y gastos, lo que quedó ese mes.
         function financeGrafScrub(e) {
             const el = e.currentTarget, g = window._finGraf, geo = el._geo;
-            if (!g || !geo) return;
+            if (!g || !geo || !el.querySelector('svg')) return;
             const r = el.getBoundingClientRect();
-            const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 3) / (geo.iw - 6))) * (geo.n - 1));
-            const d = g.serie[i];
-            const panel = el.closest('.fin-grafica');
+            const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / geo.iw)) * (geo.n - 1));
+            const panel = el.closest('.fin-grafica'), d = (g.flujo || g.serie)[i], pon = (q, h) => { panel.querySelector(q).innerHTML = h; };
+            if (!d) return;
             panel.classList.add('scrub');
-            const cx = geo.x(i).toFixed(1), cy = (geo.escritorio ? financeAlturaLinea(el, geo.x(i)) : geo.y(d.v)).toFixed(1);
+            const cx = financeGrafPuntos(el, i, g.flujo ? [geo.y(d.entra), geo.y(d.sale)] : [financeAlturaLinea(el, geo.x(i))]);
             const cursor = el.querySelector('.fin-cursor');
             cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx); cursor.style.display = '';
-            el.querySelectorAll('.fin-fin, .fin-fin-halo').forEach(c => { c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
-            const cifra = panel.querySelector('.fin-graf-cifra');
-            cifra.textContent = financeMoney(d.v);
+            if (g.flujo) {
+                pon('.fin-graf-cifra', financeConSigno(finRedondo(d.entra - d.sale)));
+                pon('.fin-graf-delta', `${d.entra >= d.sale ? 'te quedaron' : 'te faltaron'} en ${escapeHtml(financeMonthLabel(d.mes).toLowerCase())}.`);
+                pon('.fin-graf-sub', financeFlujoLeyenda(d.entra, d.sale, ''));
+                return;
+            }
+            pon('.fin-graf-cifra', financeMoney(d.v));
             const c = d.v - g.serie[0].v;
-            panel.querySelector('.fin-graf-delta').innerHTML = `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b> desde el principio del periodo.`;
-            panel.querySelector('.fin-graf-sub').textContent = new Date(d.f + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) + '.';
+            pon('.fin-graf-delta', `<b class="${c < 0 ? 'neg' : ''}">${financeConSigno(c)}</b> desde el principio del periodo.`);
+            pon('.fin-graf-sub', new Date(d.f + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) + '.');
         }
 
         function financeGrafSoltar() {
-            const g = window._finGraf;
-            if (!g || g.serie.length < 2) return;
+            const g = window._finGraf, serie = g && (g.flujo || g.serie);
+            if (!serie || serie.length < 2) return;
             document.querySelectorAll('.fin-grafica').forEach(panel => {
                 const el = panel.querySelector('.fin-graf');
                 panel.classList.remove('scrub');
-                if (!el || !el._geo) return;
-                const n = g.serie.length, ult = g.serie[n - 1];
-                const cx = el._geo.x(n - 1).toFixed(1), cy = el._geo.y(ult.v).toFixed(1);
+                if (!el?._geo || !el.querySelector('svg')) return;
+                const n = serie.length, ult = serie[n - 1], pon = (q, h) => { panel.querySelector(q).innerHTML = h; };
                 el.querySelector('.fin-cursor').style.display = 'none';
-                el.querySelectorAll('.fin-fin, .fin-fin-halo').forEach(c => { c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
-                panel.querySelector('.fin-graf-cifra').textContent = financeMoney(ult.v);
-                const c = ult.v - g.serie[0].v, d = panel.querySelector('.fin-graf-delta');
-                d.innerHTML = `<b class="${c < 0 ? 'neg' : ''}">${c >= 0 ? '+' : '−'}${financeMoney(Math.abs(c))}</b> ${d.dataset.texto}.`;
-                const sub = panel.querySelector('.fin-graf-sub');
-                sub.textContent = sub.dataset.texto;
+                financeGrafPuntos(el, n - 1, (g.flujo ? [ult.entra, ult.sale] : [ult.v]).map(el._geo.y));
+                if (g.flujo) {
+                    const c = financeFlujoCabecera();
+                    pon('.fin-graf-cifra', c.cifra); pon('.fin-graf-delta', c.delta); pon('.fin-graf-sub', c.sub);
+                    return;
+                }
+                pon('.fin-graf-cifra', financeMoney(ult.v));
+                const c = ult.v - g.serie[0].v;
+                pon('.fin-graf-delta', `<b class="${c < 0 ? 'neg' : ''}">${financeConSigno(c)}</b> ${panel.querySelector('.fin-graf-delta').dataset.texto}.`);
+                pon('.fin-graf-sub', panel.querySelector('.fin-graf-sub').dataset.texto);
             });
         }
 
