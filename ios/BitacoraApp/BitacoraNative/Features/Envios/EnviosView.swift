@@ -79,7 +79,6 @@ private struct EdicionPedido: Identifiable { let pedido: Pedido?; var id: String
 
 struct EnviosView: View {
     @Environment(AppCoordinator.self) private var c
-    @Environment(\.openURL) private var abrir
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var pedidos: [Pedido]?
     @State private var verEntregados = false
@@ -112,7 +111,7 @@ struct EnviosView: View {
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
-        .refreshable { await c.sincronizar() }.tareaVisible(id: c.revision) { await cargar() }
+        .refreshable { await c.sincronizar() }.tareaDeDatos() { await cargar() }
         .hoja(item: $edicion) { e in EditorPedido(pedido: e.pedido).environment(c) }
         .confirmarBorrado($pedidoABorrar, titulo: { "¿borrar el pedido «\($0.titulo)»?" }) { p in Task { await c.guardar(.borrarPedido(id: p.id)) } }
     }
@@ -238,8 +237,8 @@ struct EnviosView: View {
     private func menu(_ p: Pedido, oscuro: Bool) -> some View {
         Menu {
             Button("editar.") { edicion = EdicionPedido(pedido: p) }
-            if !p.seguimiento.isEmpty, let u = LecturaEnvios.urlSeguimiento(p) { Button("seguir envío.") { abrir(u) } }
-            if !p.url.isEmpty, !LecturaEnvios.esPaginaSeguimiento(p.url), let u = URL(string: p.url) { Button("ver pedido.") { abrir(u) } }
+            if !p.seguimiento.isEmpty, let u = LecturaEnvios.urlSeguimiento(p) { Button("seguir envío.") { AbrirFuera.abrir(u) } }
+            if !p.url.isEmpty, !LecturaEnvios.esPaginaSeguimiento(p.url), let u = URL(string: p.url) { Button("ver pedido.") { AbrirFuera.abrir(u) } }
             if !p.seguimiento.isEmpty { Button("copiar el número.") { copiar(p) } }
             Button("borrar pedido.", role: .destructive) { pedidoABorrar = p }
         } label: {

@@ -389,7 +389,7 @@ struct RecientesApuntarView: View {
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
-        .tareaVisible(id: c.revision) { await leer() }
+        .tareaDeDatos() { await leer() }
     }
 
     private func leer() async {

@@ -539,7 +539,7 @@ struct RevisarMovimientosView: View {
             .navigationTitle("por ajustar.")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
-            .tareaVisible(id: c.revision) {
+            .tareaDeDatos() {
                 if let m = try? await motorListo(c), let r = try? await m.llamar("revisar", como: [FilaMov].self) { filas = r }
             }
         }
@@ -597,7 +597,7 @@ struct GestorSuscripcionesView: View {
             .navigationTitle("suscripciones.")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
-            .tareaVisible(id: c.revision) { await recargar() }
+            .tareaDeDatos() { await recargar() }
             .confirmationDialog(borrar.map { "¿Borrar \($0.titulo) de la lista? Los gastos ya apuntados se quedan." } ?? "", isPresented: Binding(get: { borrar != nil }, set: { if !$0 { borrar = nil } }), titleVisibility: .visible) {
                 Button("borrar.", role: .destructive) { if let s = borrar { Task { await accion(s.id, "borrar"); await recargar() } }; borrar = nil }
                 Button("cancelar.", role: .cancel) { borrar = nil }

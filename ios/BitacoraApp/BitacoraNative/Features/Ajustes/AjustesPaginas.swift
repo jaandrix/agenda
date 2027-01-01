@@ -100,7 +100,7 @@ struct AjustesApartadosView: View {
             }
             PieGrupo(texto: "ocultar un apartado no borra nada: vuelve con sus datos al encenderlo. el menú cambia al momento.")
         }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             guard let doc = await c.documentoVisible() else { return }
             guard let r = await ultimaGana({ () -> ([String: Bool], String) in
                 var v: [String: Bool] = [:]

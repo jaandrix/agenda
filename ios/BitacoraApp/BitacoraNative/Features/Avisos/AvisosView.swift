@@ -184,7 +184,7 @@ struct AvisosView: View {
         .scrollIndicators(.hidden)
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             guard let doc = await c.documentoVisible() else { return }
             let h = hoy
             guard let nuevo = await ultimaGana({ LecturaCumples.ordenados(LecturaCumples.leer(doc), hoy: h) }) else { return }
@@ -251,7 +251,7 @@ struct GrupoAvisosAutomaticos: View {
             }
             PieGrupo(texto: "los manda bitácora cada mañana a las 9:00 y antes de tus eventos: como mucho 3 al día y nunca dos veces lo mismo. valen para la web y para este iphone.")
         }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             guard let doc = await c.documentoVisible() else { return }
             guard let nuevo = await ultimaGana({ OperacionesAjustes.leer(doc).avisosApagados }) else { return }
             apagados = nuevo

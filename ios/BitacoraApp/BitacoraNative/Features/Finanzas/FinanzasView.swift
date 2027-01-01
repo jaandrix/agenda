@@ -31,7 +31,6 @@ enum HojaFinanzas: Identifiable {
 
 struct FinanzasView: View {
     @Environment(AppCoordinator.self) private var c
-    @Environment(\.openURL) private var abrirURL
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     private var visible: Bool { c.seVe(.finanzas) }
     // Como financeTab en la web: entrar en Finanzas desde otro apartado abre siempre «cuentas.», no la última pestaña
@@ -208,11 +207,11 @@ struct FinanzasView: View {
                                                  detectada: detectada, cobroVisto: { id in suscripcion(id, "visto") }, alta: { id in suscripcion(id, "alta") }) } else { cargando }
         case .movimientos:
             if let m = movs { PestanaMovimientos(m: m, oculto: escondido, hoja: $hoja, abrir: abrirMovimiento, nuevo: nuevoMovimiento,
-                                                  mas: { nMov += 30 }, web: { abrirURL(Apartados.webURL("finances")) }) } else { cargando }
+                                                  mas: { nMov += 30 }, web: { AbrirFuera.abrir(Apartados.webURL("finances")) }) } else { cargando }
         case .planificacion:
             if let m = plan { PestanaPlanificacion(m: m, ritmo: cuentas?.ritmo, oculto: escondido, hoja: $hoja) } else { cargando }
         case .resumen:
-            if let m = resumen { PestanaResumen(m: m, oculto: escondido, hoja: $hoja, logos: logos, web: { abrirURL(Apartados.webURL("finances")) }) } else { cargando }
+            if let m = resumen { PestanaResumen(m: m, oculto: escondido, hoja: $hoja, logos: logos, web: { AbrirFuera.abrir(Apartados.webURL("finances")) }) } else { cargando }
         }
     }
 

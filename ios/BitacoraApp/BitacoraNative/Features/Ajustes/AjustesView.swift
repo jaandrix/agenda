@@ -64,7 +64,7 @@ struct AjustesView: View {
         .scrollIndicators(.hidden)
         .fondoLienzo()
         .navigationTitle("ajustes")
-        .tareaVisible(id: c.revision) { await cargarDocumento() }
+        .tareaDeDatos() { await cargarDocumento() }
         .task { await cargarRemoto() }
         .confirmationDialog("¿cerrar sesión?", isPresented: $confirmarSalida, titleVisibility: .visible) {
             Button("cerrar sesión.", role: .destructive) { Task { await c.pedirSalida() } }

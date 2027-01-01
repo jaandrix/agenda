@@ -39,7 +39,7 @@ struct FichaClaseProfe: View {
         }
         .scrollIndicators(.hidden)
         .fondoLienzo()
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
     }
 
     @ViewBuilder private func contenido(_ clase: ClaseProfe) -> some View {

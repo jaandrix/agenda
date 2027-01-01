@@ -50,7 +50,6 @@ enum LecturaDocumentos {
 
 struct DocumentosView: View {
     @Environment(AppCoordinator.self) private var c
-    @Environment(\.openURL) private var abrir
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var fichas: [FichaDocumento]?
     @State private var archivos: [ArchivoDocumento]?
@@ -101,7 +100,7 @@ struct DocumentosView: View {
         .scrollDismissesKeyboard(.interactively)
         .fondoLienzo()
         .refreshable { await c.sincronizar(); await cargarArchivos() }
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
         .task { await cargarArchivos() }
         .quickLookPreview($vista)
         .fullScreenCover(item: $presentando) { p in PresentarView(presentacion: p).environment(c) }
@@ -236,7 +235,7 @@ struct DocumentosView: View {
             .accessibilityLabel("\(f.titulo), \(tipo) \(texto)")
             .accessibilityHint("editar la ficha")
             if let u = URL(string: f.url), !f.url.isEmpty {
-                BotonRedondo(sistema: "arrow.up.right", tono: .sutil, tamano: 32, etiqueta: "abrir el enlace de la ficha") { abrir(u) }
+                BotonRedondo(sistema: "arrow.up.right", tono: .sutil, tamano: 32, etiqueta: "abrir el enlace de la ficha") { AbrirFuera.abrir(u) }
                     .padding(.top, -6).padding(.trailing, -6)
             }
         }

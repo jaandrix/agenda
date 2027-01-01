@@ -51,7 +51,7 @@ struct ColeccionablesView: View {
         .scrollDismissesKeyboard(.interactively)
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
         .hoja(item: $modal) { m in
             switch m {
             case .pieza(let p, let cat): EditorColeccionable(pieza: p, categoriaInicial: cat, categorias: datos?.1 ?? []).environment(c)

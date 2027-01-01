@@ -105,7 +105,7 @@ struct EstadoView: View {
         .fondoLienzo()
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             apartados = await c.cambiosApartados()
             conserva = await c.comprobarConservacion()
         }

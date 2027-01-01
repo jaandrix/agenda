@@ -115,7 +115,7 @@ struct MasOpcionesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
             .disabled(trabajando)
-            .tareaVisible(id: c.revision) { await recargar() }
+            .tareaDeDatos() { await recargar() }
             .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
                 Button("aceptar.", role: .cancel) { aviso = nil }
             } message: { Text(aviso ?? "") }

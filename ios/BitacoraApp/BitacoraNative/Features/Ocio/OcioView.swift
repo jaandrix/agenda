@@ -103,7 +103,7 @@ struct OcioView: View {
         .scrollDismissesKeyboard(.interactively)
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
         .task { await cargarRecomendadas() }
         .onChange(of: pestana) { _, p in
             busqueda = ""

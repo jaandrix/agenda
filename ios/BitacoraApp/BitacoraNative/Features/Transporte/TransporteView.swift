@@ -61,7 +61,7 @@ struct TransporteView: View {
         .scrollIndicators(.hidden)
         .fondoLienzo()
         .scrollDismissesKeyboard(.interactively)
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             let antes = favoritas
             await leerDocumento()
             if favoritas != antes { await recargar(forzar: false) }

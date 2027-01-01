@@ -190,8 +190,9 @@ final class VigiaFrenazos: @unchecked Sendable {
             // Las direcciones de retorno de las librerías del sistema van firmadas en los bits altos.
             let d = pila[i] & 0x7F_FFFF_FFFF
             let n = nombre(d)
-            if i < 3 || n.hasPrefix("b+") { partes.append(n) }
-            if partes.count >= 24 { break }
+            // En el laboratorio, la pila entera: es donde se ve qué hace SwiftUI por dentro.
+            if laboratorio || i < 3 || n.hasPrefix("b+") { partes.append(n) }
+            if !laboratorio, partes.count >= 24 { break }
         }
         return partes.joined(separator: ";")
     }

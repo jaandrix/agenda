@@ -56,7 +56,7 @@ struct RutinasView: View {
         .hoja(item: $poniendoCuenta) { r in
             CuentaRutinaHoja(rutina: r) { n in poner(r, n) }
         }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { LecturaRutinas.vista($0) } }) else { return }
             vista = nuevo

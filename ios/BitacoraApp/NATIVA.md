@@ -322,3 +322,8 @@ de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (m
 `Repintes` cuántas veces se vuelve a mirar cada pantalla (solo en el recorrido). En el simulador:
 `gh workflow run ios-capturas.yml -f estudio=true` (informe.txt). Del iPhone: pegar «copiar las medidas.» y
 `python pruebas/ios_frenazos.py medidas.txt simbolos.txt`, con los símbolos de esa misma compilación (artefacto `simbolos-dsym`).
+
+**3.16.0 (01-01-2027): lo que sacó el estudio.** Calendario y Finanzas se recalculaban enteras sin verse (hasta 51 veces mientras
+se desplazaba otra pantalla) por leer `scenePhase` y `openURL` del entorno: **en una pantalla entera, `alVolverALaApp` y
+`AbrirFuera.abrir`**. La revisión de los datos tampoco la lee ya cada pantalla: **`tareaDeDatos("clave")` en vez de
+`tareaVisible(id: c.revision)`**, y `AlCambiarLosDatos` en vez de `onChange(of: c.revision)`.

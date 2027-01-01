@@ -31,7 +31,7 @@ struct ConexionesView: View {
         }
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
     }
 
     @ViewBuilder private func contenido(_ l: [CentroConexion], _ lector: ScrollViewProxy) -> some View {

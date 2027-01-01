@@ -73,7 +73,6 @@ struct CalendarioView: View {
     @State private var irA: LocalDay?
 
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
-    @Environment(\.scenePhase) private var fase
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     private var modo: ModoCalendario { ModoCalendario(rawValue: modoGuardado) ?? .diario }
@@ -130,13 +129,13 @@ struct CalendarioView: View {
         .fondoLienzo()
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)") { await modelo.cargar(c) }
-        .tareaVisible(id: "\(c.revision)-\(modelo.elegido.iso)-\(modo == .diario)") { if modo != .diario { await cargarTareas(modelo.elegido) } }
-        .tareaVisible(id: "\(c.revision)-\(modelo.mes.iso)-\(hoy.iso)-\(modoGuardado)") { if modo == .diario { await cargarDiario(modelo.mes) } }
+        .tareaDeDatos("\(modelo.mes.iso)-\(hoy.iso)") { await modelo.cargar(c) }
+        .tareaDeDatos("\(modelo.elegido.iso)-\(modo == .diario)") { if modo != .diario { await cargarTareas(modelo.elegido) } }
+        .tareaDeDatos("\(modelo.mes.iso)-\(hoy.iso)-\(modoGuardado)") { if modo == .diario { await cargarDiario(modelo.mes) } }
         .onChange(of: modelo.mes) { _, _ in verPasados = false }
         .onChange(of: modelo.vista) { _, v in if let v { vistas[v.mes] = v } }
-        .onChange(of: c.revision) { _, _ in vistas = vistas.filter { $0.key == modelo.mes } }
-        .onChange(of: fase) { _, f in if f == .active { hoy = CalendarioBitacora.madrid.dia(de: Date()) } }
+        .background { AlCambiarLosDatos { vistas = vistas.filter { $0.key == modelo.mes } } }
+        .alVolverALaApp { hoy = CalendarioBitacora.madrid.dia(de: Date()) }
         .elegirSerie($eligiendo)
         .confirmationDialog("¿borrar este evento?", isPresented: Binding(get: { borrando != nil }, set: { if !$0 { borrando = nil } }), titleVisibility: .visible) {
             Button("borrar.", role: .destructive) {

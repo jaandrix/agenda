@@ -52,7 +52,6 @@ private enum ModalEnlace: Identifiable {
 
 struct EnlacesView: View {
     @Environment(AppCoordinator.self) private var c
-    @Environment(\.openURL) private var abrir
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var datos: ([Enlace], [CategoriaEnlace])?
     @State private var busqueda = ""
@@ -88,7 +87,7 @@ struct EnlacesView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .fondoLienzo()
-        .refreshable { await c.sincronizar() }.tareaVisible(id: c.revision) { await cargar() }
+        .refreshable { await c.sincronizar() }.tareaDeDatos() { await cargar() }
         .confirmarBorrado($enlaceABorrar, titulo: { "¿eliminar «\($0.titulo)»?" }, boton: "eliminar.") { e in Task { await c.guardar(.borrarEnlace(id: e.id)) } }
         .hoja(item: $modal) { m in
             switch m {
@@ -249,7 +248,7 @@ struct EnlacesView: View {
     @ViewBuilder private func menuEnlace(_ e: Enlace) -> some View {
         Button("editar.") { modal = .enlace(e, nil) }
         Button(e.favorito ? "quitar de favoritos." : "a favoritos.") { favorito(e) }
-        Button("abrir en safari.") { if let u = URL(string: e.url) { abrir(u) } }
+        Button("abrir en safari.") { if let u = URL(string: e.url) { AbrirFuera.abrir(u) } }
         Button("duplicar.") {
             Task { await c.guardar(.guardarEnlace(id: LecturaEnlaces.nuevoId("link"), titulo: e.titulo + " (copia)", url: e.url, categoriaId: e.categoriaId,
                                                         descripcion: e.descripcion, creado: ISO8601DateFormatter().string(from: Date()))) }
@@ -261,7 +260,7 @@ struct EnlacesView: View {
     // Dentro de la app (SFSafariViewController, el mismo navegador que lo no migrado); «abrir en safari.» en el menú.
     private func abrirEnlace(_ e: Enlace) {
         guard let u = URL(string: e.url) else { return }
-        if ["http", "https"].contains(u.scheme?.lowercased() ?? "") { c.web = u } else { abrir(u) }
+        if ["http", "https"].contains(u.scheme?.lowercased() ?? "") { c.web = u } else { AbrirFuera.abrir(u) }
     }
 
     private func favorito(_ e: Enlace) {

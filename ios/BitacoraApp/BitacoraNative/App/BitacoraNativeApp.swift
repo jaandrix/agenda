@@ -448,6 +448,11 @@ extension View {
     func tareaVisible<ID: Equatable>(id: ID, prioridad: TaskPriority = .userInitiated, _ trabajo: @escaping () async -> Void) -> some View {
         modifier(TareaVisible(id: id, prioridad: prioridad, trabajo: trabajo))
     }
+
+    /// Lo de arriba, cada vez que cambian los datos (o `clave`). La pantalla no debe leer `c.revision` por su cuenta.
+    func tareaDeDatos(_ clave: String = "", prioridad: TaskPriority = .userInitiated, _ trabajo: @escaping () async -> Void) -> some View {
+        modifier(TareaDeDatos(clave: clave, prioridad: prioridad, trabajo: trabajo))
+    }
 }
 
 private struct PestanaDeLaPilaClave: EnvironmentKey {
@@ -460,6 +465,27 @@ extension EnvironmentValues {
         get { self[PestanaDeLaPilaClave.self] }
         set { self[PestanaDeLaPilaClave.self] = newValue }
     }
+}
+
+// 3.16 (estudio de rendimiento): la revisión de los datos se lee aquí y no en la pantalla. Si la lee la pantalla, cualquier
+// cambio la vuelve a calcular entera, también oculta; así solo se vuelve a mirar esta tarea.
+private struct TareaDeDatos: ViewModifier {
+    let clave: String
+    let prioridad: TaskPriority
+    let trabajo: () async -> Void
+    @Environment(AppCoordinator.self) private var c: AppCoordinator?
+
+    func body(content: Content) -> some View {
+        content.modifier(TareaVisible(id: "\(c?.revision ?? 0)-\(clave)", prioridad: prioridad, trabajo: trabajo))
+    }
+}
+
+// Como `onChange(of: c.revision)`, también leída aparte.
+struct AlCambiarLosDatos: View {
+    let hacer: () -> Void
+    @Environment(AppCoordinator.self) private var c: AppCoordinator?
+
+    var body: some View { Color.clear.accessibilityHidden(true).onChange(of: c?.revision) { _, _ in hacer() } }
 }
 
 private struct TareaVisible<ID: Equatable>: ViewModifier {

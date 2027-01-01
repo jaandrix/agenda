@@ -56,7 +56,7 @@ struct NotasView: View {
             Button("dejarla cerrada.", role: .cancel) {}
             Button("abrirla.") { abrirCarta(n) }
         } message: { _ in Text("¿quieres abrirla de todas formas?") }
-        .tareaVisible(id: c.revision) {
+        .tareaDeDatos() {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { LecturaNotas.fichas($0) } }) else { return }
             recibir(nuevo)

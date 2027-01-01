@@ -39,7 +39,7 @@ struct EtiquetasView: View {
         .scrollDismissesKeyboard(.interactively)
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .tareaVisible(id: c.revision) { await cargar() }
+        .tareaDeDatos() { await cargar() }
         .hoja(item: $renombrar) { r in
             EditorNombreEtiqueta(ruta: r.ruta) { nueva in elegida = nueva }.environment(c)
         }

@@ -38,7 +38,6 @@ struct EventosView: View {
     @State private var hoy = CalendarioBitacora.madrid.dia(de: Date())
     @State private var tramo = Tramo.proximos
     @State private var qr: QREventoAbierto?
-    @Environment(\.scenePhase) private var fase
 
     enum Tramo: Hashable { case proximos, pasados }
 
@@ -71,11 +70,11 @@ struct EventosView: View {
         .scrollIndicators(.hidden)
         .fondoLienzo()
         .refreshable { await c.sincronizar() }
-        .onChange(of: fase) { _, f in if f == .active { hoy = CalendarioBitacora.madrid.dia(de: Date()) } }
+        .alVolverALaApp { hoy = CalendarioBitacora.madrid.dia(de: Date()) }
         .fullScreenCover(item: $qr) { q in
             EntradaPantallaCompleta(titulo: q.titulo, detalle: q.detalle, entradas: q.entradas, indice: 0)
         }
-        .tareaVisible(id: "\(c.revision)-\(hoy.iso)") {
+        .tareaDeDatos("\(hoy.iso)") {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { VistaEventos.desde($0) } }) else { return }
             vista = nuevo

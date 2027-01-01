@@ -263,7 +263,7 @@ struct BandejaView: View {
         .fondoLienzo().scrollIndicators(.hidden)
         .refreshable { await c.sincronizar(); await BandejaConector.revisar(c, forzar: true) }
         .task { await BandejaConector.revisar(c, forzar: true) }
-        .tareaVisible(id: c.revision) { await cargarRegistro() }
+        .tareaDeDatos() { await cargarRegistro() }
         .disabled(trabajando)
     }
 
