@@ -164,19 +164,22 @@ struct PrincipalView: View {
         // abajo lo que ocupa (safeAreaInset en cada NavigationStack), así su último elemento sube por encima de ella.
         GeometryReader { g in
             let abajo = g.safeAreaInsets.bottom < 120 ? g.safeAreaInsets.bottom : abajoReposo
-            let margen = max(Medida.separacionInferior, abajo - 26)
-            let reserva = teclado ? 0 : max(0, margen + Medida.alturaBarra + 20 - abajo)
+            let margen = max(Medida.separacionInferior, abajo - 16)
+            let reserva = teclado ? 0 : max(0, margen + Medida.alturaBarra + 12 - abajo)
             ZStack(alignment: .bottom) {
                 // 3.1 (vídeo de Alejandro, «no nace bien»): con «apuntar.» abierto, lo de detrás no reacciona al teclado.
                 // Antes, al salir el teclado, todas las pestañas se recolocaban a mitad de la animación del modal.
                 pantallas(reserva: reserva, ancho: g.size.width)
                 if !teclado {
+                    MarDeInicio(ancho: g.size.width)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
                     barra
                         // Se funde al tocar el +: si no, se veía a través del modal mientras nacía.
                         .opacity(apuntarActual != nil ? 0 : 1)
-                        .scaleEffect(apuntarActual != nil && !sinMovimiento ? 0.96 : 1, anchor: .bottom)
                         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: apuntarActual != nil)
                         .padding(.bottom, margen)
+                        .background { FondoBarra() }
                         .ignoresSafeArea(.container, edges: .bottom)
                         .ignoresSafeArea(.keyboard, edges: .bottom)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -265,7 +268,7 @@ struct PrincipalView: View {
                 case .apuntar: EmptyView()   // va en la capa flotante
                 case .tarea(let t): EditorTareaView(inicial: t)
                 case .evento(let e): EditorEventoView(inicial: e)
-                case .movimiento(let id, let tipo): EditorMovimientoView(id: id, tipoInicial: tipo)
+                case .movimiento(let id, let tipo, let cuenta): EditorMovimientoView(id: id, tipoInicial: tipo, cuentaInicial: cuenta)
                 case .editarMovimiento(let m): EditorMovimientoView(id: m.id, tipoInicial: m.tipo, existente: m)
                 case .ficha(let e, let d): FichaEventoView(evento: e, dia: d)
                 case .tiempo: TiempoView()
@@ -329,6 +332,16 @@ struct PrincipalView: View {
         })
     }
 
+}
+
+// 3.17: la barra va de lado a lado. En Inicio no tiene fondo (es el mar); en lo demás, el de las tarjetas con su filete.
+private struct FondoBarra: View {
+    @Environment(AppCoordinator.self) private var c
+    var body: some View {
+        if c.pestana != .inicio {
+            Lienzo.tarjeta.overlay(alignment: .top) { Rectangle().fill(Lienzo.filo).frame(height: 1) }
+        }
+    }
 }
 
 // 3.8.2 (rendimiento al cambiar de pestaña): las pantallas en su propia vista. Dentro de PrincipalView se volvían a
@@ -551,7 +564,7 @@ struct PistaMasUsados: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Lienzo.sutil).frame(width: 28, height: 28)
                     Circle().fill(Lienzo.tinta).frame(width: 11, height: 11)
-                        .background(Circle().fill(Lienzo.azulApuntar.opacity(0.35)).frame(width: 21, height: 21))
+                        .background(Circle().fill(Lienzo.naranja.opacity(0.35)).frame(width: 21, height: 21))
                 }
                 .accessibilityHidden(true)
                 Text("mantén pulsado menú.").font(Letra.tituloTarjeta).foregroundStyle(Lienzo.tinta)

@@ -36,3 +36,10 @@ test('los enlaces a la web de iOS van a /app/, donde está la app', () => {
     assert.match(leer('js/nucleo.js'), /has\('alta'\)[^\n]*goToSignup|\balta\b[\s\S]{0,120}goToSignup\(/);
     assert.match(leer('js/inicio.js'), /location\.hash/);
 });
+
+test('los iconos del iPhone son los de js/iconos.js (node scripts/iconos-ios.mjs)', async () => {
+    const { iconosSwift, enSwift } = await import('../scripts/iconos-ios.mjs');
+    assert.equal(enSwift().replace(/\r/g, ''), iconosSwift());
+    const swift = leer('ios/BitacoraApp/BitacoraNative/DesignSystem/IconosSolidos.swift'), todos = leer('js/iconos.js');
+    for (const [, , n] of swift.slice(0, swift.indexOf('var body')).matchAll(/"(\w+)": "(\w+)"/g)) assert.ok(todos.includes(`    ${n}: '`), n);
+});

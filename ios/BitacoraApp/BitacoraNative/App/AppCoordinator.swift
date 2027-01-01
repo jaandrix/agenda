@@ -10,7 +10,7 @@ enum Modal: Identifiable, Equatable {
     case apuntar(ApuntarInicial)
     case tarea(EditorTarea)
     case evento(EditorEvento)
-    case movimiento(String, tipo: String)
+    case movimiento(String, tipo: String, cuenta: String? = nil)
     case editarMovimiento(Movimiento)
     case ficha(EventoDia, dia: LocalDay)
     case tiempo
@@ -19,7 +19,7 @@ enum Modal: Identifiable, Equatable {
         case .ficha(let e, let d): return "ficha:\(e.id):\(d.iso)"
         case .tiempo: return "tiempo"
         case .editarMovimiento(let m): return "editar:\(m.id)"
-        case .movimiento(let id, _): return "movimiento:\(id)"
+        case .movimiento(let id, _, _): return "movimiento:\(id)"
         case .evento(let e): return "evento:\(e.id)"
         case .apuntar(let a): return "apuntar:\(a.id)"
         case .tarea(let t): return "tarea:\(t.id)"
@@ -87,6 +87,9 @@ final class AppCoordinator {
     }
     // Con «apuntar.» abierto, y hasta que su teclado termina de bajar, lo de detrás no se recoloca.
     var fondoFijo = false
+    // 3.17: el mar del día de Inicio (lo pinta el armazón, detrás de la barra) y si la lista va bajada.
+    var mar = MarDia()
+    var marEncogido = false
     var fondoQuieto: Bool {
         if case .apuntar = modal { return true }
         return fondoFijo

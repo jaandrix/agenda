@@ -14,6 +14,7 @@ struct EditorMovimientoView: View {
     let id: String
     let tipoInicial: String
     var existente: Movimiento?
+    var cuentaInicial: String?
 
     struct Opcion: Codable, Identifiable, Equatable { let id, nombre: String; var tipo: String?; var icono: String?; var color: String? }
     struct Borrador: Codable, Equatable {
@@ -69,6 +70,7 @@ struct EditorMovimientoView: View {
             guard d == nil, let m = try? await motorListo(c),
                   var b = try? await m.llamar("movimientoDatos", [existente == nil ? "" : id, tipoInicial], como: Borrador.self) else { return }
             b.id = id
+            if let cuentaInicial, b.cuentas.contains(where: { $0.id == cuentaInicial }) { b.cuenta = cuentaInicial }
             d = b
             original = b
             fecha = Self.iso.date(from: b.fecha).map { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: $0) ?? $0 } ?? Date()

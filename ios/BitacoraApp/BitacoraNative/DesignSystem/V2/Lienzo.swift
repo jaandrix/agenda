@@ -48,9 +48,9 @@ enum Lienzo {
         static let estudio: UInt32 = 0x0E8574
         // «pastel.»: relleno de la tarjeta de cada tipo y el tono oscuro de su texto (≥ 4,5:1 sobre su relleno).
         static let rellenoEvento: UInt32 = 0xE3E7EE, tintaEvento: UInt32 = 0x4A5568
-        static let rellenoEstudio: UInt32 = 0xDDF2EE, tintaEstudio: UInt32 = 0x0B6458
-        static let rellenoCumple: UInt32 = 0xFBF0D6, tintaCumple: UInt32 = 0x7A5508
-        static let rellenoViaje: UInt32 = 0xF7E3EC, tintaViaje: UInt32 = 0x8C2F5B
+        static let rellenoEstudio: UInt32 = 0xFBF0D6, tintaEstudio: UInt32 = 0x7A5508
+        static let rellenoCumple: UInt32 = 0xF9E4E0, tintaCumple: UInt32 = 0x8F3728
+        static let rellenoViaje: UInt32 = 0xF9E4E0, tintaViaje: UInt32 = 0x8F3728
         static let rellenoDinero: UInt32 = 0xE0F1E6, tintaDinero: UInt32 = 0x1F6B41
         static let pildoraActiva: UInt32 = 0xE9EEF7, tintaPildora: UInt32 = 0x4A6496   // 3.8.3: la pestaña activa, en azul suave
         static let hoySobreOscuro: UInt32 = 0xA9BCE0
@@ -81,9 +81,9 @@ enum Lienzo {
         static let violeta: UInt32 = 0xE07AAA
         static let estudio: UInt32 = 0x3CC2AE
         static let rellenoEvento: UInt32 = 0x23262C, tintaEvento: UInt32 = 0xB9C0CC
-        static let rellenoEstudio: UInt32 = 0x11292A, tintaEstudio: UInt32 = 0x7FD9CB
-        static let rellenoCumple: UInt32 = 0x2A2414, tintaCumple: UInt32 = 0xF0CB78
-        static let rellenoViaje: UInt32 = 0x2D1A24, tintaViaje: UInt32 = 0xEFA6C8
+        static let rellenoEstudio: UInt32 = 0x2A2414, tintaEstudio: UInt32 = 0xF0CB78
+        static let rellenoCumple: UInt32 = 0x2E1C19, tintaCumple: UInt32 = 0xF0A79A
+        static let rellenoViaje: UInt32 = 0x2E1C19, tintaViaje: UInt32 = 0xF0A79A
         static let rellenoDinero: UInt32 = 0x142619, tintaDinero: UInt32 = 0x8FDBAE
         static let pildoraActiva: UInt32 = 0x1E2533, tintaPildora: UInt32 = 0xA9BCE0
         static let hoySobreOscuro: UInt32 = 0x4A6496    // número de hoy sobre la placa clara
@@ -118,9 +118,6 @@ enum Lienzo {
     static let filoModal = c(0xFFFFFF, 0.1)
     static let botonModalArriba = c(0x1C1C1E), botonModalAbajo = c(0x0B0B0C)    // el negro del botón «apuntar» del modal
     static let rojoModal = c(0xF07A6A)                                           // error dentro del modal (5,4:1 sobre el grafito)
-    // El + de la barra, azul de STOIC con el + blanco. En oscuro, un punto más hondo: con #8CA3D1 el blanco no llegaba a 3:1.
-    static let azulApuntar = c(0x7A94C7, oscuro: 0x6F89BD)
-    static let azulApuntarArriba = c(0x869FCF, oscuro: 0x7A94C7)
 
     // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, en gris sutil (3.8).
     static let placaElegido = oscuro
@@ -136,6 +133,7 @@ enum Lienzo {
     static let sobreOscuro = par(Hex.sobreOscuro, HexOscuro.sobreOscuro)       // texto sobre lo «oscuro»
     static let sobreOscuroSuave = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.56, 0.62)
     static let sobreOscuroTenue = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.32, 0.38)
+    static let tintaBarra = c(Hex.tinta, 0.72, oscuro: HexOscuro.tinta, alfaOscuro: 0.72)   // pestañas sin elegir, también sobre el mar
     static let sobreNaranja = par(Hex.sobreNaranja, HexOscuro.sobreNaranja)    // texto sobre el acento
 
     // Filetes
@@ -150,13 +148,14 @@ enum Lienzo {
 
     // Los puntitos de la semana y las marcas de tipo. Siempre por significado, nunca por gusto.
     enum Punto {
-        static let evento = Lienzo.naranja
-        static let tarea = Lienzo.tinta
-        static let estudio = Lienzo.par(Lienzo.Hex.estudio, Lienzo.HexOscuro.estudio)
-        static let rutina = Lienzo.par(Lienzo.Hex.verde, Lienzo.HexOscuro.verde)
-        static let cumple = Lienzo.par(Lienzo.Hex.ambar, Lienzo.HexOscuro.ambar)
-        static let viaje = Lienzo.par(Lienzo.Hex.violeta, Lienzo.HexOscuro.violeta)
-        static let dinero = Lienzo.par(Lienzo.Hex.verde, Lienzo.HexOscuro.verde)
+        // 3.17: el color de su ámbito (Ambito).
+        static let evento = Ambito.gente.punto
+        static let tarea = Ambito.dia.punto
+        static let estudio = Ambito.obra.punto
+        static let rutina = Ambito.dia.punto
+        static let cumple = Ambito.gente.punto
+        static let viaje = Ambito.gente.punto
+        static let dinero = Ambito.dia.punto
         static let otro = Lienzo.tintaTerciaria
     }
 }
@@ -236,8 +235,8 @@ enum Medida {
     static let iconoPequeno: CGFloat = 26
 
     // Barra flotante y botón de apuntar
-    static let alturaBarra: CGFloat = 60
-    static let anchoApuntar: CGFloat = 70
+    static let alturaBarra: CGFloat = 64
+    static let apuntar: CGFloat = 60
     static let separacionInferior: CGFloat = 8  // de la barra al borde de abajo, además del indicador de inicio
     static let sobreTirar: CGFloat = 900          // tramo de color por encima de la portada (tirar para actualizar)
     // Lo que las pantallas reservan abajo para que su último elemento suba por encima de la barra.
@@ -257,23 +256,28 @@ enum Medida {
 // y Dynamic Type.
 enum Letra {
     static var portada: Font { Tipo.poppins(26, .bold, estilo: .title) }           // «hola, alejandro.»
+    static var saludo: Font { Tipo.poppins(38, .bold, estilo: .largeTitle) }       // «buenas tardes.» (3.17)
     static var titulo: Font { Tipo.poppins(30, .bold, estilo: .largeTitle) }       // título de página, centrado (3.7, STOIC)
     static var marca: Font { Tipo.poppins(17, .bold, estilo: .headline) }          // «bitácora» junto a la b.
     static var seccion: Font { Tipo.poppins(15, .semibold, estilo: .headline) }    // cabecera de sección
     static var tituloTarjeta: Font { Tipo.poppins(15, .semibold, estilo: .headline) }
+    static var pestanaSuelta: Font { Tipo.poppins(15, .regular, estilo: .headline) }
     static var cuerpo: Font { Tipo.poppins(14, .regular, estilo: .body) }
     static var cuerpoFuerte: Font { Tipo.poppins(14, .medium, estilo: .body) }
     static var detalle: Font { Tipo.poppins(13, .regular, estilo: .subheadline) }  // extractos, segunda línea
     static var pie: Font { Tipo.poppins(12, .regular, estilo: .footnote) }         // metadatos, fechas
     static var pieFuerte: Font { Tipo.poppins(12, .semibold, estilo: .footnote) }
     static var etiqueta: Font { Tipo.poppins(11, .semibold, estilo: .caption) }    // chips y marcas mínimas; no para títulos de sección
+    static var mini: Font { Tipo.poppins(11, .medium, estilo: .caption) }         // nombres bajo un icono (barra, menú)
     static var rotulo: Font { Tipo.poppins(13, .semibold, estilo: .subheadline) }  // título de sección (EtiquetaSeccion): «Este mes.»
     static var boton: Font { Tipo.poppins(14, .semibold, estilo: .body) }
     static var pestana: Font { Tipo.poppins(13, .semibold, estilo: .footnote) }
     static var cifraCentro: Font { Tipo.poppins(36, .semibold, estilo: .largeTitle).monospacedDigit() } // cifra de una gráfica (3.7)
+    static var cifraCasilla: Font { Tipo.poppins(20, .semibold, estilo: .title3).monospacedDigit() }   // saldo en el mosaico de cuentas
     static var numeroGrande: Font { Tipo.poppins(28, .semibold, estilo: .title).monospacedDigit() }
     static var numero: Font { Tipo.poppins(15, .semibold, estilo: .headline).monospacedDigit() }
     static var hora: Font { Tipo.poppins(12, .medium, estilo: .footnote).monospacedDigit() }
+    static var horaFuerte: Font { Tipo.poppins(12, .bold, estilo: .footnote).monospacedDigit() }
     static var dia: Font { Tipo.poppins(15, .regular, estilo: .headline).monospacedDigit() }  // día sin elegir: mismo cuerpo que .numero, sin negrita
     static var diaBloque: Font { Tipo.poppins(19, .bold, estilo: .title3).monospacedDigit() }    // BloqueFecha
     static var diaBloqueGrande: Font { Tipo.poppins(26, .bold, estilo: .title).monospacedDigit() }

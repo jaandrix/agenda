@@ -323,6 +323,12 @@ de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (m
 `gh workflow run ios-capturas.yml -f estudio=true` (informe.txt). Del iPhone: pegar «copiar las medidas.» y
 `python pruebas/ios_frenazos.py medidas.txt simbolos.txt`, con los símbolos de esa misma compilación (artefacto `simbolos-dsym`).
 
+**3.17.0 (01-01-2027): el rediseño de la web.** Iconos generados desde `js/iconos.js` (`IconosTrazos.swift`, no se editan a mano). Color por
+ámbito en `Ambito.swift` (`Ambito.de(vista:)`, de un evento o de una tarea). El mar lo pinta el armazón (`MarDeInicio`, detrás de la barra)
+con `c.mar`, que pone Inicio al cargar; `c.marEncogido` lo recoge al bajar. Barra de lado a lado, sin fondo en Inicio. Inicio en lista
+continua (`FilaDia`), menú en rejilla (`CajaMenu`) y cuentas en mosaico (`MosaicoCuentas`, con `FichaCuentaFin`). Ya no existen
+`BloqueSiguiente`, `TodoTuDinero`, `TarjetaCuentaFin` ni «más usados» dentro del menú (sigue al mantener pulsado «menú.»).
+
 **3.16.0 (01-01-2027): lo que sacó el estudio.** Calendario y Finanzas se recalculaban enteras sin verse (hasta 51 veces mientras
 se desplazaba otra pantalla) por leer `scenePhase` y `openURL` del entorno: **en una pantalla entera, `alVolverALaApp` y
 `AbrirFuera.abrir`**. La revisión de los datos tampoco la lee ya cada pantalla: **`tareaDeDatos("clave")` en vez de

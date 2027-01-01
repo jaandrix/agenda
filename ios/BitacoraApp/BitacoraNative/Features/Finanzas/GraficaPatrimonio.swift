@@ -45,14 +45,13 @@ struct GraficaPatrimonio: View {
 
     private var indice: Int? { tocado.map { min(max($0, 0), g.serie.count - 1) } }
 
-    // 3.7 (gráficas de STOIC): tarjeta blanca, la cifra centrada con su rótulo encima y la variación debajo; la línea
-    // suave en el acento, sin relleno, la raya discontinua de donde empezaste, el punto de hoy con su aro y el rango en
-    // chips pequeños dentro de la tarjeta.
+    // 3.17 (como la web): sin tarjeta, la cifra a la izquierda y la variación debajo; la línea suave en el acento con una
+    // sombra que se pierde, la raya discontinua de donde empezaste, el punto de hoy con su aro y el rango en chips.
     var body: some View {
         let i = indice
         let valor = i.map { g.serie[$0].valor } ?? g.total
-        VStack(spacing: Medida.xs) {
-            vistas
+        VStack(alignment: .leading, spacing: Medida.xxs) {
+            vistas.padding(.leading, -10)
             Text(oculto ? "•••••" : FormatoFin.dinero(valor))
                 .font(Letra.cifraCentro).foregroundStyle(Lienzo.tinta)
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -68,18 +67,18 @@ struct GraficaPatrimonio: View {
                 Text(i.map { "\(fechaCorta(g.serie[$0].fecha))." } ?? g.sub)
                     .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).lineLimit(1).minimumScaleFactor(0.8)
                 if !oculto {
-                    linea.frame(height: 150).padding(.top, Medida.xs)
+                    linea.frame(height: 140).padding(.top, Medida.xs)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Evolución del patrimonio \(g.periodo): de \(FormatoFin.dinero(base)) a \(FormatoFin.dinero(g.total)).")
                 }
             } else {
                 Text("La gráfica empieza en cuanto apuntes o importes tu primer movimiento.")
-                    .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria).multilineTextAlignment(.center)
+                    .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
             }
             if g.rangos.count > 1 { rangos.padding(.top, Medida.xxs) }
         }
-        .frame(maxWidth: .infinity)
-        .tarjeta()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Medida.xxs)
         .onAppear { dibujar() }
         .onChange(of: g.rango) { _, _ in trazo = 0; dibujar() }
         .onChange(of: g.ver) { _, _ in trazo = 0; dibujar() }
@@ -151,6 +150,10 @@ struct GraficaPatrimonio: View {
                     Path { r in r.move(to: CGPoint(x: 0, y: y(v0))); r.addLine(to: CGPoint(x: w, y: y(v0))) }
                         .stroke(Lienzo.filoFuerte, style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
                 }
+                SombraSerie(puntos: norm)
+                    .fill(LinearGradient(colors: [Lienzo.naranja.opacity(0.26), Lienzo.naranja.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: w, height: h)
+                    .opacity(trazo)
                 LineaSerie(puntos: norm, suave: true)
                     .trim(from: 0, to: trazo)
                     .stroke(Lienzo.naranja, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
@@ -159,13 +162,13 @@ struct GraficaPatrimonio: View {
                     Path { v in v.move(to: CGPoint(x: x(t), y: 0)); v.addLine(to: CGPoint(x: x(t), y: h)) }
                         .stroke(Lienzo.filoFuerte, lineWidth: 1)
                     Circle().fill(Lienzo.naranja)
-                        .overlay(Circle().strokeBorder(Lienzo.tarjeta, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(Lienzo.fondo, lineWidth: 2))
                         .frame(width: 10, height: 10)
                         .position(x: x(t), y: y(norm[t]))
                 } else if trazo >= 1, n > 0 {
                     // El punto de hoy, al final de la línea.
                     Circle().fill(Lienzo.naranja).frame(width: 9, height: 9)
-                        .overlay(Circle().strokeBorder(Lienzo.tarjeta, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(Lienzo.fondo, lineWidth: 2))
                         .background(Circle().fill(Lienzo.naranjaSuave).frame(width: 18, height: 18))
                         .position(x: x(n - 1), y: y(norm[n - 1]))
                         .transition(.scale.combined(with: .opacity))
@@ -175,7 +178,7 @@ struct GraficaPatrimonio: View {
                     Spacer()
                     Text("hoy")
                 }
-                .font(Letra.pie).foregroundStyle(Lienzo.tintaTerciaria)
+                .font(Letra.pie).foregroundStyle(Lienzo.tintaSecundaria)
                 .frame(width: w).offset(y: h + 6)
             }
             .contentShape(Rectangle())
@@ -188,5 +191,18 @@ struct GraficaPatrimonio: View {
                 }
                 .onEnded { _ in withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { tocado = nil } })
         }
+    }
+}
+
+// Lo de debajo de la línea.
+private struct SombraSerie: Shape {
+    let puntos: [Double]
+    func path(in r: CGRect) -> Path {
+        var p = LineaSerie(puntos: puntos, suave: true).path(in: r)
+        guard let fin = p.currentPoint, puntos.count > 1 else { return Path() }
+        p.addLine(to: CGPoint(x: fin.x, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        p.closeSubpath()
+        return p
     }
 }

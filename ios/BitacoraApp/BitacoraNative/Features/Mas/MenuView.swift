@@ -41,7 +41,6 @@ struct MasView: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var menu: MenuMas?
-    @State private var usados: [Apartado] = []
     @State private var filtro = ""
     @FocusState private var focoFiltro: Bool
 
@@ -56,22 +55,13 @@ struct MasView: View {
         ScrollViewReader { lector in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                CabeceraMarca {
-                    NavigationLink(value: "settings") {
-                        IconoCuadrado(id: "ajustes", tono: .blanco)
-                            .frame(minWidth: Medida.toque, minHeight: Medida.toque)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pulsable(0.9))
-                    .simultaneousGesture(TapGesture().onEnded { c.anotarUso("settings") })
-                    .accessibilityLabel("ajustes")
+                HStack(spacing: Medida.s) {
+                    Text("menú.").font(Letra.saludo).foregroundStyle(Lienzo.tinta).kerning(-1.2).fixedSize()
+                        .accessibilityAddTraits(.isHeader)
+                    BuscadorCapsula(texto: $filtro, placeholder: "buscar en todo.", enfocar: $focoFiltro)
                 }
+                .padding(.top, Medida.s)
                 .id("arriba")
-                Text("menú.").font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.4)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Medida.s)
-                BuscadorCapsula(texto: $filtro, placeholder: "buscar un apartado", enfocar: $focoFiltro)
-                    .padding(.top, Medida.s)
                 if let menu {
                     if filtro.trimmingCharacters(in: .whitespaces).isEmpty {
                         contenido(menu)
@@ -105,36 +95,35 @@ struct MasView: View {
             let doc = await c.documentoVisible()
             guard let nuevo = await ultimaGana({ doc.map { MenuMas.desde($0) } }) else { return }
             menu = nuevo
-            if let nuevo { usados = masUsados(nuevo) }
             await Medidas.anotar("pestaña menú (cargar)", desde: t0)
         }
-        .onAppear { if let menu { usados = masUsados(menu) } }
     }
 
     // MARK: contenido
 
+    // 3.17: cada apartado, su botón, agrupados por ámbito y con el icono de su color (mobileMenuGrupos en la web).
     @ViewBuilder private func contenido(_ menu: MenuMas) -> some View {
-        if !usados.isEmpty {
-            EtiquetaSeccion(texto: "más usados")
-                .padding(.top, Medida.entreSecciones).padding(.bottom, Medida.xs)
-            RejillaUsados(apartados: usados, cuentas: menu.cuentas, web: { esWeb($0) }) { abrir($0) }
-        }
-        ForEach(Array(menu.grupos.enumerated()), id: \.element.nombre) { i, g in
-            GrupoMenu(titulo: g.nombre + ".") {
-                ForEach(Array(g.apartados.enumerated()), id: \.element.id) { n, a in
-                    if n > 0 { SeparadorMenu() }
-                    fila(a.vista == "studies" ? Apartado(vista: menu.estudios, nombre: a.nombre) : a, cuenta: menu.cuentas[a.vista] ?? 0)
+        ForEach(Ambito.repartir(menu.todos), id: \.ambito) { g in
+            VStack(alignment: .leading, spacing: Medida.xs) {
+                TituloSuave(texto: g.ambito.nombre)
+                LazyVGrid(columns: Self.columnas, spacing: Medida.xs) {
+                    ForEach(g.apartados) { a in
+                        Button { abrir(a.vista) } label: {
+                            CajaMenu(nombre: a.vista == "planner" ? "plan" : a.nombre, icono: a.vista, ambito: g.ambito, cuenta: menu.cuentas[a.vista == menu.estudios ? "studies" : a.vista] ?? 0)
+                        }
+                        .buttonStyle(.pulsable(0.94))
+                        .accessibilityHint(esWeb(a.vista) ? "se abre en la web" : "")
+                    }
+                    if g.ambito == .app {
+                        Button { c.rutaMas.append("estado") } label: { CajaMenu(nombre: "sincronizar", icono: "estado", ambito: .app, cuenta: 0) }.buttonStyle(.pulsable(0.94))
+                        Button { c.web = Config.webURL } label: { CajaMenu(nombre: "la web", icono: "web", ambito: .app, cuenta: 0) }.buttonStyle(.pulsable(0.94))
+                    }
                 }
             }
-            .entradaEscalonada(i + 1)
+            .padding(.top, Medida.l)
         }
-        GrupoMenu(titulo: "este iphone.") {
-            NavigationLink(value: "estado") { FilaMenu(nombre: "estado de la sincronización", inicial: "estado") }.buttonStyle(EstiloFila())
-            SeparadorMenu()
-            Button { c.web = Config.webURL } label: { FilaMenu(nombre: "bitácora web", inicial: "web", web: true) }.buttonStyle(EstiloFila())
-        }
-        .entradaEscalonada(menu.grupos.count + 1)
     }
+    private static let columnas = Array(repeating: GridItem(.flexible(), spacing: Medida.xs), count: 4)
 
     @ViewBuilder private func filtrado(_ menu: MenuMas) -> some View {
         let lista = menu.filtrados(filtro)
@@ -165,13 +154,6 @@ struct MasView: View {
         if let p = Self.pestanas[vista] { c.anotarUso(vista); c.pestana = p }
         else if Self.paginas.contains(vista) { c.anotarUso(vista); c.rutaMas.append(vista) }
         else { c.anotarUso(vista); c.web = Apartados.webURL(vista) }
-    }
-
-    // Los ocho más usados de este iphone (UsoApartados), sin plan ni ajustes; si aún no hay uso, el orden del menú.
-    private func masUsados(_ menu: MenuMas) -> [Apartado] {
-        let todos = menu.todos
-        let ids = c.uso.ranking(candidatos: todos.map(\.vista), excluir: ["planner", "settings"], cuantos: 8)
-        return ids.compactMap { id in todos.first { $0.vista == id } }
     }
 
     @ViewBuilder private func fila(_ a: Apartado, cuenta: Int) -> some View {
@@ -220,55 +202,37 @@ struct MasView: View {
     }
 }
 
-// «más usados.»: rejilla de cuatro columnas con squircles grandes (blancos sobre el lienzo; el primero, oscuro) y el
-// nombre debajo en pequeño. El recuento va en un puntito naranja con la cifra en la esquina.
-struct RejillaUsados: View {
-    let apartados: [Apartado]
-    let cuentas: [String: Int]
-    let web: (String) -> Bool
-    let abrir: (String) -> Void
-
-    private let columnas = Array(repeating: GridItem(.flexible(), spacing: Medida.xs, alignment: .top), count: 4)
+// Un apartado en la rejilla: su botón blanco con el icono del color del ámbito y el nombre debajo.
+struct CajaMenu: View {
+    let nombre: String
+    let icono: String
+    let ambito: Ambito
+    let cuenta: Int
 
     var body: some View {
-        LazyVGrid(columns: columnas, spacing: Medida.m) {
-            ForEach(Array(apartados.enumerated()), id: \.element.id) { i, a in
-                Button { abrir(a.vista) } label: {
-                    VStack(spacing: Medida.xs) {
-                        IconoCuadrado(id: a.vista, tono: i == 0 ? .oscuro : .blanco, tamano: AccesoGrande.lado)
-                            .sombra(.suave)
-                            .overlay(alignment: .topTrailing) {
-                                let n = cuentas[a.vista] ?? 0
-                                if n > 0 { ContadorEsquina(cifra: n).offset(x: Medida.xxs, y: -Medida.xxs) }
-                            }
-                        Text(a.nombre + ".").font(Letra.pie).foregroundStyle(Lienzo.tinta).lineLimit(1).minimumScaleFactor(0.85)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pulsable(0.92))
-                .accessibilityLabel(a.nombre + ((cuentas[a.vista] ?? 0) > 0 ? ", \(cuentas[a.vista] ?? 0) pendientes" : ""))
-                .accessibilityHint(web(a.vista) ? "se abre en la web" : "")
-                .entradaEscalonada(i)
-            }
+        VStack(spacing: Medida.xs) {
+            Icono(id: Icono.deVista(icono)).scaleEffect(1.25).frame(width: 30, height: 30).foregroundStyle(ambito.tinta)
+                .overlay(alignment: .topTrailing) { if cuenta > 0 { ContadorEsquina(cifra: cuenta, fondo: ambito.tinta).offset(x: 14, y: -6) } }
+            Text(nombre).font(Letra.mini).foregroundStyle(Lienzo.tinta).lineLimit(1).minimumScaleFactor(0.72)
         }
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, minHeight: 86)
+        .background(Lienzo.tarjeta, in: RoundedRectangle(cornerRadius: Medida.radioTesela, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Medida.radioTesela, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(nombre + (cuenta > 0 ? ", \(cuenta) pendientes" : ""))
     }
 }
 
-// Lado del acceso grande de «más usados.» (entre iconoGrande y el ancho de una cuarta de pantalla).
-enum AccesoGrande {
-    static let lado: CGFloat = 60
-}
-
-// Cifra pequeña en un círculo naranja, para la esquina de un acceso grande.
+// Cifra pequeña en un círculo, para la esquina de un apartado.
 struct ContadorEsquina: View {
     let cifra: Int
+    let fondo: Color
     var body: some View {
-        Text("\(cifra)").font(Letra.etiqueta).monospacedDigit().foregroundStyle(Lienzo.sobreNaranja)
+        Text("\(cifra)").font(Letra.etiqueta).monospacedDigit().foregroundStyle(Lienzo.tarjeta)
             .padding(.horizontal, 5)
             .frame(minWidth: 20, minHeight: 20)
-            .background(Lienzo.naranja, in: Capsule())
-            .overlay(Capsule().strokeBorder(Lienzo.fondo, lineWidth: 2))
+            .background(fondo, in: Capsule())
             .accessibilityHidden(true)
     }
 }

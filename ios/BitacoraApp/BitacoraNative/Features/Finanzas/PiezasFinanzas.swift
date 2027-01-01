@@ -71,24 +71,32 @@ enum CifraFin {
     }
 }
 
-/// 3.2: colores de Finanzas que aún no están en DesignSystem/V2 (subirlos en la próxima tanda). La tendencia de una
-/// cuenta: verde palo y el granate de la casa (#8A2233, el de teja). Los dos pasan de 3:1 sobre blanco.
-enum TonoFinanzas {
-    static let subeVerdePalo = Color(uiColor: UIColor(rgb: 0x4F8A63))
-    static let bajaGranate = Color(uiColor: UIColor(rgb: 0x8A2233))
-}
-
-/// 3.2: flecha pequeña de la tendencia de una cuenta en 60 días (1 sube, -1 baja, 0 estable: nada).
-struct FlechaTendencia: View {
-    let tendencia: Int
+/// 3.17: las pestañas de Finanzas, solo texto: la elegida, en negrita.
+struct PestanasTexto<Valor: Hashable>: View {
+    let opciones: [(valor: Valor, titulo: String)]
+    let elegida: Valor
+    let elegir: (Valor) -> Void
 
     var body: some View {
-        if tendencia != 0 {
-            Image(systemName: tendencia > 0 ? "arrow.up.right" : "arrow.down.right")
-                .font(Letra.pieFuerte).imageScale(.small)
-                .foregroundStyle(tendencia > 0 ? TonoFinanzas.subeVerdePalo : TonoFinanzas.bajaGranate)
-                .accessibilityLabel(tendencia > 0 ? "sube en los últimos 60 días." : "baja en los últimos 60 días.")
+        HStack(spacing: 0) {
+            ForEach(opciones, id: \.valor) { o in
+                let on = o.valor == elegida
+                if o.valor != opciones.first?.valor { Spacer(minLength: Medida.xs) }
+                Button { elegir(o.valor) } label: {
+                    // El ancho es siempre el de la negrita: al elegir, las demás no se mueven.
+                    Text(o.titulo).font(Letra.tituloTarjeta).opacity(on ? 1 : 0)
+                        .overlay(alignment: .leading) { if !on { Text(o.titulo).font(Letra.pestanaSuelta).foregroundStyle(Lienzo.tintaSecundaria).accessibilityHidden(true) } }
+                        .foregroundStyle(Lienzo.tinta).lineLimit(1).fixedSize()
+                        .frame(minHeight: Medida.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pulsable(0.96))
+                .accessibilityLabel(o.titulo)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
+        .padding(.horizontal, Medida.xxs)
+        .sensoryFeedback(.selection, trigger: elegida)
     }
 }
 
