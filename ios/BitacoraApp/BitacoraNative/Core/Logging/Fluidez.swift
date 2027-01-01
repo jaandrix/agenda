@@ -10,6 +10,7 @@ final class Fluidez: NSObject {
     private static let ventana: Double = 0.8
 
     static func vigilar(_ nombre: String) {
+        VigiaFrenazos.compartido.estoyEn(nombre)
         actual?.parar(anotando: false)
         actual = Fluidez(nombre)
     }

@@ -13,7 +13,15 @@ enum Medidas {
     private static var inicioApp: UInt64?
     private static var arranqueHecho = false
     static private(set) var valores: [String: [Double]] = {
-        (UserDefaults.standard.dictionary(forKey: clave) as? [String: [Double]]) ?? [:]
+        // Cada versión empieza de cero: mezcladas con las de la anterior, no decían si algo había mejorado.
+        let u = UserDefaults.standard
+        let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        guard u.string(forKey: clave + ".version") == version else {
+            u.set(version, forKey: clave + ".version")
+            u.removeObject(forKey: clave)
+            return [:]
+        }
+        return (u.dictionary(forKey: clave) as? [String: [Double]]) ?? [:]
     }()
 
     nonisolated static var ahora: UInt64 { DispatchTime.now().uptimeNanoseconds }
@@ -91,6 +99,7 @@ enum Medidas {
     static func borrar() {
         valores = [:]
         UserDefaults.standard.removeObject(forKey: clave)
+        VigiaFrenazos.compartido.borrar()
     }
 
     // Una línea por medida: mediana, mínimo, máximo y cuántas veces, como «MEDIDA|…» de la prueba para pegarlo igual.
@@ -100,6 +109,8 @@ enum Medidas {
             guard let l = valores[k]?.sorted(), !l.isEmpty else { continue }
             lineas.append(String(format: "MEDIDA|%@|%.1f|%.1f|%.1f", k, l[l.count / 2], l.first!, l.last!) + "|\(l.count)")
         }
+        let f = VigiaFrenazos.compartido.texto()
+        if !f.isEmpty { lineas.append(f) }
         for k in extra.keys.sorted() {
             lineas.append(String(format: "MOTOR|%@|%.1f", k, extra[k] ?? 0))
         }

@@ -52,6 +52,7 @@ struct MasView: View {
                                           "friends", "collectibles", "tags", "graph", "profesorado", "suggestions", "avisos"]
 
     var body: some View {
+        let _ = Repintes.nota("MasView")
         ScrollViewReader { lector in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {

@@ -30,6 +30,8 @@ enum DemoPortada {
         guard let entrada = e["BITACORA_ORDENES"], let salida = e["BITACORA_SALIDA"] else { return }
         let pestanas: [String: Pestana] = ["inicio": .inicio, "plan": .plan, "calendario": .calendario, "finanzas": .finanzas, "mas": .mas]
         Medidas.borrar()
+        Repintes.activo = true
+        var repintes: [String] = []
         var hechas = 0
         while !Task.isCancelled {
             let lineas = ((try? String(contentsOfFile: entrada, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
@@ -39,6 +41,10 @@ enum DemoPortada {
                 case "pestana": if let t = p.last.flatMap({ pestanas[$0] }) { c.tocarPestana(t) }
                 case "apartado": c.abrirApartado(p[1])
                 case "menu": c.rutaMas.append(p[1])
+                // «sitio x»: lo que pase desde ahora se apunta ahí; «repintes x»: lo repintado hasta ahora, a nombre de x.
+                case "sitio": VigiaFrenazos.compartido.estoyEn(p.dropFirst().joined(separator: " "))
+                case "repintes": repintes.append(Repintes.volcar(p.dropFirst().joined(separator: " ")))
+                case "estudio": try? ([VigiaFrenazos.compartido.texto(pilasPorSitio: 400)] + repintes).joined(separator: "\n").write(toFile: salida + ".estudio", atomically: true, encoding: .utf8)
                 case "medidas": try? Medidas.texto(cabecera: "recorrido").write(toFile: salida, atomically: true, encoding: .utf8)
                 default: break
                 }

@@ -31,6 +31,7 @@ struct NotasView: View {
     private var notaVacia: Bool { nota.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
+        let _ = Repintes.nota("NotasView")
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Medida.entreTarjetas) {
                 CabeceraPagina(titulo: "notas.", subtitulo: recuento)

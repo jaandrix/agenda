@@ -71,17 +71,40 @@ final class AppCoordinator {
         didSet {
             guard pestana != oldValue else { return }
             Fluidez.vigilar("abrir " + Medidas.nombre(pestana))
-            if pestana == .finanzas { antesDeFinanzas = oldValue }
+            apuntarPantalla()
+            if pestana == .finanzas { antesDeFinanzas = oldValue; desliz.entrar(desde: oldValue) }
+            else if oldValue == .finanzas, !desliz.saliendo { desliz.reiniciar() }
         }
     }
     // Finanzas no tiene hueco en la barra: lleva su botón de volver, a donde estabas.
     @ObservationIgnored private var antesDeFinanzas: Pestana = .mas
-    func volverDeFinanzas() { if pestana == .finanzas { pestana = antesDeFinanzas } }
+    let desliz = DeslizFinanzas()
+    /// Si se ve la pestaña a la que pertenece una pantalla (las hojas no cuelgan de ninguna: siempre). Mientras Finanzas sale
+    /// sigue a la vista: si no, volvería a «cuentas.» y arriba delante de los ojos.
+    func seVe(_ p: Pestana?) -> Bool {
+        guard let p else { return true }
+        return pestana == p || (p == .finanzas && desliz.activo)
+    }
+    // Con «apuntar.» abierto, y hasta que su teclado termina de bajar, lo de detrás no se recoloca.
+    var fondoFijo = false
+    var fondoQuieto: Bool {
+        if case .apuntar = modal { return true }
+        return fondoFijo
+    }
+    func volverDeFinanzas() {
+        guard pestana == .finanzas else { return }
+        let destino = antesDeFinanzas
+        desliz.salir(a: destino) { [weak self] in self?.pestana = destino }
+    }
+    func arrastrarFinanzas(_ parte: CGFloat) { if pestana == .finanzas { desliz.arrastrar(parte, sobre: antesDeFinanzas) } }
     var modal: Modal?
     // Lo que aún no es nativo: su página concreta de la web, a pantalla completa.
     var web: URL?
     // La pila de «más.»: los apartados se abren por su vista de la web («transporte», «events»...).
-    var rutaMas: [String] = [] { didSet { if rutaMas != oldValue, let v = rutaMas.last { Fluidez.vigilar("abrir " + Apartados.nombre(v)) } } }
+    var rutaMas: [String] = [] { didSet { if rutaMas != oldValue { apuntarPantalla(); if let v = rutaMas.last { Fluidez.vigilar("abrir " + Apartados.nombre(v)) } } } }
+    private func apuntarPantalla() {
+        MedidorDesplazar.compartido.pantalla = pestana == .mas ? (rutaMas.last.map(Apartados.nombre) ?? "menú") : Medidas.nombre(pestana)
+    }
     private(set) var bloqueada = false
     private(set) var velo = false
     private(set) var intenciones: [IntencionEntrante]

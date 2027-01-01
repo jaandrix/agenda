@@ -303,3 +303,22 @@ con un documento grande inventado.
 iPhone) y se escribe siempre como texto; `guardarRecetaCompra` con `pasos` vacío del todo es de una cola anterior y no borra
 los de la web. Renombrar o borrar un archivo encola `archivoDocumento` ({ viejo, nuevo }), que hace lo de
 `documentoCambiado`: `archivo` en las fichas y `recibo` en los movimientos.
+
+**3.14.2 (31-12-2026): Finanzas al tocar y su movimiento.** En los vídeos del iPhone la píldora se movía al momento y el
+contenido tardaba unos 0,3 s más: una espera puesta a propósito y montar la pestaña entera. Ahora las cuatro se montan en
+ratos muertos (`vivas`), siguen vivas sin ocupar sitio (`PestanaALaVista`) y solo se evalúan si cambia lo que pintan
+(`ClavePestana`: **lo que una pestaña nueva lea se añade ahí**); `alDia` evita recalcular lo ya hecho. Entrar y salir desliza
+como las páginas apiladas, también con el dedo (`DeslizFinanzas`, `CapaPantalla`). «medidas.» empieza de cero en cada versión.
+
+**3.15.0 (31-12-2026): fluidez.** Fuera las esperas puestas a propósito al tocar un día (0,26 s en Plan y en el mes, 0,17 s en
+Inicio; quedan 0,08 s para que la placa arranque limpia). Plan lee de antemano las dos semanas de alrededor (`adelantar`).
+Qué pestaña se ve y si «apuntar.» está abierto se preguntan al coordinador (`seVe`, `fondoQuieto`): **no volver a pasarlos
+por el entorno de las pilas**, cada cambio hacía mirar de nuevo todas sus vistas. `EnsayoApuntar` dibuja el modal una vez
+fuera de la pantalla. Cada versión nueva pasa sola el recorrido y se compara con `pruebas/ios-fluidez.json`
+(`pruebas/ios_fluidez.py`, `--guardar` para poner otra referencia).
+
+**Estudio de rendimiento (31-12-2026).** `VigiaFrenazos` apunta qué funciones ocupan el hilo principal cuando una vuelta pasa
+de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (ms de retraso por segundo: hasta 5 no se nota) y
+`Repintes` cuántas veces se vuelve a mirar cada pantalla (solo en el recorrido). En el simulador:
+`gh workflow run ios-capturas.yml -f estudio=true` (informe.txt). Del iPhone: pegar «copiar las medidas.» y
+`python pruebas/ios_frenazos.py medidas.txt simbolos.txt`, con los símbolos de esa misma compilación (artefacto `simbolos-dsym`).
