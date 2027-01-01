@@ -122,7 +122,7 @@ class MotorFinanzas(contexto: Context) {
 
     companion object {
         /// MotorFinanzas.archivos; app/build.gradle.kts comprueba que la lista es la del iPhone.
-        val ARCHIVOS = listOf("nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion",
+        val ARCHIVOS = listOf("iconos", "nucleo", "datos", "entradas", "finanzas", "finanzas-pro", "presupuesto", "suscripciones", "finanzas-resumen", "inversion",
             "finanzas-salud", "asistente", "objetivos")
         private val GUIONES = listOf("almacen.js", "finanzas-entorno.js") + ARCHIVOS.map { "$it.js" } + "finanzas-puente.js" + "objetivos-puente.js"
         private val CLAVES = listOf("financePro", "entries", "financeProfile", "investmentData")
