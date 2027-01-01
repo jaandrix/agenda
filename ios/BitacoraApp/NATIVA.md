@@ -330,3 +330,5 @@ se desplazaba otra pantalla) por leer `scenePhase` y `openURL` del entorno: **en
 Ocio, lo que más se atascaba al desplazarse: filas de cuatro sueltas (`FilaOcio`) en vez de una `LazyVGrid` dentro de una
 `LazyVStack`, y la portada que ya está en memoria se pinta en la primera pasada. Tocar la pantalla solo busca un teclado que
 cerrar si se ha entrado en un campo (`TecladoGlobal.campo`).
+**Las claves de `@AppStorage`, con guiones y sin puntos** (`ClavesAjustes` pasa las de antes): con un punto, SwiftUI no vigila solo
+esa clave y la pantalla se recalcula con cualquier cosa que se guarde en el iPhone. Le pasaba a Calendario.

@@ -9,7 +9,7 @@ struct ConexionesView: View {
     @State private var centros: [CentroConexion]?
     @State private var elegido: String?
     // 3.2: plegar la lista de relacionados se recuerda (en este iPhone) hasta que se vuelva a abrir.
-    @AppStorage("bitacora.conexiones.relacionados") private var relacionadosAbiertos = true
+    @AppStorage("bitacora-conexiones-relacionados") private var relacionadosAbiertos = true
 
     var body: some View {
         ScrollViewReader { lector in

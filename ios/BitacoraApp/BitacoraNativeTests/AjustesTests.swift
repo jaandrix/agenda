@@ -8,6 +8,25 @@ final class AjustesTests: XCTestCase {
 
     private func doc() throws -> DocumentoBitacora { try DocumentoBitacora(datos: Data(base.utf8)) }
 
+    // 3.16: las claves pasan de puntos a guiones sin perder lo que cada uno tenía elegido.
+    func testLasClavesViejasPasanAGuiones() throws {
+        let suite = "prueba-claves"
+        let u = try XCTUnwrap(UserDefaults(suiteName: suite))
+        u.removePersistentDomain(forName: suite)
+        defer { u.removePersistentDomain(forName: suite) }
+        u.set("semana", forKey: "bitacora.calendario.modo")
+        u.set(7, forKey: "bitacora.toquesMenu")
+        u.set("oscuro", forKey: "bitacora.apariencia")
+        u.set("claro", forKey: "bitacora-apariencia")
+        ClavesAjustes.pasarAGuiones(u)
+        ClavesAjustes.pasarAGuiones(u)
+        XCTAssertEqual(u.string(forKey: "bitacora-calendario-modo"), "semana")
+        XCTAssertEqual(u.integer(forKey: "bitacora-toquesMenu"), 7)
+        XCTAssertEqual(u.string(forKey: "bitacora-apariencia"), "claro")
+        XCTAssertNil(u.object(forKey: "bitacora.calendario.modo"))
+        XCTAssertFalse(ClavesAjustes.nuevas.values.contains { $0.contains(".") })
+    }
+
     func testApagarYEncenderAvisoEsIdempotente() throws {
         let d = try doc()
         let apagar = OperacionesAjustes.avisoOp(tipo: "eventos", activo: false)

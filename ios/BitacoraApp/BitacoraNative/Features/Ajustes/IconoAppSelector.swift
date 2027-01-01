@@ -18,7 +18,7 @@ struct IconoAppSelector: View {
         Opcion(nombre: "IconoClaro", muestra: "MuestraIconoClaro", titulo: "claro."),
     ]
 
-    static let claveElegido = "bitacora.iconoApp"
+    static let claveElegido = "bitacora-iconoApp"
     static func muestra(de nombre: String) -> String {
         opciones.first { ($0.nombre ?? "") == nombre }?.muestra ?? "MuestraIconoElegido"
     }

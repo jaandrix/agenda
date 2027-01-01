@@ -36,7 +36,7 @@ enum TemaElegido: String, CaseIterable, Identifiable {
 // 3.6: apariencia de «bitácora.» (claro, oscuro o la del iPhone). Se guarda en este iPhone.
 enum Apariencia: String, CaseIterable, Identifiable {
     case sistema, claro, oscuro
-    static let clave = "bitacora.apariencia"
+    static let clave = "bitacora-apariencia"
     static var elegida: Apariencia { UserDefaults.standard.string(forKey: clave).flatMap(Apariencia.init(rawValue:)) ?? .sistema }
     var id: String { rawValue }
     var nombre: String { self == .sistema ? "como el iphone." : rawValue + "." }

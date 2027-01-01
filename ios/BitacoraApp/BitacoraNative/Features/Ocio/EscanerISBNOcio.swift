@@ -277,7 +277,7 @@ struct HojaEscanerOcio: View {
         self.tipo = tipo
         self.existentes = existentes
         self.anadir = anadir
-        _visto = AppStorage(wrappedValue: false, tipo == "game" ? "ocio.escanerJuegosVisto" : "ocio.escanerVisto")
+        _visto = AppStorage(wrappedValue: false, tipo == "game" ? "ocio-escanerJuegosVisto" : "ocio-escanerVisto")
         _estado = State(initialValue: tipo == "game" ? "Por jugar" : "Por leer")
         _modoJuego = State(initialValue: tipo == "game")
     }

@@ -78,7 +78,7 @@ struct ObjetivosView: View {
     @State private var leida: PantallaObjetivos?
     @State private var abierto: ObjetivoAbierto?
     @State private var edicion: EdicionObjetivo?
-    @AppStorage("bitacora.objetivos.filtro") private var filtro: FiltroObjetivos = .enCurso
+    @AppStorage("bitacora-objetivos-filtro") private var filtro: FiltroObjetivos = .enCurso
 
     var body: some View {
         ScrollView {

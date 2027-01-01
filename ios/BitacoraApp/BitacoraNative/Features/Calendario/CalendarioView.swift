@@ -64,9 +64,9 @@ struct CalendarioView: View {
     // 3.0.1: las tareas del día elegido (solo para verlas: se marcan en Plan e Inicio).
     @State private var tareasDia: [TareaPlan] = []
     @State private var borrandoTarea: TareaPlan?
-    @AppStorage("bitacora.calendario.modo") private var modoGuardado = ModoCalendario.diario.rawValue
+    @AppStorage("bitacora-calendario-modo") private var modoGuardado = ModoCalendario.diario.rawValue
     // Días cuyo plegado difiere del de serie («2026-12-09=0,2026-12-01=1»): 1 abierto, 0 plegado.
-    @AppStorage("bitacora.calendario.plegado") private var plegadoGuardado = ""
+    @AppStorage("bitacora-calendario-plegado") private var plegadoGuardado = ""
     @State private var verPasados = false
     @State private var extras: [LocalDay: ExtrasDia] = [:]
     @State private var tareasMes: [LocalDay: [TareaPlan]] = [:]

@@ -12,6 +12,7 @@ struct BitacoraNativeApp: App {
     // con la letra del sistema aunque Poppins estuviera cargada.
     init() {
         Medidas.abrirApp()
+        ClavesAjustes.pasarAGuiones()
         UserDefaults.standard.removeObject(forKey: "bitacora.glass")
         func poppins(_ nombre: String, _ tamano: CGFloat, _ estilo: UIFont.TextStyle) -> UIFont {
             UIFontMetrics(forTextStyle: estilo).scaledFont(for: UIFont(name: nombre, size: tamano) ?? .systemFont(ofSize: tamano))
@@ -135,8 +136,8 @@ struct PrincipalView: View {
     @State private var masUsados: [Apartado]?
     // 3.8: la primera vez que se nota que «menú.» se usa a toques (tres), un aviso explica la pulsación larga. Sale una
     // sola vez: al cerrarlo, o en cuanto se mantiene pulsado «menú.», queda visto para siempre.
-    @AppStorage("bitacora.pistaMasUsadosVista") private var pistaVista = false
-    @AppStorage("bitacora.toquesMenu") private var toquesMenu = 0
+    @AppStorage("bitacora-pistaMasUsadosVista") private var pistaVista = false
+    @AppStorage("bitacora-toquesMenu") private var toquesMenu = 0
     @State private var verPista = false
     @Environment(\.scenePhase) private var fase
     @State private var teclado = false

@@ -50,7 +50,7 @@ final class RecorridoUITests: XCTestCase {
         salida = tmp.appendingPathComponent("medidas-\(UUID().uuidString).txt")
         try FileManager.default.createDirectory(at: Self.carpeta, withIntermediateDirectories: true)
         app = XCUIApplication()
-        app.launchArguments = ["-bitacora.pistaMasUsadosVista", "YES", "-bitacora.apariencia", "claro"]
+        app.launchArguments = ["-bitacora-pistaMasUsadosVista", "YES", "-bitacora-apariencia", "claro"]
         app.launchEnvironment = ["BITACORA_DEMO_ARCHIVO": documento.path, "BITACORA_ORDENES": ordenes.path, "BITACORA_SALIDA": salida.path]
         app.launch()
         sleep(8)

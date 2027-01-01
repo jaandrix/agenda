@@ -32,7 +32,7 @@ final class CapturasPortadaUITests: XCTestCase {
         for apariencia in ["claro", "oscuro"] {
             for pestana in ["inicio", "plan", "calendario", "finanzas"] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-bitacora.apariencia", apariencia]
+                app.launchArguments = ["-bitacora-apariencia", apariencia]
                 app.launchEnvironment = ["BITACORA_DEMO": documento, "BITACORA_PESTANA": pestana]
                 app.launch()
                 // Que llegue el documento, se pinte y acaben las entradas.
