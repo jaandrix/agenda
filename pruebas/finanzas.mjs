@@ -1343,3 +1343,23 @@ test('suscripción que sube de precio: avisa con el cargo del banco y no con el 
     assert.equal(Math.round(r[0].alAno * 100), 2400);
     assert.deepEqual(r.slice(1), [null, null, null]);
 });
+
+test('ingresos y gastos: solo meses terminados, en cero los vacíos, y sin contar traspasos ni inversiones', () => {
+    const { run } = cargarApp();
+    const r = JSON.parse(run(`
+        const mes = k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return isoLocal(d).slice(0, 7); };
+        const mov = (id, k, type, amount, x) => ({ id, date: mes(k) + '-05', account: 'bancos', type, amount, category: null, note: id, ...x });
+        financePro.transactions = [mov('a', 3, 'income', 1000), mov('b', 3, 'expense', 400), mov('c', 3, 'transfer', 300, { transferTo: 'efectivo' }), mov('d', 3, 'expense', 90, { ahorro: true }),
+            mov('e', 1, 'income', 500), mov('f', 1, 'expense', 650), mov('g', 0, 'income', 9999)];
+        invalidarCachesDerivadas();
+        financeGrafVer = 'flujo'; financeProChartRange = '1m';
+        const html = renderFinanzasGrafica(false);
+        const sal = { s: financeFlujoSerie(null).map(m => [m.entra, m.sale]), dos: financeFlujoSerie(2).length, rango: window._finGraf.rango.key, cab: financeFlujoCabecera().cifra, hayUnMes: html.includes(\`hidden onclick="financeProSetChartRange('1m')"\`) };
+        financeGrafVer = 'patrimonio'; financeProChartRange = '6m';
+        JSON.stringify(sal)`));
+    assert.deepEqual(r.s, [[1000, 400], [0, 0], [500, 650]]);
+    assert.equal(r.dos, 2);
+    assert.equal(r.rango, '3m');
+    assert.match(r.cab, /^\+150,00/);
+    assert.ok(r.hayUnMes);
+});

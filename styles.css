@@ -8159,7 +8159,7 @@ body.papel .asig-estado.vencido { color:#a3243b; }
 .fin-graf svg { display:block; overflow:visible; }
 .fin-graf text { font-family:var(--font-family); font-size:11px; fill:var(--text-secondary); }
 .fin-linea { stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
-.fin-base { stroke:var(--text-secondary); stroke-dasharray:3 4; opacity:.6; }
+.fin-rejilla { stroke:var(--text-primary); stroke-opacity:.08; }
 .fin-cursor { stroke:var(--text-primary); stroke-width:1; }
 .fin-fin-halo { fill:var(--bg-card); }
 .fin-fin { fill:var(--text-primary); }
@@ -8996,9 +8996,7 @@ body.acuarela .cal-month-cell.is-today .cal-num, body.acuarela .planner-action-c
 .fin-res-activo.con-ficha:hover .fin-res-activo-nombre { color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; }
 
 /* 04-11: la gráfica principal con el estilo de «camino al objetivo»; lo que se puede pulsar va subrayado */
-.fin-area { opacity:.07; }
 .fin-linea { stroke-width:2; }
-.fin-base { stroke-dasharray:2 4; opacity:.8; }
 .fin-res-activo.con-ficha .fin-res-activo-nombre { color:var(--text-primary); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px; }
 .investment-account-main[role="button"] .investment-account-name { text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px; }
 .fin-res-sub-tesela[role="button"] { cursor:pointer; }
