@@ -268,16 +268,16 @@ struct CasillaMarcar: View {
             }
             marcar()
         } label: {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            Circle()
                 .fill(hecha ? Lienzo.oscuro : Lienzo.tarjeta)
-                .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(hecha ? Lienzo.oscuro : Lienzo.filoFuerte, lineWidth: 1.5) }
+                .overlay { Circle().strokeBorder(hecha ? Lienzo.oscuro : Lienzo.filoFuerte, lineWidth: 1.5) }
                 .overlay {
                     if hecha {
                         Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Lienzo.sobreOscuro)
                             .transition(.scale(scale: 0.3).combined(with: .opacity))
                     }
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
                 .scaleEffect(sello ? 1.15 : 1)
                 .frame(width: Medida.toque, height: Medida.toque)
                 .contentShape(Rectangle())

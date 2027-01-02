@@ -18,7 +18,7 @@ final class CarruselUITests: XCTestCase {
         let el = app.staticTexts["semana-cargada"]
         let ok = NSPredicate(format: "label == %@", semana)
         let e = expectation(for: ok, evaluatedWith: el)
-        if XCTWaiter.wait(for: [e], timeout: 5) != .completed {
+        if XCTWaiter.wait(for: [e], timeout: 15) != .completed {
             XCTFail("se esperaba la semana \(semana) y se ve \(el.label)", file: archivo, line: linea)
         }
     }

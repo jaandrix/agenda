@@ -3,7 +3,9 @@ import SwiftUI
 // Piezas propias de Inicio. TipoPunto, Letra.dia y la cabecera de portada viven ya en DesignSystem/V2.
 
 enum MedidaInicio {
-    static let alturaSemana: CGFloat = 76
+    static let alturaSemana: CGFloat = 78
+    static let letraDia: CGFloat = 26, circuloDia: CGFloat = 40   // la letra del día y el círculo del elegido
+    static let sobreElMar: CGFloat = 110                          // para que lo último suba por encima de las olas
     static let avatar: CGFloat = 32
     static let puntoSemana: CGFloat = 4.5
     static let puntoFila: CGFloat = 8
@@ -35,125 +37,49 @@ struct TituloSeccion: View {
     }
 }
 
-// Una tarea del día en su tarjeta blanca: casilla a la izquierda (solo marca), el resto abre la tarea.
-struct FilaTareaInicio: View {
-    let hora: String?
-    let titulo: String
-    var notas = ""
-    let hecha: Bool
-    var arrastrada = false
-    var subtareas = 0
-    var subHechas = 0
-    // 3.5: la fecha límite (LimiteTareaOp.texto); en naranja si vence hoy o ya venció.
-    var plazo: String?
-    var plazoUrgente = false
-    let marcar: () -> Void
-    let abrir: () -> Void
-
-    private var detalle: String? {
-        var partes: [String] = []
-        if arrastrada && !hecha { partes.append("de antes.") }
-        if let plazo, !hecha { partes.append(plazo) }
-        if subtareas > 0 { partes.append("\(subHechas)/\(subtareas)") }
-        if !notas.isEmpty { partes.append(notas) }
-        return partes.isEmpty ? nil : partes.joined(separator: ", ")
-    }
-
+// Rótulo suave entre bloques de Inicio: «sin hora.», «mañana.».
+struct TituloSuave: View {
+    let texto: String
     var body: some View {
-        HStack(spacing: 0) {
-            CasillaMarcar(hecha: hecha, marcar: marcar)
-            Button(action: abrir) {
-                HStack(alignment: .center, spacing: Medida.s) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(titulo).font(Letra.cuerpoFuerte)
-                            .foregroundStyle(hecha ? Lienzo.tintaTerciaria : Lienzo.tinta)
-                            .strikethrough(hecha, color: Lienzo.tintaTerciaria)
-                            .lineLimit(2).multilineTextAlignment(.leading)
-                        if let detalle {
-                            Text(detalle).font(Letra.pie)
-                                .foregroundStyle((arrastrada || (plazoUrgente && plazo != nil)) && !hecha ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: Medida.xs)
-                    if let hora { Text(hora).font(Letra.hora).foregroundStyle(Lienzo.tintaSecundaria) }
-                }
-                .frame(maxWidth: .infinity, minHeight: Medida.toque, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pulsable(0.98))
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("abrir la tarea")
-        }
-        .padding(.trailing, Medida.s)
-        .tarjeta(relleno: Medida.xxs, radio: Medida.radioFila)
-        .animation(Muelle.rapido, value: hecha)
+        Text(texto).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria).padding(.horizontal, Medida.xxs).accessibilityAddTraits(.isHeader)
     }
 }
 
-// Un evento del día: puntito del color de su tipo, título, detalle y hora pequeña a la derecha.
-struct FilaEventoInicio: View {
-    let hora: String?
-    let titulo: String
-    var detalle = ""
-    var tipo: TipoPunto = .evento
-    var suave = false
-    var entradas = 0
-    // 3.4: con el evento y su día, la pastilla «qr.» abre las entradas sin pasar por la ficha.
-    var evento: EventoDia?
-    var dia: LocalDay?
-    var abrir: (() -> Void)?
+// 3.17: una cosa del día en la lista: la hora, el punto de su ámbito y el título.
+struct FilaDia: View {
+    let cosa: VistaInicio.Cosa
+    var proxima = false
+    var plazo: (texto: String, urgente: Bool)?
 
-    // 3.2, «pastel.»: el evento va en la tarjeta rellena de su tipo y la segunda línea en el tono oscuro de ese color.
-    // Lo suave (pagos) sigue en blanco.
-    private var tipoTarjeta: TipoPunto { suave ? .otro : tipo }
-    private var tintaDetalle: Color { tipoTarjeta.tintaDe(evento: evento?.tipoEvento) }
-
-    private var contenido: some View {
-        HStack(spacing: 0) {
-            // 3.7: con categoría, su símbolo en el color del tipo; sin ella, el puntito de siempre.
-            Group {
-                if let imagen = CategoriaEvento.imagenFila(evento?.tipoEvento) {
-                    Image(imagen).resizable().scaledToFit().frame(width: 14, height: 14).foregroundStyle(tipo.color)
-                } else {
-                    Puntito(color: suave ? Lienzo.tintaTerciaria : tipo.color, tamano: MedidaInicio.puntoFila)
-                }
-            }
-                .frame(width: Medida.iconoPequeno, height: Medida.iconoPequeno)
-                .background(tipoTarjeta.relleno == nil ? Color.clear : Lienzo.sobreRelleno,
-                            in: RoundedRectangle(cornerRadius: Medida.concentrico(Medida.radioFila, relleno: Medida.xs), style: .continuous))
-                .frame(width: Medida.toque, height: Medida.toque)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titulo).font(Letra.cuerpoFuerte).foregroundStyle(suave ? Lienzo.tintaSecundaria : Lienzo.tinta)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                if !detalle.isEmpty {
-                    Text(detalle).font(Letra.pie).foregroundStyle(tintaDetalle).lineLimit(2)
-                }
-            }
-            Spacer(minLength: Medida.xs)
-            if entradas > 0 {
-                if let evento, let dia {
-                    BotonQRDirecto(evento: evento, dia: dia, texto: "qr.", tono: tipoTarjeta.relleno == nil ? .sutil : .blanco).padding(.trailing, Medida.xs)
-                } else {
-                    Chip(texto: "qr.", tono: tipoTarjeta.relleno == nil ? .sutil : .blanco, icono: "qrcode").padding(.trailing, Medida.xs)
-                }
-            }
-            if let hora { Text(hora).font(Letra.hora).foregroundStyle(tintaDetalle) }
-        }
-        .frame(minHeight: Medida.toque)
-        .padding(.trailing, Medida.s)
-        .tarjetaTipo(tipoTarjeta, evento: evento?.tipoEvento, relleno: Medida.xxs, radio: Medida.radioFila)
-        .contentShape(RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous))
-        .accessibilityElement(children: .combine)
+    private var detalle: String {
+        var p: [String] = []
+        if cosa.acento && !cosa.hecha { p.append("de antes") }
+        if let plazo, !cosa.hecha { p.append(plazo.texto) }
+        if let t = cosa.tarea, t.subtareas > 0 { p.append("\(t.subHechas)/\(t.subtareas)") }
+        if !cosa.notas.isEmpty { p.append(cosa.notas) }
+        return p.joined(separator: ", ")
     }
 
     var body: some View {
-        if let abrir {
-            Button(action: abrir) { contenido }
-                .buttonStyle(.pulsable(0.98))
-                .accessibilityHint("abrir el evento")
-        } else {
-            contenido
+        HStack(spacing: Medida.s) {
+            if let h = cosa.hora {
+                Text(h).font(proxima ? Letra.horaFuerte : Letra.hora).foregroundStyle(proxima ? Lienzo.tinta : Lienzo.tintaSecundaria)
+                    .frame(minWidth: 38, alignment: .leading)
+            }
+            Puntito(color: cosa.suave ? Lienzo.tintaTerciaria : cosa.ambito.punto, tamano: MedidaInicio.puntoFila)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(cosa.titulo).font(Letra.cuerpoFuerte)
+                    .foregroundStyle(cosa.hecha || cosa.suave ? Lienzo.tintaSecundaria : Lienzo.tinta)
+                    .strikethrough(cosa.hecha, color: Lienzo.tintaTerciaria)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                if !detalle.isEmpty {
+                    Text(detalle).font(Letra.pie).lineLimit(1)
+                        .foregroundStyle((cosa.acento || plazo?.urgente == true) && !cosa.hecha ? Lienzo.naranjaProfundo : Lienzo.tintaSecundaria)
+                }
+            }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }

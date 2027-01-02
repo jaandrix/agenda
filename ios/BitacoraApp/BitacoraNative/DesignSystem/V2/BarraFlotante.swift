@@ -1,8 +1,7 @@
 import SwiftUI
 
-// Barra de abajo flotante (foto 4): una cápsula de cristal separada del borde del iPhone, con una píldora blanca que se
-// desliza a la pestaña activa (matchedGeometryEffect) y, a su derecha, el botón de apuntar en óvalo. La activa enseña su
-// nombre; las demás, solo el icono. Nunca sube con el teclado: el armazón la esconde mientras está abierto.
+// La barra de abajo (3.17, como la web): de lado a lado, con cada icono y su nombre y el botón de apuntar en medio. No lleva
+// fondo: lo pone el armazón (el mar en Inicio, blanco en lo demás). Nunca sube con el teclado: el armazón la esconde.
 struct BarraFlotante: View {
     struct Pestana: Identifiable, Equatable {
         let id: String
@@ -19,31 +18,20 @@ struct BarraFlotante: View {
     /// La pestaña cuyo marco se publica en AnclaMenuKey (para anclar el bocadillo de «más usados»).
     var anclada: String? = "mas"
 
-    @Namespace private var espacio
     @State private var largo: String?
     // 3.8.2 (rendimiento): la pestaña cambia al apoyar el dedo, no al soltarlo; el toque que llega al soltar se ignora.
     @GestureState private var dedo: String?
     @State private var apoyo: (id: String, en: Date)?
-    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
 
     var body: some View {
-        HStack(spacing: Medida.s) {
-            HStack(spacing: 2) {
-                ForEach(pestanas) { boton($0) }
+        HStack(spacing: 0) {
+            ForEach(Array(pestanas.enumerated()), id: \.element.id) { i, p in
+                if i == pestanas.count / 2 { BotonApuntar(accion: apuntar).frame(maxWidth: .infinity) }
+                boton(p)
             }
-            .padding(5)
-            .frame(height: Medida.alturaBarra)
-            .background {
-                // 3.8.2: sin material (el desenfoque se recalculaba en cada fotograma con lo que se mueve debajo).
-                Capsule().fill(Lienzo.tarjeta)
-                    .overlay(Capsule().fill(Lienzo.sutil.opacity(0.72)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.6), lineWidth: 0.5))
-                    .sombra(.flotante)
-            }
-            BotonApuntar(accion: apuntar)
         }
-        .padding(.horizontal, Medida.margen)
-        .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: activa)
+        .padding(.horizontal, Medida.xxs)
+        .frame(height: Medida.alturaBarra)
         .sensoryFeedback(.selection, trigger: activa)
     }
 
@@ -54,33 +42,15 @@ struct BarraFlotante: View {
             if let a = apoyo, a.id == p.id, Date().timeIntervalSince(a.en) < 5 { apoyo = nil; return }
             elegir(p.id)
         } label: {
-            HStack(spacing: 5) {
-                Icono(id: p.icono, activo: on, detalle: on ? Lienzo.tintaPildora : Lienzo.naranja)
-                    .scaleEffect(0.82)
-                    .frame(width: 20, height: 20)
-                if on {
-                    // 3.0.1: «calendario» se cortaba. La activa tiene prioridad de ancho y, si aun así no cabe (iPhone
-                    // estrecho), la letra encoge un poco antes que cortarse.
-                    Text(p.titulo).font(Letra.pestana).lineLimit(1).minimumScaleFactor(0.78)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)),
-                                                removal: .opacity))
-                }
+            VStack(spacing: 5) {
+                Icono(id: p.icono, activo: on)
+                Text(p.titulo + ".").font(on ? Letra.etiqueta : Letra.mini).lineLimit(1).minimumScaleFactor(0.78)
             }
-            .foregroundStyle(on ? Lienzo.tintaPildora : Lienzo.tintaSecundaria)
-            .padding(.horizontal, on ? 13 : 0)
-            .frame(maxWidth: on ? nil : .infinity, maxHeight: .infinity)
-            .frame(minWidth: 44)
-            .background {
-                if on {
-                    Capsule().fill(Lienzo.pildoraActiva)
-                        .shadow(color: .black.opacity(0.07), radius: 6, x: 0, y: 2)
-                        .matchedGeometryEffect(id: "pildora", in: espacio)
-                }
-            }
-            .contentShape(Capsule())
+            .foregroundStyle(on ? Lienzo.tinta : Lienzo.tintaBarra)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(Pulsable(escala: 0.9, haptica: false))
-        .layoutPriority(on ? 1 : 0)
         .accessibilityLabel(p.titulo)
         .accessibilityAddTraits(on ? .isSelected : [])
         .simultaneousGesture(DragGesture(minimumDistance: 0).updating($dedo) { _, estado, _ in

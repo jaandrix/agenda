@@ -67,6 +67,8 @@ struct MasOpcionesView: View {
     @Environment(\.dismiss) private var cerrar
     let opcion: OpcionFinanzas
     let oculto: Bool
+    /// «ajustar el saldo» desde la hoja de una cuenta: ya viene elegida.
+    var cuentaInicial: String?
 
     @State private var m: ModeloGestion?
     @State private var aviso: String?
@@ -115,6 +117,7 @@ struct MasOpcionesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cerrar.") { cerrar() } } }
             .disabled(trabajando)
+            .onAppear { if let cuentaInicial { cuentaAjuste = cuentaInicial } }
             .tareaDeDatos() { await recargar() }
             .alert("finanzas.", isPresented: Binding(get: { aviso != nil }, set: { if !$0 { aviso = nil } })) {
                 Button("aceptar.", role: .cancel) { aviso = nil }

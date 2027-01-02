@@ -9,7 +9,7 @@ import CryptoKit
 // día en tarjetas blancas. Los datos y las escrituras no cambian.
 
 enum HojaFinanzas: Identifiable {
-    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud, nuevaInversion, inversionDesde
+    case importar, buscar, gestor, editarSuscripcion(String?), permitir, revisar, opcion(OpcionFinanzas), presupuesto, objetivo, inversion(String), salud, nuevaInversion, inversionDesde, cuenta(String), ajustar(String)
     var id: String {
         switch self {
         case .importar: return "importar"
@@ -25,6 +25,8 @@ enum HojaFinanzas: Identifiable {
         case .salud: return "salud"
         case .nuevaInversion: return "nuevaInversion"
         case .inversionDesde: return "inversionDesde"
+        case .cuenta(let id): return "cuenta:" + id
+        case .ajustar(let id): return "ajustar:" + id
         }
     }
 }
@@ -70,7 +72,7 @@ struct FinanzasView: View {
     }
     private var escondido: Bool { oculto ? !ver : tapar }
 
-    // En el segmento caben cuatro si «planificación.» se queda en «plan.».
+    // Caben cuatro si «planificación.» se queda en «plan.».
     private static let titulosSegmento: [PestanaFinanzas: String] = [.cuentas: "cuentas.", .planificacion: "plan.", .movimientos: "movimientos.", .resumen: "resumen."]
 
     var body: some View {
@@ -80,22 +82,20 @@ struct FinanzasView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     cabecera
                         .id("arriba")
-                    SegmentoCapsula(opciones: PestanaFinanzas.allCases.map { SegmentoCapsula<PestanaFinanzas>.Opcion(valor: $0, titulo: Self.titulosSegmento[$0] ?? $0.titulo) },
-                                    elegido: Binding(get: { segmento }, set: { p in
-                                        guard p != segmento else { return }
-                                        Fluidez.vigilar("finanzas " + (Self.titulosSegmento[p] ?? ""))
-                                        segmento = p
-                                        // El muelle es solo de la píldora: animar también el alto recolocaba la página entera.
-                                        var quieto = Transaction()
-                                        quieto.disablesAnimations = true
-                                        withTransaction(quieto) {
-                                            vivas.insert(p)
-                                            pestanaGuardada = p.rawValue
-                                            scroll.scrollTo("arriba", anchor: .top)
-                                        }
-                                    }),
-                                    sobreBlanco: false)
-                        .padding(.top, Medida.m)
+                    PestanasTexto(opciones: PestanaFinanzas.allCases.map { ($0, Self.titulosSegmento[$0] ?? $0.titulo) }, elegida: segmento) { p in
+                        guard p != segmento else { return }
+                        Fluidez.vigilar("finanzas " + (Self.titulosSegmento[p] ?? ""))
+                        // Sin muelle: animar el alto recolocaba la página entera.
+                        var quieto = Transaction()
+                        quieto.disablesAnimations = true
+                        withTransaction(quieto) {
+                            segmento = p
+                            vivas.insert(p)
+                            pestanaGuardada = p.rawValue
+                            scroll.scrollTo("arriba", anchor: .top)
+                        }
+                    }
+                        .padding(.top, Medida.xs)
                     ZStack(alignment: .top) {
                         ForEach(PestanaFinanzas.allCases.filter { vivas.contains($0) || $0 == pestana }) { t in
                             PestanaViva(clave: clave(t)) { contenido(t) }
@@ -229,6 +229,13 @@ struct FinanzasView: View {
         case .revisar: RevisarMovimientosView(oculto: escondido) { f in hoja = nil; abrirTrasCerrar(f) }
         case .opcion(let o): MasOpcionesView(opcion: o, oculto: escondido)
         case .presupuesto: EditorPresupuestoView()
+        case .ajustar(let id): MasOpcionesView(opcion: .ajustar, oculto: escondido, cuentaInicial: id)
+        case .cuenta(let id):
+            if let cta = cuentas?.cuentas.first(where: { $0.id == id }) {
+                FichaCuentaFin(cta: cta, oculto: escondido, abrir: { f in hoja = nil; abrirTrasCerrar(f) },
+                               movimiento: { hoja = nil; Task { try? await Task.sleep(nanoseconds: 450_000_000); c.modal = .movimiento(OperacionBitacora.nuevoIdMovimiento(), tipo: "expense", cuenta: id) } },
+                               ajustar: { Task { hoja = nil; try? await Task.sleep(nanoseconds: 450_000_000); hoja = .ajustar(id) } })
+            }
         case .objetivo: ObjetivoPatrimonioView()
         case .inversion(let id): FichaInversionView(id: id, oculto: escondido)
         case .nuevaInversion: NuevaInversionView { nueva in Task { try? await Task.sleep(nanoseconds: 450_000_000); hoja = .inversion(nueva) } }
@@ -717,6 +724,9 @@ private struct PestanaCuentas: View {
             BotonAcceso(titulo: "importar.", icono: "bank") { hoja = .importar }
         }
         .padding(.top, Medida.m)
+        // 3.17: todo tu dinero en mosaico (renderPatrimonioMovil); los avisos, debajo.
+        MosaicoCuentas(cuentas: m.cuentas, p: m.patrimonio, oculto: oculto, cuenta: { hoja = .cuenta($0) }, inversion: { hoja = .inversion($0) },
+                       nueva: { hoja = .nuevaInversion })
         if m.porAjustar.n > 0 || !m.porAjustar.incidencias.isEmpty { AvisoPorAjustar(p: m.porAjustar) { hoja = .revisar } }
         if let s = m.salud { AvisoSalud(s: s) { hoja = .salud } }
         // renderAvisoPresupuestos
@@ -750,18 +760,6 @@ private struct PestanaCuentas: View {
                               texto: "unos \(din(s.importe)) cada mes, hacia el día \(s.dia) (\(s.meses) meses seguidos).",
                               botones: [("añadir.", { detectada(s.clave, "anadir") }), ("no es.", { detectada(s.clave, "ignorar") })])
         }
-        if !m.cuentas.isEmpty {
-            TarjetaSeccion(titulo: "cuentas.", enTarjeta: false) {
-                // 3.4 (petición de Alejandro: «es lo que más se mira»): las cuentas como tarjetas de cartera, dos por fila.
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Medida.s), GridItem(.flexible(), spacing: Medida.s)], spacing: Medida.s) {
-                    ForEach(Array(m.cuentas.enumerated()), id: \.element.id) { i, cta in TarjetaCuentaFin(cta: cta, oculto: oculto, indice: i) }
-                }
-            }
-        }
-        // 3.6: todo tu dinero (renderPatrimonioMovil): lo apartado y cada cuenta de inversión con horizonte, riesgo y en directo.
-        if let p = m.patrimonio {
-            TodoTuDinero(p: p, oculto: oculto, abrir: { hoja = .inversion($0) }, nueva: { hoja = .nuevaInversion })
-        }
     }
 
     private func tarjetaSugerencia(titulo: String, texto: String, botones: [(String, () -> Void)]) -> some View {
@@ -777,60 +775,6 @@ private struct PestanaCuentas: View {
         }
         .tarjeta()
         .padding(.top, Medida.s)
-    }
-}
-
-// 3.4: cada cuenta es una tarjeta de cartera. La primera (la principal) va en carbón, como una tarjeta del banco; las
-// demás, en los pastel de la app. Arriba su icono y la tendencia; abajo el nombre, el saldo grande y lo que cambió en 60 días.
-private struct TarjetaCuentaFin: View {
-    let cta: ModeloCuentas.Cuenta
-    let oculto: Bool
-    let indice: Int
-
-    private static let tonos: [TipoPunto] = [.dinero, .estudio, .viaje, .cumple, .evento]
-    private var oscura: Bool { indice == 0 }
-    private var tono: TipoPunto { Self.tonos[max(indice - 1, 0) % Self.tonos.count] }
-    private var relleno: Color { oscura ? Lienzo.oscuro : (tono.relleno ?? Lienzo.tarjeta) }
-    private var tinta: Color { oscura ? Lienzo.sobreOscuro : Lienzo.tinta }
-    private var tintaSuave: Color { oscura ? Lienzo.sobreOscuroSuave : tono.tintaRelleno }
-
-    private var icono: String {
-        switch cta.id {
-        case "efectivo": return "coin"
-        case "online": return "phone"
-        default: return "bank"
-        }
-    }
-    private var detalle: String {
-        guard let d = cta.cambio60, !oculto else { return "" }
-        if abs(d) < 0.005 { return "igual que hace 60 días." }
-        return CifraFin.texto(d, oculto: false, signo: true) + " en 60 días."
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Medida.xxs) {
-            HStack {
-                IconoFinanzas(clave: icono)
-                Spacer(minLength: 0)
-                if !oculto { FlechaTendencia(tendencia: cta.tendencia ?? 0) }
-            }
-            Spacer(minLength: Medida.s)
-            Text(cta.nombre.lowercased() + ".").font(Letra.pieFuerte).foregroundStyle(tintaSuave).lineLimit(1)
-            Text(CifraFin.texto(cta.saldo, oculto: oculto)).font(Letra.numeroGrande)
-                .foregroundStyle(cta.saldo < 0 ? Lienzo.negativo : tinta)
-                .lineLimit(1).minimumScaleFactor(0.55)
-                .contentTransition(.numericText())
-            if !detalle.isEmpty {
-                Text(detalle).font(Letra.pie).monospacedDigit().foregroundStyle(tintaSuave).lineLimit(1).minimumScaleFactor(0.8)
-            }
-        }
-        .padding(Medida.rellenoTarjeta)
-        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-        .background(relleno, in: RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous))
-        .overlay {
-            if !oscura { RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous).strokeBorder(Lienzo.filo) }
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

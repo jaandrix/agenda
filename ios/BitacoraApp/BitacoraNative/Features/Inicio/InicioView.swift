@@ -14,6 +14,7 @@ struct VistaInicio: Equatable {
         var suave = false
         var entradas = 0
         var evento: EventoDia?
+        var ambito: Ambito { tarea.map { Ambito.de($0) } ?? evento.map { Ambito.de($0) } ?? .dia }
     }
     let hoy: LocalDay
     let semana: [LocalDay]
@@ -38,6 +39,10 @@ struct VistaInicio: Equatable {
     // 3.2: tu cumpleaños (perfilPersonal.cumple) cae hoy; edad solo si se guardó con año.
     var esCumple = false
     var edad: Int?
+    // 3.17: las recurrentes que faltan hoy (cuentan en «te quedan») y las tres primeras cosas con hora de mañana.
+    var recurrentes = 0
+    var recurrentesHechas = 0
+    var manana: [Cosa] = []
     var dia: LocalDay { elegido ?? hoy }
 
     static func desde(_ doc: DocumentoBitacora, ahora: Date = Date(), elegido: LocalDay? = nil) -> VistaInicio {
@@ -55,13 +60,16 @@ struct VistaInicio: Equatable {
         for m in meses { porDia.merge(LecturaCalendario.mes(doc, m).porDia) { a, _ in a } }
         // renderMobileDiaPanel: lo apuntado como evento y como tarea a la misma hora se queda solo como tarea.
         let clave = { (t: String, h: String?) in "\(t.trimmingCharacters(in: .whitespaces).lowercased())|\(h ?? "")" }
-        let enPlan = Set(plan.tareas.map { clave($0.titulo, $0.hora) })
-        let eventos = (porDia[plan.dia] ?? []).filter { $0.tipo == "birthday" || !enPlan.contains(clave($0.titulo, $0.hora)) }.map {
-            Cosa(id: "e" + $0.id, hora: $0.hora, titulo: $0.titulo, notas: $0.meta, hecha: false, acento: false, tarea: nil,
-                 suave: $0.suave, entradas: $0.entradas, evento: $0)
+        let juntar = { (plan: VistaPlan) -> [Cosa] in
+            let enPlan = Set(plan.tareas.map { clave($0.titulo, $0.hora) })
+            let eventos = (porDia[plan.dia] ?? []).filter { $0.tipo == "birthday" || !enPlan.contains(clave($0.titulo, $0.hora)) }.map {
+                Cosa(id: "e" + $0.id, hora: $0.hora, titulo: $0.titulo, notas: $0.meta, hecha: false, acento: false, tarea: nil,
+                     suave: $0.suave, entradas: $0.entradas, evento: $0)
+            }
+            let tareas = plan.tareas.map { Cosa(id: "t" + $0.id, hora: $0.hora, titulo: $0.titulo, notas: $0.notas, hecha: $0.hecha, acento: $0.arrastrada, tarea: $0) }
+            return (eventos + tareas).sorted { ($0.hora ?? "") < ($1.hora ?? "") }
         }
-        let tareas = plan.tareas.map { Cosa(id: "t" + $0.id, hora: $0.hora, titulo: $0.titulo, notas: $0.notas, hecha: $0.hecha, acento: $0.arrastrada, tarea: $0) }
-        let agenda = (eventos + tareas).sorted { ($0.hora ?? "") < ($1.hora ?? "") }
+        let agenda = juntar(plan)
         let hechas = plan.tareas.filter(\.hecha).count
         // Como la PWA: un día tiene punto si hay algo en el calendario o en el planificador (tres semanas, copia local).
         let diasPlan = ((try? doc.valor(de: "dayPlanner")) ?? nil)?["days"]?.objeto
@@ -75,6 +83,11 @@ struct VistaInicio: Equatable {
                             agenda: agenda, sinDia: plan.dia == hoy ? plan.sinDia : [], pendientes: plan.tareas.count - hechas, hechas: hechas)
         v.elegido = plan.dia == hoy ? nil : plan.dia
         v.vencenPronto = plan.dia == hoy ? plan.vencenPronto : []
+        if plan.dia == hoy {
+            v.recurrentes = plan.recurrentes.filter { !$0.hecha }.count
+            v.recurrentesHechas = plan.recurrentes.count - v.recurrentes
+            v.manana = Array(juntar(LecturaPlanificador.vista(doc, desplazamiento: 1, ahora: ahora)).filter { $0.hora != nil && !$0.hecha && !$0.suave }.prefix(3))
+        }
         v.tipos = tipos
         let perfil = PerfilPersonalOp.leer(doc)
         let nombre = perfil.nombre.trimmingCharacters(in: .whitespaces)
@@ -163,6 +176,7 @@ struct InicioView: View {
                          elegir: { d in elegir(d) },
                          aviso: aviso)
             .equatable()
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < -10 } action: { c.marEncogido = $0 }
             .subirConPestana()
         }
         .scrollIndicators(.hidden)
@@ -211,6 +225,7 @@ struct InicioView: View {
               let doc else { vista = nil; return }
         guard elegido == objetivo, !Task.isCancelled else { return }
         vista = v
+        c.mar = MarDia(v)
         Medidas.inicioConDatos()
         Medidas.terminarAlPintar("marcar tarea hasta Inicio", "carrusel: otro día", "carrusel: otra semana")
         // Los partidos de tus equipos (srv_p_) se añaden después, sin esperar a pintar (con su caché de 12 h).
@@ -218,7 +233,7 @@ struct InicioView: View {
         guard !partidos.isEmpty else { return }
         v.agenda = (v.agenda + partidos.map { VistaInicio.Cosa(id: "e" + $0.id, hora: $0.hora, titulo: $0.titulo, notas: $0.meta, hecha: false, acento: false, tarea: nil, evento: $0) })
             .sorted { ($0.hora ?? "") < ($1.hora ?? "") }
-        if elegido == objetivo, !Task.isCancelled, vista?.dia == v.dia { vista = v }
+        if elegido == objetivo, !Task.isCancelled, vista?.dia == v.dia { vista = v; c.mar = MarDia(v) }
     }
 
     // Cada pieza por su lado: si una falla, las demás siguen. No dependen del día elegido.
@@ -282,10 +297,8 @@ struct InicioView: View {
     }
 }
 
-// Inicio en Bitácora 2.0 (foto 3, curado y con aire): degradado naranja arriba que se funde con el lienzo, la marca
-// con el tiempo y el perfil, un saludo pequeño con la cuenta del día, la semana en su tarjeta blanca (foto 4), «ahora.»
-// en una tarjeta oscura con el bus y el día en tarjetas blancas que entran escalonadas. Al cambiar de día, el contenido
-// funde y sube con Muelle.rapido.
+// Inicio (3.17, como el móvil de la web): saludo grande con la fecha y lo que queda, la semana sin tarjeta, el día en una
+// lista continua con el color del ámbito de cada cosa, lo que no tiene hora, los pendientes, mañana y el bus. Debajo, el mar.
 struct InicioCuerpo: View {
     let vista: VistaInicio?
     let ahora: Date
@@ -316,19 +329,11 @@ struct InicioCuerpo: View {
         VStack(alignment: .leading, spacing: Medida.entreSecciones) {
             VStack(alignment: .leading, spacing: Medida.s) {
                 cabecera
-                saludo.frame(maxWidth: .infinity).padding(.vertical, Medida.xxs)
+                saludo
             }
             if let v = vista {
                 CarruselDias(dias: v.semana, dia: v.dia, hoy: v.hoy, conCosas: v.conCosas, elegir: elegir, tipos: v.tipos)
                     .equatable()
-                TimelineView(.everyMinute) { ctx in
-                    TarjetaOscura {
-                        BloqueSiguiente(vista: v, ahora: v.dia == v.hoy ? max(ctx.date, ahora) : ahora, bus: bus, abrirBus: abrirBus,
-                                        nombres: nombresPostes, elegirPoste: elegirPoste)
-                    }
-                }
-                .id(v.dia)
-                .transition(cambioDeDia)
                 if let aviso {
                     Text(aviso).font(Letra.pie).foregroundStyle(Lienzo.negativo)
                 }
@@ -340,7 +345,7 @@ struct InicioCuerpo: View {
             }
         }
         .padding(.horizontal, Medida.margen)
-        .padding(.bottom, Medida.xl)
+        .padding(.bottom, MedidaInicio.sobreElMar)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cabeceraPortada(sobreBorde: Medida.sobrePortada)
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: vista?.dia)
@@ -363,39 +368,48 @@ struct InicioCuerpo: View {
         }
     }
 
-    // 3.7 (STOIC): el saludo grande y centrado, con la cuenta del día en gris debajo.
     private var saludo: some View {
-        VStack(spacing: Medida.xxs) {
-            Text(vista.map(Self.saludo) ?? "hola.")
-                .font(Letra.titulo).foregroundStyle(Lienzo.tinta).kerning(-0.7)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: Medida.xxs) {
+            Text(vista.map { Self.saludo($0, hora: MarDia.hora(ahora)) } ?? "hola.")
+                .font(Letra.saludo).foregroundStyle(Lienzo.tinta).kerning(-1.2)
+                .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
             if let v = vista {
-                Text(contexto(v)).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria).multilineTextAlignment(.center)
+                Text(contexto(v)).font(Letra.cuerpo).foregroundStyle(Lienzo.tintaSecundaria)
                     .contentTransition(.numericText())
                     .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: contexto(v))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Medida.xxs)
     }
 
-    // Tu cumpleaños cambia el saludo todo el día, aunque mires otro día de la semana.
-    static func saludo(_ v: VistaInicio) -> String {
-        if v.esCumple { return v.nombre.isEmpty ? "feliz cumpleaños." : "feliz cumpleaños, \(v.nombre)." }
-        return v.nombre.isEmpty ? "hola." : "hola, \(v.nombre)."
+    // «buenas tardes.»; otro día, cuál es: «sábado 2.». Por tu cumpleaños, la felicitación.
+    static func saludo(_ v: VistaInicio, hora: Double) -> String {
+        guard v.dia == v.hoy else { return "\(diasLargos[v.dia.indiceSemanaLunes]) \(v.dia.day)." }
+        if v.esCumple { return v.nombre.isEmpty ? "feliz cumpleaños." : "felicidades, \(v.nombre)." }
+        return hora >= 6 && hora < 13 ? "buenos días." : hora >= 13 && hora < 20 ? "buenas tardes." : "buenas noches."
+    }
+    static let diasLargos = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    private static let numeros = ["", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"]
+    private static func cosas(_ n: Int) -> String { "\(n < numeros.count ? numeros[n] : "\(n)") \(n == 1 ? "cosa" : "cosas")" }
+
+    // marQuedan de la web: las tareas sin hacer, las recurrentes y los eventos que no han acabado.
+    static func quedan(_ v: VistaInicio, hora: Double) -> String {
+        let eventos = v.agenda.filter { $0.tarea == nil && !$0.suave && $0.evento?.tipo != "birthday" }
+        let n = v.pendientes + v.recurrentes + eventos.filter { e in
+            guard let h = MarDia.horas(e.hora) else { return true }
+            return max(h, MarDia.horas(e.evento?.fin) ?? h) >= hora
+        }.count
+        if n > 0 { return "te queda\(n == 1 ? "" : "n") \(cosas(n))." }
+        return v.hechas + v.recurrentesHechas + eventos.count > 0 ? "ya está todo hecho." : "el día está despejado."
     }
 
-    // «3 pendientes, 1 hecha.»; otro día lleva delante cuál es. Por tu cumpleaños, «hoy cumples 30.» delante.
     private func contexto(_ v: VistaInicio) -> String {
-        let total = v.pendientes + v.hechas
-        let cuenta: String
-        if total == 0 {
-            cuenta = v.dia == v.hoy ? "día libre." : "nada apuntado."
-        } else {
-            cuenta = "\(v.pendientes) \(v.pendientes == 1 ? "pendiente" : "pendientes"), \(v.hechas) \(v.hechas == 1 ? "hecha" : "hechas")."
-        }
-        let delDia = v.dia == v.hoy ? cuenta : Self.nombreDia(v) + ", " + cuenta
-        guard v.esCumple else { return delDia }
-        return (v.edad.map { "hoy cumples \($0). " } ?? "hoy es tu día. ") + delDia
+        let mes = PanoramaView.meses[v.dia.month - 1]
+        guard v.dia == v.hoy else { return "\(mes). " + (v.agenda.isEmpty ? "nada apuntado." : Self.cosas(v.agenda.count) + ".") }
+        let cumple = v.esCumple ? v.edad.map { "hoy cumples \($0). " } ?? "" : ""
+        return "\(Self.diasLargos[v.dia.indiceSemanaLunes]), \(v.dia.day) de \(mes). " + cumple + Self.quedan(v, hora: MarDia.hora(ahora))
     }
 
     static func nombreDia(_ v: VistaInicio) -> String {
@@ -404,42 +418,27 @@ struct InicioCuerpo: View {
     }
 
     @ViewBuilder private func dia(_ v: VistaInicio) -> some View {
-        VStack(alignment: .leading, spacing: Medida.xs) {
-            TituloSeccion(texto: Self.nombreDia(v) + ".", accion: (titulo: "ver el plan.", hacer: { irA(.plan) }))
-            if v.agenda.isEmpty {
-                EstadoVacio(texto: v.dia == v.hoy ? "nada para hoy." : "nada este día.", icono: "plan")
-                    .tarjeta()
-                    .entradaEscalonada(0)
-            } else {
-                ForEach(Array(v.agenda.enumerated()), id: \.element.id) { i, cosa in
-                    fila(cosa).entradaEscalonada(i)
-                }
+        let conHora = v.agenda.filter { $0.hora != nil }, sinHora = v.agenda.filter { $0.hora == nil }
+        // Lo próximo, con la hora en negrita.
+        let t = MarDia.hora(ahora)
+        let proxima = v.dia == v.hoy ? conHora.first { !$0.hecha && !$0.suave && max(MarDia.horas($0.hora) ?? 0, MarDia.horas($0.evento?.fin) ?? 0) >= t }?.id : nil
+        if !conHora.isEmpty { lista(conHora, proxima: proxima) }
+        if !sinHora.isEmpty {
+            VStack(alignment: .leading, spacing: Medida.xs) {
+                if !conHora.isEmpty { TituloSuave(texto: "sin hora.") }
+                lista(sinHora, proxima: nil)
             }
         }
         if !v.vencenPronto.isEmpty {
             SeccionPlegable(titulo: "vence pronto.", detalle: "\(v.vencenPronto.count)", abierta: $vencenAbierta) {
-                VStack(alignment: .leading, spacing: Medida.xs) {
-                    ForEach(Array(v.vencenPronto.enumerated()), id: \.element.id) { i, t in
-                        let p = t.plazo(hoy: v.hoy)
-                        FilaTareaInicio(hora: nil, titulo: t.titulo, notas: t.diaPlan.map { "planificada " + FichaEventoView.fecha($0) } ?? "",
-                                        hecha: t.hecha, subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
-                                        marcar: { marcar(t) }, abrir: { abrir(t) })
-                            .entradaEscalonada(i)
-                    }
-                }
+                lista(v.vencenPronto.map { suelta($0, notas: $0.diaPlan.map { "planificada " + FichaEventoView.fecha($0) } ?? "") }, proxima: nil)
                 .padding(.top, Medida.xxs)
             }
         }
         if !v.sinDia.isEmpty {
             SeccionPlegable(titulo: "pendientes sin día.", detalle: "\(v.sinDia.count)", abierta: $sinDiaAbierta) {
                 VStack(alignment: .leading, spacing: Medida.xs) {
-                    ForEach(Array(v.sinDia.prefix(MedidaInicio.sinDiaVisibles).enumerated()), id: \.element.id) { i, t in
-                        let p = t.plazo(hoy: v.hoy)
-                        FilaTareaInicio(hora: nil, titulo: t.titulo, notas: t.notas, hecha: t.hecha, subtareas: t.subtareas, subHechas: t.subHechas,
-                                        plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
-                                        marcar: { marcar(t) }, abrir: { abrir(t) })
-                            .entradaEscalonada(i)
-                    }
+                    lista(v.sinDia.prefix(MedidaInicio.sinDiaVisibles).map { suelta($0, notas: $0.notas) }, proxima: nil)
                     if v.sinDia.count > MedidaInicio.sinDiaVisibles {
                         Button("ver todas.") { irA(.plan) }.buttonStyle(.capsula(.claro))
                     }
@@ -447,20 +446,67 @@ struct InicioCuerpo: View {
                 .padding(.top, Medida.xxs)
             }
         }
+        if !v.manana.isEmpty {
+            VStack(alignment: .leading, spacing: Medida.xxs) {
+                TituloSuave(texto: "mañana.")
+                ForEach(v.manana) { cosa in
+                    Button { elegir(v.hoy.sumando(dias: 1)) } label: { FilaDia(cosa: cosa) }.buttonStyle(.pulsable(0.98))
+                }
+            }
+        }
+        if v.dia == v.hoy, let poste = v.poste {
+            VStack(alignment: .leading, spacing: 0) {
+                SelectorPoste(poste: poste, postes: v.postes, nombres: nombresPostes, elegir: elegirPoste, abrirTransporte: abrirBus)
+                Button(action: abrirBus) {
+                    HStack(alignment: .center, spacing: Medida.s) {
+                        IconoSolido(nombre: "transporte").foregroundStyle(Ambito.casa.tinta).frame(width: 22, height: 22)
+                        ResumenBus.texto(bus, mias: v.lineas, color: Lienzo.tinta).font(Letra.detalle)
+                            .foregroundColor(Lienzo.tintaSecundaria)
+                            .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+                    }
+                    .frame(minHeight: Medida.toque)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pulsable(0.98))
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("abre transporte")
+            }
+            .padding(.horizontal, Medida.rellenoTarjeta).padding(.vertical, Medida.xxs)
+            .tarjeta(relleno: 0)
+        }
     }
 
-    @ViewBuilder private func fila(_ cosa: VistaInicio.Cosa) -> some View {
-        if let t = cosa.tarea {
-            let p = vista.flatMap { t.plazo(hoy: $0.hoy) }
-            FilaTareaInicio(hora: cosa.hora, titulo: cosa.titulo, notas: cosa.notas, hecha: cosa.hecha, arrastrada: cosa.acento,
-                            subtareas: t.subtareas, subHechas: t.subHechas, plazo: p?.texto, plazoUrgente: p?.urgente ?? false,
-                            marcar: { marcar(t) }, abrir: { abrir(t) })
-        } else if let e = cosa.evento {
-            FilaEventoInicio(hora: cosa.hora, titulo: cosa.titulo, detalle: cosa.notas, tipo: TipoPunto.de(e.tipo), suave: cosa.suave,
-                             entradas: cosa.entradas, evento: e, dia: vista?.dia, abrir: { abrirEvento(e) })
-        } else {
-            FilaEventoInicio(hora: cosa.hora, titulo: cosa.titulo, detalle: cosa.notas, suave: cosa.suave, entradas: cosa.entradas)
+    private func suelta(_ t: TareaPlan, notas: String) -> VistaInicio.Cosa {
+        VistaInicio.Cosa(id: "s" + t.id, hora: nil, titulo: t.titulo, notas: notas, hecha: t.hecha, acento: false, tarea: t)
+    }
+
+    private func lista(_ cosas: [VistaInicio.Cosa], proxima: String?) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(cosas.enumerated()), id: \.element.id) { i, cosa in
+                if i > 0 { Rectangle().fill(Lienzo.filo).frame(height: 1) }
+                fila(cosa, proxima: cosa.id == proxima)
+            }
         }
+        .padding(.horizontal, Medida.rellenoTarjeta).padding(.vertical, Medida.xxs)
+        .tarjeta(relleno: 0)
+    }
+
+    private func fila(_ cosa: VistaInicio.Cosa, proxima: Bool) -> some View {
+        let plazo = vista.flatMap { v in cosa.tarea?.plazo(hoy: v.hoy) }
+        return HStack(spacing: 0) {
+            Button { if let t = cosa.tarea { abrir(t) } else if let e = cosa.evento { abrirEvento(e) } } label: {
+                FilaDia(cosa: cosa, proxima: proxima, plazo: plazo)
+            }
+            .buttonStyle(.pulsable(0.98))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(cosa.tarea != nil ? "abrir la tarea" : "abrir el evento")
+            if let t = cosa.tarea {
+                CasillaMarcar(hecha: cosa.hecha, etiqueta: cosa.titulo) { marcar(t) }.padding(.trailing, -10)
+            } else if cosa.entradas > 0, let e = cosa.evento, let d = vista?.dia {
+                BotonQRDirecto(evento: e, dia: d, texto: "qr.", tono: .sutil)
+            }
+        }
+        .animation(Muelle.rapido, value: cosa.hecha)
     }
 }
 
@@ -469,87 +515,6 @@ extension InicioCuerpo: Equatable {
     static func == (a: InicioCuerpo, b: InicioCuerpo) -> Bool {
         a.vista == b.vista && a.estado == b.estado && a.foto == b.foto && a.tiempo == b.tiempo && a.bus == b.bus
             && a.aviso == b.aviso && a.nombresPostes == b.nombresPostes
-    }
-}
-
-// Lo siguiente con hora (o la siguiente tarea útil; si no hay nada, «día despejado.»), con lo que falta y el bus si lo
-// hay. Va dentro de una TarjetaOscura; solo esta pieza se repinta cada minuto.
-struct BloqueSiguiente: View {
-    let vista: VistaInicio
-    let ahora: Date
-    var bus: TiemposParada?
-    var abrirBus: () -> Void = {}
-    var nombres: [String: String] = [:]
-    var elegirPoste: (String) -> Void = { _ in }
-
-    private var minutoActual: Int {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = CalendarioBitacora.madrid.zona
-        let c = cal.dateComponents([.hour, .minute], from: ahora)
-        // Antes de las 4:00 el día lógico sigue siendo el anterior.
-        return ((c.hour ?? 0) < 4 ? 24 + (c.hour ?? 0) : (c.hour ?? 0)) * 60 + (c.minute ?? 0)
-    }
-
-    static func minutos(_ h: String?) -> Int? {
-        guard let h, h.count >= 4 else { return nil }
-        let p = h.split(separator: ":").compactMap { Int($0) }
-        guard p.count >= 2 else { return nil }
-        return (p[0] < 4 ? 24 + p[0] : p[0]) * 60 + p[1]
-    }
-
-    private func etiqueta(_ s: String) -> some View {
-        Text(s).font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
-    }
-
-    var body: some View {
-        let esHoy = vista.dia == vista.hoy
-        let ahoraMin = minutoActual
-        let conHora = vista.agenda.first { !$0.hecha && (Self.minutos($0.hora) ?? -1) >= (esHoy ? ahoraMin : 0) }
-        let tarea = vista.agenda.first { !$0.hecha && $0.tarea != nil }
-        VStack(alignment: .leading, spacing: Medida.xs) {
-            if let s = conHora, let h = s.hora, let m = Self.minutos(h) {
-                etiqueta(esHoy ? "siguiente, " + Self.falta(m - ahoraMin) + "." : (vista.dia > vista.hoy ? "lo primero." : "a esa hora."))
-                HStack(alignment: .firstTextBaseline, spacing: Medida.s) {
-                    Text(h).font(Letra.numeroGrande).foregroundStyle(Lienzo.sobreOscuro)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.titulo).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.sobreOscuro).lineLimit(2)
-                        if !s.notas.isEmpty { Text(s.notas).font(Letra.detalle).foregroundStyle(Lienzo.sobreOscuroSuave).lineLimit(1) }
-                    }
-                }
-            } else if let t = tarea {
-                etiqueta("lo siguiente.")
-                Text(t.titulo).font(Letra.tituloTarjeta).foregroundStyle(Lienzo.sobreOscuro).lineLimit(2)
-            } else {
-                etiqueta("ahora.")
-                Text("día despejado.").font(Letra.titulo).foregroundStyle(Lienzo.sobreOscuro)
-            }
-            if esHoy, let poste = vista.poste {
-                Rectangle().fill(Lienzo.filoOscuro).frame(height: 1).padding(.top, Medida.xxs)
-                SelectorPoste(poste: poste, postes: vista.postes, nombres: nombres, elegir: elegirPoste, abrirTransporte: abrirBus)
-                Button(action: abrirBus) {
-                    HStack(alignment: .center, spacing: Medida.s) {
-                        IconoCuadrado(id: "transporte", tono: .translucido, tamano: Medida.iconoPequeno)
-                        ResumenBus.texto(bus, mias: vista.lineas, color: Lienzo.sobreOscuro).font(Letra.detalle)
-                            .foregroundColor(Lienzo.sobreOscuroSuave)
-                            .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
-                    }
-                    .frame(minHeight: Medida.toque)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pulsable(0.98))
-                // Antes la etiqueta «tu bus» tapaba los tiempos: VoiceOver no leía cuándo llega.
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("abre transporte")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-    }
-
-    static func falta(_ m: Int) -> String {
-        if m <= 0 { return "ya" }
-        if m < 60 { return "en \(m) min" }
-        return m % 60 == 0 ? "en \(m / 60) h" : "en \(m / 60) h \(m % 60) min"
     }
 }
 
@@ -581,7 +546,7 @@ struct CarruselDias: View, Equatable {
     @State private var listo = false
     @State private var cache = CacheSemanas()
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
-    static let letras = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+    static let letras = ["L", "M", "X", "J", "V", "S", "D"]
 
     init(dias: [LocalDay], dia: LocalDay, hoy: LocalDay, conCosas: Set<LocalDay>, elegir: @escaping (LocalDay) -> Void,
          tipos: [LocalDay: [TipoPunto]] = [:]) {
@@ -630,12 +595,6 @@ struct CarruselDias: View, Equatable {
             .accessibilityAction(named: "semana siguiente") { tocar(marcado.sumando(dias: 7)) }
             .accessibilityAction(named: "ir a hoy.") { tocar(hoy) }
         }
-        .padding(.top, Medida.s)
-        .padding(.bottom, Medida.xs)
-        .padding(.horizontal, Medida.xxs)
-        .background(Lienzo.tarjeta, in: RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Medida.radioTarjeta, style: .continuous).strokeBorder(Lienzo.filo))
-        .sombra(.flotante)
         .onChange(of: visible) { _, nuevo in
             guard listo, let nuevo, let d = estado.irA(lunes: nuevo, semanaInicio: semanaInicio, dia: dia) else { return }
             semanasPasadas += 1
@@ -651,7 +610,7 @@ struct CarruselDias: View, Equatable {
     private var cabecera: some View {
         HStack(spacing: Medida.xs) {
             Text(tituloMes(base))
-                .font(Letra.seccion).foregroundStyle(Lienzo.tinta)
+                .font(Letra.cuerpoFuerte).foregroundStyle(Lienzo.tintaSecundaria)
                 .contentTransition(.numericText())
                 .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: base)
             Spacer()
@@ -663,14 +622,14 @@ struct CarruselDias: View, Equatable {
                     .accessibilityLabel("volver a hoy")
             }
         }
-        .padding(.horizontal, Medida.s)
+        .padding(.horizontal, Medida.xxs)
         .frame(height: Medida.toque - Medida.xs)
         .animation(Muelle.o(Muelle.rapido, reducido: sinMovimiento), value: lejosDeHoy)
     }
 
-    // El mes del jueves de la semana (como la ISO): «noviembre» o «noviembre 2027» si no es este año.
+    // El mes del día elegido si está en esa semana y, si no, el de su jueves (como la ISO). Con el año si no es este.
     private func tituloMes(_ l: LocalDay) -> String {
-        let j = l.sumando(dias: 3)
+        let j = marcado.inicioSemanaLunes == l ? marcado : l.sumando(dias: 3)
         let mes = PanoramaView.meses[j.month - 1]
         return j.year == hoy.year ? mes + "." : "\(mes) \(j.year)."
     }
@@ -735,11 +694,10 @@ struct SemanaCarrusel: View, Equatable {
             .background(alignment: .leading) {
                 if let posicion {
                     GeometryReader { g in
-                        let ancho = (g.size.width - 2 * 6) / 7
-                        RoundedRectangle(cornerRadius: Medida.radioFila, style: .continuous)
-                            .fill(Lienzo.placaElegido)
-                            .frame(width: ancho, height: g.size.height)
-                            .offset(x: CGFloat(posicion) * (ancho + 2))
+                        let ancho = (g.size.width - 2 * 6) / 7, lado = Tipo.tamano(MedidaInicio.circuloDia)
+                        Circle().fill(Lienzo.placaElegido)
+                            .frame(width: lado, height: lado)
+                            .offset(x: CGFloat(posicion) * (ancho + 2) + (ancho - lado) / 2, y: Tipo.tamano(MedidaInicio.letraDia))
                     }
                     .transition(.opacity)
                 }
@@ -749,8 +707,7 @@ struct SemanaCarrusel: View, Equatable {
     // Sin la lectura por tipos (pruebas, capturas), un día con cosas lleva un puntito gris.
     private func colores(_ d: LocalDay) -> [Color] {
         let t = tipos[d] ?? (conCosas.contains(d) ? [.otro] : [])
-        // 3.2: sobre la placa carbón del día elegido, el punto negro de tarea va en claro.
-        return t.prefix(3).map { d == marcado && $0 == .tarea ? Lienzo.sobreOscuro : $0.color }
+        return t.prefix(3).map(\.color)
     }
 
     private func celda(_ d: LocalDay) -> some View {
@@ -758,21 +715,21 @@ struct SemanaCarrusel: View, Equatable {
         let esHoy = d == hoy
         let puntos = colores(d)
         return Button { tocar(d) } label: {
-            VStack(spacing: 5) {
+            VStack(spacing: 0) {
                 Text(CarruselDias.letras[d.indiceSemanaLunes]).font(Letra.pie)
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .foregroundStyle(sel ? Lienzo.sobreOscuroSuave : Lienzo.tintaTerciaria)
+                    .foregroundStyle(sel ? Lienzo.tinta : Lienzo.tintaSecundaria)
+                    .frame(height: Tipo.tamano(MedidaInicio.letraDia), alignment: .top)
                 Text("\(d.day)").font(sel || esHoy ? Letra.numero : Letra.dia)
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .foregroundStyle(sel ? (esHoy ? Lienzo.hoySobreOscuro : Lienzo.sobreOscuro)
                                      : (esHoy ? Lienzo.naranjaProfundo : (d < hoy ? Lienzo.tintaSecundaria : Lienzo.tinta)))
+                    .frame(height: Tipo.tamano(MedidaInicio.circuloDia))
                 HStack(spacing: 3) {
                     ForEach(Array(puntos.enumerated()), id: \.offset) { _, c in Puntito(color: c, tamano: MedidaInicio.puntoSemana) }
                 }
-                .frame(height: 5)
+                .frame(height: 5).padding(.top, 5)
             }
-            .frame(maxWidth: .infinity, minHeight: Medida.toque)
-            .padding(.vertical, Medida.xs)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pulsable(escala: 0.9, haptica: false))
@@ -782,7 +739,7 @@ struct SemanaCarrusel: View, Equatable {
     }
 }
 
-// La parada que se ve en Inicio, siempre nombrada, sobre la tarjeta oscura. Con más de una guardada, tocarla abre la
+// La parada que se ve en Inicio, siempre nombrada. Con más de una guardada, tocarla abre la
 // lista con la elegida marcada; «elegir en transporte.» lleva a la página entera.
 struct SelectorPoste: View {
     let poste: String
@@ -797,10 +754,10 @@ struct SelectorPoste: View {
 
     private var etiqueta: some View {
         HStack(spacing: 6) {
-            Text(nombre("bus:" + poste) + ".").font(Letra.pieFuerte).foregroundStyle(Lienzo.sobreOscuroSuave)
+            Text(nombre("bus:" + poste) + ".").font(Letra.pieFuerte).foregroundStyle(Lienzo.tintaSecundaria)
                 .lineLimit(1).truncationMode(.tail)
             if postes.count > 1 {
-                Text("cambiar.").font(Letra.pieFuerte).estiloEnlace(sobreOscuro: true)
+                Text("cambiar.").font(Letra.pieFuerte).estiloEnlace()
             }
             Spacer(minLength: 0)
         }

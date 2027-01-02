@@ -40,7 +40,7 @@ final class RecorridoUITests: XCTestCase {
         return nil
     }
 
-    private var enMenu: Bool { app.textFields["buscar un apartado"].exists && app.textFields["buscar un apartado"].isHittable }
+    private var enMenu: Bool { app.textFields["buscar en todo."].exists && app.textFields["buscar en todo."].isHittable }
 
     private func arrancar(_ ruta: String) throws {
         let tmp = FileManager.default.temporaryDirectory
@@ -212,6 +212,20 @@ final class RecorridoUITests: XCTestCase {
             apuntar("finanzas|volver|\(enMenu ? "si" : "NO")")
         }
         try mandar("apartado finances", espera: 1.2)
+        // El mosaico de cuentas y la hoja de una.
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.6)
+        try captura("finanzas-mosaico")
+        let cuenta = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'bancos'")).firstMatch
+        if cuenta.exists, cuenta.isHittable {
+            cuenta.tap()
+            Thread.sleep(forTimeInterval: 1.2)
+            try captura("finanzas-cuenta")
+            app.swipeDown(velocity: .fast)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        app.swipeDown(); app.swipeDown()
+        Thread.sleep(forTimeInterval: 0.6)
         app.buttons["movimientos."].firstMatch.tap()
         Thread.sleep(forTimeInterval: 0.8)
         try captura("finanzas-movimientos")
@@ -241,6 +255,14 @@ final class RecorridoUITests: XCTestCase {
         try mandar("medidas", espera: 0.6)
         try? FileManager.default.removeItem(at: Self.carpeta.appendingPathComponent("medidas.txt"))
         try? FileManager.default.copyItem(at: salida, to: Self.carpeta.appendingPathComponent("medidas.txt"))
+        // Lo mismo en oscuro, con lo medido ya guardado.
+        app.terminate(); try mandarDeCero()
+        app.launchArguments = ["-bitacora-pistaMasUsadosVista", "YES", "-bitacora-apariencia", "oscuro"]
+        app.launch(); sleep(9)
+        for p in ["inicio", "mas", "finanzas"] { try mandar("pestana " + p, espera: 1); try captura("oscuro-" + p) }
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 0.6)
+        try captura("oscuro-mosaico")
         try lineas.joined(separator: "\n").write(to: Self.carpeta.appendingPathComponent("recorrido.txt"), atomically: true, encoding: .utf8)
         XCTAssertEqual(fallos, [], "apartados sin forma de volver")
     }

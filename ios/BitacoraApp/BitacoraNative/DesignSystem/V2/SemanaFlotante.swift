@@ -151,9 +151,10 @@ struct SemanaFlotante: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    // El mes del jueves de la semana (como la ISO): «noviembre» o «noviembre 2027» si no es este año.
+    // El mes del día elegido si está en esa semana y, si no, el de su jueves (como la ISO). Con el año si no es este.
     private func tituloMes(_ l: LocalDay) -> String {
-        let j = l.sumando(dias: 3)
+        let sel = marcado ?? elegido
+        let j = sel.inicioSemanaLunes == l ? sel : l.sumando(dias: 3)
         let mes = Self.meses[j.month - 1]
         return j.year == hoy.year ? mes + "." : "\(mes) \(j.year)."
     }
