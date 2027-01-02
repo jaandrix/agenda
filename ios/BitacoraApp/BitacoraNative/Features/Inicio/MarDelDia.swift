@@ -78,19 +78,12 @@ struct TrazoMar {
     }
 }
 
-struct MarDelDia: View, Equatable {
+// El agua y las marcas, dibujadas una vez: la marea solo las mueve (escala y opacidad), sin volver a pintarlas.
+private struct OlasMar: View, Equatable {
     let dia: MarDia
     let ancho: CGFloat
-    /// Al bajar por la lista, el mar se encoge y se queda sin puntos.
-    let encogido: Bool
-    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
-
-    static func == (a: MarDelDia, b: MarDelDia) -> Bool { a.dia == b.dia && a.ancho == b.ancho && a.encogido == b.encogido }
 
     private enum Tono {
-        static let agua = Color(claro: 0x7A9FD6, oscuro: 0x5F86CC)
-        static let sol = Color(claro: 0xF0B45C, oscuro: 0xE0A45A)
-        static let luna = Color(claro: 0xC3CBDA, oscuro: 0xD8D3C6)
         // Las tres aguas: claro .30 .20 .24, oscuro .30 .16 .18.
         static let una = Color(claro: 0x7A9FD6, oscuro: 0x5F86CC, alfaClaro: 0.30, alfaOscuro: 0.30)
         static let dos = Color(claro: 0x7A9FD6, oscuro: 0x5F86CC, alfaClaro: 0.20, alfaOscuro: 0.16)
@@ -99,13 +92,29 @@ struct MarDelDia: View, Equatable {
 
     var body: some View {
         let m = TrazoMar(ancho: ancho, cosas: dia.cosas)
+        Canvas { c, _ in
+            let sup = m.agua(m.y)
+            c.fill(sup, with: .color(Lienzo.fondo))
+            c.fill(sup, with: .color(Tono.una))
+            c.fill(m.agua { 116 - 6 * sin($0 / 52 + 1) }, with: .color(Tono.dos))
+            c.fill(m.agua { 150 - 5 * sin($0 / 44 + 3) }, with: .color(Tono.tres))
+        }
+        .frame(width: ancho, height: TrazoMar.alto)
+    }
+}
+
+private struct MarcasMar: View, Equatable {
+    let dia: MarDia
+    let ancho: CGFloat
+
+    private enum Tono {
+        static let sol = Color(claro: 0xF0B45C, oscuro: 0xE0A45A)
+        static let luna = Color(claro: 0xC3CBDA, oscuro: 0xD8D3C6)
+    }
+
+    var body: some View {
+        let m = TrazoMar(ancho: ancho, cosas: dia.cosas)
         ZStack(alignment: .bottom) {
-            // Lo de la lista se va antes de llegar a las olas.
-            LinearGradient(stops: [.init(color: Lienzo.fondo.opacity(0), location: 0), .init(color: Lienzo.fondo, location: 0.52), .init(color: Lienzo.fondo, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 110)
-                .frame(height: TrazoMar.alto + 22, alignment: .top)
-                .opacity(encogido ? 0 : 1)
             if dia.esHoy {
                 TimelineView(.everyMinute) { ctx in
                     let t = MarDia.hora(ctx.date), x = m.x(t)
@@ -114,17 +123,7 @@ struct MarDelDia: View, Equatable {
                         .position(x: x, y: m.y(x) - 4.6)
                 }
                 .frame(width: ancho, height: TrazoMar.alto)
-                .opacity(encogido ? 0 : 1)
             }
-            Canvas { c, _ in
-                let sup = m.agua(m.y)
-                c.fill(sup, with: .color(Lienzo.fondo))
-                c.fill(sup, with: .color(Tono.una))
-                c.fill(m.agua { 116 - 6 * sin($0 / 52 + 1) }, with: .color(Tono.dos))
-                c.fill(m.agua { 150 - 5 * sin($0 / 44 + 3) }, with: .color(Tono.tres))
-            }
-            .frame(width: ancho, height: TrazoMar.alto)
-            .scaleEffect(y: encogido ? 0.72 : 1, anchor: .bottom)
             Canvas { c, _ in
                 var libre: CGFloat = -99
                 for (i, cosa) in dia.cosas.enumerated() {
@@ -140,21 +139,41 @@ struct MarDelDia: View, Equatable {
                 }
             }
             .frame(width: ancho, height: TrazoMar.alto)
-            .opacity(encogido ? 0 : 1)
         }
-        .frame(width: ancho)
-        .animation(sinMovimiento ? nil : .easeOut(duration: 0.3), value: encogido)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
+// 3.18 (Alejandro: «pasar de no tener azul a tenerlo es muy brusco»): el mar está siempre detrás de la barra. En Inicio sube
+// con las cosas del día; en lo demás, se hunde hasta quedar casi escondido detrás de la barra. Al pasar de pestaña con el dedo lo sigue.
 // Lee del coordinador solo lo suyo: que cambie el mar no vuelve a evaluar el armazón.
-struct MarDeInicio: View {
+struct MarDeFondo: View {
     @Environment(AppCoordinator.self) private var c
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     let ancho: CGFloat
+    private static let calma: CGFloat = 0.22, bajada: CGFloat = 0.72
 
     var body: some View {
-        if c.pestana == .inicio { MarDelDia(dia: c.mar, ancho: ancho, encogido: c.marEncogido).equatable() }
+        let inicio = c.paso.inicio(c.pestana)
+        let alta: CGFloat = c.marEncogido ? Self.bajada : 1
+        let marcas = c.marEncogido ? 0 : inicio
+        let conDedo = c.paso.otra != nil
+        ZStack(alignment: .bottom) {
+            // Lo de la lista se va antes de llegar a las olas.
+            LinearGradient(stops: [.init(color: Lienzo.fondo.opacity(0), location: 0), .init(color: Lienzo.fondo, location: 0.4), .init(color: Lienzo.fondo, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 110)
+                .frame(height: TrazoMar.alto + 22, alignment: .top)
+                .opacity(marcas)
+            OlasMar(dia: c.mar, ancho: ancho).equatable()
+                .scaleEffect(y: Self.calma + (alta - Self.calma) * inicio, anchor: .bottom)
+            MarcasMar(dia: c.mar, ancho: ancho).equatable()
+                .offset(y: TrazoMar.alto * 0.3 * (1 - inicio))
+                .opacity(max(0, marcas * 1.6 - 0.6))
+        }
+        .frame(width: ancho)
+        .transaction(value: c.pestana) { if !conDedo { $0.animation = sinMovimiento ? nil : .smooth(duration: 0.5) } }
+        .animation(sinMovimiento ? nil : .easeOut(duration: 0.3), value: c.marEncogido)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

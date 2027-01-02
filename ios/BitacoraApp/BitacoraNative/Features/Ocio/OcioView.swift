@@ -142,15 +142,9 @@ struct OcioView: View {
     private var acciones: some View {
         HStack(spacing: Medida.xxs) {
             if pestana == .book || pestana == .game {
-                Button { Haptica.ligera(); modal = .escaner(pestana.rawValue) } label: {
-                    Label("escáner.", systemImage: "barcode.viewfinder").labelStyle(.titleAndIcon)
-                        .lineLimit(1)
+                BotonRedondo(sistema: "barcode.viewfinder", tono: .blanco, etiqueta: pestana == .game ? "escáner de juegos" : "escáner de isbn") {
+                    Haptica.ligera(); modal = .escaner(pestana.rawValue)
                 }
-                .buttonStyle(EstiloCapsula(tono: .blanco, alto: 40))
-                // 3.2: con las acciones a la altura del título, el botón cedía ancho y salía «e...»; ahora encoge el título.
-                .fixedSize()
-                .frame(minHeight: Medida.toque)
-                .accessibilityLabel(pestana == .game ? "escáner de juegos" : "escáner de isbn")
                 .accessibilityHint(pestana == .game ? "añade juegos leyendo el código de barras de la caja" : "añade libros leyendo el código de barras")
             }
             if let fuente = pestana.importador {

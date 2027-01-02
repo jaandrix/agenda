@@ -139,6 +139,7 @@ struct SegmentoCapsula<Valor: Hashable>: View {
                         if let i = o.icono { Image(systemName: i).font(.system(size: 11, weight: .bold)) }
                         Text(o.titulo).font(Letra.pestana).lineLimit(1).minimumScaleFactor(0.7)
                     }
+                    .padding(.horizontal, 7)
                     .foregroundStyle(on ? Lienzo.sobreOscuro : Lienzo.tintaSecundaria)
                     // Misma altura en todas las opciones apiladas: la píldora se coloca repartiendo el alto.
                     .frame(maxWidth: .infinity, minHeight: apilado ? 56 : 36, maxHeight: apilado ? 56 : nil)

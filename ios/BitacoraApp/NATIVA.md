@@ -323,6 +323,13 @@ de 0,1 s (25 ms en el recorrido), `MedidorDesplazar` los tirones al desplazar (m
 `gh workflow run ios-capturas.yml -f estudio=true` (informe.txt). Del iPhone: pegar «copiar las medidas.» y
 `python pruebas/ios_frenazos.py medidas.txt simbolos.txt`, con los símbolos de esa misma compilación (artefacto `simbolos-dsym`).
 
+**3.18.0 (02-01-2027): lo que Alejandro corrigió de la 3.17.** Vuelven `BarraFlotante` en cápsula y `BotonApuntar` en óvalo azul, con la activa más marcada
+y la que se pisa hundida. `MarDeFondo` (MarDelDia.swift) está en todas las pestañas: en Inicio sube con las cosas del día y en lo demás se hunde casi del todo; el agua
+y las marcas se dibujan una vez y la marea solo las escala. `PasoPestanas.swift`: inicio, plan, calendario y menú se pasan con el dedo; el gesto es de UIKit y no
+empieza sobre algo que ya se desplaza de lado, con una página abierta ni en la barra. `CabeceraPagina` pone las acciones arriba a la derecha (en la barra de
+navegación, sin el cristal de iOS 26); lo que no cabe ahí va con `debajo: true`. Menú: ajustes arriba, «más usados.» en el color de su ámbito y el resto en una
+sola tinta. Finanzas: pestañas en `SegmentoCapsula`, sin el mes.
+
 **3.17.0 (01-01-2027): el rediseño de la web.** Iconos generados desde `js/iconos.js` (`IconosTrazos.swift`, no se editan a mano). Color por
 ámbito en `Ambito.swift` (`Ambito.de(vista:)`, de un evento o de una tarea). El mar lo pinta el armazón (`MarDeInicio`, detrás de la barra)
 con `c.mar`, que pone Inicio al cargar; `c.marEncogido` lo recoge al bajar. Barra de lado a lado, sin fondo en Inicio. Inicio en lista

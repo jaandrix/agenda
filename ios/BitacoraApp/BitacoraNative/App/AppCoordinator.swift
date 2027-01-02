@@ -74,11 +74,13 @@ final class AppCoordinator {
             apuntarPantalla()
             if pestana == .finanzas { antesDeFinanzas = oldValue; desliz.entrar(desde: oldValue) }
             else if oldValue == .finanzas, !desliz.saliendo { desliz.reiniciar() }
+            if !paso.cambiando { paso.parar() }
         }
     }
     // Finanzas no tiene hueco en la barra: lleva su botón de volver, a donde estabas.
     @ObservationIgnored private var antesDeFinanzas: Pestana = .mas
     let desliz = DeslizFinanzas()
+    let paso = PasoPestanas()
     /// Si se ve la pestaña a la que pertenece una pantalla (las hojas no cuelgan de ninguna: siempre). Mientras Finanzas sale
     /// sigue a la vista: si no, volvería a «cuentas.» y arriba delante de los ojos.
     func seVe(_ p: Pestana?) -> Bool {

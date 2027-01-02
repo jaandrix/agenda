@@ -257,11 +257,13 @@ struct CabeceraPagina<Derecha: View>: View {
     let titulo: String
     var subtitulo: String?
     var volver: (() -> Void)?
+    /// Lo que no cabe junto al título (un selector): en su propia fila.
+    var debajo = false
     @ViewBuilder var derecha: () -> Derecha
     @Environment(\.paginaDelMenu) private var delMenu
 
-    // 3.7 (STOIC): el título grande y centrado con su línea gris debajo; las acciones, en círculos centrados bajo el
-    // título (sin volver) o arriba a la derecha junto a «volver».
+    // 3.7 (STOIC): el título grande y centrado con su línea gris debajo; las acciones, en círculos
+    // arriba a la derecha (3.18: antes iban en una fila propia bajo el título y se comían pantalla).
     // 15-12: en páginas abiertas desde el menú (delMenu && volver == nil) el título va en la barra de navegación
     // (.principal) junto al botón de volver del sistema, sin desplazamientos negativos que lo tapen.
     private var enBarra: Bool { delMenu && volver == nil }
@@ -287,9 +289,11 @@ struct CabeceraPagina<Derecha: View>: View {
                             .multilineTextAlignment(.center).lineLimit(2)
                     }
                 }
-                .padding(.top, volver == nil ? Medida.xs : 0)
+                .frame(maxWidth: .infinity)
+                .padding(.top, volver == nil && !enBarra ? Medida.xs : 0)
+                .overlay(alignment: .topTrailing) { if volver == nil, !enBarra, !debajo { HStack(spacing: 0) { derecha() }.padding(.top, Medida.xxs) } }
             }
-            if volver == nil, Derecha.self != EmptyView.self {
+            if volver == nil, debajo {
                 HStack(spacing: Medida.xs) { derecha() }.padding(.top, Medida.xxs)
             }
         }
@@ -307,7 +311,21 @@ struct CabeceraPagina<Derecha: View>: View {
                         .minimumScaleFactor(0.7)
                         .accessibilityAddTraits(.isHeader)
                 }
+                if Derecha.self != EmptyView.self, !debajo { AccionesBarra { HStack(spacing: 0) { derecha() } } }
             }
+        }
+    }
+}
+
+// Las acciones de una página, arriba a la derecha. Sin el cristal que iOS 26 pone detrás: ya llevan su círculo.
+private struct AccionesBarra<Contenido: View>: ToolbarContent {
+    @ViewBuilder let contenido: () -> Contenido
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarTrailing) { contenido() }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { contenido() }
         }
     }
 }

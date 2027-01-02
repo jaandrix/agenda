@@ -52,7 +52,7 @@ enum Lienzo {
         static let rellenoCumple: UInt32 = 0xF9E4E0, tintaCumple: UInt32 = 0x8F3728
         static let rellenoViaje: UInt32 = 0xF9E4E0, tintaViaje: UInt32 = 0x8F3728
         static let rellenoDinero: UInt32 = 0xE0F1E6, tintaDinero: UInt32 = 0x1F6B41
-        static let pildoraActiva: UInt32 = 0xE9EEF7, tintaPildora: UInt32 = 0x4A6496   // 3.8.3: la pestaña activa, en azul suave
+        static let pildoraActiva: UInt32 = 0xD6E1F4, tintaPildora: UInt32 = 0x35528C   // la pestaña activa, en azul (3.18: más marcado)
         static let hoySobreOscuro: UInt32 = 0xA9BCE0
         static let blanco: UInt32 = 0xFFFFFF, negro: UInt32 = 0x000000
     }
@@ -85,7 +85,7 @@ enum Lienzo {
         static let rellenoCumple: UInt32 = 0x2E1C19, tintaCumple: UInt32 = 0xF0A79A
         static let rellenoViaje: UInt32 = 0x2E1C19, tintaViaje: UInt32 = 0xF0A79A
         static let rellenoDinero: UInt32 = 0x142619, tintaDinero: UInt32 = 0x8FDBAE
-        static let pildoraActiva: UInt32 = 0x1E2533, tintaPildora: UInt32 = 0xA9BCE0
+        static let pildoraActiva: UInt32 = 0x2A3650, tintaPildora: UInt32 = 0xA9BCE0
         static let hoySobreOscuro: UInt32 = 0x4A6496    // número de hoy sobre la placa clara
         static let blanco: UInt32 = 0x000000, negro: UInt32 = 0x000000
     }
@@ -119,6 +119,10 @@ enum Lienzo {
     static let botonModalArriba = c(0x1C1C1E), botonModalAbajo = c(0x0B0B0C)    // el negro del botón «apuntar» del modal
     static let rojoModal = c(0xF07A6A)                                           // error dentro del modal (5,4:1 sobre el grafito)
 
+    // El + de la barra, azul de STOIC con el + blanco. En oscuro, un punto más hondo: con #8CA3D1 el blanco no llegaba a 3:1.
+    static let azulApuntar = c(0x7A94C7, oscuro: 0x6F89BD)
+    static let azulApuntarArriba = c(0x869FCF, oscuro: 0x7A94C7)
+
     // El día elegido va en una placa carbón (en oscuro, clara); la pestaña activa de la barra, en gris sutil (3.8).
     static let placaElegido = oscuro
     static let hoySobreOscuro = par(Hex.hoySobreOscuro, HexOscuro.hoySobreOscuro) // número de hoy sobre la placa
@@ -133,7 +137,6 @@ enum Lienzo {
     static let sobreOscuro = par(Hex.sobreOscuro, HexOscuro.sobreOscuro)       // texto sobre lo «oscuro»
     static let sobreOscuroSuave = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.56, 0.62)
     static let sobreOscuroTenue = par(Hex.sobreOscuro, HexOscuro.sobreOscuro, 0.32, 0.38)
-    static let tintaBarra = c(Hex.tinta, 0.72, oscuro: HexOscuro.tinta, alfaOscuro: 0.72)   // pestañas sin elegir, también sobre el mar
     static let sobreNaranja = par(Hex.sobreNaranja, HexOscuro.sobreNaranja)    // texto sobre el acento
 
     // Filetes
@@ -235,8 +238,8 @@ enum Medida {
     static let iconoPequeno: CGFloat = 26
 
     // Barra flotante y botón de apuntar
-    static let alturaBarra: CGFloat = 64
-    static let apuntar: CGFloat = 60
+    static let alturaBarra: CGFloat = 60
+    static let anchoApuntar: CGFloat = 70
     static let separacionInferior: CGFloat = 8  // de la barra al borde de abajo, además del indicador de inicio
     static let sobreTirar: CGFloat = 900          // tramo de color por encima de la portada (tirar para actualizar)
     // Lo que las pantallas reservan abajo para que su último elemento suba por encima de la barra.
@@ -261,7 +264,6 @@ enum Letra {
     static var marca: Font { Tipo.poppins(17, .bold, estilo: .headline) }          // «bitácora» junto a la b.
     static var seccion: Font { Tipo.poppins(15, .semibold, estilo: .headline) }    // cabecera de sección
     static var tituloTarjeta: Font { Tipo.poppins(15, .semibold, estilo: .headline) }
-    static var pestanaSuelta: Font { Tipo.poppins(15, .regular, estilo: .headline) }
     static var cuerpo: Font { Tipo.poppins(14, .regular, estilo: .body) }
     static var cuerpoFuerte: Font { Tipo.poppins(14, .medium, estilo: .body) }
     static var detalle: Font { Tipo.poppins(13, .regular, estilo: .subheadline) }  // extractos, segunda línea
