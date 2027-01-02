@@ -232,6 +232,7 @@ aplicarPortadaPerfil();
 //  «node scripts/paginas.mjs».
 // ------------------------------------------------------------
 const NOVEDADES = [
+    { fecha: '2027-01-02', rama: 'todos', nombre: 'iPhone 3.17', para: 'quien usa la app de iPhone.', texto: 'El aspecto nuevo llega al iPhone: el mar de tu día en el inicio, los iconos redondos, el menú en cuadrícula y las cuentas en mosaico. Cada cuenta se abre con su saldo y sus últimos movimientos.' },
     { fecha: '2027-01-01', rama: 'todos', nombre: 'tu día es un mar', para: 'todo el mundo.', texto: 'El inicio estrena aspecto: abajo, cada cosa de hoy es una ola a su hora y el sol va por la hora que es. Los iconos son nuevos, más redondos, y cada parte de tu vida tiene su color.' },
     { fecha: '2027-01-01', rama: 'todos', nombre: 'el planificador, tres días a la vez', para: 'quien planifica en el ordenador.', texto: 'Hoy, mañana y pasado en la misma pantalla, con las horas libres dichas en palabras. Los pendientes sin día se arrastran al hueco que quieras.' },
     { fecha: '2027-01-01', rama: 'todos', nombre: 'el móvil, renovado', para: 'quien usa Bitácora en el teléfono.', texto: 'Un gris claro nuevo y un oscuro más profundo, el menú en cuadrícula con un botón para cada apartado y las cuentas de Finanzas en un mosaico.' },
