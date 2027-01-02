@@ -29,6 +29,8 @@ final class CarruselUITests: XCTestCase {
         esperar("2026-11-09")
         XCTAssertTrue(carrusel.label.contains("12"), carrusel.label)
 
+        // En un simulador cargado, el primer gesto llegaba antes de que la app atendiera y se perdía.
+        sleep(3)
         carrusel.swipeLeft()
         esperar("2026-11-16")
         carrusel.swipeLeft()
