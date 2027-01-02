@@ -80,8 +80,14 @@ function marMovil(iso) {
 }
 
 // ---- ordenador: el pie de la ventana ----
-// Con sitio debajo del calendario va alto y con los nombres puestos; sin él (ventana baja, semana, día) se queda bajo y
-// los nombres salen al pasar el ratón o con el teclado.
+// Con sitio debajo del calendario va alto y con los nombres encima; sin él (ventana baja, semana, día) se queda bajo y los
+// nombres van en una línea. Los que no caben salen al pasar el ratón o con el teclado, igual que los demás y en lugar
+// de los que pisarían.
+const MAR_LADO = 62;
+function marTurno(capa, cosa) {
+    const x = cosa?.classList.contains('callada') ? parseFloat(cosa.style.left) : NaN;
+    capa.querySelectorAll('.mar-cosa:not(.callada)').forEach(c => c.classList.toggle('cede', Math.abs(parseFloat(c.style.left) - x) < MAR_LADO * 2 - 6));
+}
 let marHtml = '', marVisto = false, marReloj = null;
 function marPintar() {
     const app = document.getElementById('app');
@@ -94,13 +100,13 @@ function marPintar() {
     const main = document.getElementById('main'), cuerpo = document.querySelector('#content .cal-cuerpo'), caja = document.getElementById('content');
     if (!cuerpo) return;
     const iso = todayISO(), ancho = innerWidth, izq = main.getBoundingClientRect().left, cosas = marCosas(iso);
-    const fin = cuerpo.getBoundingClientRect().bottom + caja.scrollTop, bajo = fin > innerHeight - 236;
-    const alto = bajo ? 150 : 250, dentro = Math.max(0, (ancho - izq - 1120) / 2);
-    const m = marTrazar({ ancho, alto, x0: izq + 60 + dentro, x1: ancho - 70 - dentro, nivel: bajo ? 52 : 118, cresta: bajo ? 22 : 42, ladera: bajo ? 36 : 49, cosas, paso: 6 });
+    const fin = cuerpo.getBoundingClientRect().bottom + caja.scrollTop, bajo = fin > innerHeight - 196;
+    const alto = bajo ? 102 : 204, dentro = Math.max(0, (ancho - izq - 1120) / 2);
+    const m = marTrazar({ ancho, alto, x0: izq + 60 + dentro, x1: ancho - 70 - dentro, nivel: bajo ? 30 : 104, cresta: bajo ? 9 : 28, ladera: bajo ? 36 : 49, cosas, paso: 6 });
     // Nombres sin pisarse: primero lo que queda por hacer, de lo más próximo a lo más lejano.
-    const LADO = 62, puestos = [], conNombre = new Set();
-    if (!bajo) [...cosas.keys()].sort((a, b) => cosas[a].hecha - cosas[b].hecha || a - b).forEach(i => { if (puestos.every(q => Math.abs(q - m.puntos[i]) >= LADO * 2 - 6)) { puestos.push(m.puntos[i]); conNombre.add(i); } });
-    const svg = `<svg width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${marSol(m, bajo ? 13 : 17, true)}<path class="mar-fondo" d="${m.d(m.y)}"/><path class="mar-agua" d="${m.d(m.y)}"/><path class="mar-agua dos" d="${m.d(m.ola(alto * (bajo ? .55 : .64), 9, 120, 1))}"/><path class="mar-agua tres" d="${m.d(m.ola(alto * (bajo ? .74 : .8), 8, 95, 3))}"/></svg>`;
+    const puestos = [], conNombre = new Set();
+    [...cosas.keys()].sort((a, b) => cosas[a].hecha - cosas[b].hecha || a - b).forEach(i => { if (puestos.every(q => Math.abs(q - m.puntos[i]) >= MAR_LADO * 2 - 6)) { puestos.push(m.puntos[i]); conNombre.add(i); } });
+    const svg = `<svg width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${marSol(m, bajo ? 11 : 15, true)}<path class="mar-fondo" d="${m.d(m.y)}"/><path class="mar-agua" d="${m.d(m.y)}"/><path class="mar-agua dos" d="${m.d(m.ola(alto * (bajo ? .55 : .68), 7, 120, 1))}"/><path class="mar-agua tres" d="${m.d(m.ola(alto * (bajo ? .76 : .84), 6, 95, 3))}"/></svg>`;
     const botones = cosas.map((c, i) => {
         const X = m.puntos[i], abrir = c.tarea ? `openAddPlannerItem('${jsAttr(c.id)}', ${c.offset})` : `openEntryDetail('${jsAttr(c.id)}')`;
         return `<div class="mar-cosa a-${c.ambito}${c.hecha ? ' hecha' : ''}${conNombre.has(i) ? '' : ' callada'}" style="left:${(X - izq).toFixed(1)}px;bottom:${(alto - m.y(X)).toFixed(1)}px">
@@ -114,7 +120,15 @@ function marPintar() {
     const pieza = (id, padre, antes) => document.getElementById(id) || padre.insertBefore(Object.assign(document.createElement('div'), { id }), antes);
     const fondo = pieza('mar', app, app.firstChild), capa = pieza('mar-cosas', main, document.getElementById('barra-apuntar'));
     fondo.innerHTML = svg; capa.innerHTML = botones;
+    if (!capa.dataset.turno) {
+        capa.dataset.turno = '1';
+        for (const t of ['mouseover', 'focusin']) capa.addEventListener(t, e => marTurno(capa, e.target.closest('.mar-cosa')));
+        for (const t of ['mouseout', 'focusout']) capa.addEventListener(t, e => marTurno(capa, e.relatedTarget?.closest?.('.mar-cosa')));
+    }
     app.classList.toggle('mar-bajo', bajo);
+    // Lo que el calendario deja libre abajo para las olas y sus nombres, contando con la barra de apuntar si está fija.
+    const barra = document.getElementById('barra-apuntar');
+    app.style.setProperty('--mar-hueco', `${Math.max(0, 122 - (barra?.classList.contains('fija') ? barra.offsetHeight : 0))}px`);
     if (!marVisto) { marVisto = true; fondo.classList.add('sube'); capa.classList.add('sube'); fondo.onanimationend = () => { fondo.classList.remove('sube'); capa.classList.remove('sube'); }; }
 }
 function marMarcar(boton, id, offset) {

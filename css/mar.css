@@ -17,13 +17,15 @@ body.papel.acuarela { --mar-agua: #8FA0B8; } body.papel.pizarra { --mar-agua: #5
 /* ---------- ordenador ---------- */
 #mar, #mar-cosas { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
 #mar { position: fixed; z-index: 0; } #mar svg { display: block; }
+/* Más suave que en el móvil: aquí es un pie, no el fondo de una barra. */
+#mar .mar-agua { opacity: calc(var(--mar-1) * .66); } #mar .mar-agua.dos { opacity: calc(var(--mar-2) * .66); } #mar .mar-agua.tres { opacity: calc(var(--mar-3) * .66); }
 #mar-cosas { z-index: 2; height: 0; }
 #mar.sube, #mar-cosas.sube { animation: marSube .7s var(--ease-suave) both; }
 #app.con-mar { background: var(--bg-app); }
 #app.con-mar #main { z-index: 1; background: transparent; }
 #app.con-mar .barra-apuntar { z-index: 3; }
 #app.con-mar #content { background: transparent; }
-#app.mar-bajo.con-mar #content { margin-bottom: 52px; }
+#app.mar-bajo.con-mar #content { margin-bottom: var(--mar-hueco, 52px); }
 body:is(.papel:not(.acuarela):not(.pizarra):not(.oliva), :not(.papel):not(.fundador)) #app.con-mar #sidebar { z-index: 2; background: transparent; }
 body:is(.acuarela, .pizarra, .oliva, .fundador) #app.con-mar #sidebar { z-index: 2; }
 #app.con-mar #sidebar::after { display: none; }
@@ -42,8 +44,10 @@ body:is(.acuarela, .pizarra, .oliva, .fundador) #app.con-mar #sidebar { z-index:
 .mar-nombre span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .mar-nombre:hover span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .mar-cosa.hecha .mar-nombre { color: var(--text-secondary); }
+.mar-nombre { transition: opacity .18s ease; }
+.mar-bajo .mar-nombre { width: 114px; padding: 2px !important; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .mar-bajo .mar-nombre :is(b, span) { display: inline; line-height: 1.4; } .mar-bajo .mar-nombre b { margin-right: 5px; }
 .mar-cosa.callada { z-index: 1; }
-.mar-cosa.callada .mar-nombre { opacity: 0; pointer-events: none; background: var(--bg-card); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); transition: opacity .15s ease; }
+.mar-cosa.callada .mar-nombre, .mar-cosa.cede .mar-nombre { opacity: 0; pointer-events: none; }
 .mar-cosa.callada:is(:hover, :focus-within) { z-index: 2; } .mar-cosa.callada:is(:hover, :focus-within) .mar-nombre { opacity: 1; pointer-events: auto; }
 .cal-fila { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
 .cal-fila .culture-tabs { margin-bottom: 0; }
