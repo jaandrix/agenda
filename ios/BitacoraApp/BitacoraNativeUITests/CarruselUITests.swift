@@ -18,7 +18,7 @@ final class CarruselUITests: XCTestCase {
         let el = app.staticTexts["semana-cargada"]
         let ok = NSPredicate(format: "label == %@", semana)
         let e = expectation(for: ok, evaluatedWith: el)
-        if XCTWaiter.wait(for: [e], timeout: 15) != .completed {
+        if XCTWaiter.wait(for: [e], timeout: 45) != .completed {
             XCTFail("se esperaba la semana \(semana) y se ve \(el.label)", file: archivo, line: linea)
         }
     }
@@ -29,9 +29,16 @@ final class CarruselUITests: XCTestCase {
         esperar("2026-11-09")
         XCTAssertTrue(carrusel.label.contains("12"), carrusel.label)
 
-        // En un simulador cargado, el primer gesto llegaba antes de que la app atendiera y se perdía.
-        sleep(3)
-        carrusel.swipeLeft()
+        // En una máquina de CI cargada (123 s frente a 27), el primer gesto se pierde: es de calentamiento y puede repetirse.
+        // Los demás se exigen a la primera.
+        var intentos = 0
+        repeat {
+            intentos += 1
+            carrusel.swipeLeft()
+            let limite = Date().addingTimeInterval(20)
+            while semana() == "2026-11-09", Date() < limite { usleep(300_000) }
+        } while semana() == "2026-11-09" && intentos < 3
+        print("carrusel: primer gesto en \(intentos) intento(s)")
         esperar("2026-11-16")
         carrusel.swipeLeft()
         esperar("2026-11-23")
