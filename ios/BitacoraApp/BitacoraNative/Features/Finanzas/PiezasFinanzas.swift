@@ -8,6 +8,8 @@ struct BotonAcceso: View {
     let titulo: String
     let icono: String          // clave de IconosCategorias.xcassets
     var destacado = false
+    /// El icono es de un apartado (Icono) y no de una categoría.
+    var deApartado = false
     let accion: () -> Void
 
     var body: some View {
@@ -15,7 +17,7 @@ struct BotonAcceso: View {
             // 3.7 (teselas de STOIC): el rótulo arriba, el icono debajo, sin filete ni sombra.
             VStack(spacing: Medida.s) {
                 Text(titulo).font(Letra.pieFuerte).foregroundStyle(Lienzo.tinta).lineLimit(1).minimumScaleFactor(0.85)
-                IconoFinanzas(clave: icono, tono: destacado ? .naranja : .claro, tamano: Medida.iconoGrande)
+                if deApartado { IconoCuadrado(id: icono, tamano: Medida.iconoGrande) } else { IconoFinanzas(clave: icono, tono: destacado ? .naranja : .claro, tamano: Medida.iconoGrande) }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, Medida.s).padding(.bottom, Medida.m)
@@ -68,35 +70,6 @@ enum CifraFin {
         guard !oculto else { return "•••" }
         guard signo else { return FormatoFin.dinero(v) }
         return (v > 0 ? "+" : v < 0 ? "−" : "") + FormatoFin.dinero(abs(v))
-    }
-}
-
-/// 3.17: las pestañas de Finanzas, solo texto: la elegida, en negrita.
-struct PestanasTexto<Valor: Hashable>: View {
-    let opciones: [(valor: Valor, titulo: String)]
-    let elegida: Valor
-    let elegir: (Valor) -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(opciones, id: \.valor) { o in
-                let on = o.valor == elegida
-                if o.valor != opciones.first?.valor { Spacer(minLength: Medida.xs) }
-                Button { elegir(o.valor) } label: {
-                    // El ancho es siempre el de la negrita: al elegir, las demás no se mueven.
-                    Text(o.titulo).font(Letra.tituloTarjeta).opacity(on ? 1 : 0)
-                        .overlay(alignment: .leading) { if !on { Text(o.titulo).font(Letra.pestanaSuelta).foregroundStyle(Lienzo.tintaSecundaria).accessibilityHidden(true) } }
-                        .foregroundStyle(Lienzo.tinta).lineLimit(1).fixedSize()
-                        .frame(minHeight: Medida.toque)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.pulsable(0.96))
-                .accessibilityLabel(o.titulo)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, Medida.xxs)
-        .sensoryFeedback(.selection, trigger: elegida)
     }
 }
 

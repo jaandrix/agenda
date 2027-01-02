@@ -37,7 +37,7 @@ struct FichaEventoView: View {
                 }
             }
             .padding(.horizontal, Medida.margen)
-            .padding(.top, Medida.xs)
+            .padding(.top, Medida.xl)
             .padding(.bottom, Medida.xl)
         }
         .scrollIndicators(.hidden)

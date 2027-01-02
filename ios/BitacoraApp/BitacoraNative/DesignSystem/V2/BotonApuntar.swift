@@ -1,6 +1,6 @@
 import SwiftUI
 
-// El botón de apuntar: un círculo carbón (3.17, como en la web) con un «+» gordo de puntas redondas. Es la pieza más tocada de la app, así
+// El botón de apuntar: un óvalo tumbado azul (3.8, azul de STOIC) con un «+» blanco gordo de puntas redondas. Es la pieza más tocada de la app, así
 // que tiene que sentirse física:
 //  · Detecta el dedo: al apoyar se hunde (aplasta un poco más en vertical que en horizontal), se inclina hacia donde
 //    está el dedo (rotación 3D de hasta 9°) y un brillo radial sigue la yema mientras se mueve.
@@ -9,8 +9,8 @@ import SwiftUI
 //  · Si el dedo sale del botón antes de soltar, se cancela (como un botón de iOS) y vuelve sin abrir nada.
 //  · Interrumpible: todo son muelles, se puede tocar otra vez a mitad de la animación.
 struct BotonApuntar: View {
-    var ancho: CGFloat = Medida.apuntar
-    var alto: CGFloat = Medida.apuntar
+    var ancho: CGFloat = Medida.anchoApuntar
+    var alto: CGFloat = Medida.alturaBarra
     let accion: () -> Void
 
     @State private var presionado = false
@@ -28,7 +28,7 @@ struct BotonApuntar: View {
     var body: some View {
         let tamano = CGSize(width: ancho, height: alto)
         ZStack {
-            Capsule().fill(Lienzo.oscuro)
+            Capsule().fill(LinearGradient(colors: [Lienzo.azulApuntarArriba, Lienzo.azulApuntar], startPoint: .top, endPoint: .bottom))
             // El brillo que sigue la yema.
             if let dedo, presionado {
                 RadialGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0)], center: .init(x: dedo.x / ancho, y: dedo.y / alto),
@@ -49,7 +49,9 @@ struct BotonApuntar: View {
             .frame(width: ancho, height: alto)
             .clipShape(Capsule())
             .allowsHitTesting(false)
-            MasGordo(tamano: alto * 0.36)
+            // Filo superior de luz: da volumen al óvalo.
+            Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+            MasGordo(tamano: alto * 0.38, color: .white)
                 .rotationEffect(.degrees(giro))
                 .scaleEffect(presionado ? 0.86 : 1)
         }
@@ -57,6 +59,7 @@ struct BotonApuntar: View {
         .compositingGroup()
         .scaleEffect(x: presionado && !sinMovimiento ? 0.95 : 1, y: presionado && !sinMovimiento ? 0.9 : 1)
         .rotation3DEffect(.degrees(inclinacion.angulo), axis: (x: inclinacion.x, y: inclinacion.y, z: 0), perspective: 0.6)
+        .shadow(color: Sombra.oscura.color, radius: Sombra.oscura.radio, x: 0, y: Sombra.oscura.y)
         .animation(presionado ? Muelle.toque : Muelle.soltar, value: presionado)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: dedo)
         .contentShape(Capsule())

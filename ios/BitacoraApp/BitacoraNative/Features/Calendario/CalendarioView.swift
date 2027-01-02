@@ -82,7 +82,7 @@ struct CalendarioView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Medida.l) {
-                CabeceraPagina(titulo: "calendario.", subtitulo: nombreMes) {
+                CabeceraPagina(titulo: "calendario.", debajo: true) {
                     SegmentoCapsula<ModoCalendario>(opciones: ModoCalendario.allCases.map { SegmentoCapsula<ModoCalendario>.Opcion(valor: $0, titulo: $0.rawValue) },
                                     elegido: Binding(get: { modo }, set: { modoGuardado = $0.rawValue }), sobreBlanco: false)
                         .frame(width: 228)
@@ -616,7 +616,6 @@ struct CalendarioView: View {
         return d
     }()
 
-    private var nombreMes: String { "\(MesFlotanteCalendario.meses[modelo.mes.month - 1]) de \(modelo.mes.year)." }
 
     private func nombreDia(_ d: LocalDay) -> String {
         let t = Self.formatoDia.string(from: Self.utc.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: 12))!)

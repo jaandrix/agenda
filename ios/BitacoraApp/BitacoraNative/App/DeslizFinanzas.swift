@@ -89,13 +89,16 @@ struct CapaPantalla: ViewModifier {
         let esFinanzas = pestana == .finanzas
         let debajo = d.debajo == pestana
         let acompana = d.activo && (esFinanzas || debajo)
+        // 3.18: al pasar de pestaña con el dedo se ven dos, una al lado de la otra.
+        let paso = c.paso, pasa = paso.otra == pestana
+        let lateral = paso.otra == nil ? 0 : on ? paso.x : pasa ? paso.x + paso.lado : 0
         content
-            .opacity(on || acompana ? 1 : 0)
+            .opacity(on || acompana || pasa ? 1 : 0)
             .animation(nil, value: on)
             .allowsHitTesting(on)
             .accessibilityHidden(!on)
             .overlay { Color.black.opacity(debajo ? 0.08 * (1 - d.fuera) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
-            .offset(x: esFinanzas ? d.fuera * ancho : debajo ? -0.25 * ancho * (1 - d.fuera) : 0)
+            .offset(x: esFinanzas ? d.fuera * ancho : debajo ? -0.25 * ancho * (1 - d.fuera) : lateral * ancho)
             .zIndex(esFinanzas && d.activo ? 2 : on ? 1 : 0)
     }
 }

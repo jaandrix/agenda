@@ -66,10 +66,6 @@ struct FinanzasView: View {
     @State private var precios = 0
 
     private var pestana: PestanaFinanzas { PestanaFinanzas(rawValue: pestanaGuardada) ?? .cuentas }
-    private var mesNombre: String {
-        let n = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-        return n[Calendar.current.component(.month, from: Date()) - 1]
-    }
     private var escondido: Bool { oculto ? !ver : tapar }
 
     // Caben cuatro si «planificación.» se queda en «plan.».
@@ -82,20 +78,21 @@ struct FinanzasView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     cabecera
                         .id("arriba")
-                    PestanasTexto(opciones: PestanaFinanzas.allCases.map { ($0, Self.titulosSegmento[$0] ?? $0.titulo) }, elegida: segmento) { p in
-                        guard p != segmento else { return }
-                        Fluidez.vigilar("finanzas " + (Self.titulosSegmento[p] ?? ""))
-                        // Sin muelle: animar el alto recolocaba la página entera.
-                        var quieto = Transaction()
-                        quieto.disablesAnimations = true
-                        withTransaction(quieto) {
-                            segmento = p
-                            vivas.insert(p)
-                            pestanaGuardada = p.rawValue
-                            scroll.scrollTo("arriba", anchor: .top)
-                        }
-                    }
-                        .padding(.top, Medida.xs)
+                    SegmentoCapsula(opciones: PestanaFinanzas.allCases.map { SegmentoCapsula<PestanaFinanzas>.Opcion(valor: $0, titulo: Self.titulosSegmento[$0] ?? $0.titulo) },
+                                    elegido: Binding(get: { segmento }, set: { p in
+                                        guard p != segmento else { return }
+                                        Fluidez.vigilar("finanzas " + (Self.titulosSegmento[p] ?? ""))
+                                        segmento = p
+                                        // El muelle es solo de la píldora: animar también el alto recolocaba la página entera.
+                                        var quieto = Transaction()
+                                        quieto.disablesAnimations = true
+                                        withTransaction(quieto) {
+                                            vivas.insert(p)
+                                            pestanaGuardada = p.rawValue
+                                            scroll.scrollTo("arriba", anchor: .top)
+                                        }
+                                    }),
+                                    sobreBlanco: false)
                     ZStack(alignment: .top) {
                         ForEach(PestanaFinanzas.allCases.filter { vivas.contains($0) || $0 == pestana }) { t in
                             PestanaViva(clave: clave(t)) { contenido(t) }
@@ -160,8 +157,8 @@ struct FinanzasView: View {
     }
 
     private var cabecera: some View {
-        CabeceraPagina(titulo: "finanzas.", subtitulo: mesNombre + ".") {
-            HStack(spacing: Medida.xxs) {
+        CabeceraPagina(titulo: "finanzas.") {
+            HStack(spacing: 0) {
                 BotonRedondo(sistema: escondido ? "eye" : "eye.slash", tono: .blanco, etiqueta: escondido ? "ver cifras" : "ocultar cifras") {
                     Haptica.ligera()
                     withAnimation(Muelle.o(Muelle.rapido, reducido: sinMovimiento)) { if oculto { ver.toggle() } else { tapar.toggle() } }
@@ -175,14 +172,6 @@ struct FinanzasView: View {
                     ForEach(OpcionFinanzas.allCases) { o in Button(o.titulo) { hoja = .opcion(o) } }
                     if cuentas != nil { Button("inversión desde.") { hoja = .inversionDesde } }
                 }
-            }
-        }
-        .padding(.top, Medida.xs)
-        // Mantener pulsado el título: lo que tarda el motor (arranque, carga del documento y cada pestaña, en ms).
-        .onLongPressGesture {
-            Task {
-                let m = await MotorFinanzas.compartido.ultimaMedida
-                aviso = m.sorted { $0.key < $1.key }.map { "\($0.key): \(Int($0.value.rounded())) ms" }.joined(separator: ", ")
             }
         }
     }
@@ -721,7 +710,7 @@ private struct PestanaCuentas: View {
             BotonAcceso(titulo: "gasto.", icono: "bag", destacado: true) { nuevo("expense") }
             BotonAcceso(titulo: "ingreso.", icono: "coin") { nuevo("income") }
             BotonAcceso(titulo: "traspaso.", icono: "repeat") { nuevo("transfer") }
-            BotonAcceso(titulo: "importar.", icono: "bank") { hoja = .importar }
+            BotonAcceso(titulo: "importar.", icono: "documentos", deApartado: true) { hoja = .importar }
         }
         .padding(.top, Medida.m)
         // 3.17: todo tu dinero en mosaico (renderPatrimonioMovil); los avisos, debajo.
