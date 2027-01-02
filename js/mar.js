@@ -1,6 +1,6 @@
 // El mar del día (01-01-2027): abajo del todo, unido al fondo, cada cosa con hora es una ola a su hora y el sol va por
 // la hora que es. En el ordenador ocupa el pie de la ventana, también por debajo de la barra lateral; en el móvil es el
-// fondo de la barra de pestañas. Solo se ve en el inicio.
+// fondo de la barra de pestañas. Entero, solo en el inicio.
 
 // El color dice de qué parte de tu vida es cada cosa: tu día (azul), tu casa (verde), lo que construyes (ámbar) y tu
 // gente y tu tiempo (coral). Los valores, en css/mar.css.
@@ -88,19 +88,23 @@ function marTurno(capa, cosa) {
     const x = cosa?.classList.contains('callada') ? parseFloat(cosa.style.left) : NaN;
     capa.querySelectorAll('.mar-cosa:not(.callada)').forEach(c => c.classList.toggle('cede', Math.abs(parseFloat(c.style.left) - x) < MAR_LADO * 2 - 6));
 }
-let marHtml = '', marVisto = false, marReloj = null;
+// Fuera del inicio no se quita: se hunde (`.mar-calma`) y queda una línea de agua al pie, para volver a subir desde ahí.
+let marHtml = '', marBajo = false, marAncho = 0, marReloj = null;
 function marPintar() {
     const app = document.getElementById('app');
     if (!app) return;
-    const en = !mobileStandaloneActive && currentView === 'calendar' && innerWidth > 768;
+    const en = !mobileStandaloneActive && innerWidth > 768, calma = currentView !== 'calendar', nuevo = !document.getElementById('mar');
     app.classList.toggle('con-mar', en);
     clearTimeout(marReloj);
-    if (!en) { document.getElementById('mar')?.remove(); document.getElementById('mar-cosas')?.remove(); marHtml = ''; marVisto = false; return; }
-    marReloj = setTimeout(() => { if (!document.hidden) marPintar(); }, 60000);
+    if (!en) { document.getElementById('mar')?.remove(); document.getElementById('mar-cosas')?.remove(); marHtml = ''; return; }
+    if (calma) app.classList.add('mar-calma');
+    if (calma && !nuevo && marAncho === innerWidth) return;
+    if (!calma) marReloj = setTimeout(() => { if (!document.hidden) marPintar(); }, 60000);
     const main = document.getElementById('main'), cuerpo = document.querySelector('#content .cal-cuerpo'), caja = document.getElementById('content');
-    if (!cuerpo) return;
+    if (!cuerpo && !calma) return;
     const iso = todayISO(), ancho = innerWidth, izq = main.getBoundingClientRect().left, cosas = marCosas(iso);
-    const fin = cuerpo.getBoundingClientRect().bottom + caja.scrollTop, bajo = fin > innerHeight - 196;
+    const bajo = calma ? marBajo : cuerpo.getBoundingClientRect().bottom + caja.scrollTop > innerHeight - 196;
+    marBajo = bajo; marAncho = ancho;
     const alto = bajo ? 102 : 204, dentro = Math.max(0, (ancho - izq - 1120) / 2);
     const m = marTrazar({ ancho, alto, x0: izq + 60 + dentro, x1: ancho - 70 - dentro, nivel: bajo ? 30 : 104, cresta: bajo ? 9 : 28, ladera: bajo ? 36 : 49, cosas, paso: 6 });
     // Nombres sin pisarse: primero lo que queda por hacer, de lo más próximo a lo más lejano.
@@ -115,7 +119,7 @@ function marPintar() {
         </div>`;
     }).join('');
     const html = svg + botones;
-    if (html === marHtml && document.getElementById('mar')) return;
+    if (html === marHtml && !nuevo) { if (!calma) app.classList.remove('mar-calma'); return; }
     marHtml = html;
     const pieza = (id, padre, antes) => document.getElementById(id) || padre.insertBefore(Object.assign(document.createElement('div'), { id }), antes);
     const fondo = pieza('mar', app, app.firstChild), capa = pieza('mar-cosas', main, document.getElementById('barra-apuntar'));
@@ -128,8 +132,12 @@ function marPintar() {
     app.classList.toggle('mar-bajo', bajo);
     // Lo que el calendario deja libre abajo para las olas y sus nombres, contando con la barra de apuntar si está fija.
     const barra = document.getElementById('barra-apuntar');
+    app.style.setProperty('--mar-escala', bajo ? .17 : .12);
     app.style.setProperty('--mar-hueco', `${Math.max(0, 122 - (barra?.classList.contains('fija') ? barra.offsetHeight : 0))}px`);
-    if (!marVisto) { marVisto = true; fondo.classList.add('sube'); capa.classList.add('sube'); fondo.onanimationend = () => { fondo.classList.remove('sube'); capa.classList.remove('sube'); }; }
+    if (calma) return;
+    // La primera vez también sube desde la calma.
+    if (nuevo) { app.classList.add('mar-calma'); void fondo.offsetHeight; }
+    app.classList.remove('mar-calma');
 }
 function marMarcar(boton, id, offset) {
     const on = boton.getAttribute('aria-checked') !== 'true';

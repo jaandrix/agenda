@@ -12,7 +12,6 @@ body.papel.acuarela { --mar-agua: #8FA0B8; } body.papel.pizarra { --mar-agua: #5
 
 .mar-fondo { fill: var(--bg-app); } .mar-agua { fill: var(--mar-agua); opacity: var(--mar-1); } .mar-agua.dos { opacity: var(--mar-2); } .mar-agua.tres { opacity: var(--mar-3); }
 .mar-sol { fill: var(--mar-sol); } .mar-sol.luna { fill: var(--mar-luna); }
-@keyframes marSube { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 
 /* ---------- ordenador ---------- */
 #mar, #mar-cosas { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
@@ -20,12 +19,20 @@ body.papel.acuarela { --mar-agua: #8FA0B8; } body.papel.pizarra { --mar-agua: #5
 /* Más suave que en el móvil: aquí es un pie, no el fondo de una barra. */
 #mar .mar-agua { opacity: calc(var(--mar-1) * .66); } #mar .mar-agua.dos { opacity: calc(var(--mar-2) * .66); } #mar .mar-agua.tres { opacity: calc(var(--mar-3) * .66); }
 #mar-cosas { z-index: 2; height: 0; }
-#mar.sube, #mar-cosas.sube { animation: marSube .7s var(--ease-suave) both; }
+/* Al salir del inicio se hunde despacio hasta quedar en una línea; al volver, sube. Solo se mueve la capa ya dibujada. */
+#mar { transform-origin: 50% 100%; transition: transform .8s var(--ease-suave); }
+#mar .mar-sol { transition: opacity .3s ease; }
+#mar-cosas { transition: opacity .45s ease .25s, transform .7s var(--ease-suave), visibility 0s; }
+#app.mar-calma #mar { transform: scaleY(var(--mar-escala, .12)); transition: transform 1.1s cubic-bezier(.45, 0, .2, 1); }
+#app.mar-calma #mar .mar-sol { opacity: 0; }
+#app.mar-calma #mar-cosas { opacity: 0; transform: translateY(46px); visibility: hidden; transition: opacity .28s ease, transform .6s cubic-bezier(.45, 0, .2, 1), visibility 0s .6s; }
+#app.mar-calma .mar-cosa button { pointer-events: none; }
+@media print { #mar, #mar-cosas { display: none; } }
 #app.con-mar { background: var(--bg-app); }
 #app.con-mar #main { z-index: 1; background: transparent; }
 #app.con-mar .barra-apuntar { z-index: 3; }
 #app.con-mar #content { background: transparent; }
-#app.mar-bajo.con-mar #content { margin-bottom: var(--mar-hueco, 52px); }
+#app.mar-bajo.con-mar:not(.mar-calma) #content { margin-bottom: var(--mar-hueco, 52px); }
 body:is(.papel:not(.acuarela):not(.pizarra):not(.oliva), :not(.papel):not(.fundador)) #app.con-mar #sidebar { z-index: 2; background: transparent; }
 body:is(.acuarela, .pizarra, .oliva, .fundador) #app.con-mar #sidebar { z-index: 2; }
 #app.con-mar #sidebar::after { display: none; }
@@ -208,4 +215,4 @@ body:not(.papel) .m-cas { box-shadow: none; }
 .cta-hoja-saldo { margin: 2px 0 16px; font-size: 36px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .cta-hoja-acc > button { width: 100%; margin: 0; }
 .cta-hoja-acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-@media (prefers-reduced-motion: reduce) { .m-mar * { transition: none; } #mar.sube, #mar-cosas.sube { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .m-mar * { transition: none; } #mar, #mar .mar-sol, #mar-cosas, #app.mar-calma #mar, #app.mar-calma #mar-cosas { transition: none; } }
