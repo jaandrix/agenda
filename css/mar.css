@@ -15,7 +15,7 @@ body.papel.acuarela { --mar-agua: #8FA0B8; } body.papel.pizarra { --mar-agua: #5
 
 /* ---------- ordenador ---------- */
 #mar, #mar-cosas { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
-#mar { position: fixed; z-index: 0; } #mar svg { display: block; }
+#mar { position: fixed; z-index: 1; } #mar svg { display: block; }
 /* Más suave que en el móvil: aquí es un pie, no el fondo de una barra. */
 #mar .mar-agua { opacity: calc(var(--mar-1) * .66); } #mar .mar-agua.dos { opacity: calc(var(--mar-2) * .66); } #mar .mar-agua.tres { opacity: calc(var(--mar-3) * .66); }
 #mar-cosas { z-index: 2; height: 0; }
@@ -29,9 +29,10 @@ body.papel.acuarela { --mar-agua: #8FA0B8; } body.papel.pizarra { --mar-agua: #5
 #app.mar-calma .mar-cosa button { pointer-events: none; }
 @media print { #mar, #mar-cosas { display: none; } }
 #app.con-mar { background: var(--bg-app); }
-#app.con-mar #main { z-index: 1; background: transparent; }
+/* El contenido pasa por detrás del agua; los nombres de las olas y la barra de apuntar, por delante. */
+#app.con-mar #main { z-index: auto; background: transparent; }
 #app.con-mar .barra-apuntar { z-index: 3; }
-#app.con-mar #content { background: transparent; }
+#app.con-mar #content { isolation: isolate; background: transparent; }
 #app.mar-bajo.con-mar:not(.mar-calma) #content { margin-bottom: var(--mar-hueco, 52px); }
 body:is(.papel:not(.acuarela):not(.pizarra):not(.oliva), :not(.papel):not(.fundador)) #app.con-mar #sidebar { z-index: 2; background: transparent; }
 body:is(.acuarela, .pizarra, .oliva, .fundador) #app.con-mar #sidebar { z-index: 2; }
