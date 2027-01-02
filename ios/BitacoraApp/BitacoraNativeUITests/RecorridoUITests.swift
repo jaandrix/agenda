@@ -189,15 +189,15 @@ final class RecorridoUITests: XCTestCase {
         apuntar("deslizar|corto se queda|\(app.staticTexts["plan."].firstMatch.isHittable ? "si" : "NO")")
         pasar(0.15, 0.85)
         try captura("deslizar-inicio")
-        let plan = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Plan número'")).firstMatch
-        if plan.exists, plan.isHittable {
-            plan.tap()
+        app.buttons["calendario"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        let evento = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Título 0'")).firstMatch
+        if evento.exists, evento.isHittable {
+            evento.tap()
             Thread.sleep(forTimeInterval: 1.4)
             try captura("ficha-evento")
             app.swipeDown(velocity: .fast); Thread.sleep(forTimeInterval: 0.8)
-        }
-        app.buttons["calendario"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 0.8)
+        } else { apuntar("ficha-evento|NO") }
         app.swipeUp(); app.swipeUp()
         try captura("calendario-abajo")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.02)).tap()
@@ -217,7 +217,7 @@ final class RecorridoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         for _ in 0..<3 {
             try mandar("apartado finances", espera: 1.2)
-            for (s, prueba) in [("plan.", "Presupuestos."), ("movimientos.", "+ movimiento."), ("resumen.", "Este mes."), ("cuentas.", "gasto.")] {
+            for (s, prueba) in [("plan.", "repartir el mes."), ("movimientos.", "+ movimiento."), ("resumen.", "Este mes."), ("cuentas.", "gasto.")] {
                 app.buttons[s].firstMatch.tap()
                 Thread.sleep(forTimeInterval: 0.9)
                 let hay = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", prueba)).firstMatch

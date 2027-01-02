@@ -144,13 +144,13 @@ private struct MarcasMar: View, Equatable {
 }
 
 // 3.18 (Alejandro: «pasar de no tener azul a tenerlo es muy brusco»): el mar está siempre detrás de la barra. En Inicio sube
-// con las cosas del día; en lo demás, la marea baja y queda el agua en calma. Al pasar de pestaña con el dedo lo sigue.
+// con las cosas del día; en lo demás, se hunde hasta quedar casi escondido detrás de la barra. Al pasar de pestaña con el dedo lo sigue.
 // Lee del coordinador solo lo suyo: que cambie el mar no vuelve a evaluar el armazón.
 struct MarDeFondo: View {
     @Environment(AppCoordinator.self) private var c
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     let ancho: CGFloat
-    private static let calma: CGFloat = 0.56, bajada: CGFloat = 0.72
+    private static let calma: CGFloat = 0.22, bajada: CGFloat = 0.72
 
     var body: some View {
         let inicio = c.paso.inicio(c.pestana)
@@ -159,7 +159,7 @@ struct MarDeFondo: View {
         let conDedo = c.paso.otra != nil
         ZStack(alignment: .bottom) {
             // Lo de la lista se va antes de llegar a las olas.
-            LinearGradient(stops: [.init(color: Lienzo.fondo.opacity(0), location: 0), .init(color: Lienzo.fondo, location: 0.52), .init(color: Lienzo.fondo, location: 1)],
+            LinearGradient(stops: [.init(color: Lienzo.fondo.opacity(0), location: 0), .init(color: Lienzo.fondo, location: 0.4), .init(color: Lienzo.fondo, location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 110)
                 .frame(height: TrazoMar.alto + 22, alignment: .top)
